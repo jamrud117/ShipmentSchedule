@@ -72,6 +72,7 @@ const MODUL_TUNDA = [
   "js/features/surat-bc.js",
   "js/features/surat-bc-word.js",
   "js/views/accounts-view.js",
+  "js/features/cadangan-data.js",
   "js/views/masterlist-view.js",
   "js/features/masterlist-print.js",
   "js/features/hscode-print.js",

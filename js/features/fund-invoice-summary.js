@@ -613,7 +613,14 @@ function groupwareHtml(r) {
     tulis(n + 2, `<div><span>${v < 0 ? "-" : ""}${e(gwSimbol(mata))}</span>${strip && !v ? "-" : e(formatNilai(Math.abs(v)))}</div>`);
     tulis(n, "</td>");
   };
+  /* Berat 0 KG = sel KOSONG, bukan "0 KG" -- berat kiriman sering ditulis
+     di barang pertama saja (GW per kiriman), barang lainnya 0. Begitu juga
+     TOTAL yang nol. Yang tampil "0" sesudah dibulatkan 4 desimal ikut kosong. */
   const selBerat = (n, nilai) => {
+    if (!Math.round((Number(nilai) || 0) * 10000)) {
+      tulis(n, "<td></td>");
+      return;
+    }
     tulis(n, "<td>");
     tulis(n + 2, '<div class="weight">');
     tulis(n + 4, `<span class="num">${e(gwAngka(nilai))}</span><span class="unit">KG</span>`);

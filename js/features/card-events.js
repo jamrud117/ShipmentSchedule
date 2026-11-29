@@ -383,15 +383,6 @@ $("#btnAddEmpty").addEventListener("click", () => (location.hash = "#/new"));
 $("#btnFormBack").addEventListener("click", () => goBackToList());
 $("#btnFormCancel").addEventListener("click", () => goBackToList());
 
-/* CTRL/CMD + F  ->  fokus ke kotak pencarian APLIKASI */
-document.addEventListener("keydown", (e) => {
-  const isFind = (e.ctrlKey || e.metaKey) && (e.key === "f" || e.key === "F");
-  if (!isFind) return;
-  const searchEl = $("#searchInput");
-  const listVisible = !$("#viewList").classList.contains("d-none");
-  if (!searchEl || !listVisible) return;
-  e.preventDefault();
-  searchEl.focus();
-  // Teks yang sudah ada diseleksi supaya langsung tertimpa saat mengetik.
-  searchEl.select();
-});
+/* Pintasan ke kotak cari papan Jadwal: "/" saja (command-palette.js).
+   Ctrl/⌘ + F sengaja TIDAK diambil alih lagi -- tetap pencarian bawaan
+   peramban di halaman. */

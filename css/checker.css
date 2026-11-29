@@ -705,9 +705,15 @@
 }
 
 /* ---------- layar sempit ---------- */
+/* Tablet & PONSEL: nomor B/L-AWB dan tanggalnya tetap BERDAMPINGAN --
+   [ nomor Master ][ tanggal ] lalu [ nomor House ][ tanggal ]; nomornya
+   mengisi sisa baris, tanggalnya selebar tanggal / judulnya. Sel sebaris
+   rata BAWAH: judul yang terlipat dua baris di layar sangat sempit tidak
+   menggeser kotaknya dari kotak di sebelahnya. */
 @media (max-width: 991.98px) {
   .cek-bl-kisi {
     grid-template-columns: minmax(0, 1fr) max-content;
+    align-items: end;
   }
   .cek-bl-isian:nth-child(3) {
     margin-left: 0;
@@ -728,7 +734,7 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .cek-bl-kisi {
-    grid-template-columns: minmax(0, 1fr);
+    column-gap: 10px;
   }
   .cek-jadwal-kartu {
     flex-wrap: wrap;

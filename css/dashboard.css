@@ -93,7 +93,7 @@
 .search-box input[type="text"]::placeholder {
   color: var(--text-placeholder);
 }
-/* Pintasan "/" (dan Ctrl+F) ke kotak cari papan Jadwal, di ujung
+/* Pintasan "/" ke kotak cari papan Jadwal, di ujung
    kanannya -- seperti "Ctrl K" di tombol Cari Cepat. Hilang begitu
    kotaknya difokus atau berisi (tombol x memakai tempat yang sama), dan
    di layar sentuh / ponsel yang tidak punya papan ketik. */

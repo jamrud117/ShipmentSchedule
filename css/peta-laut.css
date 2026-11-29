@@ -953,7 +953,8 @@ a:hover {
 
 /* ---- Kepala kolom & kisi baris ---- */
 .papan {
-  --papan-kolom: minmax(190px, 1.45fr) minmax(170px, 1fr) 72px 92px 98px 128px 104px 72px;
+  --papan-kolom: minmax(190px, 1.45fr) minmax(170px, 1fr) 72px 92px 98px 128px
+    104px 72px;
   --papan-area: "barang rute etd eta actual dok status aksi";
   --papan-celah: 14px;
   --papan-tepi: 18px;
@@ -982,27 +983,68 @@ a:hover {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.papan-kepala > span:nth-child(1) { grid-area: barang; }
-.papan-kepala > span:nth-child(2) { grid-area: rute; }
-.papan-kepala > span:nth-child(3) { grid-area: etd; }
-.papan-kepala > span:nth-child(4) { grid-area: eta; }
-.papan-kepala > span:nth-child(5) { grid-area: actual; }
-.papan-kepala > span:nth-child(6) { grid-area: dok; }
-.papan-kepala > span:nth-child(7) { grid-area: status; }
-.papan-kepala > span:nth-child(8) { grid-area: aksi; }
+.papan-kepala > span:nth-child(1) {
+  grid-area: barang;
+}
+.papan-kepala > span:nth-child(2) {
+  grid-area: rute;
+}
+.papan-kepala > span:nth-child(3) {
+  grid-area: etd;
+}
+.papan-kepala > span:nth-child(4) {
+  grid-area: eta;
+}
+.papan-kepala > span:nth-child(5) {
+  grid-area: actual;
+}
+.papan-kepala > span:nth-child(6) {
+  grid-area: dok;
+}
+.papan-kepala > span:nth-child(7) {
+  grid-area: status;
+}
+.papan-kepala > span:nth-child(8) {
+  grid-area: aksi;
+}
+/* SEMUA judul kolom rata tengah di atas kolomnya. Isinya: ETD, ETA,
+   Est. Delivery / Stuffing & Status rata tengah (.pr-tgl, .pr-status);
+   Dokumen -- balok progres + hitungannya di tengah, keterangan "Next: ..."
+   sejajar ujung kiri baloknya (papan lebar, lihat .pr-dok di bawah);
+   Supplier & Barang dan Rute tetap rata kiri. Kartu ponsel (papan
+   <= 760px) tidak berkepala dan selnya kembali rata kiri. */
+.papan-kepala > span {
+  text-align: center;
+}
 /* Ada baris yang DIBUKA: kepala kolom disembunyikan -- baris itu tidak
    memakai kolom-kolomnya (cards.js, papanSegarkanKepala) */
 .papan.ada-buka .papan-kepala {
   display: none;
 }
-.pr-barang { grid-area: barang; }
-.pr-rute { grid-area: rute; }
-.pr-etd { grid-area: etd; }
-.pr-eta { grid-area: eta; }
-.pr-actual { grid-area: actual; }
-.pr-dok { grid-area: dok; }
-.pr-status { grid-area: status; }
-.pr-aksi { grid-area: aksi; }
+.pr-barang {
+  grid-area: barang;
+}
+.pr-rute {
+  grid-area: rute;
+}
+.pr-etd {
+  grid-area: etd;
+}
+.pr-eta {
+  grid-area: eta;
+}
+.pr-actual {
+  grid-area: actual;
+}
+.pr-dok {
+  grid-area: dok;
+}
+.pr-status {
+  grid-area: status;
+}
+.pr-aksi {
+  grid-area: aksi;
+}
 
 /* ---- Baris ---- */
 .ship-card.papan-baris {
@@ -1284,6 +1326,11 @@ a:hover {
   flex-direction: column;
   gap: 1px;
 }
+/* Tanggal & keterangannya rata tengah di bawah kepala kolomnya (anaknya
+   tetap direntang selebar sel, jadi "…" keterangan panjang tetap jalan) */
+.pr-tgl {
+  text-align: center;
+}
 .pr-tgl-nilai {
   font-size: 14px;
   font-weight: 700;
@@ -1356,10 +1403,53 @@ a:hover {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* PAPAN LEBAR (> 1060px, Dokumen berkolom sendiri di bawah kepalanya):
+   balok + hitungan "2/9" satu kesatuan di TENGAH kolom -- kolom tengah
+   kisi 1fr | isi | 1fr. Tanpa celah 8px di antara keduanya, dan baloknya
+   selebar balok-baloknya sendiri (8px + celah 2px per tahap; tidak melar
+   ke 96px), jadi titik tengahnya memang tengah balok + hitungan. Lebar
+   8px-nya ditulis sebagai `width` juga, bukan flex-basis saja: lebar isi
+   balok dihitung dari lebar baloknya, dan <i> kosong tanpa `width`
+   dihitung 0 -- baloknya hilang. 10-11 tahap ("10/11") lebih lebar dari
+   kolomnya: kolom tengah minmax(0, isi) lalu memenuhi sel dan baloknya
+   menyempit (flex-shrink), tidak meluber ke kolom Status.
+   Keterangan "Next: COO" / "Complete" mulai dari ujung KIRI balok (kolom
+   tengah sampai tepi kanan), rata kiri, "…" bila lebih panjang dari itu.
+   Tanpa balok (kurir tanpa PIB): keterangannya di tengah kolom. Papan
+   sedang & kartu ponsel memakai aturan @container di bawah, tidak ini. */
+@container papan (width > 1060px) {
+  .pr-dok {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
+    row-gap: 1px;
+  }
+  .pr-dok > .pr-dok-baris {
+    grid-column: 2;
+    gap: 0;
+    min-width: 0;
+  }
+  .pr-dok > .pr-ket {
+    grid-column: 2 / -1;
+    min-width: 0;
+  }
+  .pr-dok > .pr-ket:first-child {
+    grid-column: 1 / -1;
+    text-align: center;
+  }
+  .pr-dok .pr-blok {
+    flex: 0 1 auto;
+    max-width: none;
+    margin-right: 5px;
+  }
+  .pr-dok .pr-blok > i {
+    flex: 0 1 8px;
+    width: 8px;
+  }
+}
 
-/* Status: pil selebar isinya */
+/* Status: pil selebar isinya, di tengah kolomnya (kartu ponsel: kanan) */
 .pr-status {
-  justify-self: start;
+  justify-self: center;
 }
 .pr-status .status-select {
   padding: 5px 26px 5px 12px;
@@ -1694,14 +1784,16 @@ body.is-viewer .status-select.status-arrived {
 @container papan (max-width: 1060px) {
   .papan-kepala,
   .papan-ringkas {
-    --papan-kolom: minmax(160px, 1.4fr) minmax(130px, 1fr) 66px 86px 90px 96px 68px;
+    --papan-kolom: minmax(160px, 1.4fr) minmax(130px, 1fr) 66px 86px 90px 96px
+      68px;
     --papan-celah: 12px;
   }
   .papan-kepala {
     --papan-area: "barang rute etd eta actual status aksi";
   }
   .papan-ringkas {
-    --papan-area: "barang rute etd eta actual status aksi" "dok rute etd eta actual status aksi";
+    --papan-area: "barang rute etd eta actual status aksi"
+      "dok rute etd eta actual status aksi";
     align-items: start;
   }
   .papan-ringkas > .pr-tgl,
@@ -1757,11 +1849,8 @@ body.is-viewer .status-select.status-arrived {
   }
   .papan-ringkas {
     --papan-kolom: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-    --papan-area:
-      "barang barang barang status"
-      "rute rute rute rute"
-      "etd eta actual actual"
-      "dok dok dok aksi";
+    --papan-area: "barang barang barang status" "rute rute rute rute"
+      "etd eta actual actual" "dok dok dok aksi";
     row-gap: 10px;
     column-gap: 10px;
     padding-top: 14px;
@@ -1773,9 +1862,7 @@ body.is-viewer .status-select.status-arrived {
      (terpotong "..." tanpa cara membaca sisanya di layar sentuh). */
   .papan-baris.is-buka > .papan-ringkas {
     --papan-kolom: minmax(0, 1fr) auto;
-    --papan-area:
-      "barang status"
-      "barang aksi";
+    --papan-area: "barang status" "barang aksi";
   }
   .papan-baris.is-buka .pr-pihak-nama {
     display: -webkit-box;
@@ -1783,6 +1870,10 @@ body.is-viewer .status-select.status-arrived {
   }
   .pr-status {
     justify-self: end;
+  }
+  /* Kartu berlabel: label, tanggal & keterangannya rata kiri */
+  .pr-tgl {
+    text-align: left;
   }
   .pr-label {
     position: static;
@@ -2355,7 +2446,9 @@ body.is-viewer .status-select.status-arrived {
   }
   :root[data-tema="gelap"] .dn-tampilan button.active,
   :root[data-tema="gelap"] .docnum-tab.active .docnum-tab-text b,
-  :root[data-tema="gelap"] #viewDocNum.dn-buka-pengaturan .dn-pengaturan-tombol {
+  :root[data-tema="gelap"]
+    #viewDocNum.dn-buka-pengaturan
+    .dn-pengaturan-tombol {
     color: #0b1d33;
   }
 }
@@ -2799,15 +2892,33 @@ table.item-table thead th,
   .papan--berlayar > .papan-grup {
     animation: pl-baris-masuk 0.46s var(--pl-ease) both;
   }
-  .papan--berlayar > :nth-child(2) { animation-delay: 30ms; }
-  .papan--berlayar > :nth-child(3) { animation-delay: 60ms; }
-  .papan--berlayar > :nth-child(4) { animation-delay: 90ms; }
-  .papan--berlayar > :nth-child(5) { animation-delay: 120ms; }
-  .papan--berlayar > :nth-child(6) { animation-delay: 150ms; }
-  .papan--berlayar > :nth-child(7) { animation-delay: 180ms; }
-  .papan--berlayar > :nth-child(8) { animation-delay: 210ms; }
-  .papan--berlayar > :nth-child(9) { animation-delay: 240ms; }
-  .papan--berlayar > :nth-child(n + 10) { animation-delay: 270ms; }
+  .papan--berlayar > :nth-child(2) {
+    animation-delay: 30ms;
+  }
+  .papan--berlayar > :nth-child(3) {
+    animation-delay: 60ms;
+  }
+  .papan--berlayar > :nth-child(4) {
+    animation-delay: 90ms;
+  }
+  .papan--berlayar > :nth-child(5) {
+    animation-delay: 120ms;
+  }
+  .papan--berlayar > :nth-child(6) {
+    animation-delay: 150ms;
+  }
+  .papan--berlayar > :nth-child(7) {
+    animation-delay: 180ms;
+  }
+  .papan--berlayar > :nth-child(8) {
+    animation-delay: 210ms;
+  }
+  .papan--berlayar > :nth-child(9) {
+    animation-delay: 240ms;
+  }
+  .papan--berlayar > :nth-child(n + 10) {
+    animation-delay: 270ms;
+  }
   .papan--berlayar .pr-rute-isi {
     animation: pl-isi-berlayar 1.1s var(--pl-ease) 0.18s both;
   }
@@ -2818,13 +2929,28 @@ table.item-table thead th,
   /* Rincian dibuka: bagian-bagiannya naik berurutan (card-events.js
      memasang .baru-dibuka sesaat -- penggambaran ulang baris yang sudah
      terbuka tidak menganimasikannya lagi). */
-  .baru-dibuka :is(.pr-rincian-kepala, .ship-journey, .ship-body-split, .ship-dokumen, .card-notes) {
+  .baru-dibuka
+    :is(
+      .pr-rincian-kepala,
+      .ship-journey,
+      .ship-body-split,
+      .ship-dokumen,
+      .card-notes
+    ) {
     animation: pl-panel-naik 0.36s var(--pl-ease) both;
   }
-  .baru-dibuka .ship-journey { animation-delay: 30ms; }
-  .baru-dibuka .ship-body-split { animation-delay: 60ms; }
-  .baru-dibuka .ship-dokumen { animation-delay: 90ms; }
-  .baru-dibuka .card-notes { animation-delay: 120ms; }
+  .baru-dibuka .ship-journey {
+    animation-delay: 30ms;
+  }
+  .baru-dibuka .ship-body-split {
+    animation-delay: 60ms;
+  }
+  .baru-dibuka .ship-dokumen {
+    animation-delay: 90ms;
+  }
+  .baru-dibuka .card-notes {
+    animation-delay: 120ms;
+  }
 
   /* Baris yang baru diubah (status, tanggal, tahap dokumen) disorot
      sekejap -- kalau urutannya berpindah, ia mudah ditemukan lagi. */
@@ -2849,7 +2975,8 @@ table.item-table thead th,
   .mode-tabs button,
   .site-nav-link,
   .docstep {
-    transition-property: background-color, border-color, color, box-shadow, transform;
+    transition-property:
+      background-color, border-color, color, box-shadow, transform;
     transition-duration: 0.18s;
     transition-timing-function: var(--pl-ease);
   }
@@ -2947,7 +3074,8 @@ table.item-table thead th,
 @keyframes pl-sorot-tepi {
   0%,
   40% {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--pl-kuningan) 55%, transparent);
+    box-shadow: 0 0 0 3px
+      color-mix(in srgb, var(--pl-kuningan) 55%, transparent);
   }
   100% {
     box-shadow: 0 0 0 3px transparent;
@@ -2970,6 +3098,8 @@ table.item-table thead th,
     clip-path: circle(0 at var(--tema-x, 50%) var(--tema-y, 0%));
   }
   to {
-    clip-path: circle(var(--tema-r, 150vmax) at var(--tema-x, 50%) var(--tema-y, 0%));
+    clip-path: circle(
+      var(--tema-r, 150vmax) at var(--tema-x, 50%) var(--tema-y, 0%)
+    );
   }
 }

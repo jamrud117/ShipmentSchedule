@@ -508,6 +508,8 @@ function showAccountView() {
   window.scrollTo(0, 0);
   paintTodayStamps();
   loadAccounts();
+  // Panel Cadangan data: kapan terakhir dicadangkan (features/cadangan-data.js)
+  if (typeof cadanganSegarkan === "function") cadanganSegarkan();
 }
 
 const accountRoot = $("#viewAccounts");

@@ -809,8 +809,16 @@ function mstMasa(dok) {
       kelas: "mst-masa--dekat",
       ikon: "bi-exclamation-triangle-fill",
       teks: tt(`Berakhir dalam ${mstFmt(hari)} hari`, `Expires in ${mstFmt(hari)} ${hari === 1 ? "day" : "days"}`),
+      // Bentuk pendek untuk kolom sempit (ponsel): cap tetap SEBARIS dengan tanggalnya
+      ringkas: tt(`${mstFmt(hari)} hari lagi`, `${mstFmt(hari)} ${hari === 1 ? "day" : "days"} left`),
     };
-  return { hari, kelas: "", ikon: "bi-check-circle-fill", teks: tt(`Berlaku ${mstFmt(hari)} hari lagi`, `Valid for ${mstFmt(hari)} more days`) };
+  return {
+    hari,
+    kelas: "",
+    ikon: "bi-check-circle-fill",
+    teks: tt(`Berlaku ${mstFmt(hari)} hari lagi`, `Valid for ${mstFmt(hari)} more days`),
+    ringkas: tt(`${mstFmt(hari)} hari lagi`, `${mstFmt(hari)} more days`),
+  };
 }
 
 const mstKosongHtml = (ikon, teks) => `<div class="panel-empty"><i class="bi ${ikon}"></i> ${teks}</div>`;
@@ -936,18 +944,28 @@ function mstGambarDokumen() {
     return;
   }
   const masa = mstMasa(mstDok);
-  const isi = (label, nilai, tambahan) =>
-    `<div><dt>${escapeHtml(label)}</dt><dd>${nilai ? escapeHtml(nilai) : `<span class="mst-redup">—</span>`}${tambahan || ""}</dd></div>`;
+  const nilaiHtml = (nilai) => (nilai ? escapeHtml(nilai) : `<span class="mst-redup">—</span>`);
+  const isi = (label, nilai) => `<div><dt>${escapeHtml(label)}</dt><dd>${nilaiHtml(nilai)}</dd></div>`;
+  /* Kisi dua kolom di semua lebar (ponsel juga): Nama | No. SK, lalu
+     Tanggal SK | Berlaku sampai. Cap masa berlaku SEBARIS dengan tanggal
+     berlakunya (bukan dengan judulnya). Kolom yang sempit (ponsel) memakai
+     kalimat pendeknya (data-ringkas: "376 More Days" -- kalimat lengkapnya
+     tetap dibacakan); turun ke bawah tanggal hanya bila itu pun tidak muat
+     (.mst-dok-berlaku, masterlist.css). */
   box.innerHTML = `
     <dl class="mst-dok">
       ${isi(tt("Nama", "Name"), mstDok.name)}
       ${isi(tt("No. SK", "Decree No."), mstDok.sk_no)}
       ${isi(tt("Tanggal SK", "Decree date"), mstDok.sk_date ? fmtDate(mstDok.sk_date) : "")}
-      ${isi(
-        tt("Berlaku sampai", "Valid until"),
+      <div><dt>${escapeHtml(tt("Berlaku sampai", "Valid until"))}</dt><dd class="mst-dok-berlaku"><span>${nilaiHtml(
         mstDok.valid_until ? fmtDate(mstDok.valid_until) : "",
-        masa ? `<span class="mst-masa ${masa.kelas}"><i class="bi ${masa.ikon}" aria-hidden="true"></i> ${escapeHtml(masa.teks)}</span>` : "",
-      )}
+      )}</span>${
+        masa
+          ? `<span class="mst-masa ${masa.kelas}"${
+              masa.ringkas ? ` data-ringkas="${escapeAttr(typeof judulKata === "function" ? judulKata(masa.ringkas) : masa.ringkas)}"` : ""
+            }><i class="bi ${masa.ikon}" aria-hidden="true"></i> <span class="mst-masa-teks">${escapeHtml(masa.teks)}</span></span>`
+          : ""
+      }</dd></div>
     </dl>
     ${
       mstDok.valid_until

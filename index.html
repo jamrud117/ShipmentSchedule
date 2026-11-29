@@ -817,6 +817,8 @@
             </div>
           </section>
 
+          <!-- Kolom kanan: daftarkan akun + cadangan data, bertumpuk -->
+          <div class="acct-samping">
           <section class="panel">
             <div class="panel-head">
               <h2 data-en="<i class=&quot;bi bi-person-plus&quot;></i> Register a new account"><i class="bi bi-person-plus"></i> Daftarkan akun baru</h2>
@@ -879,6 +881,35 @@
 
             </div>
           </section>
+
+          <!-- CADANGAN DATA (js/features/cadangan-data.js): seluruh data
+               aplikasi ke satu berkas Excel -- satu lembar per tabel -- dan
+               memulihkannya dari berkas yang sama. Khusus EXIM (halaman ini). -->
+          <section class="panel cadangan" id="cadanganPanel">
+            <div class="panel-head">
+              <h2 data-en="<i class=&quot;bi bi-database-down&quot;></i> Data backup"><i class="bi bi-database-down"></i> Cadangan data</h2>
+              <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="&lt;b&gt;Download backup&lt;/b&gt; saves every page&#x27;s data in one Excel file, one sheet per table: Schedules (with items &amp;amp; transit stops), Document Numbers &amp;amp; their counters, Settings, Masterlist, HS Code, and Accounts (for reference). Attachment files (PDF/photos) are not included — only their references.">
+                <b>Unduh cadangan</b> menyimpan data setiap halaman dalam satu berkas Excel, satu lembar per tabel: Jadwal (beserta barang &amp; transit), Nomor Dokumen &amp; nomor urutnya, Pengaturan, Masterlist, HS Code, dan Akun (sebagai catatan). Berkas lampiran (PDF/foto) tidak ikut — hanya rujukannya.</span><span class="ck-p" data-en="&lt;b&gt;Restore from Excel&lt;/b&gt; reads that file and lets you pick the pages. &lt;i&gt;Add missing data only&lt;/i&gt; puts back what is no longer in the database and leaves the rest alone; &lt;i&gt;Match the backup&lt;/i&gt; also overwrites data with the same ID. Data created after the backup is never deleted, document number counters only go up, and accounts are not restored (passwords are never in a backup).">
+                <b>Pulihkan dari Excel</b> membaca berkas itu lalu Anda memilih halamannya. <i>Tambahkan yang hilang saja</i> mengembalikan data yang sudah tidak ada di database tanpa menyentuh yang lain; <i>Samakan dengan cadangan</i> juga menimpa data ber-ID sama. Data yang dibuat sesudah cadangan tidak pernah dihapus, nomor urut dokumen hanya dinaikkan, dan akun tidak dipulihkan (kata sandi tidak pernah ada di cadangan).</span><span class="ck-p" data-en="Do not rename the sheets or column headers in the file, and do not delete the hidden _skema sheet — it keeps every value exact (text stays text, numbers stay numbers).">
+                Jangan mengganti nama lembar atau judul kolom di berkasnya, dan jangan menghapus lembar tersembunyi _skema — lembar itu menjaga setiap nilai tetap persis (teks tetap teks, angka tetap angka).</span></span></span>
+            </div>
+            <div class="panel-body">
+              <p class="cadangan-ket" data-en="All app data in one Excel file — one sheet per page — and restore it from that file.">Seluruh data aplikasi dalam satu berkas Excel — satu lembar per halaman — dan pulihkan dari berkas itu.</p>
+              <div class="cadangan-aksi">
+                <button type="button" class="btn-primary-navy" id="btnCadanganUnduh">
+                  <i class="bi bi-download" aria-hidden="true"></i> <span data-en="Download backup">Unduh cadangan</span>
+                </button>
+                <button type="button" class="btn btn-form-cancel mst-tombol" id="btnCadanganPulihkan">
+                  <i class="bi bi-upload" aria-hidden="true"></i> <span data-en="Restore from Excel">Pulihkan dari Excel</span>
+                </button>
+                <input type="file" id="cadanganBerkas" class="d-none" tabindex="-1" aria-hidden="true"
+                       accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+              </div>
+              <div class="cadangan-terakhir" id="cadanganTerakhir"></div>
+              <div class="cadangan-hasil" id="cadanganHasil" role="status" aria-live="polite"></div>
+            </div>
+          </section>
+          </div>
         </div>
       </main>
     </div>
@@ -1304,10 +1335,10 @@
                   data-i18n-ph="ph.cari"
                   aria-label="Cari barang, No. Aju, atau invoice"
                   data-en-aria="Search items, AJU No., or invoice"
-                  aria-keyshortcuts="/ Control+F"
+                  aria-keyshortcuts="/"
                 />
-                <!-- Pintasan ke kotak ini: / atau Ctrl+F (command-palette.js,
-                     card-events.js); hilang saat kotaknya difokus / berisi -->
+                <!-- Pintasan ke kotak ini: / (command-palette.js). Ctrl+F
+                     tetap milik peramban. Hilang saat kotaknya difokus / berisi -->
                 <kbd class="search-kbd" aria-hidden="true">/</kbd>
                 <button
                   type="button"
@@ -1715,7 +1746,8 @@
             <div class="dn-kepala-alat">
               <div class="dn-tampilan" role="group" aria-label="Tampilan" data-en-aria="View">
                 <button type="button" class="active" data-dn-tampilan="ajukan" aria-pressed="true" data-en="Request">Ajukan</button>
-                <button type="button" data-dn-tampilan="riwayat" aria-pressed="false" data-en="History">Riwayat</button>
+                <button type="button" data-dn-tampilan="riwayat" aria-pressed="false" data-en="History"
+                        data-pintasan="Kontrol+H" data-pintasan-ket="tekan lagi: Ajukan" data-pintasan-ket-en="press again: Request">Riwayat</button>
               </div>
               <button type="button" class="btn-quiet dn-pengaturan-tombol" id="btnDnPengaturan" aria-expanded="false" aria-controls="dnPengaturan">
                 <i class="bi bi-gear" aria-hidden="true"></i><span data-en="Number Settings">Pengaturan Nomor</span>

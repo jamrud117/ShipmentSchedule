@@ -394,6 +394,116 @@ body.is-viewer .status-select {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+/* Kolom kanan: Daftarkan akun baru + Cadangan data bertumpuk */
+.acct-samping {
+  display: grid;
+  gap: var(--sp-4);
+  min-width: 0;
+}
+.acct-samping > .panel + .panel {
+  margin-top: 0;
+}
+
+/* CADANGAN DATA (js/features/cadangan-data.js) */
+.cadangan-ket {
+  margin: 0 0 var(--sp-3);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--n-700);
+}
+.cadangan-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.cadangan-aksi > button {
+  flex: 1 1 auto;
+}
+.cadangan-terakhir {
+  margin-top: var(--sp-3);
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  color: var(--n-600);
+}
+.cadangan-terakhir:empty {
+  display: none;
+}
+.cadangan-terakhir > .bi {
+  margin-right: 4px;
+}
+.cadangan-terakhir.is-lama {
+  color: var(--s-warn-ink);
+}
+.cadangan-hasil:empty {
+  display: none;
+}
+.cadangan-lap {
+  margin-top: var(--sp-3);
+  padding: 12px 14px;
+  border: 1px solid var(--s-ok-line);
+  border-radius: var(--r-md);
+  background: var(--s-ok-bg);
+  font-size: var(--t-sm);
+}
+.cadangan-lap.is-gagal {
+  border-color: var(--s-warn-line);
+  background: var(--s-warn-bg);
+}
+.cadangan-lap-judul {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.cadangan-lap-judul > .bi {
+  color: var(--ts-ok);
+}
+.cadangan-lap.is-gagal .cadangan-lap-judul > .bi {
+  color: var(--s-warn-ink);
+}
+.cadangan-lap-sub {
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--n-600);
+}
+.cadangan-lap-daftar {
+  margin: 8px 0 10px;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 6px;
+}
+.cadangan-lap-angka {
+  color: var(--n-700);
+}
+.cadangan-merah {
+  color: var(--ts-danger);
+}
+.cadangan-lap-catatan {
+  margin-top: 2px;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  color: var(--n-600);
+}
+.cadangan-lap-gagal {
+  margin: 4px 0 0;
+  padding-left: 1.1rem;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  color: var(--n-700);
+  overflow-wrap: anywhere;
+}
+.cadangan-sql {
+  margin: 6px 0 0;
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: var(--surface);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 
 .acct-row {
   display: flex;

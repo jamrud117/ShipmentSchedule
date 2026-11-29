@@ -202,10 +202,13 @@
   }
 }
 
-/* ---------- panel: dokumen ---------- */
+/* ---------- panel: dokumen ----------
+   Dua kolom di SEMUA lebar: Nama | No. SK, lalu Tanggal SK | Berlaku
+   sampai. Kolom kiri selebar isinya (paling lebar 45%), kanan sisanya --
+   No. SK yang panjang dan tanggal berlaku + capnya muat sebaris. */
 .mst-dok {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
   gap: 12px var(--sp-4);
   margin: 0;
 }
@@ -226,6 +229,36 @@
 .mst-redup {
   font-weight: 400;
   color: var(--text-subtle);
+}
+/* Berlaku sampai: tanggal lalu capnya SEBARIS (sejajar tanggalnya, bukan
+   judulnya). Kolom yang tidak memuat kalimat lengkapnya di samping tanggal
+   (ponsel): cap memakai kalimat pendeknya (data-ringkas, masterlist-view.js)
+   -- kalimat lengkap tetap ada untuk pembaca layar. Kolom yang bahkan tidak
+   memuat kalimat pendeknya (ponsel 320px): cap turun ke bawah tanggal
+   dengan kalimat lengkapnya. */
+.mst-dok .mst-dok-berlaku {
+  container: mst-berlaku / inline-size;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.mst-dok-berlaku .mst-masa {
+  margin-top: 0;
+}
+@container mst-berlaku (min-width: 196px) and (max-width: 259px) {
+  .mst-masa[data-ringkas] .mst-masa-teks {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .mst-masa[data-ringkas]::after {
+    content: attr(data-ringkas);
+    content: attr(data-ringkas) / "";
+  }
 }
 /* Masa berlaku: warna status + ikon + kalimat. */
 .mst-masa {
@@ -1018,8 +1051,9 @@
     flex: 0 0 auto;
   }
 
+  /* Ponsel: tetap dua kolom (lihat .mst-dok), celahnya sedikit lebih rapat */
   .mst-dok {
-    grid-template-columns: minmax(0, 1fr);
+    column-gap: 14px;
   }
   .mst-form {
     grid-template-columns: minmax(0, 1fr);

@@ -268,8 +268,99 @@ document.addEventListener("keydown", (e) => {
     showToast(
       bolehBuka("form")
         ? t("m.pintasan.ctrl.k.cari.cepat.pencarian.n.jadwal.")
-        : tt("Pintasan: Ctrl+K cari cepat · / pencarian · T kembali ke atas", "Shortcuts: Ctrl+K quick search · / search · T back to top"),
+        : tt(
+            "Pintasan: Ctrl+K cari cepat · / pencarian · T kembali ke atas · Ctrl/Alt+PgUp/PgDn pindah tab · Ctrl+H riwayat No. Dokumen",
+            "Shortcuts: Ctrl+K quick search · / search · T back to top · Ctrl/Alt+PgUp/PgDn switch tabs · Ctrl+H Doc. Number history",
+          ),
       "dark",
     );
   }
+});
+
+/* ==================================================================
+   PINDAH TAB DENGAN PAPAN KETIK -- Ctrl + PgUp / PgDn (juga Alt)
+
+   PgDn = tab berikutnya, PgUp = tab sebelumnya, berputar di ujungnya
+   (tab terakhir -> pertama), seperti pindah tab di peramban. HANYA deret
+   tab INDUK halamannya; sub-tab di dalamnya tidak ikut -- riwayat
+   Pengajuan Dana (Semua / Billing / ... / Summary / Report), PR / PO,
+   tab Data PIB/PEB:
+     Jadwal          Semua / Berjalan / Delay / Arrived
+     Nomor Dokumen   Invoice / Delivery Order / Pengajuan Dana / PO & PR /
+                     Surat -- hanya yang terbuka untuk peran ini
+     Form jadwal     Dokumen & Umum / Daftar Barang / Kepabeanan & Biaya /
+                     Data PIB-PEB
+     Cek PIB/PEB     MISMATCH / Semua / MATCH / INFO (sesudah diperiksa)
+     Masterlist      Per baris / Per PIB
+   Halaman tanpa deret tab tidak menahan tombolnya.
+
+   Tabnya DIKLIK (.click()): perpindahannya persis klik tetikus, termasuk
+   kursor ke isian pertama form jenis dokumen / langkah form. Fokus yang
+   ikut tersembunyi bersama panel lamanya pindah ke tab yang baru menyala.
+   Berlaku juga selagi mengetik; tidak saat kotak dialog, Cari Cepat,
+   panel lonceng, atau panel detail menutupi halaman. Tombol yang ditahan
+   tidak berputar terus (satu tekan = satu tab).
+
+   CATATAN PERAMBAN: Chrome, Edge & Firefox mencadangkan Ctrl + PgUp / PgDn
+   untuk pindah TAB PERAMBAN -- di tab peramban biasa tombol itu tidak
+   pernah sampai ke halaman. Ia sampai bila aplikasi dibuka sebagai
+   aplikasi terpasang (jendela sendiri) atau layar penuh (F11). Alt + PgUp
+   / PgDn melakukan hal yang sama dan bekerja di mana pun.
+   ================================================================== */
+const TAB_PINTASAN = {
+  schedule: { tombol: "#statusTab [data-status-tab]" },
+  docnum: {
+    tombol: "#docNumTabs [data-docnum-tab]",
+    // Purchasing / Engineering hanya PO & PR (tab lain disembunyikan auth.css)
+    boleh: (b) => (typeof dnTabBoleh === "function" ? dnTabBoleh(b.dataset.docnumTab) : true),
+  },
+  form: { tombol: "#detailTabs [data-tab]" },
+  checker: { tombol: "#cekHasil .cek-seg [data-cek-saring]" },
+  masterlist: { tombol: "#viewMasterlist .mst-seg [data-mst-tampilan]" },
+};
+
+function tabPintasanTombol(halaman) {
+  const atur = TAB_PINTASAN[halaman];
+  if (!atur) return [];
+  return [...document.querySelectorAll(atur.tombol)].filter(
+    (b) => !b.disabled && !b.closest("[hidden], .d-none") && (!atur.boleh || atur.boleh(b)),
+  );
+}
+
+// arah: 1 = berikutnya (PgDn), -1 = sebelumnya (PgUp). Mengembalikan tab yang dipilih, atau null.
+function pindahTabHalaman(arah) {
+  const halaman = document.documentElement.dataset.halaman;
+  const tombol = tabPintasanTombol(halaman);
+  if (tombol.length < 2) return null;
+  const kini = tombol.findIndex((b) => b.classList.contains("active"));
+  // Belum ada yang menyala: PgDn ke tab pertama, PgUp ke tab terakhir
+  const tuju = kini < 0 ? tombol[arah > 0 ? 0 : tombol.length - 1] : tombol[(kini + arah + tombol.length) % tombol.length];
+  tuju.click();
+  /* Fokus yang ikut tersembunyi bersama panel lamanya -- atau tidak di
+     mana pun -- pindah ke tab yang baru menyala. Yang masih tampil (kotak
+     cari papan, isian pertama yang baru difokus klik tab) dibiarkan. */
+  const aktif = document.activeElement;
+  const hilang =
+    !aktif ||
+    aktif === document.body ||
+    !aktif.isConnected ||
+    !!aktif.closest("[hidden], .d-none") ||
+    (typeof tampilDiLayar === "function" && !tampilDiLayar(aktif));
+  if (hilang) fokuskan(tuju, { tanpaGulir: true });
+  return tuju;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "PageDown" && e.key !== "PageUp") return;
+  // Ctrl + PgUp/PgDn atau Alt + PgUp/PgDn -- tanpa Shift / ⌘ (Ctrl+Shift+PgUp = pindahkan tab peramban)
+  if (e.shiftKey || e.metaKey || e.ctrlKey === e.altKey) return;
+  if (e.isComposing) return;
+  if (isCmdkOpen() || document.querySelector(".modal.show")) return;
+  if (typeof panelNotifTerbuka === "function" && panelNotifTerbuka()) return;
+  if (typeof isDetailOpen === "function" && isDetailOpen()) return;
+  // Tanpa deret tab yang tampil (Ringkasan, Cek sebelum diperiksa, ...): tombolnya milik peramban
+  if (tabPintasanTombol(document.documentElement.dataset.halaman).length < 2) return;
+  e.preventDefault();
+  if (e.repeat) return;
+  pindahTabHalaman(e.key === "PageDown" ? 1 : -1);
 });

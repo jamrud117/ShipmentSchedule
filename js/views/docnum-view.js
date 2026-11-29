@@ -3902,6 +3902,37 @@ document.addEventListener("click", (e) => {
   if (e.target.closest && e.target.closest("#btnDnPengaturan")) dnAturPengaturan();
 });
 
+/* Ctrl + H di halaman Nomor Dokumen = tampilan RIWAYAT; ditekan lagi =
+   kembali ke Ajukan. Tombol Control yang sesungguhnya, juga di Mac (⌘H
+   menyembunyikan peramban dan tidak pernah sampai ke halaman). Riwayat
+   penjelajahan peramban (Ctrl+H bawaan) tidak ikut terbuka di halaman ini.
+   Berlaku juga selagi mengetik di form; tidak saat kotak dialog / Cari
+   Cepat terbuka, dan tombol yang ditahan tidak berkedip bolak-balik.
+
+   Fokus tidak dibiarkan hilang bersama bagian yang disembunyikan: ke
+   Riwayat -> kotak cari riwayat (langsung bisa mengetik kata kunci);
+   kembali ke Ajukan -> isian kosong pertama form jenis yang aktif, seperti
+   saat halaman dibuka. */
+function dnPintasanRiwayat(e) {
+  if (!e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || (e.key !== "h" && e.key !== "H")) return;
+  if (document.documentElement.dataset.halaman !== "docnum") return;
+  const halaman = document.getElementById("viewDocNum");
+  if (!halaman || halaman.classList.contains("d-none")) return;
+  e.preventDefault();
+  if (e.repeat || e.isComposing) return;
+  if (document.querySelector(".modal.show") || (typeof isCmdkOpen === "function" && isCmdkOpen())) return;
+  const keRiwayat = !halaman.classList.contains("dn-lihat-riwayat");
+  dnAturTampilan(keRiwayat ? "riwayat" : "ajukan");
+  if (keRiwayat) {
+    const cari = document.getElementById("docNumSearch");
+    if (cari && bisaDiisi(cari)) fokuskan(cari, { tanpaGulir: true });
+    else fokuskan(document.querySelector('.dn-tampilan [data-dn-tampilan="riwayat"]'), { tanpaGulir: true });
+  } else if (!fokusIsianPertama(docNumPanelEl(docNumActiveTab), { tanpaGulir: true })) {
+    fokuskan(document.querySelector('.dn-tampilan [data-dn-tampilan="ajukan"]'), { tanpaGulir: true });
+  }
+}
+document.addEventListener("keydown", dnPintasanRiwayat);
+
 /* "Nomor Berikutnya" di rel = salinan pratinjau di kepala panel jenis
    yang aktif ([data-dn-preview]); diikuti lewat pengamat DOM, jadi
    semua jalur yang memperbaruinya (bacaan database, nomor baru terbit,

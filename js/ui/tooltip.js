@@ -50,8 +50,12 @@ const TIP_TUNDA_SOROT = 350;
 const PINTASAN_MAC = /Mac|iPhone|iPad|iPod/i.test(
   (typeof navigator !== "undefined" && ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform)) || "",
 );
-const PINTASAN_NAMA = { mod: PINTASAN_MAC ? "⌘" : "Ctrl", ctrl: PINTASAN_MAC ? "⌘" : "Ctrl", shift: "Shift", alt: PINTASAN_MAC ? "⌥" : "Alt", esc: "Esc", escape: "Esc", enter: "Enter", tab: "Tab", space: "Spasi" };
-const PINTASAN_ARIA = { mod: PINTASAN_MAC ? "Meta" : "Control", ctrl: PINTASAN_MAC ? "Meta" : "Control", shift: "Shift", alt: "Alt", esc: "Escape", escape: "Escape", enter: "Enter", tab: "Tab", "←": "ArrowLeft", "→": "ArrowRight", "↑": "ArrowUp", "↓": "ArrowDown", space: "Space" };
+/* "Kontrol" = tombol Control yang SESUNGGUHNYA, juga di Mac (⌃): pintasan
+   yang di Mac tidak bisa memakai ⌘ -- ⌘H menyembunyikan peramban, jadi
+   Riwayat Nomor Dokumen tetap Control+H (docnum-view.js). PgUp / PgDn untuk
+   pindah tab (command-palette.js). */
+const PINTASAN_NAMA = { mod: PINTASAN_MAC ? "⌘" : "Ctrl", ctrl: PINTASAN_MAC ? "⌘" : "Ctrl", kontrol: PINTASAN_MAC ? "⌃" : "Ctrl", shift: "Shift", alt: PINTASAN_MAC ? "⌥" : "Alt", esc: "Esc", escape: "Esc", enter: "Enter", tab: "Tab", space: "Spasi", pageup: "PgUp", pagedown: "PgDn" };
+const PINTASAN_ARIA = { mod: PINTASAN_MAC ? "Meta" : "Control", ctrl: PINTASAN_MAC ? "Meta" : "Control", kontrol: "Control", shift: "Shift", alt: "Alt", esc: "Escape", escape: "Escape", enter: "Enter", tab: "Tab", "←": "ArrowLeft", "→": "ArrowRight", "↑": "ArrowUp", "↓": "ArrowDown", space: "Space", pageup: "PageUp", pagedown: "PageDown" };
 /* Satu tombol papan ketik yang dikenali di dalam tanda kurung title */
 const PINTASAN_DI_JUDUL =
   /\s*\(((?:(?:Ctrl|⌘|Cmd|Shift|Alt|Mod)\+)+(?:Esc|Enter|Tab|←|→|↑|↓|F\d{1,2}|[A-Z0-9/?])|Esc|Enter|Tab|←|→|↑|↓|F\d{1,2}|[/?])\)/;
