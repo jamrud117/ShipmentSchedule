@@ -236,7 +236,7 @@ table.fund-lines select {
 .fund-lines :is(th, td):is(.fl-ppn, .fl-pph) {
   width: 106px;
 }
-/* PPN (%) Non PKP & PPH (%) baris tanpa PPH: terkunci "—" */
+/* PPN (%) baris PTKP & PPH (%) baris tanpa PPH: terkunci "—" */
 .fund-lines select:disabled {
   background-color: var(--n-50);
   color: var(--n-500);

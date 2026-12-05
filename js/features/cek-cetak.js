@@ -14,7 +14,8 @@
    CEISA. Isinya dari draft apa adanya: baris mentah sheet Excel CEISA
    (`bc.lembar`, parseBcExcelWorkbook).
 
-   Isian yang MISMATCH diberi stabilo kuning dan nomor temuan merah.
+   Isian yang MISMATCH diberi stabilo oranye (sewarna oranye aplikasi,
+   versi muda supaya teks hitam tetap terbaca) dan nomor temuan merah.
    Lembar terakhir (Lembar Koreksi) merinci tiap nomor: letaknya di
    lembar, isi draft, isi yang seharusnya (jadwal / CIPL) dan catatannya
    -- siap diserahkan ke forwarder / PPJK untuk revisi.
@@ -28,6 +29,8 @@
 ------------------------------------------------------------------ */
 
 const ppTeks = (v) => (v == null ? "" : String(v).replace(/\s+/g, " ").trim());
+// Catatan kaki tiap lembar: draft-nya dari Excel CEISA atau dari PDF PIB/PEB (checker-view.js, cekKeadaan.draftPdf)
+const ppCatatanAsal = () => `DRAFT — dicetak ulang dari ${typeof cekKeadaan !== "undefined" && cekKeadaan.draftPdf ? "PDF PIB/PEB" : "Excel CEISA"} untuk pemeriksaan`;
 const ppAngka = (n, d) => {
   if (n == null || n === "" || !Number.isFinite(Number(n))) return "";
   return angkaLokal(Number(n), "en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -790,7 +793,7 @@ function ppPibHal1(m, pn, jumlahHal) {
   kv.isian(198.5, 771.09, 8, [m.pernyataan.kota, ppTgl(m.pernyataan.tanggal)].filter(Boolean).join(", "), { slot: PP_SLOT_KOTA_TGL, rata: "tengah" });
   kv.isian(198.5, 809.09, 8, m.pernyataan.nama, { slot: "dp:namaPernyataan", rata: "tengah" });
   kv.isian(198.5, 818.09, 8, m.pernyataan.jabatan, { slot: "dp:jabatanPernyataan", rata: "tengah" });
-  kv.catatan(20, 832.5, 5.5, "DRAFT — dicetak ulang dari Excel CEISA untuk pemeriksaan");
+  kv.catatan(20, 832.5, 5.5, ppCatatanAsal());
   return kv.svg();
 }
 
@@ -830,7 +833,7 @@ function ppPibLanjutBarang(m, pn, halPotong, jumlahHal) {
       ppTtd(kv, m, 500.5, y, 8, "Importir/PPJK", [11.09, 22.09, 59.09]);
       kv.h(y + 75, 20, 575);
     }
-    kv.catatan(20, 832.5, 5.5, "DRAFT — dicetak ulang dari Excel CEISA untuk pemeriksaan");
+    kv.catatan(20, 832.5, 5.5, ppCatatanAsal());
     return kv.svg();
   });
 }
@@ -862,7 +865,7 @@ function ppPibLanjutDokumen(m, pn) {
       ppTtd(kv, m, 500.5, y, 8, "Importir/PPJK", [11.09, 21.09, 59.09]);
       kv.h(y + 75, 20, 575);
     }
-    kv.catatan(20, 832.5, 5.5, "DRAFT — dicetak ulang dari Excel CEISA untuk pemeriksaan");
+    kv.catatan(20, 832.5, 5.5, ppCatatanAsal());
     return kv.svg();
   });
 }
@@ -1016,7 +1019,7 @@ function ppPebHal1(m, pn, jumlahHal) {
   kv.isian(418, 699.81, 6, ppAngkaBebas(m.pph22), { slot: "dp:pph22" });
   kv.isian(418, 711.81, 6, ppAngkaBebas(m.danaSawit), { slot: "dp:danaPerkebunan" });
   ppTtd(kv, m, 479, 756.81, 6, "", [0, 9, 41]);
-  kv.catatan(20, 812.5, 5.5, "DRAFT — dicetak ulang dari Excel CEISA untuk pemeriksaan");
+  kv.catatan(20, 812.5, 5.5, ppCatatanAsal());
   return kv.svg();
 }
 
@@ -1053,7 +1056,7 @@ function ppPebLanjutBarang(m, pn, halPotong, jumlahHal) {
       ppTtd(kv, m, 489, y, 8, "Eksportir/PPJK", [9.09, 18.09, 55.09]);
       kv.h(bawah, 19.75, 575.25);
     }
-    kv.catatan(20, 832.5, 5.5, "DRAFT — dicetak ulang dari Excel CEISA untuk pemeriksaan");
+    kv.catatan(20, 832.5, 5.5, ppCatatanAsal());
     return kv.svg();
   });
 }
@@ -1085,7 +1088,7 @@ function ppPebLanjutDokumen(m, pn) {
       ppTtd(kv, m, 489, y, 8, "Eksportir/PPJK", [9.09, 18.09, 55.09]);
       kv.h(bawah, 19.75, 575.25);
     }
-    kv.catatan(20, 832.5, 5.5, "DRAFT — dicetak ulang dari Excel CEISA untuk pemeriksaan");
+    kv.catatan(20, 832.5, 5.5, ppCatatanAsal());
     return kv.svg();
   });
 }
@@ -1136,7 +1139,7 @@ function ppLembarKoreksi(m, temuan, res, k) {
         ${ppBaris("Dibandingkan dengan", escapeHtml(pembanding.join(" / ") || "-"))}
         ${ppBaris("Hasil", escapeHtml(`${res.overall} — ${temuan.length} isian tidak sesuai`))}
         ${ppBaris("Dicetak", escapeHtml(dicetak))}
-        <div class="pp-petunjuk">Isian yang <mark class="pp-stb">distabilo kuning</mark> di lembar draft tidak sesuai dengan dokumen pembanding. Nomor merah kecil di sebelahnya merujuk ke daftar di bawah. Mohon draft diperbaiki sesuai kolom <b>Seharusnya</b>.</div>
+        <div class="pp-petunjuk">Isian yang <mark class="pp-stb">distabilo oranye</mark> di lembar draft tidak sesuai dengan dokumen pembanding. Nomor merah kecil di sebelahnya merujuk ke daftar di bawah. Mohon draft diperbaiki sesuai kolom <b>Seharusnya</b>.</div>
       </th></tr>
       <tr class="pp-kepala-kolom"><th class="pp-c">No</th><th>Letak di draft</th><th>Isi draft</th><th>Seharusnya</th><th>Keterangan</th></tr>
     </thead>
@@ -1157,7 +1160,7 @@ svg.pp-hal{display:block;background:#fff;break-after:page;page-break-after:alway
 svg.pp-hal text{font-family:Helvetica,Arial,"Liberation Sans",sans-serif;fill:#000;white-space:pre;font-kerning:none}
 svg.pp-hal text.no{fill:#c00000;font-weight:700;stroke:#fff;stroke-width:.7px;paint-order:stroke}
 svg.pp-hal text.cat{fill:#8a8a8a}
-svg.pp-hal .stb rect{fill:#fff200}
+svg.pp-hal .stb rect{fill:#ffc49a}
 @media screen{body{background:#dfe5ec;padding:6mm 0}svg.pp-hal,.pp-koreksi{margin:0 auto 6mm;box-shadow:0 1px 6px rgba(0,0,0,.25)}.pp-koreksi{width:210mm;background:#fff;padding:12mm 10mm}}
 .pp-koreksi{page:koreksi;font-family:Arial,Helvetica,sans-serif;font-size:7.5pt;line-height:1.25}
 table.pp-tabel{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -1172,7 +1175,7 @@ table.pp-tabel{width:100%;border-collapse:collapse;table-layout:fixed}
 .pp-kecil{font-size:6.8pt}
 .pp-petunjuk{margin-top:1.4mm;padding:1mm 1.6mm;border:.6pt dashed #000}
 .pp-sumber{font-size:6.4pt;color:#444;margin-top:.4mm}
-mark.pp-stb{background:#fff200;color:inherit;padding:0 .4mm}`;
+mark.pp-stb{background:#ffc49a;color:inherit;padding:0 .4mm}`;
 }
 
 /* Halaman cetak (tanpa membuka jendela) -- dipakai cekCetakDraft & uji */

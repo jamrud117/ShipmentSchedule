@@ -573,6 +573,12 @@ const I18N = {
     "y.berkas.sebelumnya.masih.dibaca": "Berkas sebelumnya masih dibaca — tunggu sebentar.",
     "y.membaca.file": "Membaca file...",
     "y.membaca.n.file": "Membaca {n} file...",
+    // PDF PIB/PEB -> buku kerja CEISA (import/pdf-ceisa.js)
+    "y.pdfc.bukan.pib.peb": "PDF ini bukan PIB atau PEB (judul PEMBERITAHUAN IMPOR/EKSPOR BARANG tidak ada).",
+    "y.pdfc.pib.dokumen": "Lembar dokumen (Pemenuhan Persyaratan/Fasilitas) tidak terbaca.",
+    "y.pdfc.pib.nilai": "Nilai Pabean per barang (kolom 36) tidak terbaca lengkap.",
+    "y.pdfc.peb.dokumen": "Lembar dokumen pelengkap pabean tidak terbaca.",
+    "y.pdfc.peb.barang": "Daftar barang (lembar lanjutan) tidak terbaca.",
     "f.lainnya": "Lainnya",
     "f.hapus.baris": "Hapus baris ini",
     "f.rincian.biaya": "Rincian Biaya",
@@ -1142,6 +1148,11 @@ const I18N = {
     "y.berkas.sebelumnya.masih.dibaca": "The previous file is still being read — please wait.",
     "y.membaca.file": "Reading the file...",
     "y.membaca.n.file": "Reading {n} files...",
+    "y.pdfc.bukan.pib.peb": "This PDF is not a PIB or PEB (no PEMBERITAHUAN IMPOR/EKSPOR BARANG title).",
+    "y.pdfc.pib.dokumen": "The documents sheet (Pemenuhan Persyaratan/Fasilitas) could not be read.",
+    "y.pdfc.pib.nilai": "The per-item customs value (column 36) could not be read completely.",
+    "y.pdfc.peb.dokumen": "The supporting documents sheet could not be read.",
+    "y.pdfc.peb.barang": "The item list (continuation sheet) could not be read.",
     "f.lainnya": "Other",
     "f.hapus.baris": "Delete this row",
     "f.rincian.biaya": "Cost Breakdown",
@@ -1338,6 +1349,8 @@ function setLang(kode) {
   if (tampil("viewNamePlate") && typeof npGambar === "function") npGambar();
   // Cek PIB/PEB: pemeriksaannya dijalankan ulang -- baris dari data jadwal ikut bahasa
   if (tampil("viewChecker") && typeof cekJalankan === "function") cekJalankan();
+  // Tab BL/AWB, Manifes, COO & Asuransi: digambar ulang langsung (tanpa menunggu pemeriksaan PIB/PEB)
+  if (tampil("viewChecker") && typeof cdvGambar === "function") cdvGambar();
   /* Tanggal "Hari ini" di kepala tiap halaman ikut nama hari & bulan
      bahasa aktif ("Rabu" / "Wednesday"). Tanpa ini, di halaman yang
      tidak menggambar ulang penandanya sendiri (Jadwal, HS Code),

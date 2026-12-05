@@ -21,6 +21,14 @@ function pebNum(s) {
 
 /* tabel "LEMBAR LANJUTAN DOKUMEN PELENGKAP PABEAN" */
 function parsePebDocTable(text) {
+  /* Nama dokumen yang dikenal CEISA (pdfcDokumenPeb, pdf-ceisa.js): nomor
+     boleh berspasi -- "INVOICE DDI - CRBM - XII - 074 - 20261203 03-12-2026"
+     tidak lagi terpotong jadi "DDI". Pola lama di bawah hanya cadangan. */
+  if (typeof pdfcDokumenPeb === "function") {
+    const dmy = (iso) => (/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "") ? iso.slice(8, 10) + "-" + iso.slice(5, 7) + "-" + iso.slice(0, 4) : "");
+    const dikenal = pdfcDokumenPeb(text).map((d) => ({ label: d.nama, nomor: d.nomor, tanggalDMY: dmy(d.tanggal) }));
+    if (dikenal.length) return dikenal;
+  }
   const rows = [];
   const re = /^\s*(\d{1,2})\s+([A-Z][A-Z0-9()/.\-\s]*?)\s+(\S+)\s+(\d{2}-\d{2}-\d{4})\s*$/gm;
   let m;

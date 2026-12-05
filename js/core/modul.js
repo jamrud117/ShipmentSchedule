@@ -32,6 +32,8 @@ const MODUL_TUNDA = [
   "js/import/apply-to-form.js",
   "js/import/pdf.js",
   "js/import/pdf-peb.js",
+  "js/import/pdf-ceisa.js",
+  "js/import/dok-angkut.js",
   "js/import/ocr.js",
   "js/import/dispatch.js",
   "js/features/surat-jalan-lokal-print.js",
@@ -79,6 +81,8 @@ const MODUL_TUNDA = [
   "js/features/masterlist-print.js",
   "js/features/hscode-print.js",
   "js/views/checker-view.js",
+  "js/features/cek-dokumen.js",
+  "js/views/cek-dokumen-view.js",
   "js/features/cek-cetak-templat.js",
   "js/features/cek-cetak.js",
 ];

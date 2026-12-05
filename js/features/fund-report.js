@@ -129,7 +129,7 @@ function lapBarisDana(row, kurs) {
   if (Array.isArray(p.lines) && p.lines.length) {
     const total = fundTotalsPengajuan(Object.assign({}, p, { currency: mata }));
     dpp = total.totalNet;
-    // Dasar baris yang dipungut PPN -- bukan dasar PPH 23 (baris Non PKP dipotong PPH tanpa PPN)
+    // Dasar baris yang dipungut PPN -- bukan dasar PPH 23 (baris PTKP dipotong PPH tanpa PPN)
     kenaPpn = total.dppPpn != null ? total.dppPpn : total.dppPph;
     ppn = total.totalPpn;
     pph23 = total.pph;

@@ -2514,7 +2514,7 @@ body.is-viewer .status-select.status-arrived {
    bergaris utuh. Hasil dibuka di MISMATCH (checker-view.js); vonis
    menyebut jumlahnya sebagai judul, peta bagian berupa keping yang bisa
    ditekan untuk melompat ke bagiannya, bagian yang berbeda distabilo
-   kuning pasir.
+   oranye (warna nama pemasok papan jadwal), bukan kuning.
 ================================================================== */
 #viewChecker .board-head {
   display: flex;
@@ -2535,7 +2535,7 @@ body.is-viewer .status-select.status-arrived {
   background: var(--pl-permukaan);
 }
 #viewChecker .board-head .cek-kurs[data-status="salinan"] {
-  border-color: var(--pl-kuningan);
+  border-color: var(--pl-oranye);
 }
 #viewChecker .board-head .cek-kurs[data-status="galat"] {
   border-color: var(--pl-merah);
@@ -2773,9 +2773,9 @@ body.is-viewer .status-select.status-arrived {
 .cek-tanda {
   padding: 0 2px;
   border-radius: 3px;
-  background: var(--pl-pasir);
+  background: color-mix(in srgb, var(--pl-oranye) 18%, transparent);
   color: inherit;
-  box-shadow: inset 0 -2px 0 var(--pl-kuningan);
+  box-shadow: inset 0 -2px 0 var(--pl-oranye);
 }
 .cek-st--beda {
   background: var(--pl-merah-muda);

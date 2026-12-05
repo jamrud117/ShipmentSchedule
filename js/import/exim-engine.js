@@ -1853,9 +1853,28 @@ function readCartonDetail(plRes){
   }
   return detail;
 }
+// The same per-box table can also be read as MORE packing rows (Carton No. | Pattern | Size | Mold No | ... | N/W | GW beside the packing table,
+// Kumho CIPL): each such row repeats a carton mark that a packing row already has, carries no quantity and weighs what that packing row prints
+// (rounded to whole kg). Those rows are the exact weights of the cartons -- they are taken out of the packing rows (never summed a second time)
+// and used as the carton table. Anything else (a mark repeated with a quantity, or with another weight) leaves the rows as they are.
+function splitRepeatedCartons(rows){
+  const keyOf=row=>norm(row.mark).replace(/\s+/g,'');
+  const first=new Map(), dup=[];
+  rows.forEach((row,i)=>{ const k=keyOf(row); if(!k) return; if(first.has(k)) dup.push(i); else first.set(k,i); });
+  if(!dup.length) return null;
+  const has=v=>v!==null&&v!==undefined;
+  const near=(a,b)=>has(a)&&has(b)&&Math.abs(a-b)<=1+1e-9;
+  const repeats=dup.every(i=>{ const r=rows[i], p=rows[first.get(keyOf(r))]; return !has(r.qty)&&has(p.qty)&&near(r.net,p.net)&&(!has(r.gross)||near(r.gross,p.gross)); });
+  if(!repeats) return null;
+  const skip=new Set(dup);
+  return {rows:rows.filter((r,i)=>!skip.has(i)),detail:dup.map(i=>({key:keyOf(rows[i]),nw:rows[i].net,gw:has(rows[i].gross)?rows[i].gross:null}))};
+}
 function applyPackingRows(c,plRes,warn){
-  const rows=plRes.rows, items=c.items;
-  const detail=readCartonDetail(plRes), byCarton={};
+  const items=c.items;
+  let detail=readCartonDetail(plRes);
+  const repeated=splitRepeatedCartons(plRes.rows);
+  if(repeated){ plRes.rows=repeated.rows; if(!detail.length) detail=repeated.detail; }
+  const rows=plRes.rows, byCarton={};
   detail.forEach(e=>{byCarton[e.key]=e;});
   const pair=pairPackingRows(items,rows);
   const keyOf=row=>norm(row.mark).replace(/\s+/g,'');

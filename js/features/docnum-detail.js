@@ -567,7 +567,7 @@ function dndBiayaHtml(r) {
        angka PPN-nya. Yang kedua hanya tampil di ponsel, tempat kolom
        tarif (dan nomor urut) disembunyikan supaya uraian dan kedua angka
        muat tanpa menggeser tabel ke samping. */
-    /* Non PKP: kolom tarif PPN menyebut "Non PKP" (tanpa PPN, PPH 23 tetap).
+    /* PTKP (Perusahaan Tidak Kena Pajak): kolom tarif PPN menyebut "PTKP" (tanpa PPN, PPH 23 tetap).
        PPH (Rp): potongan PPH 23 baris itu, tarifnya kecil di bawahnya. */
     const barisPos = (b, i) => {
       const tarif = fundLineRate(b) ? escapeHtml(String(fundLineRate(b))) + "%" : "";
@@ -577,7 +577,7 @@ function dndBiayaHtml(r) {
         <td class="dnd-no">${i + 1}</td>
         <td>${escapeHtml(b.desc || "")}</td>${pakaiAwb ? `<td class="dnd-awb">${teksAwb(b)}</td>` : ""}
         <td class="dnd-angka">${escapeHtml(polos(nilai[i]))}</td>
-        <td class="dnd-tarif">${tarif || (nonPkp ? "Non PKP" : "—")}</td>
+        <td class="dnd-tarif">${tarif || (nonPkp ? "PTKP" : "—")}</td>
         <td class="dnd-angka">${escapeHtml(polos(ppn[i]))}${tarif ? `<span class="dnd-tarif-kecil">${tarif}</span>` : ""}</td>
         <td class="dnd-angka dnd-pph">${escapeHtml(polos(pph[i]))}${tarifPph ? `<span class="dnd-tarif-kecil">${tarifPph}</span>` : ""}</td>
       </tr>`;

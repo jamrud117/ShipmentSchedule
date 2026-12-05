@@ -38,13 +38,15 @@ const FUND_PPN_RATES = [0, 1.1, 11];
    23.592.861) -- lihat pengujian. */
 const FUND_PPH23_RATE = 2;
 
-/* PKP / NON PKP & TARIF PPH 23 PER BARIS.
+/* STATUS PAJAK PENAGIH (PKP / PTKP) & TARIF PPH 23 PER BARIS.
 
    Tiap baris rincian punya status pajak penagihnya (`pkp`, kolom PKP):
      - PKP (bawaan; data lama tanpa isian ini = PKP): PPN menurut kolom PPN
        (%), dan PPH 23 dipotong hanya bila baris itu DIPUNGUT PPN -- pos
        tanpa PPN (storage, talangan) di luar objek PPH 23, seperti dulu.
-     - NON PKP (`pkp: "nonpkp"`): TANPA PPN, tetapi PPH 23-nya TETAP
+     - PTKP, Perusahaan Tidak Kena Pajak (`pkp: "nonpkp"` -- nilai
+       tersimpannya tetap, yang berganti hanya labelnya; dulu "Non PKP"):
+       TANPA PPN, tetapi PPH 23-nya TETAP
        dipotong -- mis. ISPM Charge yang ditagihkan pihak bukan PKP. Kolom
        PPN (%)-nya terkunci "—".
    Tarif PPH 23 juga per baris (`pphRate`, kolom PPH (%)): 2% (bawaan,
@@ -57,7 +59,7 @@ function fundLinePphRate(b) {
   const r = parseLooseNumber(b && b.pphRate);
   return FUND_PPH_RATES.includes(r) ? r : FUND_PPH23_RATE;
 }
-// Baris yang dipotong PPH 23: Non PKP, atau PKP yang dipungut PPN
+// Baris yang dipotong PPH 23: PTKP, atau PKP yang dipungut PPN
 const fundLineKenaPph = (b) => fundLineNonPkp(b) || fundLineRate(b) > 0;
 /* Label tarif PPH 23 sebuah pengajuan: "2%", "2.5%", atau "2% / 2.5%" bila
    barisnya bertarif campuran (totals.tarifPph). */
@@ -201,7 +203,7 @@ function fundLineAmount(baris) {
   return parseRupiah(baris && baris.amount);
 }
 
-// Tarif PPN baris; Non PKP selalu tanpa PPN (fundLineNonPkp)
+// Tarif PPN baris; PTKP selalu tanpa PPN (fundLineNonPkp)
 function fundLineRate(baris) {
   if (fundLineNonPkp(baris)) return 0;
   const r = parseLooseNumber(baris && baris.ppnRate);
@@ -576,7 +578,7 @@ const fundTotalAdaManual = (p) => {
        Total PPN & GRAND TOTAL kurang Rp 1 dari invoice. Kolom PPN per
        baris tetap angka bulat per baris, seperti di invoice vendornya.
    TOTAL PPH 23: jumlah tepat nilai x tarif PPH baris yang dipotong
-   (fundLineKenaPph: Non PKP, atau dipungut PPN), dibulatkan sekali.
+   (fundLineKenaPph: PTKP, atau dipungut PPN), dibulatkan sekali.
    GRAND TOTAL (IDR): dari hitungan TEPAT, dibulatkan ke atas sekali (lihat
    FUND_PPH23_RATE) -- nilai tepat + Total PPN + PPH 23 tepat.
 
@@ -604,7 +606,7 @@ function fundTotalKelompok(daftar, nilai, ppnBaris, indeks, mata, ppnBersen, bag
     const tarifPpn = fundLineRate(b);
     ppnTepat += fundSen(v) * Math.round(tarifPpn * 100);
     if (tarifPpn > 0) dppPpn += v;
-    /* PPH 23: baris Non PKP, atau baris PKP yang dipungut PPN -- dengan
+    /* PPH 23: baris PTKP, atau baris PKP yang dipungut PPN -- dengan
        nilai bertandanya, jadi diskon ikut mengurangi dasarnya. */
     if (fundLineKenaPph(b)) {
       const tarif = fundLinePphRate(b);
@@ -895,7 +897,7 @@ function fundLineDiskonBaru(tarif, pos) {
 }
 
 /* Baris yang disimpan: yang berisi saja, nilainya angka (fundBarisDariSimpanan).
-   Baris Non PKP tersimpan bertarif PPN 0 -- pembaca payload mana pun melihatnya
+   Baris PTKP tersimpan bertarif PPN 0 -- pembaca payload mana pun melihatnya
    tanpa PPN (di form tarif lamanya tetap diingat selama diubah). */
 function fundLinesBersih(lines) {
   return normalisasiBarisDana(lines)
@@ -935,10 +937,13 @@ function pilihanTarifHtml(b) {
   ).join("");
 }
 
-// PKP (bawaan) / Non PKP -- Non PKP: tanpa PPN, PPH 23 tetap dipotong
+/* Status pajak penagih: PKP (Perusahaan Kena Pajak, bawaan) / PTKP
+   (Perusahaan Tidak Kena Pajak) -- PTKP: tanpa PPN, PPH 23 tetap dipotong */
+const FUND_PTKP_LABEL = "PTKP";
+const fundJudulStatusPajak = () => tt("Status Pajak", "Tax Status");
 function pilihanPkpHtml(b) {
   const non = fundLineNonPkp(b);
-  return `<option value="pkp"${non ? "" : " selected"}>PKP</option><option value="${FUND_NON_PKP}"${non ? " selected" : ""}>Non PKP</option>`;
+  return `<option value="pkp"${non ? "" : " selected"}>PKP</option><option value="${FUND_NON_PKP}"${non ? " selected" : ""}>${FUND_PTKP_LABEL}</option>`;
 }
 /* Tarif PPH 23 (2% bawaan / 2,5%). Baris yang tidak dipotong PPH (PKP tanpa
    PPN: storage, talangan) menampilkan "—", terkunci. */
@@ -947,8 +952,8 @@ function pilihanPphHtml(b) {
   const r = fundLinePphRate(b);
   return FUND_PPH_RATES.map((x) => `<option value="${x}"${x === r ? " selected" : ""}>${x}%</option>`).join("");
 }
-const judulPphTerkunci = () => tt("Tanpa PPH 23: baris PKP yang tidak dipungut PPN. Pilih Non PKP bila penagihnya bukan PKP.",
-  "No PPH 23: a PKP line without VAT. Choose Non PKP when the biller is not a PKP.");
+const judulPphTerkunci = () => tt("Tanpa PPH 23: baris PKP yang tidak dipungut PPN. Pilih PTKP bila penagihnya Perusahaan Tidak Kena Pajak.",
+  "No PPH 23: a PKP line without VAT. Choose PTKP when the biller is not a taxable company (PKP).");
 
 /* Nominal diskon dalam rupiah, di KOTAK BACA-SAJA sebaris dengan kotak
    isiannya -- bukan teks di bawahnya, yang membuat baris diskon lebih
@@ -1042,15 +1047,15 @@ function barisRincianHtml(b, i, v, ppn, daftarAwb, pph) {
   const kotakNilai = `<input type="text" data-fl-f="amount" inputmode="decimal" value="${escapeAttr(isiKotakNilai(b))}" placeholder="0" aria-label="${labelNilai}">`;
   /* data-label: judul kolomnya, tampil di atas isian saat tabel ini jadi
      kartu di layar sempit (docnum.css, @container tabel-isian). */
-  /* PKP | PPN (%) | PPN | PPH (%) | PPH. Non PKP: PPN terkunci "—" (PPH tetap);
+  /* Status Pajak | PPN (%) | PPN | PPH (%) | PPH. PTKP: PPN terkunci "—" (PPH tetap);
      baris PKP tanpa PPN: PPH terkunci "—". */
   const nonPkp = fundLineNonPkp(b);
   const kenaPph = fundLineKenaPph(b);
   const satuan = escapeAttr(fundSatuanForm());
   const selTarif = `
-        <td class="fl-pkp" data-label="PKP"><select data-fl-f="pkp" aria-label="${escapeAttr(tt("Status PKP penagih", "Biller PKP status"))}">${pilihanPkpHtml(b)}</select></td>
+        <td class="fl-pkp" data-label="${escapeAttr(fundJudulStatusPajak())}"><select data-fl-f="pkp" aria-label="${escapeAttr(tt("Status pajak penagih: PKP / PTKP", "Biller tax status: PKP / PTKP"))}">${pilihanPkpHtml(b)}</select></td>
         <td class="fl-rate" data-label="PPN (%)"><select data-fl-f="ppnRate" aria-label="${escapeAttr(tt("Tarif PPN", "VAT rate"))}"${
-          nonPkp ? ` disabled title="${escapeAttr(tt("Non PKP: tanpa PPN", "Non PKP: no VAT"))}"` : ""}>${pilihanTarifHtml(b)}</select></td>
+          nonPkp ? ` disabled title="${escapeAttr(tt("PTKP: tanpa PPN", "PTKP: no VAT"))}"` : ""}>${pilihanTarifHtml(b)}</select></td>
         <td class="fl-amt fl-ppn" data-label="PPN (${satuan})">${teksPpnSel(ppn)}</td>
         <td class="fl-pph-rate" data-label="PPH (%)"><select data-fl-f="pphRate" aria-label="${escapeAttr(tt("Tarif PPH 23", "PPH 23 rate"))}"${
           kenaPph ? "" : ` disabled title="${escapeAttr(judulPphTerkunci())}"`}>${pilihanPphHtml(b)}</select></td>
@@ -1613,7 +1618,7 @@ const fundLinesBodyEl = document.getElementById("fundLinesBody");
    digambar ulang di sana membuat "change" jatuh ke <select> yang sudah lepas. */
 // Isian <select> baris rincian: disimpan & tabel digambar ulang (fundPilihanBerubah)
 const FUND_ISIAN_PILIHAN = ["ppnRate", "discType", "awb", "pkp", "pphRate"];
-/* PKP disimpan hanya bila Non PKP; tarif PPH hanya bila bukan 2% (bawaan):
+/* Status pajak disimpan hanya bila PTKP; tarif PPH hanya bila bukan 2% (bawaan):
    data lama & baris bawaan tetap tanpa isian ini. */
 function fundSetelPilihan(b, f, nilai) {
   if (f === "pkp") {
@@ -1703,7 +1708,7 @@ if (fundLinesBodyEl) {
 const FUND_SALIN_LABEL = {
   awb: () => "BL/AWB",
   ppnRate: () => "PPN",
-  pkp: () => "PKP",
+  pkp: () => fundJudulStatusPajak(),
   pphRate: () => "PPH",
   desc: () => tt("Uraian", "Description"),
   amount: () => tt("Nilai", "Amount"),
@@ -1738,7 +1743,7 @@ function fundSalinTeks(b, f) {
     return kunci ? (a ? a.teks : kunci) : tt("Dibagi rata", "Split evenly");
   }
   if (f === "ppnRate") return fundLineRate(b) ? `${fundLineRate(b)}%` : tt("tanpa PPN", "no VAT");
-  if (f === "pkp") return fundLineNonPkp(b) ? "Non PKP" : "PKP";
+  if (f === "pkp") return fundLineNonPkp(b) ? FUND_PTKP_LABEL : "PKP";
   if (f === "pphRate") return `${fundLinePphRate(b)}%`;
   if (f === "amount") return isiKotakNilai(b) || "0";
   return String(b[f] || "").trim() || tt("(kosong)", "(empty)");

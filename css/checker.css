@@ -100,7 +100,7 @@
 .cek-jadwal-ikon {
   flex: 0 0 auto;
   font-size: 1.3rem;
-  color: var(--tsec-600);
+  color: var(--pl-navy, var(--tp-700));
 }
 .cek-jadwal-kartu.is-kosong .cek-jadwal-ikon {
   color: var(--n-400);
@@ -227,7 +227,7 @@
   margin-top: 3px;
   font-size: var(--t-xs);
   font-weight: 600;
-  color: var(--tsec-600);
+  color: var(--pl-arus, var(--n-600));
 }
 
 /* ---------- Bagi Rata Freight + Insurance ----------
@@ -274,7 +274,7 @@
   color: var(--n-600);
 }
 .cek-status small {
-  color: var(--s-warn-ink);
+  color: var(--pl-pemasok, #c2470f);
 }
 .cek-status-titik {
   flex: 0 0 auto;
@@ -299,9 +299,11 @@
 }
 
 /* ---------- vonis ---------- */
+/* Vonis tanpa kelas lulus / gagal (REVIEW, Perlu Konfirmasi): oranye nama
+   pemasok papan jadwal -- halaman ini tidak memakai kuning */
 .cek-vonis {
-  --vonis: var(--ts-warn);
-  --vonis-bg: var(--s-warn-bg);
+  --vonis: var(--pl-pemasok, #c2470f);
+  --vonis-bg: color-mix(in srgb, var(--pl-oranye, #f05020) 13%, var(--pl-permukaan, var(--surface)));
   display: flex;
   gap: var(--sp-4);
 }
@@ -641,8 +643,8 @@
   margin-top: 4px;
   padding: 1px 7px;
   border-radius: var(--r-pill);
-  background: var(--sec-50);
-  color: var(--tsec-700);
+  background: var(--pl-kabut-2, var(--n-50));
+  color: var(--pl-arus, var(--n-600));
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -846,6 +848,522 @@
   #viewChecker .cek-saran-panel,
   #viewChecker .cek-letak,
   #viewChecker .cek-aturan {
+    display: none !important;
+  }
+}
+
+/* ==================================================================
+   TAB PEMERIKSAAN -- PIB/PEB, BL/AWB, Manifes, COO, Asuransi.
+   Gaya tab halaman Nomor Dokumen (rel kabut, tab aktif pil navy),
+   kelasnya sendiri: .docnum-tab disembunyikan untuk peran PO/PR
+   (auth.css). Tanda kecil di tiap tab: jumlah Tidak Cocok (merah),
+   Perlu Dicek (oranye nama pemasok papan jadwal), atau titik hijau bila
+   cocok semua.
+================================================================== */
+.cek-tabs {
+  display: flex;
+  gap: 4px;
+  margin: 0 0 var(--sp-4);
+  padding: 8px 10px;
+  border: 1px solid var(--pl-garis, var(--n-200));
+  border-radius: var(--pl-r-lembar, 14px);
+  background: var(--pl-kabut-2, var(--n-50));
+  overflow-x: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.cek-tabs::-webkit-scrollbar {
+  display: none;
+}
+.cek-tab {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 15px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+  transition:
+    background-color 0.18s var(--pl-ease, ease),
+    color 0.18s var(--pl-ease, ease);
+}
+.cek-tab-text b {
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.25;
+  color: var(--pl-arus, var(--n-600));
+  white-space: nowrap;
+}
+.cek-tab:hover:not(.active) {
+  background: var(--pl-permukaan, var(--surface));
+}
+.cek-tab:hover:not(.active) .cek-tab-text b {
+  color: var(--pl-navy, var(--tp-700));
+}
+.cek-tab.active {
+  background: var(--pl-navy, var(--tp-700));
+}
+.cek-tab.active .cek-tab-text b {
+  color: #fff;
+}
+.cek-tab:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.cek-tab-tanda {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 750;
+  line-height: 18px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.cek-tab-tanda.is-beda {
+  background: var(--pl-merah, #b3261e);
+  color: #fff;
+}
+.cek-tab-tanda.is-konfirmasi {
+  background: var(--pl-pemasok, #c2470f);
+  color: #fff;
+}
+.cek-tab-tanda.is-cocok {
+  width: 8px;
+  min-width: 8px;
+  height: 8px;
+  padding: 0;
+  background: var(--pl-hijau, #17734a);
+}
+.cek-tab.active .cek-tab-tanda.is-cocok {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75);
+}
+@media screen {
+  :root[data-tema="gelap"] .cek-tab.active .cek-tab-text b,
+  :root[data-tema="gelap"] .cek-tab-tanda.is-beda,
+  :root[data-tema="gelap"] .cek-tab-tanda.is-konfirmasi {
+    color: #0b1d33;
+  }
+}
+
+/* Saringan jadwal terkait (Dalam Proses / Semua) di kartu jadwal */
+.cek-jadwal-saring {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--pl-arus, var(--n-600));
+  font-size: var(--t-xs);
+}
+.cek-jadwal-saring .form-select {
+  width: auto;
+  min-width: 0;
+  height: 32px;
+  padding-top: 0;
+  padding-bottom: 0;
+  font-size: 12.5px;
+}
+
+/* ==================================================================
+   TAB CEK DOKUMEN (js/views/cek-dokumen-view.js)
+
+   Kotak berkas tersusun ACUAN -> DIPERIKSA (sama dengan urutan kolom
+   tabel hasil). Lima status, selalu bertulisan: Tidak Cocok (merah),
+   Belum Lengkap (navy), Perlu Konfirmasi (oranye -- warna nama pemasok /
+   pembeli di papan jadwal, --pl-pemasok & --pl-oranye; TANPA kuning),
+   Cocok (hijau), Tidak Berlaku (abu).
+================================================================== */
+.cdv-alur {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px 14px;
+}
+.cdv-alur-acuan,
+.cdv-alur-diperiksa {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.cdv-panah {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-top: 18px;
+  border-radius: 50%;
+  background: var(--pl-kabut-2, var(--n-50));
+  color: var(--pl-navy, var(--tp-700));
+  font-size: 1.05rem;
+}
+.cdv-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.cdv-peran {
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pl-arus, var(--n-500));
+}
+.cdv-peran small {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.cdv-slot--diperiksa .cdv-peran {
+  color: var(--pl-navy, var(--tp-700));
+}
+.cdv-slot .cek-drop {
+  padding-right: 42px;
+}
+.cdv-slot--diperiksa .cek-drop:not(.has-file):not(.has-galat) {
+  border-color: var(--pl-navy-3, var(--n-300));
+}
+.cdv-slot-lepas {
+  position: absolute;
+  top: 28px;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pl-arus, var(--n-500));
+}
+.cdv-slot-lepas:hover,
+.cdv-slot-lepas:focus-visible {
+  background: var(--pl-merah-muda, #fbe4e1);
+  color: var(--pl-merah, #b3261e);
+}
+.cdv-galat .panel-body {
+  color: var(--ts-danger);
+}
+
+/* Status: chip & isi warna */
+.cdv-st--konfirmasi {
+  background: color-mix(in srgb, var(--pl-oranye, #f05020) 13%, var(--pl-permukaan, var(--surface)));
+  color: var(--pl-pemasok, #c2470f);
+  border-color: color-mix(in srgb, var(--pl-oranye, #f05020) 40%, transparent);
+}
+.cdv-st--kurang {
+  background: color-mix(in srgb, var(--pl-navy, #0b1d33) 8%, var(--pl-permukaan, var(--surface)));
+  color: var(--pl-navy, #0b1d33);
+  border-color: color-mix(in srgb, var(--pl-navy, #0b1d33) 35%, transparent);
+}
+.cdv-st--na {
+  background: var(--pl-kabut-2, var(--n-50));
+  color: var(--pl-arus, var(--n-600));
+  border-color: var(--pl-garis-tipis, var(--n-200));
+}
+.cek-batang .is-kurang {
+  background: var(--pl-navy-3, #183a5f);
+}
+.cek-batang .is-konfirmasi {
+  background: var(--pl-oranye, #f05020);
+}
+.cek-batang .is-na {
+  background: var(--pl-garis, var(--n-200));
+}
+.cek-bagian-baris.has-konfirmasi {
+  border-color: color-mix(in srgb, var(--pl-oranye, #f05020) 40%, transparent);
+  background: color-mix(in srgb, var(--pl-oranye, #f05020) 8%, var(--pl-permukaan, var(--surface)));
+}
+.cek-bagian-baris.has-konfirmasi .cek-bagian-nama {
+  color: var(--pl-pemasok, #c2470f);
+}
+.cek-grup.has-konfirmasi {
+  border-color: color-mix(in srgb, var(--pl-oranye, #f05020) 40%, var(--pl-garis, var(--n-200)));
+}
+.cdv-tabel tr.is-konfirmasi td {
+  background: color-mix(in srgb, var(--pl-oranye, #f05020) 7%, transparent);
+}
+.cdv-tabel tr.is-kurang td {
+  background: color-mix(in srgb, var(--pl-navy, #0b1d33) 5%, transparent);
+}
+/* Stabilo beda (.cek-tanda, css/peta-laut.css) & vonis Perlu Konfirmasi
+   (.cek-vonis) oranye di semua tab -- aturannya bersama, di atas. */
+.cdv-tabel tr.is-manual .cek-isian::after {
+  content: "";
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--pl-biru, #1f62c2);
+  vertical-align: middle;
+}
+/* Asal nilai: pita netral (.cek-sumber); koreksi manual biru */
+.cdv-tabel .cek-sumber.cdv-sumber--manual {
+  background: var(--pl-biru-muda, #e2edf8);
+  color: var(--pl-biru-teks, #1a5a9e);
+}
+.cdv-nilai {
+  display: block;
+}
+.cdv-hasil-sel {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.cdv-pensil {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--pl-arus, var(--n-500));
+  font-size: 12.5px;
+  opacity: 0.55;
+}
+tr:hover .cdv-pensil,
+.cdv-pensil:focus-visible {
+  opacity: 1;
+}
+.cdv-pensil:hover {
+  background: var(--pl-kabut-2, var(--n-50));
+  color: var(--pl-navy, var(--tp-700));
+}
+.cdv-ubah td {
+  background: var(--pl-air-muda, #f1f7f9) !important;
+}
+.cdv-ubah-isi {
+  min-width: 0;
+}
+.cdv-ubah-aksi {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px;
+}
+.cdv-ubah-aksi .btn {
+  white-space: nowrap;
+}
+@keyframes cdv-sorot {
+  from {
+    box-shadow: inset 4px 0 0 var(--pl-biru, #1f62c2);
+    background-color: var(--pl-biru-muda, #e2edf8);
+  }
+  to {
+    box-shadow: inset 4px 0 0 transparent;
+  }
+}
+.cdv-tabel tr.cdv-disorot td:first-child {
+  animation: cdv-sorot 2.2s var(--pl-ease, ease) both;
+}
+
+/* Vonis: lima angka */
+.cdv-angka {
+  grid-template-columns: repeat(5, minmax(64px, auto));
+}
+.cdv-angka > div span {
+  max-width: 7.5em;
+  text-align: center;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+}
+.cdv-angka--beda b {
+  color: var(--pl-merah, var(--ts-danger));
+}
+.cdv-angka--kurang b {
+  color: var(--pl-navy, #0b1d33);
+}
+.cdv-angka--konfirmasi b {
+  color: var(--pl-pemasok, #c2470f);
+}
+.cdv-angka--cocok b {
+  color: var(--pl-hijau, var(--cek-sama));
+}
+.cdv-angka--na b {
+  color: var(--pl-arus, var(--n-500));
+}
+.cdv-angka .is-nol b {
+  color: var(--text-subtle);
+}
+
+/* Yang perlu ditindaklanjuti: daftar singkat yang bisa ditekan */
+.cdv-temuan {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 20px 14px;
+  border-bottom: 1px solid var(--pl-garis-tipis, var(--n-100));
+}
+.cdv-temuan-judul {
+  margin-bottom: 4px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--pl-arus, var(--n-500));
+}
+.cdv-temuan-baris {
+  display: grid;
+  grid-template-columns: 8.5rem minmax(9rem, 0.8fr) minmax(0, 1.6fr);
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.cdv-temuan-baris:hover,
+.cdv-temuan-baris:focus-visible {
+  background: var(--pl-kabut-2, var(--n-50));
+}
+.cdv-temuan-baris .cek-st {
+  justify-self: start;
+}
+.cdv-temuan-isian {
+  font-weight: 650;
+  color: var(--pl-navy, var(--tp-700));
+}
+.cdv-temuan-nilai {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--pl-arus, var(--n-600));
+}
+.cdv-temuan-lagi {
+  align-self: flex-start;
+  margin-top: 2px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--pl-biru-teks, var(--s-info));
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+/* Saringan: angka berwarna menurut statusnya */
+.cdv-seg {
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.cdv-seg::-webkit-scrollbar {
+  display: none;
+}
+.cdv-seg button {
+  white-space: nowrap;
+}
+.cdv-seg button[data-st="beda"] b {
+  color: var(--pl-merah, var(--ts-danger));
+  opacity: 1;
+}
+.cdv-seg button[data-st="kurang"] b {
+  color: var(--pl-navy, #0b1d33);
+  opacity: 1;
+}
+.cdv-seg button[data-st="konfirmasi"] b {
+  color: var(--pl-pemasok, #c2470f);
+  opacity: 1;
+}
+.cdv-seg button.is-nol:not(.active) {
+  opacity: 0.6;
+}
+.cdv-seg button.active b {
+  color: inherit;
+}
+
+@media (max-width: 991.98px) {
+  .cdv-angka {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767.98px) {
+  .cdv-alur {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cdv-panah {
+    justify-self: center;
+    margin-top: 0;
+    transform: rotate(90deg);
+  }
+  .cdv-temuan-baris {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .cdv-temuan-nilai {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 575.98px) {
+  /* Lima tab tetap terlihat semua di ponsel: jarak dalam dipersempit dan
+     tab mengisi lebar rel (yang tidak muat tetap bisa digeser) */
+  .cek-tabs {
+    gap: 2px;
+    margin-bottom: var(--sp-3);
+    padding: 5px;
+  }
+  .cek-tab {
+    flex: 1 0 auto;
+    justify-content: center;
+    gap: 5px;
+    padding: 7px 8px;
+  }
+  .cek-tab-text b {
+    font-size: 12.5px;
+  }
+  .cek-tab-tanda {
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    font-size: 10px;
+    line-height: 16px;
+  }
+  .cdv-temuan {
+    padding: 10px var(--sp-4) 12px;
+  }
+  .cdv-angka > div {
+    padding: 6px 4px;
+  }
+  .cdv-angka b {
+    font-size: var(--t-lg);
+  }
+  .cdv-angka > div span {
+    font-size: 0.62rem;
+  }
+  .cdv-hasil-sel {
+    justify-content: flex-start;
+  }
+  /* Tab dokumen: asal nilai menyebut kotak & halaman dokumennya (bukan
+     hanya ulangan label kolom), jadi tetap tampil di kartu ponsel */
+  .cdv-tabel .cek-kol-nilai .cek-sumber {
+    display: table;
+  }
+  .cdv-pensil {
+    opacity: 1;
+  }
+  .cdv-ubah-aksi {
+    justify-content: flex-start;
+  }
+}
+@media print {
+  #viewChecker .cek-tabs,
+  #viewChecker .cdv-berkas,
+  #viewChecker .cdv-pensil,
+  #viewChecker .cdv-temuan-lagi {
     display: none !important;
   }
 }

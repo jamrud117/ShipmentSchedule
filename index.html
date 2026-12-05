@@ -1131,10 +1131,14 @@
       </main>
     </div>
 
-    <!-- HALAMAN: CEK PIB/PEB -- CIPL dibandingkan dengan draft CEISA,
-         dibantu jadwal terkait & Database HS Code
-         (js/views/checker-view.js, css/checker.css). Mesinnya
-         js/import/exim-engine.js, sama dengan EXIM Checker. Khusus EXIM. -->
+    <!-- HALAMAN: CEK PIB/PEB -- lima tab (seperti halaman Nomor Dokumen):
+           PIB/PEB  : CIPL dibandingkan dengan draft CEISA (Excel / PDF), dibantu
+                      jadwal terkait & Database HS Code (js/views/checker-view.js;
+                      mesinnya js/import/exim-engine.js, sama dengan EXIM Checker).
+           BL/AWB, Manifes, COO, Asuransi : dokumen pengiriman dibandingkan
+                      dengan acuannya (js/views/cek-dokumen-view.js, aturan di
+                      js/features/cek-dokumen.js, pembaca PDF js/import/dok-angkut.js).
+         css/checker.css. Khusus EXIM. -->
     <div id="viewChecker" class="d-none">
       <header class="board">
         <div class="container board-inner">
@@ -1147,7 +1151,8 @@
                 <time class="board-today-date" id="cekToday">—</time>
               </p>
               <h1 class="board-title" data-en="PIB/PEB Check">Cek PIB/PEB</h1>
-              <div class="board-sub" data-en="The CIPL against the CEISA draft, backed by the schedule, the HS Code database &amp;amp; the masterlist">CIPL dibandingkan dengan draft CEISA, dibantu data jadwal, Database HS Code &amp; masterlist</div>
+              <!-- Kalimatnya mengikuti tab yang aktif (cdvGambarTab) -->
+              <div class="board-sub" id="cekSub" data-en="The CIPL against the CEISA draft, backed by the schedule, the HS Code database &amp;amp; the masterlist">CIPL dibandingkan dengan draft CEISA, dibantu data jadwal, Database HS Code &amp; masterlist</div>
             </div>
             <!-- Kurs otomatis dari sheet KURS (js/core/kurs.js), sebagai
                  kepingan ringkas di kepala halaman (desain Peta Laut). HANYA
@@ -1162,6 +1167,32 @@
 
       <main class="container page-main">
 
+        <!-- TAB PEMERIKSAAN (gaya tab Nomor Dokumen). Berkas yang dilepas di
+             tab mana pun dikenali dari isinya dan dipasang di tab-nya sendiri;
+             CIPL dipakai bersama tab PIB/PEB, BL/AWB, COO & Asuransi, B/L-AWB
+             dipakai bersama tab BL/AWB, Manifes, COO & Asuransi. -->
+        <nav class="cek-tabs" id="cekTabs" role="tablist" aria-label="Jenis pemeriksaan" data-en-aria="Check type">
+          <button type="button" class="cek-tab active" role="tab" id="cekTab-pabean" data-cek-tab="pabean" aria-selected="true" aria-controls="cekPanePabean">
+            <span class="cek-tab-text"><b>PIB/PEB</b></span><span class="cek-tab-tanda" hidden></span>
+          </button>
+          <button type="button" class="cek-tab" role="tab" id="cekTab-angkut" data-cek-tab="angkut" aria-selected="false" aria-controls="cekPaneDok" tabindex="-1">
+            <span class="cek-tab-text"><b>BL/AWB</b></span><span class="cek-tab-tanda" hidden></span>
+          </button>
+          <button type="button" class="cek-tab" role="tab" id="cekTab-manifest" data-cek-tab="manifest" aria-selected="false" aria-controls="cekPaneDok" tabindex="-1">
+            <span class="cek-tab-text"><b data-en="Manifest">Manifes</b></span><span class="cek-tab-tanda" hidden></span>
+          </button>
+          <button type="button" class="cek-tab" role="tab" id="cekTab-coo" data-cek-tab="coo" aria-selected="false" aria-controls="cekPaneDok" tabindex="-1">
+            <span class="cek-tab-text"><b>COO</b></span><span class="cek-tab-tanda" hidden></span>
+          </button>
+          <button type="button" class="cek-tab" role="tab" id="cekTab-asuransi" data-cek-tab="asuransi" aria-selected="false" aria-controls="cekPaneDok" tabindex="-1">
+            <span class="cek-tab-text"><b data-en="Insurance">Asuransi</b></span><span class="cek-tab-tanda" hidden></span>
+          </button>
+        </nav>
+
+        <!-- Tab BL/AWB, Manifes, COO & Asuransi: digambar cek-dokumen-view.js -->
+        <div class="cek-pane" id="cekPaneDok" role="tabpanel" data-cek-pane="dokumen" hidden></div>
+
+        <div class="cek-pane" id="cekPanePabean" role="tabpanel" data-cek-pane="pabean" aria-labelledby="cekTab-pabean">
         <section class="panel cek-berkas">
           <div class="panel-head">
             <h2>
@@ -1186,11 +1217,11 @@
                 </span>
               </label>
               <label class="cek-drop" id="cekDropDraft" for="cekFileDraft" data-cek-kotak="draft">
-                <input type="file" id="cekFileDraft" class="visually-hidden" accept=".xlsx,.xls" />
+                <input type="file" id="cekFileDraft" class="visually-hidden" accept=".xlsx,.xls,.pdf" />
                 <i class="bi bi-file-earmark-spreadsheet cek-drop-ikon" aria-hidden="true"></i>
                 <span class="cek-drop-teks">
                   <span class="cek-drop-judul" data-en="PIB / PEB draft">Draft PIB / PEB</span>
-                  <span class="cek-drop-nama">Ekspor Excel dari CEISA</span>
+                  <span class="cek-drop-nama">Excel CEISA atau PDF PIB/PEB</span>
                   <span class="cek-drop-ket">PIB atau PEB — jenisnya dikenali sendiri.</span>
                 </span>
               </label>
@@ -1199,7 +1230,7 @@
             <div class="cek-jadwal" id="cekJadwal"></div>
 
             <fieldset class="cek-bl">
-              <legend><span data-en="B/L-AWB to compare">B/L-AWB pembanding</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="Filled in from the linked schedule (numbers &amp;amp; dates), then from the numbers printed on the CIPL. Type over them if they differ from the B/L-AWB in hand.">Diisi dari jadwal terkait (nomor &amp; tanggal), lalu dari nomor yang tercetak di CIPL. Ketik ulang bila berbeda dengan B/L-AWB di tangan.</span></span></span></legend>
+              <legend><span data-en="B/L-AWB to compare">B/L-AWB pembanding</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="Filled in from the linked schedule (numbers &amp;amp; dates), then from the B/L or AWB loaded on the BL/AWB tab, then from the numbers printed on the CIPL. Type over them if they differ from the B/L-AWB in hand.">Diisi dari jadwal terkait (nomor &amp; tanggal), lalu dari B/L atau AWB yang dimuat di tab BL/AWB, lalu dari nomor yang tercetak di CIPL. Ketik ulang bila berbeda dengan B/L-AWB di tangan.</span></span></span></legend>
               <div class="cek-bl-kisi">
                 <div class="cek-bl-isian">
                   <label class="form-label" for="cekMasterNo" data-en="Master B/L-AWB number">No. Master B/L-AWB</label>
@@ -1264,8 +1295,8 @@
                 <i class="bi bi-eye"></i> <span data-en="View schedule">Lihat jadwal</span>
               </button>
               <button type="button" class="btn btn-form-cancel mst-tombol" id="btnCekCetak"
-                      title="Cetak draft dalam tata letak PIB/PEB; isian yang tidak sesuai distabilo kuning, dengan lembar koreksi untuk forwarder"
-                      data-en-title="Print the draft in the PIB/PEB layout; mismatched fields are highlighted in yellow, with a correction sheet for the forwarder">
+                      title="Cetak draft dalam tata letak PIB/PEB; isian yang tidak sesuai distabilo oranye, dengan lembar koreksi untuk forwarder"
+                      data-en-title="Print the draft in the PIB/PEB layout; mismatched fields are highlighted in orange, with a correction sheet for the forwarder">
                 <i class="bi bi-printer"></i> <span data-en="Print draft">Cetak draft</span>
               </button>
               <button type="button" class="btn btn-form-cancel mst-tombol" id="btnCekSalin"
@@ -1295,7 +1326,7 @@
         <details class="panel cek-aturan">
           <summary data-en="What is checked">Apa saja yang diperiksa</summary>
           <div class="panel-body">
-            <ul data-en="&lt;li&gt;&lt;b&gt;Required PIB / PEB fields&lt;/b&gt; — the fields marked on the PIB &amp;amp; PEB draft printouts must equal the schedule: a difference, a field not filled in on the schedule, or a field the draft does not state is a MISMATCH. The other fields that are checked (customs office, BC 1.1, flag, storage place, freight, insurance, PPJK, PEB other documents, …) are INFO only, even when they differ. Item columns apply to every item.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Schedule first, CIPL fills gaps&lt;/b&gt; — the linked schedule is the main reference: aju no., invoice, insurance policy (530), mode, vessel / flight, ETA / ETD, ports, incoterm, value, freight, insurance, NDPBM, packages, containers, weights, shipper / buyer &amp;amp; dates are compared from the schedule, each in its own section. Flight numbers are compared without leading zeros in the number (OZ0761 = OZ761). CIPL values are used only for fields the schedule leaves empty (marked &quot;CIPL&quot;) and for what the schedule does not record (TAX ID, currency); a packing list not recorded in the schedule&#x27;s PIB/PEB Data is compared with the schedule&#x27;s invoice. Customs office codes are not checked; the schedule&#x27;s ETA is compared with the PIB arrival date, its ETD with the PEB TANGGAL EKSPOR.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Parties&lt;/b&gt; — addresses count as equal when written differently (JALAN = JL, &quot;NO. 01&quot; = &quot;NO.1&quot;, a postal code on one side only). The PEB exporter&#x27;s address is compared with the company address as printed on the CEISA PEB (shorter, without the postal code); the Goods Owner is the same, except for a Third Party Invoice — there the Goods Owner is compared only with the schedule&#x27;s PEB Data.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Items from the schedule&lt;/b&gt; — when the linked schedule has an item list, each item comes from the schedule: its columns are compared one by one, as in CEISA (Kode Barang, Uraian, Merek, Tipe, Ukuran, Spesifikasi Lain), then the goods condition code (PIB), country of origin code, HS Code, quantity, unit, value, net weight, packages, and Facilities &amp;amp; Seq. No. (the documents linked to its Seri Barang). What the schedule leaves empty — and items missing from the schedule — come from the CIPL. The schedule order is never changed: item 1 is compared with Seri Barang 1, item 2 with Seri Barang 2, and so on. The draft&#x27;s Seri Barang must run in order from 1 and follow the schedule — the Seri Barang order section lists every item on its own row and points out which seri an item is in when it is out of place.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Containers&lt;/b&gt; — the number, size &amp;amp; type (FCL / LCL) of each container in the KONTAINER sheet against the schedule&#x27;s Container/Seal Number, written NUMBER / SIZE / TYPE.&lt;/li&gt;&lt;li&gt;&lt;b&gt;8-digit HS Code&lt;/b&gt; — a code that is not 8 digits yet is looked up in the HS Code database by item name, then in the linked schedule&#x27;s items, then in earlier schedules. A CIPL that only states 6 digits is completed from there.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Facilities &amp;amp; permits&lt;/b&gt; — PI (959) &amp;amp; LS (958) with their dates, Masterlist (912), SKB PPN (456), SKB PPh (457) &amp;amp; COO (860 / 861) against the schedule.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Aju no. &amp;amp; registration no. are INFO only&lt;/b&gt; — the aju no. and the SPPB / registration no. are shown as INFO and do not affect the result. Every other field printed on the PIB/PEB has its own row; whatever cannot be compared appears as INFO instead of being skipped — except a required field not filled in on the schedule or not stated in the draft, which is a MISMATCH.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Automatic rate (KURS sheet)&lt;/b&gt; — the draft NDPBM is compared with the latest rate from the KURS sheet (JPY is read per 1 yen). This rate is used only for the check: the NDPBM saved in a schedule never changes by itself, and only changes when you press &quot;Sync latest rate&quot; in the schedule form and save.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Duties (BM, PPN, PPh, TOTAL)&lt;/b&gt; — the Paid column is taken from what is filled in on the schedule (Import Duties &amp;amp; Taxes), not recalculated; the Exempted column from the Duties tab of the schedule&#x27;s PIB Data (items with an SKB or Masterlist (912) facility). The draft TOTAL covers all its duty types. Items that use a COO carry a 0% BM rate. A duty not filled in on the schedule while the draft has an amount is a MISMATCH. Supporting documents in the DOKUMEN sheet that no other section covers are matched against the schedule documents; those only in the draft: PIB MISMATCH (every document is required), PEB INFO.&lt;/li&gt;&lt;li&gt;Without a CIPL, the draft is compared with the linked schedule only. Files are read in this browser and never uploaded.&lt;/li&gt;">
+            <ul data-en="&lt;li&gt;&lt;b&gt;Required PIB / PEB fields&lt;/b&gt; — the fields marked on the PIB &amp;amp; PEB draft printouts must equal the schedule: a difference, a field not filled in on the schedule, or a field the draft does not state is a MISMATCH. The other fields that are checked (customs office, BC 1.1, flag, storage place, freight, insurance, PPJK, PEB other documents, …) are INFO only, even when they differ. Item columns apply to every item.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Schedule first, CIPL fills gaps&lt;/b&gt; — the linked schedule is the main reference: aju no., invoice, insurance policy (530), mode, vessel / flight, ETA / ETD, ports, incoterm, value, freight, insurance, NDPBM, packages, containers, weights, shipper / buyer &amp;amp; dates are compared from the schedule, each in its own section. Flight numbers are compared without leading zeros in the number (OZ0761 = OZ761). CIPL values are used only for fields the schedule leaves empty (marked &quot;CIPL&quot;) and for what the schedule does not record (TAX ID, currency); a packing list not recorded in the schedule&#x27;s PIB/PEB Data is compared with the schedule&#x27;s invoice. Customs office codes are not checked; the schedule&#x27;s ETA is compared with the PIB arrival date, its ETD with the PEB TANGGAL EKSPOR.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Parties&lt;/b&gt; — addresses count as equal when written differently (JALAN = JL, &quot;NO. 01&quot; = &quot;NO.1&quot;, a postal code on one side only). The PEB exporter&#x27;s address is compared with the company address as printed on the CEISA PEB (shorter, without the postal code); the Goods Owner is the same, except for a Third Party Invoice — there the Goods Owner is compared only with the schedule&#x27;s PEB Data.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Items from the schedule&lt;/b&gt; — when the linked schedule has an item list, each item comes from the schedule: its columns are compared one by one, as in CEISA (Kode Barang, Uraian, Merek, Tipe, Ukuran, Spesifikasi Lain), then the goods condition code (PIB), country of origin code, HS Code, quantity, unit, value, net weight, packages, and Facilities &amp;amp; Seq. No. (the documents linked to its Seri Barang). What the schedule leaves empty — and items missing from the schedule — come from the CIPL. The schedule order is never changed: item 1 is compared with Seri Barang 1, item 2 with Seri Barang 2, and so on. The draft&#x27;s Seri Barang must run in order from 1 and follow the schedule — the Seri Barang order section lists every item on its own row and points out which seri an item is in when it is out of place.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Containers&lt;/b&gt; — the number, size &amp;amp; type (FCL / LCL) of each container in the KONTAINER sheet against the schedule&#x27;s Container/Seal Number, written NUMBER / SIZE / TYPE.&lt;/li&gt;&lt;li&gt;&lt;b&gt;8-digit HS Code&lt;/b&gt; — a code that is not 8 digits yet is looked up in the HS Code database by item name, then in the linked schedule&#x27;s items, then in earlier schedules. A CIPL that only states 6 digits is completed from there.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Facilities &amp;amp; permits&lt;/b&gt; — PI (959) &amp;amp; LS (958) with their dates, Masterlist (912), SKB PPN (456), SKB PPh (457) &amp;amp; COO (860 / 861) against the schedule.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Aju no. &amp;amp; registration no. are INFO only&lt;/b&gt; — the aju no. and the SPPB / registration no. are shown as INFO and do not affect the result. Every other field printed on the PIB/PEB has its own row; whatever cannot be compared appears as INFO instead of being skipped — except a required field not filled in on the schedule or not stated in the draft, which is a MISMATCH.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Automatic rate (KURS sheet)&lt;/b&gt; — the draft NDPBM is compared with the latest rate from the KURS sheet (JPY is read per 1 yen). This rate is used only for the check: the NDPBM saved in a schedule never changes by itself, and only changes when you press &quot;Sync latest rate&quot; in the schedule form and save.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Duties (BM, PPN, PPh, TOTAL)&lt;/b&gt; — the Paid column is taken from what is filled in on the schedule (Import Duties &amp;amp; Taxes), not recalculated; the Exempted column from the Duties tab of the schedule&#x27;s PIB Data (items with an SKB or Masterlist (912) facility). The draft TOTAL covers all its duty types. Items that use a COO carry a 0% BM rate. A duty not filled in on the schedule while the draft has an amount is a MISMATCH. Supporting documents in the DOKUMEN sheet that no other section covers are matched against the schedule documents; those only in the draft: PIB MISMATCH (every document is required), PEB INFO.&lt;/li&gt;&lt;li&gt;&lt;b&gt;Draft from a PDF&lt;/b&gt; — besides the CEISA Excel export, the PIB / PEB PDF can be dropped as the draft: all of it is read (header, parties, documents &amp;amp; facility codes, transport, packages, containers, items, tariffs &amp;amp; duties) into the same sheets as the CEISA Excel and checked with the same rules. Values the PDF prints only as totals (item freight &amp;amp; insurance, item duties paid) are split in proportion to the item value.&lt;/li&gt;&lt;li&gt;Without a CIPL, the draft is compared with the linked schedule only. Files are read in this browser and never uploaded.&lt;/li&gt;">
               <li><b>Isian wajib PIB / PEB</b> — isian yang ditandai di cetakan draft PIB &amp; PEB wajib sama dengan jadwal: berbeda, belum diisi di jadwal, atau tidak tercantum di draft tampil MISMATCH. Isian lain yang ikut diperiksa (kantor pabean, BC 1.1, bendera, tempat timbun, freight, asuransi, PPJK, dokumen lainnya PEB, …) hanya INFO walau berbeda. Kolom barang berlaku untuk semua barang.</li>
               <li><b>Jadwal dulu, CIPL melengkapi</b> — jadwal terkait adalah rujukan utama: No. Aju, invoice, polis asuransi (530), moda, kapal / penerbangan, ETA / ETD, pelabuhan, incoterm, nilai, freight, asuransi, NDPBM, kemasan, peti kemas, berat, shipper / buyer &amp; tanggal dibandingkan dari jadwal, di bagiannya masing-masing. Nomor penerbangan dibandingkan tanpa angka 0 di depan nomornya (OZ0761 = OZ761). Nilai CIPL hanya dipakai untuk isian yang belum diisi di jadwal (ditandai "CIPL") dan yang memang tidak dicatat jadwal (TAX ID, mata uang); packing list yang tidak dicatat di Data PIB/PEB jadwal dibandingkan dengan invoice jadwal. Kode kantor tidak diperiksa; ETA jadwal dibandingkan dengan tanggal tiba PIB, ETD dengan TANGGAL EKSPOR PEB.</li>
               <li><b>Pihak</b> — alamat dianggap sama walau ditulis lain (JALAN = JL, "NO. 01" = "NO.1", kode pos di salah satunya). Alamat eksportir PEB dibandingkan dengan alamat perusahaan seperti tercetak di PEB CEISA (lebih pendek, tanpa kode pos); Pemilik Barang ikut sama, kecuali Third Party Invoice — di situ Pemilik Barang dibandingkan dengan isian Data PEB jadwal saja.</li>
@@ -1306,10 +1337,12 @@
               <li><b>No. Aju &amp; No. Daftar hanya INFO</b> — No. Aju dan No. SPPB / No. Daftar ditampilkan sebagai INFO dan tidak memengaruhi hasil. Setiap isian lain yang tercetak di PIB/PEB punya barisnya sendiri; yang tidak bisa dibandingkan tampil sebagai INFO, bukan dilewati — kecuali isian wajib yang belum diisi di jadwal atau tidak tercantum di draft, yang tampil MISMATCH.</li>
               <li><b>Kurs otomatis (sheet KURS)</b> — NDPBM draft dibandingkan dengan kurs terbaru dari sheet KURS (JPY dihitung per 1 yen). Kurs ini hanya dipakai di pemeriksaan: NDPBM yang tersimpan di jadwal tidak berubah sendiri, dan baru berganti bila Anda menekan "Sync kurs terbaru" di form jadwal lalu menyimpannya.</li>
               <li><b>Pungutan (BM, PPN, PPh, TOTAL)</b> — kolom Dibayar diambil dari isian jadwal (Bea &amp; Pajak Impor), tidak dihitung ulang; kolom Dibebaskan dari tab Pungutan Data PIB jadwal (barang yang berfasilitas SKB atau Masterlist (912)). TOTAL draft = semua jenis pungutannya. Barang yang memakai COO bertarif BM 0%. Pungutan yang belum diisi di jadwal sementara draft berisi tampil MISMATCH. Dokumen pelengkap di sheet DOKUMEN yang belum tercakup bagian lain dicocokkan dengan dokumen jadwal; yang hanya ada di draft: PIB MISMATCH (seluruh dokumen wajib), PEB INFO.</li>
+              <li><b>Draft dari PDF</b> — selain ekspor Excel CEISA, PDF PIB / PEB boleh dilepas sebagai draft: seluruh isinya dibaca (kepala, pihak, dokumen &amp; kode fasilitas, pengangkutan, kemasan, peti kemas, barang, tarif &amp; pungutan) ke sheet yang sama dengan Excel CEISA, lalu diperiksa dengan aturan yang sama. Nilai yang di PDF hanya tercetak totalnya (freight &amp; asuransi per barang, pungutan dibayar per barang) dibagi sebanding nilai barangnya.</li>
               <li>Tanpa CIPL, draft dibandingkan dengan jadwal terkait saja. Berkas dibaca di peramban ini dan tidak diunggah.</li>
             </ul>
           </div>
         </details>
+        </div>
       </main>
     </div>
 
@@ -2979,9 +3012,10 @@
                           <!-- Satuan kolom uang mengikuti Mata Uang pengajuan
                                ([data-mata-dana], fund-lines.js): (Rp) / (USD). -->
                           <th class="fl-amt"><span data-i18n="f.nilai">Nilai</span> (<span data-mata-dana>Rp</span>)</th>
-                          <!-- PKP / Non PKP & tarif PPH 23 per baris (fund-lines.js): Non PKP
-                               tanpa PPN tapi tetap dipotong PPH 23 (mis. ISPM Charge). -->
-                          <th class="fl-pkp">PKP</th>
+                          <!-- STATUS PAJAK penagih per baris (fund-lines.js): PKP (Perusahaan
+                               Kena Pajak, bawaan) / PTKP (Perusahaan Tidak Kena Pajak) --
+                               PTKP tanpa PPN tapi tetap dipotong PPH 23 (mis. ISPM Charge). -->
+                          <th class="fl-pkp" data-en="Tax Status">Status Pajak</th>
                           <th class="fl-rate">PPN (%)</th>
                           <th class="fl-amt fl-ppn">PPN (<span data-mata-dana>Rp</span>)</th>
                           <th class="fl-pph-rate">PPH (%)</th>
