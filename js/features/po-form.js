@@ -26,11 +26,14 @@
      jadi data di database tidak perlu diubah.
      poManual  true = daftar PO diubah sendiri (tidak lagi ikut PR).
 
-   DOC NO (Groupware): bawaan "DST-<YYMM>-0000" menurut bulan Tanggal PO.
-   Selama 0000 belum diganti isian itu TIDAK disimpan, dan PO mencetak
-   bawaannya itu (poDocNoCetak) -- tempat nomor Groupware ditulis sesudah
-   PO diajukan di sana. Kotaknya juga terisi bawaan saat PO tersimpan
-   dibuka untuk diubah: tinggal mengetik nomornya.
+   DOC NO (Groupware): pola DST-<YYMM>-<SEQ> seperti Doc No pengajuan
+   dana -- bawaan "DST-<YYMM>-0000" menurut bulan Tanggal PO, "0000"
+   langsung terpilih begitu kotaknya diklik, tinggal mengetik nomor
+   urutnya. Selama 0000 belum diganti isian itu TIDAK disimpan (kolom Doc
+   No di riwayat PO: "belum"), dan PO mencetak bawaannya itu
+   (poDocNoCetak) di kanan judul PURCHASE ORDER (tempat tulisan "OFFICIAL
+   PROCUREMENT DOCUMENT" form Excel-nya). Kotaknya juga terisi bawaan saat
+   PO tersimpan dibuka untuk diubah: tinggal mengetik nomornya.
 
    TENGGAT WAKTU PR terisi sendiri = selisih hari Tanggal Permintaan s.d.
    Tgl. Barang Masuk ("19 Hari") selama belum diketik sendiri.
@@ -320,7 +323,7 @@ const poDocNoAdalahBawaan = (v) => PO_DOCNO_RE.test(String(v == null ? "" : v).t
 // Doc No yang dicetak di PO: isian tersimpan, atau bawaan bulan Tanggal PO
 function poDocNoCetak(p, iso) {
   const v = String((p && p.docNo) || "").trim();
-  return v || poDocNoBawaan(iso);
+  return v && !poDocNoAdalahBawaan(v) ? v : poDocNoBawaan(iso);
 }
 
 function poDocNoKeterangan() {
@@ -329,9 +332,9 @@ function poDocNoKeterangan() {
   if (!ket || !kotak) return;
   const bawaan = poDocNoAdalahBawaan(kotak.value) || !kotak.value.trim();
   ket.textContent = bawaan
-    ? tt("Ganti 0000 dengan nomor Doc No sesudah PO diajukan di Groupware — selama 0000, PO mencetak nomor bawaan ini.",
-      "Replace 0000 with the Doc No once the PO is submitted in Groupware — while it is 0000, the PO prints this default.")
-    : tt("Tercetak di bagian bawah PO.", "Printed at the bottom of the PO.");
+    ? tt("Ganti 0000 dengan nomor urut Doc No Groupware — selama 0000, nomor ini belum tersimpan dan PO mencetak bawaan ini.",
+      "Replace 0000 with the Groupware Doc No sequence — while it is 0000, it is not saved and the PO prints this default.")
+    : tt("Tersimpan & tercetak di PO, di kanan judul PURCHASE ORDER.", "Saved & printed on the PO, to the right of the PURCHASE ORDER title.");
 }
 
 // Kotak kosong / masih bawaan -> bawaan bulan Tanggal PO

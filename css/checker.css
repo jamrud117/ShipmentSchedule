@@ -230,6 +230,29 @@
   color: var(--tsec-600);
 }
 
+/* ---------- Bagi Rata Freight + Insurance ----------
+   [ pilihan ] rumus hitungannya di sebelahnya (di ponsel di bawahnya) */
+.cek-bagi-baris {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: var(--sp-2) var(--sp-4);
+}
+.cek-bagi-pilih {
+  flex: 0 1 240px;
+}
+.cek-bagi-hitung {
+  flex: 1 1 280px;
+  margin: 0 0 6px;
+  font-size: var(--t-sm);
+  color: var(--text-subtle);
+  font-variant-numeric: tabular-nums;
+}
+.cek-bagi-hitung strong {
+  color: var(--tp-700);
+  font-weight: 700;
+}
+
 /* ---------- status & tombol periksa ---------- */
 .cek-aksi {
   display: flex;

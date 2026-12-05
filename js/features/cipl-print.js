@@ -26,6 +26,13 @@ const CIPL_PERUSAHAAN = {
     "Cabang: JL. BKR No.27 Pasirluyu, Regol 40254 Kota Bandung 022-30507575",
 };
 
+/* TANDA TANGAN SEMUA LEMBAR CI / PL -- Dynamic Design, Kumho, dan bentuk
+   pembeli mana pun: "For and on behalf of / PT. DYNAMIC DESIGN INDONESIA",
+   ruang stempel 50 mm, garis + "Authorized Signature". Lembar Kumho dulu
+   bertuliskan "Signed by" saja. Spek lembar yang tidak menyebut `ttd`
+   memakai ini juga (cetak & Excel). */
+const CIPL_TTD = { atas: ["For and on behalf of", CIPL_PERUSAHAAN.nama] };
+
 /* Shipper selalu PT Dynamic Design Indonesia — dokumen ini hanya
    dipakai untuk kiriman KELUAR. Ditulis di sini, bukan diisi pengguna:
    satu kolom yang isinya selalu sama hanya menambah peluang salah
@@ -667,16 +674,20 @@ const CIPL_UKURAN_MIN_PT = 7;
 /* Isi kotak pihak: nama tebal 9 pt (boleh turun baris), lalu alamat 8,5 pt.
    Baris alamat dijaga SATU baris masing-masing, SATU ukuran huruf untuk
    seluruh alamat sekotak (dikecilkan seperlunya, min. 7 pt); kalau tetap
-   tak muat, alamat dibungkus pada ukuran semula. */
+   tak muat, alamat dibungkus pada ukuran semula.
+   Baris berlabel ("ATTN :", "TEL :", "TAX ID :") titik duanya sejajar
+   dengan titik dua terjauh sekotak (ttBarisLabel, cipl-tata.js). */
 function ddIsiPihak(teks, lebar, alamatSatuBaris) {
   const isi = [ttSpasi(ttPx(6))];
   const [nama, ...alamat] = teks;
   const hNama = ddH(9, { b: true });
   ttBungkus(nama || "", hNama, lebar).forEach((tx) => isi.push(ttBaris(tx, hNama, 9 * 1.42)));
   if (alamat.length) {
-    const s = alamatSatuBaris ? ttUkuranPas(alamat, ddH(8.5), lebar, CIPL_UKURAN_MIN_PT) : null;
-    if (s) alamat.forEach((tx) => isi.push(ttBaris(tx, ddH(s), s * 1.42)));
-    else alamat.forEach((tx) => ttTeks(tx, ddH(8.5), lebar, 1.42).forEach((b) => isi.push(b)));
+    const s = alamatSatuBaris ? ttUkuranPasLabel(alamat, ddH(8.5), lebar, CIPL_UKURAN_MIN_PT) : null;
+    const h = ddH(s || 8.5);
+    const lebarLabel = ttLebarLabel(alamat, h);
+    if (s) alamat.forEach((tx) => isi.push(ttBarisLabel(tx, h, s * 1.42, lebarLabel)));
+    else alamat.forEach((tx) => ttTeksLabel(tx, h, lebar, 1.42, lebarLabel).forEach((b) => isi.push(b)));
   }
   return isi;
 }
@@ -905,7 +916,11 @@ function ciplTataFormal(spek) {
      seperti TOTAL: nama barang yang panjang-pendek / turun baris berbaris
      lurus di tepi kiri. Uang CI: blok rapi di tengah kolom
      (ciplRapikanUang, ddSelAngka). Kepala tabel & kolom lain tetap rata
-     tengah. */
+     tengah.
+     Sel nama barang juga `pilih` (ttHtml): di PDF hasil cetak, KLIK TIGA
+     KALI pada nama barang memilih nama itu saja, dari TYRE sampai ujungnya
+     -- siap disalin untuk dicari (Ctrl+F); dulu ikut No, Qty & harga
+     sebarisnya. */
   const rataKiri = new Set(tb.rataKiri || []);
   const padKiri = ttPx(9);
   const lebarBarang = (k) => (rataKiri.has(k) ? ttLebarIsi(T, kol[k][0], kol[k][1], padKiri, ttPx(5)) : lebarKol(k));
@@ -917,7 +932,7 @@ function ciplTataFormal(spek) {
     const g = { ha: "center", va: "middle", fill: i % 2 === 1 ? W.zebra : null };
     sel.forEach((x, k) => {
       const [c1, c2] = kol[k];
-      const gaya = rataKiri.has(k) ? Object.assign({}, g, { ha: "left", padL: padKiri, padR: ttPx(5) }) : g;
+      const gaya = rataKiri.has(k) ? Object.assign({}, g, { ha: "left", padL: padKiri, padR: ttPx(5), pilih: true }) : g;
       if (x && x.angka) ddSelAngka(T, r, c1, c2, x.angka, hIsi, gaya);
       else {
         const s = ttSel(T, r, c1, r, c2, (teks[k] || [""]).map((tx) => ttBaris(tx, hIsi, pitchIsi)), gaya);
@@ -945,7 +960,7 @@ function ciplTataFormal(spek) {
 
   // BAGIAN AKHIR: kotak kiri bertumpuk & tanda tangan 50 mm di kanan
   const ttdAtas = [];
-  (spek.ttd.atas || []).forEach((tx, i) => {
+  ((spek.ttd || CIPL_TTD).atas || []).forEach((tx, i) => {
     if (i) ttdAtas.push(ttSpasi(ttPx(1)));
     ttdAtas.push(ttBaris(tx, i ? ddH(8.5, { b: true }) : ddH(8), (i ? 8.5 : 8) * 1.15));
   });
@@ -1078,7 +1093,7 @@ function ciplDdTata(jenis, row, shipment, baris) {
       rataKiri: [1],
     },
     kiriBawah: ci ? [] : [{ judul: "Packing details", baris: kemasan }],
-    ttd: { atas: ["For and on behalf of", CIPL_PERUSAHAAN.nama] },
+    ttd: CIPL_TTD,
   });
 }
 
@@ -1262,7 +1277,14 @@ function ciplSiTata(row, shipment, baris) {
   // DAFTAR INSTRUKSI: penanda | label | : | isi -- satu baris kisi per butir
   const lebarIsi = ttLebarIsi(T, cIsi, cIsi, 0, 0);
   const butir = (label, nilai, o) => {
-    const isi = ttTeks(nilai, H(10.5, { b: !!o.tebal }), lebarIsi, lh);
+    const h = H(10.5, { b: !!o.tebal });
+    /* Address: tiap baris alamat sendiri-sendiri; "ATTN :", "TEL :", "TAX ID :"
+       titik duanya sejajar dengan titik dua terjauh alamat itu (ttTeksLabel). */
+    const barisAlamat = o.alamat ? String(nilai || "").split("\n") : null;
+    const lebarLabel = barisAlamat ? ttLebarLabel(barisAlamat, h) : 0;
+    const isi = barisAlamat
+      ? barisAlamat.flatMap((tx) => ttTeksLabel(tx, h, lebarIsi, lh, lebarLabel))
+      : ttTeks(nilai, h, lebarIsi, lh);
     const r = tambah(ttTinggiIsi(isi) + ttPx(2));
     if (label != null) {
       if (!o.sub) ttSel(T, r, cTanda, r, cTanda, [ttBaris("❋", H(8.5), 10.5 * lh)], { va: "top" });
@@ -1276,7 +1298,7 @@ function ciplSiTata(row, shipment, baris) {
     if (def.alamat) {
       const isi = d[def.alamat];
       butir(def.k, isi[0] || "", {});
-      butir("Address", isi.slice(1).join("\n"), { sub: true });
+      butir("Address", isi.slice(1).join("\n"), { sub: true, alamat: true });
       return;
     }
     const nilai = ciplSiNilai(def, d);

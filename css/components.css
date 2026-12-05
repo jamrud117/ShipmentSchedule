@@ -898,10 +898,7 @@ table.item-table .is-disamakan {
   .fgrid > .s9 {
     grid-column: 1 / -1;
   }
-  /* Setelah .s6 dengan sengaja: Nama Vessel (.s6.m4) ikut jadi sepertiga. */
-  .fgrid > .m4 {
-    grid-column: span 4;
-  }
+
   .fgrid > .r2 {
     grid-row: auto;
   }
@@ -909,8 +906,7 @@ table.item-table .is-disamakan {
 @media (max-width: 767.98px) {
   .fgrid > *,
   .fgrid > .s2,
-  .fgrid > .s4,
-  .fgrid > .m4 {
+  .fgrid > .s4 {
     grid-column: 1 / -1;
   }
 }

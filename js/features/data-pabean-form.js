@@ -29,6 +29,10 @@
 let draftDataPabean = {};
 // Nilai bawaan yang terakhir diisikan: isian yang masih sama dengannya ikut berganti
 let dpbBawaanKini = null;
+/* Nama pihak sumber DP_PIHAK_PASANGAN (Pengirim / Pembeli, Importir /
+   Eksportir) saat bawaan terakhir diterapkan -- untuk mengenali pengikut
+   yang SAMA pihaknya ketika sumbernya diganti nama (dpbIkutGantiNama). */
+let dpbNamaSumber = null;
 let dpbTabAktif = "header";
 
 function dataPabeanForm() {
@@ -45,18 +49,47 @@ const dpbKonteksBawaan = () => ({ mode: activeMode, transport: $("#fTransport").
    baru saja ikut berganti. */
 function segarkanBawaanDataPabean(awal) {
   for (let i = 0; i < 4; i++) {
+    dpbIkutGantiNama();
+    dpbCatatNamaSumber();
     const baru = dpBawaan(dpbKonteksBawaan());
     const tetap = i > 0 && JSON.stringify(baru) === JSON.stringify(dpbBawaanKini);
     draftDataPabean = terapkanBawaan(draftDataPabean, baru, awal && i === 0 ? null : dpbBawaanKini);
     dpbBawaanKini = baru;
     if (tetap) break;
   }
+  dpbIkutGantiNama();
+  dpbCatatNamaSumber();
+}
+
+function dpbCatatNamaSumber() {
+  const pihak = draftDataPabean.pihak || {};
+  dpbNamaSumber = {};
+  DP_PIHAK_PASANGAN[dpDok(activeMode)].forEach(([sumber]) => (dpbNamaSumber[sumber] = (pihak[sumber] || {}).nama || ""));
+}
+
+/* SUMBER DIGANTI NAMA, PENGIKUT PIHAK YANG SAMA: Penjual / Penerima /
+   Pemilik Barang yang bernama sama dengan sumbernya SEBELUM diganti (pihak
+   yang sama -- diketik di tab Entitas, atau ikut Shipper / Buyer jadwal)
+   ikut berganti nama, jadi isian lainnya tetap mengikuti. Pengikut yang
+   bernama perusahaan LAIN tidak disentuh: dpBawaan menganggapnya pihak
+   sendiri dan sumbernya tidak lagi menimpa alamat & negaranya. */
+function dpbIkutGantiNama() {
+  if (!dpbNamaSumber) return;
+  const pihak = draftDataPabean.pihak || {};
+  DP_PIHAK_PASANGAN[dpDok(activeMode)].forEach(([sumber, pengikut]) => {
+    const dulu = dpKunciNamaPihak(dpbNamaSumber[sumber]);
+    const kini = (pihak[sumber] || {}).nama;
+    const namaIkut = (pihak[pengikut] || {}).nama;
+    if (!dulu || !dpAda(kini) || !dpAda(namaIkut) || dpKunciNamaPihak(kini) === dulu || dpKunciNamaPihak(namaIkut) !== dulu) return;
+    draftDataPabean.pihak = Object.assign({}, draftDataPabean.pihak, { [pengikut]: Object.assign({}, pihak[pengikut], { nama: kini }) });
+  });
 }
 
 // Form jadwal dibuka (renderFormPage): bawaan diisikan, tab Header lebih dulu
 function bukaDataPabeanForm() {
   dpbTabAktif = "header";
   dpbBawaanKini = null;
+  dpbNamaSumber = null;
   segarkanBawaanDataPabean(true);
   isiPackingListForm();
   renderDataPabeanForm();
@@ -367,13 +400,22 @@ function dpbTabBarang(c) {
   const kepala = c.pib
     ? [tt("Seri", "Serial"), tt("Pos Tarif / HS", "HS Code"), tt("Uraian Barang", "Description"), tt("Jumlah Satuan", "Quantity"), tt("Nilai (USD)", "Value (USD)"), tt("Fasilitas", "Facility"), "BM", "PPh", ""]
     : [tt("Seri", "Serial"), tt("Pos Tarif / HS", "HS Code"), tt("Uraian Barang", "Description"), tt("Jumlah Satuan", "Quantity"), tt("Nilai (USD)", "Value (USD)"), tt("Jenis Ekspor", "Export Type"), tt("Daerah Asal", "Region of Origin"), ""];
+  /* Jenis Ekspor & Daerah Asal: isian barang, atau nilai bawaannya (DP_BARANG_BAWAAN
+     PEB: 1 - EKSPOR BIASA, 3209 - KAB. CIREBON) bertinta redup -- seperti tarif bawaan PIB */
+  const pilihanBarang = (dp, it, k, daftar) => {
+    if (dpAda(dp[k])) return dpbEsc(dpNamaPilihan(daftar, dp[k]) || dp[k]);
+    const bawaan = dpBarangEfektif(it.dataPabean, "export")[k];
+    return dpAda(bawaan)
+      ? `<span class="dpb-redup" title="${dpbEsc(tt("Nilai bawaan", "Default value"))}">${dpbEsc(dpNamaPilihan(daftar, bawaan) || bawaan)}</span>`
+      : "—";
+  };
   const baris = barang.map(({ it, i }) => {
     const dp = rapikanDataPabeanBarang(it.dataPabean);
     const nilai = parseLooseNumber(it.qty) * parseLooseNumber(it.harga);
     const jumlah = [formatNumberValue(it.qty) || "0", String(it.satuan || "").trim()].filter(Boolean).join(" ");
     const sel = c.pib
       ? `<td>${dpbEsc(dpbFasilitasRingkas(it) || "—")}</td><td>${persenBm(it, dp)}</td><td>${persen(dp.tarifPph, TARIF_PPH_IMPOR)}</td>`
-      : `<td>${dpbEsc(dpNamaPilihan("jenisEkspor", dp.jenisEkspor) || "—")}</td><td>${dpbEsc(dpNamaPilihan("daerah", dp.daerahAsal) || "—")}</td>`;
+      : `<td>${pilihanBarang(dp, it, "jenisEkspor", "jenisEkspor")}</td><td>${pilihanBarang(dp, it, "daerahAsal", "daerah")}</td>`;
     return `<tr><td class="dpb-no">${i + 1}</td><td>${dpbEsc(it.hsCode || "—")}</td><td class="dpb-uraian">${dpbEsc(itemDisplayName(it))}</td>
       <td>${dpbEsc(jumlah)}</td><td>${dpbUsd(nilai) || "0"}</td>${sel}
       <td class="dpb-aksi"><button type="button" class="dpb-pena" data-dpb-pena="${i}" title="${dpbEsc(tt(`Ubah data barang seri ${i + 1}`, `Edit item ${i + 1} data`))}"

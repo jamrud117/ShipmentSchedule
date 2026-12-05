@@ -19,17 +19,39 @@
    Dana), jadi PO berbarang banyak yang berlanjut ke halaman 2 tetap
    bermargin.
 
-   PO (dirancang ulang dari PO Purchasing): KEPALA DOKUMEN di dalam
-   bingkai -- perusahaan (logo, nama, alamat; rata kiri, bukan kop surat
-   yang di tengah) | judul PURCHASE ORDER + PO No. & PO Date --, kotak
-   Shipper / Seller (ATTN & telepon sebaris) + syarat, Consignee / Buyer +
-   Notify Party & Remarks, baris pengiriman (semua garis tengahnya segaris,
-   58 : 42), tabel barang (Qty BERSATUAN satu kolom "1 SET" -- isiannya
-   tetap dua kotak Qty & Unit; Unit Price & Amount) yang garis kolomnya
-   memanjang LURUS sampai TOTAL, SAY (jumlah dalam kata, bahasa
-   Indonesia), Doc No Groupware -- bawaan DST-<YYMM>-0000 bila belum diisi
-   (poDocNoCetak) -- dan kotak Signed by SETINGGI 50 mm: cukup untuk tanda
-   tangan + cap perusahaan tanpa terpotong.
+   PO -- MENGIKUTI FORM PENGGUNA "Document_Form_Purchase_Order_Eng_Version"
+   (lembar Excel Purchase Order), warna NAVY (PO_NAVY) -- margin 10 mm
+   seperti form itu (0,4"), satu lembar A4 untuk 17 baris barang:
+     - pita navy: PT. DYNAMIC DESIGN INDONESIA + alamat HQ | Bandung Branch;
+     - PURCHASE ORDER (kiri) | DOC NO GROUPWARE (kanan, di tempat tulisan
+       "OFFICIAL PROCUREMENT DOCUMENT" form-nya; tebal & agak besar,
+       tanpa label) -- DST-YYMM-SEQ, poDocNoCetak: bawaan DST-YYMM-0000
+       selama nomor Groupware-nya belum diisi -- bergaris bawah navy;
+     - VENDOR (SUPPLIER / SELLER): nama, alamat, ATTN, TEL penjual |
+       BUYER & ORDER INFORMATION: PO Number (tebal), PO Date ("Dec 03,
+       2026"), Buyer, Delivery Terms, Payment Terms;
+     - Ship-To / Delivery Address (alamat, ATTN & Tel pembeli) | Shipping
+       Mode / Port of Loading ("By Sea / Busan, South Korea") | Final
+       Destination | Order Remarks;
+     - tabel barang No. | Item Description (tebal) | Spec / Model | Qty |
+       Unit | Unit Price (<mata uang>) | Amount (<mata uang>, tebal) |
+       Others (= Catatan), berselang-seling putih / F8FAFC, PALING SEDIKIT
+       17 baris seperti form-nya -- NOMOR hanya di baris yang berisi
+       barang, baris pengisi kosong sama sekali; lalu TOTAL ORDER AMOUNT
+       (<mata uang>) dengan jumlah Qty, satuan (bila sama semua) & jumlah
+       Amount bergaris ganda navy;
+     - TERMS & ORDER CONDITIONS (empat syarat form-nya, PO_SYARAT) |
+       AUTHORIZED SIGNATURE ("For and on behalf of ...", ruang tanda
+       tangan & cap, lalu nama & jabatan di dasar kotak -- tanpa garis
+       pemisah di dalamnya dan tanpa baris Date; garis navy tebal di
+       dasarnya tetap) -- menempel di margin bawah (ruang di atasnya yang
+       melentur).
+   Unit Price, Amount & TOTAL ber-FORMAT AKUNTANSI seperti Excel
+   (Accounting): simbol mata uang di tepi kiri sel, angka rata kanan,
+   selalu dua desimal ("$ 3,890.00") -- IDR / JPY / KRW tanpa desimal
+   ("Rp 9,000,000"); nol "-", minus dalam kurung. Harga kosong = sel
+   kosong (Amount juga, seperti rumus IF form-nya). Notify Party, Carrier
+   & SAY tidak ada di form ini: isiannya tetap di form PO, tidak tercetak.
 
    PR (Formulir Pengajuan Pembelian CF-702-03, seperti aslinya): kolom
    Satuan TIDAK ADA -- QTY dicetak bersama satuannya ("1 SET"; di form
@@ -39,30 +61,43 @@
    formulirnya tetap.
 ================================================================== */
 
-// Margin kertas (mm): atas & bawah "Normal", kiri & kanan "Narrow" -- lihat kepala berkas
-const PO_MARGIN_TEGAK = 25.4;
-const PO_MARGIN_SISI = 12.7;
+/* Margin kertas (mm). PR: atas & bawah "Normal", kiri & kanan "Narrow" --
+   lihat kepala berkas. PO: 10 mm keliling, seperti form Excel-nya (0,4"). */
+const PO_MARGIN = { po: { tegak: 10, sisi: 10 }, pr: { tegak: 25.4, sisi: 12.7 } };
 const PR_MIN_BARIS = 10;
-/* Lebar kolom tabel = PERBANDINGAN (poPersen), bukan mm mutlak. PO:
-   No | Product | Spec / Model | Qty ("1 SET") | Unit Price | Amount | Catatan
-   = 184,6 mm; Amount cukup untuk "USD 1,234,567.89" tebal. */
-const PO_KOLOM_MM = [9, 40, 33, 19, 27, 30, 26.6];
+const PO_MIN_BARIS = 17; // baris barang bernomor di form PO
+/* Lebar kolom PO = lebar kolom A-H form Excel-nya (6, 26, 15, 9, 8, 14,
+   16, 13): No. | Item Description | Spec / Model | Qty | Unit | Unit Price |
+   Amount | Others. Kotak-kotak di atas & bawah tabel berbagi garis kolom
+   yang sama (A:D | E:H, A:B | C:D | E:F | G:H, A:D | E | F:H). */
+const PO_KOLOM = [6, 26, 15, 9, 8, 14, 16, 13];
 // Pemasok paling lebar: nama supplier luar negeri panjang ("Qingdao Jiasong Machinery Technology")
 const PR_KOLOM_MM = [9, 27, 22, 14, 18, 19, 36, 14.2];
 const PO_BULAN_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const PO_TANPA_SEN = new Set(["IDR", "JPY", "KRW"]);
-/* Alamat kantor pusat di kepala PO, DUA BARIS persis: jalan & desa |
-   kecamatan, kabupaten, provinsi & kode pos. Kop surat lain (Surat Jalan,
-   Form Pengajuan Dana, ...) tetap memakai SJ_PERUSAHAAN. */
-const PO_ALAMAT_PUSAT = ["JL. Mayjend Sutoyo No. 1 Pabedilan Kulon,", "Pabedilan, Kabupaten Cirebon, Jawa Barat 45193"];
+// Warna form PO: NAVY (pita, kepala bagian & tabel, judul, TOTAL); sisanya abu-abu netral form-nya
+const PO_NAVY = "#1F3864";
+// Kepala form PO -- teks persis form Excel-nya
+const PO_KOP = {
+  nama: "PT. DYNAMIC DESIGN INDONESIA",
+  alamat: "HQ: Jl. Mayjend Sutoyo No. 1, Pabedilan Kulon, Pabedilan, Kab. Cirebon, Jawa Barat 45193  |  Bandung Branch: Jl. BKR No. 27, Pasirluyu, Regol, Bandung",
+  ttd: "For and on behalf of PT. Dynamic Design Indonesia",
+};
+const PO_SYARAT = [
+  "Please quote this PO Number on all invoices, packing lists, and shipping documents.",
+  "Delivery must be made in accordance with the agreed Incoterms and schedule.",
+  "Goods are subject to Buyer's quality inspection upon arrival.",
+  "Any change in price, specification, or delivery date requires prior written approval.",
+];
 
 const poCetakTeks = (v) => escapeHtml(String(v == null ? "" : v).trim());
 // Teks banyak baris (alamat): baris baru tetap baris baru
 const poCetakBaris = (v) => poCetakTeks(v).replace(/\r?\n/g, "<br>");
 
-function poTglInggris(iso) {
+// Tanggal PO seperti form-nya: "Dec 03, 2026"
+function poTglPo(iso) {
   const d = parseLocalDate(iso);
-  return d ? `${PO_BULAN_EN[d.getMonth()]} ${d.getDate()}, ${d.getFullYear()}` : "";
+  return d ? `${PO_BULAN_EN[d.getMonth()].slice(0, 3)} ${String(d.getDate()).padStart(2, "0")}, ${d.getFullYear()}` : "";
 }
 function poTglPr(iso) {
   const d = parseLocalDate(iso);
@@ -70,21 +105,30 @@ function poTglPr(iso) {
   return d ? `${p2(d.getDate())}/${p2(d.getMonth() + 1)}/${d.getFullYear()}` : "";
 }
 
-// Uang di PO: dua desimal tetap (kecuali IDR / JPY / KRW) -- rapi sejajar di kolomnya
-function poUangCetak(n, mata) {
-  const desimal = PO_TANPA_SEN.has(mata) ? 0 : 2;
-  return angkaLokal(Number(n) || 0, "en-US", { minimumFractionDigits: desimal, maximumFractionDigits: desimal });
+/* Uang di PO ber-FORMAT AKUNTANSI (Excel "Accounting"): { simbol, angka }
+   -- simbol mata uang ("$", "€", "Rp"; Intl narrowSymbol, kode mata uang
+   bila tidak dikenal) di tepi kiri sel, angka rata kanan dengan desimal
+   TETAP: dua, kecuali IDR / JPY / KRW tanpa desimal. Nol "-", minus
+   dalam kurung -- seperti _($* #,##0.00_);_($* (#,##0.00);_($* "-"??_). */
+function poAkuntansi(n, mata) {
+  const v = Number(n) || 0;
+  const kode = String(mata || "USD").trim().toUpperCase() || "USD";
+  const d = PO_TANPA_SEN.has(kode) ? 0 : 2;
+  let simbol = kode;
+  try {
+    const bagian = new Intl.NumberFormat("en-US", { style: "currency", currency: kode, currencyDisplay: "narrowSymbol" }).formatToParts(1);
+    simbol = (bagian.find((x) => x.type === "currency") || {}).value || kode;
+  } catch (e) {
+    /* kode mata uang tidak dikenal Intl: kodenya saja */
+  }
+  const bulat = Math.round(Math.abs(v) * 10 ** d) / 10 ** d;
+  const angka = bulat ? angkaLokal(bulat, "en-US", { minimumFractionDigits: d, maximumFractionDigits: d }) : "-";
+  return { simbol, angka: v < 0 && bulat ? `(${angka})` : angka };
 }
-
-/* SAY: jumlah dalam kata BAHASA INDONESIA, huruf besar -- terbilang yang
-   sama dengan Form Pengajuan Dana (terbilangMataUang, fund-request-print.js):
-   IDR 9.000.000 -> "SEMBILAN JUTA RUPIAH"; USD 7,500.50 -> "TUJUH RIBU LIMA
-   RATUS DOLAR AMERIKA SERIKAT DAN LIMA PULUH SEN". Mata uang tanpa sen
-   (IDR / JPY / KRW) dibulatkan seperti angka TOTAL-nya. */
-function poSay(n, mata) {
-  const total = Math.round((Number(n) || 0) * 100) / 100;
-  if (total <= 0) return "";
-  return terbilangMataUang(PO_TANPA_SEN.has(mata) ? Math.round(total) : total, mata).toUpperCase();
+// Isi sel uang: simbol mengapung di kiri, angka rata kanan (sel .po-akt)
+function poAkuntansiHtml(n, mata) {
+  const { simbol, angka } = poAkuntansi(n, mata);
+  return `<span class="po-akt-simbol">${poCetakTeks(simbol)}</span><span class="po-akt-angka">${poCetakTeks(angka)}</span>`;
 }
 
 /* ---------- data ---------- */
@@ -95,149 +139,119 @@ function poBarangCetak(p) {
   return po.length ? po : poDariPr(p.prItems, p.prMataUang, p.currency || "USD");
 }
 
-const poPerusahaan = () => ({
-  nama: "PT. DYNAMIC DESIGN INDONESIA",
-  pusat: PO_ALAMAT_PUSAT,
-  cabang: String(SJ_PERUSAHAAN.cabang).replace(/^\s*cabang\s*:\s*/i, ""),
-});
-
 /* ---------- PO ---------- */
 
-/* Lebar kolom dalam PERSEN dari jumlahnya: tabel selebar bingkai (dikurangi
-   garis bingkainya) dan ruang lentur di bawahnya membagi lebar yang sama
-   persis, jadi garis kolomnya segaris. */
+/* Lebar kolom dalam PERSEN dari jumlahnya: tabel-tabel selebar bidang
+   cetak, jadi garis kolomnya segaris dari atas sampai bawah. */
 const poPersen = (lebar, mm) => `${((mm / lebar.reduce((a, b) => a + b, 0)) * 100).toFixed(3)}%`;
 function poColgroup(lebar) {
   return `<colgroup>${lebar.map((mm) => `<col style="width:${poPersen(lebar, mm)}">`).join("")}</colgroup>`;
 }
+// Gabungan kolom form PO (A=0 ... H=7) sebagai satu lebar
+const poKolom = (dari, sampai) => PO_KOLOM.slice(dari, sampai + 1).reduce((a, b) => a + b, 0);
 
 function buildPoHtml(row) {
   const p = row.payload || {};
-  const mata = p.currency || "USD";
+  const mata = String(p.currency || "USD").trim().toUpperCase() || "USD";
   const barang = poBarangCetak(p);
   const total = poTotal("po", barang);
-  const usaha = poPerusahaan();
   const ada = (v) => String(v == null ? "" : v).trim() !== "";
-  const blokPihak = (judul, nama, alamat, attn, tel) => {
-    /* ATTN & TEL SEBARIS -- turun ke baris berikutnya hanya bila tidak muat.
-       Label telepon kedua pihak sama: "TEL", seperti di form-nya. */
-    const kontak = [ada(attn) ? `<span>ATTN : ${poCetakTeks(attn)}</span>` : "", ada(tel) ? `<span>TEL : ${poCetakTeks(tel)}</span>` : ""].filter(Boolean);
-    return `
-      <div class="po-label">${judul}</div>
-      ${ada(nama) ? `<div class="po-pihak-nama">${poCetakTeks(nama)}</div>` : ""}
-      ${ada(alamat) ? `<div>${poCetakBaris(alamat)}</div>` : ""}
-      ${kontak.length ? `<div class="po-kontak">${kontak.join("")}</div>` : ""}`;
-  };
-  const kv = (k, v) => `<tr><th>${k}</th><td>${poCetakBaris(v) || "&nbsp;"}</td></tr>`;
-  const barisBarang = barang
-    .map((b, i) => {
-      const jumlah = poJumlahBaris("po", b);
-      return `<tr>
-        <td class="po-c">${i + 1}</td>
-        <td>${poCetakTeks(b.produk)}</td>
-        <td class="po-c">${poCetakTeks(b.spek)}</td>
-        <td class="po-c">${poCetakTeks(poQtyTeks(b))}</td>
-        <td class="po-r">${b.harga ? poCetakTeks(poUangCetak(b.harga, mata)) : ""}</td>
-        <td class="po-r">${jumlah ? poCetakTeks(poUangCetak(jumlah, mata)) : ""}</td>
-        <td>${poCetakTeks(b.catatan)}</td>
-      </tr>`;
-    })
-    .join("");
-  const say = poSay(total, mata);
+  const teks = (v) => poCetakTeks(v);
+  const baris = (v) => poCetakBaris(v);
+  // Format akuntansi; harga kosong / Amount tanpa qty & harga = sel kosong (rumus IF form-nya)
+  const uang = (n, adaNilai) => (adaNilai ? poAkuntansiHtml(n, mata) : "");
+  // Vendor & Ship-To: baris demi baris, yang kosong tidak dicetak
+  const susun = (daftar) => daftar.filter((x) => ada(x[1])).map(([label, v]) => `<div>${label ? `${label}: ` : ""}${baris(v)}</div>`).join("");
+  const vendor = susun([["", p.poPenjualNama], ["", p.poPenjualAlamat], ["ATTN", p.poPenjualAttn], ["TEL", p.poPenjualTel]]);
+  const kirimKe = susun([["", p.poPembeliAlamat], ["ATTN", p.poPembeliAttn], ["Tel", p.poPembeliTel]]);
+  const info = [
+    ["PO Number", `<b>${teks(row.doc_number)}</b>`],
+    ["PO Date", teks(poTglPo(row.doc_date))],
+    ["Buyer", teks(p.poPembeliNama)],
+    ["Delivery Terms", baris(p.poDelivery)],
+    ["Payment Terms", baris(p.poPayment)],
+  ];
+  const isi = barang.map((b, i) => {
+    const jumlah = poJumlahBaris("po", b);
+    const qty = poAngka(b.qty);
+    return `<tr>
+          <td class="po-c">${i + 1}</td>
+          <td class="po-c po-tebal">${teks(b.produk)}</td>
+          <td class="po-c">${teks(b.spek)}</td>
+          <td class="po-c">${qty ? teks(formatNilai(qty)) : ""}</td>
+          <td class="po-c">${teks(String(b.satuan || "").toUpperCase())}</td>
+          <td class="po-akt">${uang(poAngka(b.harga), b.harga !== "")}</td>
+          <td class="po-akt po-tebal">${uang(jumlah, b.harga !== "" && qty !== 0)}</td>
+          <td class="po-c">${teks(b.catatan)}</td>
+        </tr>`;
+  });
+  // Paling sedikit 17 baris seperti form-nya; nomor hanya di baris yang berisi barang
+  for (let i = barang.length; i < PO_MIN_BARIS; i++) isi.push(`<tr class="po-kosong">${"<td></td>".repeat(PO_KOLOM.length)}</tr>`);
+  const qtyTotal = barang.reduce((s, b) => s + poAngka(b.qty), 0);
+  const satuan = [...new Set(barang.map((b) => String(b.satuan || "").trim().toUpperCase()).filter(Boolean))];
+  const satuanTotal = satuan.length === 1 && barang.every((b) => String(b.satuan || "").trim()) ? satuan[0] : "";
+  // Doc No Groupware (DST-YYMM-SEQ); belum diisi -> bawaan DST-YYMM-0000 bulan Tanggal PO
+  const docNo = typeof poDocNoCetak === "function" ? poDocNoCetak(p, row.doc_date) : p.docNo;
   return `
   <table class="halaman"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>
   <div class="lembar po">
-    <div class="po-bingkai">
-      <!-- Kepala DOKUMEN di dalam bingkai (bukan kop surat): perusahaan | judul +
-           nomor & tanggal PO. Garis tengahnya segaris dengan kotak di bawahnya. -->
-      <div class="po-kepala">
-        <div class="po-kepala-usaha">
-          <img src="${SJ_LOGO}" alt="">
-          <div>
-            <div class="po-kop-nama">${poCetakTeks(usaha.nama)}</div>
-            <div class="po-kop-alamat"><b>Headquarters :</b> ${usaha.pusat.map(poCetakTeks).join("<br>")}</div>
-            <div class="po-kop-alamat"><b>Branch Office :</b> ${poCetakTeks(usaha.cabang)}</div>
-          </div>
-        </div>
-        <div class="po-kepala-dok">
-          <div class="po-kop-judul">PURCHASE ORDER</div>
-          <table class="po-kop-kv">
-            <tr><th>PO No.</th><td>${poCetakTeks(row.doc_number) || "&nbsp;"}</td></tr>
-            <tr><th>PO Date</th><td>${poCetakTeks(poTglInggris(row.doc_date)) || "&nbsp;"}</td></tr>
-          </table>
-        </div>
-      </div>
-      <div class="po-kisi">
-        <div class="po-sel">${blokPihak("Shipper / Seller", p.poPenjualNama, p.poPenjualAlamat, p.poPenjualAttn, p.poPenjualTel)}</div>
-        <div class="po-sel po-sel--kv">
-          <table class="po-kv">
-            ${kv("Delivery", p.poDelivery)}
-            ${kv("Payment Term", p.poPayment)}
-            ${kv("Currency", mata)}
-            ${ada(p.prNo) ? kv("PR No.", p.prNo) : ""}
-          </table>
-        </div>
-        <div class="po-sel">${blokPihak("Consignee / Buyer", p.poPembeliNama, p.poPembeliAlamat, p.poPembeliAttn, p.poPembeliTel)}</div>
-        <!-- Notify Party | Remarks: dua bagian bergaris pemisah, berbagi tinggi kotaknya -->
-        <div class="po-sel po-sel--dua">
-          <div class="po-sub">
-            <div class="po-label">Notify Party</div>
-            <div class="po-isi-bebas">${poCetakBaris(p.poNotify) || "&nbsp;"}</div>
-          </div>
-          <div class="po-sub">
-            <div class="po-label">Remarks</div>
-            <div class="po-isi-bebas">${poCetakBaris(p.poRemarks) || "&nbsp;"}</div>
-          </div>
-        </div>
-      </div>
-      <div class="po-kirim-wadah">
-        <table class="po-kirim">
-          <tr><th>Port of Loading</th><th>Carrier</th><th>Shipment</th><th>Final Destination</th></tr>
-          <tr><td>${poCetakTeks(p.poPortLoading) || "&nbsp;"}</td><td>${poCetakTeks(p.poCarrier)}</td><td>${poCetakTeks(p.poShipment)}</td><td>${poCetakTeks(p.poFinalDest)}</td></tr>
-        </table>
-      </div>
-      <div class="po-barang">
-        <table class="po-tabel">
-          ${poColgroup(PO_KOLOM_MM)}
-          <thead><tr>
-            <th>No</th><th>Product</th><th>Spec / Model</th><th>Qty</th>
-            <th>Unit Price</th><th>Amount</th><th>Catatan</th>
-          </tr></thead>
-          <tbody>${barisBarang}</tbody>
-        </table>
-        <!-- Garis kolom memanjang sampai TOTAL: ruang lentur berisi TABEL berkolom
-             & bergaris sama persis dengan tabel barang, jadi garisnya menyambung
-             lurus. Dulu deretan span: garisnya di tepi kiri tiap span, sedangkan
-             garis tabel berpusat di batas kolom -- bergeser setengah tebal garis
-             dan tampak bengkok tepat di bawah baris barang terakhir. -->
-        <div class="po-pengisi" aria-hidden="true">
-          <table class="po-tabel po-tabel--sisa">${poColgroup(PO_KOLOM_MM)}<tr>${"<td></td>".repeat(PO_KOLOM_MM.length)}</tr></table>
-        </div>
-        <div class="po-total-wadah">
-          <table class="po-tabel po-tabel--total">
-            ${poColgroup(PO_KOLOM_MM)}
-            <tr>
-              <td colspan="4" class="po-say">${say ? `<b>SAY :</b> ${poCetakTeks(say)}` : ""}</td>
-              <th>TOTAL</th>
-              <td class="po-r po-total">${total ? `${poCetakTeks(mata)} ${poCetakTeks(poUangCetak(total, mata))}` : ""}</td>
-              <td></td>
-            </tr>
-          </table>
-        </div>
-      </div>
-      <div class="po-kaki">
-        <div class="po-docno">
-          <div class="po-label">Doc No</div>
-          <div class="po-docno-nilai">${poCetakTeks(poDocNoCetak(p, row.doc_date))}</div>
-        </div>
-        <div class="po-ttd">
-          <div class="po-label">Signed by</div>
-          <div class="po-ttd-ruang"></div>
-          <div class="po-ttd-nama">${poCetakTeks(p.poTtdNama)}</div>
-          <div class="po-ttd-jabatan">${poCetakTeks(p.poTtdJabatan)}</div>
-        </div>
-      </div>
+    <div class="po-pita">
+      <div class="po-pita-nama">${teks(PO_KOP.nama)}</div>
+      <div class="po-pita-alamat">${teks(PO_KOP.alamat)}</div>
     </div>
+    <div class="po-judul">
+      <h1>PURCHASE ORDER</h1>
+      <span class="po-docno">${teks(docNo)}</span>
+    </div>
+    <table class="po-dua">
+      ${poColgroup([poKolom(0, 3), poKolom(4, 5), poKolom(6, 7)])}
+      <tr><th class="po-bagian">VENDOR (SUPPLIER / SELLER)</th><th colspan="2" class="po-bagian">BUYER &amp; ORDER INFORMATION</th></tr>
+      ${info
+        .map(([k, v], i) => `<tr>${i ? "" : `<td rowspan="${info.length}" class="po-vendor">${vendor || "&nbsp;"}</td>`}<th class="po-label">${k}</th><td class="po-nilai">${v || "&nbsp;"}</td></tr>`)
+        .join("\n      ")}
+    </table>
+    <table class="po-kirim">
+      ${poColgroup([poKolom(0, 1), poKolom(2, 3), poKolom(4, 5), poKolom(6, 7)])}
+      <tr><th class="po-label">Ship-To / Delivery Address</th><th class="po-label">Shipping Mode / Port of Loading</th><th class="po-label">Final Destination</th><th class="po-label">Order Remarks</th></tr>
+      <tr>
+        <td>${kirimKe || "&nbsp;"}</td>
+        <td>${teks([p.poShipment, p.poPortLoading].filter(ada).map((x) => String(x).trim()).join(" / "))}</td>
+        <td>${baris(p.poFinalDest)}</td>
+        <td>${baris(p.poRemarks)}</td>
+      </tr>
+    </table>
+    <table class="po-barang">
+      ${poColgroup(PO_KOLOM)}
+      <thead><tr>
+        <th>No.</th><th>Item Description</th><th>Spec / Model</th><th>Qty</th><th>Unit</th>
+        <th>Unit Price (${teks(mata)})</th><th>Amount (${teks(mata)})</th><th>Others</th>
+      </tr></thead>
+      <tbody>
+        ${isi.join("\n        ")}
+      </tbody>
+      <tfoot><tr>
+        <td colspan="3" class="po-total-label">TOTAL ORDER AMOUNT (${teks(mata)})</td>
+        <td class="po-c">${qtyTotal ? teks(formatNilai(qtyTotal)) : ""}</td>
+        <td class="po-c">${teks(satuanTotal)}</td>
+        <td></td>
+        <td class="po-akt po-total">${uang(total, true)}</td>
+        <td></td>
+      </tr></tfoot>
+    </table>
+    <div class="po-lentur" aria-hidden="true"></div>
+    <table class="po-bawah">
+      ${poColgroup([poKolom(0, 3), poKolom(4, 4), poKolom(5, 7)])}
+      <tr><th class="po-bagian">TERMS &amp; ORDER CONDITIONS</th><td class="po-sela" rowspan="2"></td><th class="po-bagian po-c">AUTHORIZED SIGNATURE</th></tr>
+      <tr>
+        <td class="po-syarat"><ol>${PO_SYARAT.map((x) => `<li>${teks(x)}</li>`).join("")}</ol></td>
+        <td class="po-ttd"><div class="po-ttd-isi">
+          <div class="po-ttd-untuk">${teks(PO_KOP.ttd)}</div>
+          <div class="po-ttd-ruang"></div>
+          <div class="po-ttd-nama">${teks(p.poTtdNama) || "&nbsp;"}</div>
+          <div class="po-ttd-jabatan">${teks(p.poTtdJabatan) || "&nbsp;"}</div>
+        </div></td>
+      </tr>
+    </table>
   </div>
   </td></tr></tbody></table>`;
 }
@@ -324,9 +338,8 @@ function buildPrHtml(row) {
 
 /* ---------- gaya ---------- */
 
-function poCetakCss() {
-  const tegak = PO_MARGIN_TEGAK;
-  const sisi = PO_MARGIN_SISI;
+function poCetakCss(jenis) {
+  const { tegak, sisi } = PO_MARGIN[jenis === "pr" ? "pr" : "po"];
   return `
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
@@ -344,77 +357,65 @@ function poCetakCss() {
   .po-c { text-align: center; }
   .po-r { text-align: right; }
 
-  /* ===== PO ===== */
-  /* Kepala dokumen DI DALAM bingkai -- perusahaan (logo + nama + alamat, rata kiri) |
-     judul PURCHASE ORDER + PO No. & PO Date. Pembagiannya 58 : 42, sama dengan kotak
-     di bawahnya (pihak beralamat panjang di kiri), jadi garis tengahnya segaris. */
-  .po-kepala, .po-kisi { display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); }
-  .po-kepala { border-bottom: .35mm solid #000; }
-  .po-kepala-usaha { display: flex; align-items: center; gap: 3.5mm; padding: 3mm 3mm 3mm 2.5mm; border-right: .25mm solid #000; }
-  .po-kepala-usaha img { flex: none; height: 16mm; width: auto; }
-  .po-kop-nama { font-size: 12pt; font-weight: 700; letter-spacing: .1px; line-height: 1.15; margin-bottom: 1.2mm; white-space: nowrap; }
-  /* text-wrap: pretty -- baris terakhir alamat tidak tersisa satu kata ("Kota / Bandung") */
-  .po-kop-alamat { font-size: 7.8pt; line-height: 1.4; color: #333; text-wrap: pretty; }
-  .po-kop-alamat b { color: #000; }
-  .po-kepala-dok { display: flex; flex-direction: column; justify-content: center; padding: 2.5mm 3mm;
-    background: #eef1f5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .po-kop-judul { font-size: 17pt; font-weight: 700; letter-spacing: 1.5px; line-height: 1; text-align: center; margin-bottom: 2.5mm; }
-  /* Label kecil & isinya segaris dasar (bukan rata atas) */
-  .po-kop-kv th { width: 21mm; padding: .7mm 0; text-align: left; font-size: 8pt; text-transform: uppercase; letter-spacing: .3px; color: #333; vertical-align: baseline; }
-  .po-kop-kv td { padding: .7mm 0; font-size: 10.5pt; font-weight: 700; white-space: nowrap; vertical-align: baseline; }
-  /* Bingkai luar tebal; tabel di dalamnya hanya menggambar garis DALAM
-     (border-style: hidden memadamkan garis tepinya) -- garis pemisah
-     antarbagian datang dari pembungkusnya, jadi tidak ada garis dobel. */
-  .po-bingkai { flex: 1 1 auto; display: flex; flex-direction: column; border: .35mm solid #000; }
-  .po-bingkai table { border-style: hidden; }
-  .po-sel { padding: 2mm 2.5mm; border-bottom: .25mm solid #000; line-height: 1.4; min-height: 24mm; overflow-wrap: anywhere; }
-  .po-sel:nth-child(odd) { border-right: .25mm solid #000; }
-  .po-label { font-size: 8.5pt; font-weight: 700; text-transform: uppercase; letter-spacing: .3px; color: #333; margin-bottom: .8mm; }
-  .po-sel--dua { display: flex; flex-direction: column; padding: 0; }
-  .po-sub { flex: 1 1 0; padding: 2mm 2.5mm; }
-  .po-sub + .po-sub { border-top: .25mm solid #000; }
-  .po-pihak-nama { font-weight: 700; }
-  /* ATTN & telepon sebaris; yang tidak muat turun utuh ke baris berikutnya */
-  .po-kontak { display: flex; flex-wrap: wrap; column-gap: 6mm; }
-  .po-sel--kv { padding: 1.5mm 2.5mm; }
-  .po-kv th { width: 30mm; text-align: left; font-size: 8.5pt; text-transform: uppercase; letter-spacing: .3px; color: #333; padding: .9mm 0; vertical-align: baseline; }
-  .po-kv td { padding: .9mm 0; font-weight: 700; vertical-align: baseline; }
-  .po-kirim-wadah { border-bottom: .25mm solid #000; }
-  /* 29 + 29 | 21 + 21: garis tengahnya di 58%, segaris dengan kotak di atasnya */
-  .po-kirim { table-layout: fixed; }
-  .po-kirim th, .po-kirim td { width: 29%; padding: 1.2mm 2.5mm; text-align: left; border-left: .25mm solid #000; }
-  .po-kirim :is(th, td):nth-child(n + 3) { width: 21%; }
-  .po-kirim th { font-size: 8.5pt; text-transform: uppercase; letter-spacing: .3px; color: #333; padding-bottom: 0; }
-  .po-kirim td { padding-top: .5mm; }
-  /* Tabel barang + ruang lentur + TOTAL: bagian yang memanjang sampai margin bawah */
-  .po-barang { flex: 1 1 auto; display: flex; flex-direction: column; }
-  .po-tabel { table-layout: fixed; }
-  .po-tabel th { font-size: 9pt; font-weight: 700; padding: 1.5mm 1mm; border: .25mm solid #000;
-    background: #eef1f5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .po-tabel th span { font-weight: 400; font-size: 8pt; }
-  .po-tabel td { padding: 1.6mm 1.2mm; border-left: .25mm solid #000; border-right: .25mm solid #000; vertical-align: middle; overflow-wrap: anywhere; }
-  .po-tabel tbody tr + tr td { border-top: .15mm solid #9aa3ad; }
-  /* Ruang lentur: tabel berkolom sama (.po-tabel--sisa) setinggi sisa ruangnya --
-     garis kolomnya dihitung persis seperti tabel barang di atasnya */
-  .po-pengisi { flex: 1 1 auto; position: relative; min-height: 4mm; }
-  .po-tabel--sisa { position: absolute; inset: 0; height: 100%; }
-  .po-total-wadah { border-top: .35mm solid #000; }
-  .po-tabel--total td, .po-tabel--total th { padding: 2mm 1.2mm; }
-  .po-tabel--total th { background: none; font-size: 10pt; border-top: 0; border-bottom: 0; }
-  .po-say { font-size: 8.5pt; line-height: 1.35; text-align: left; }
-  .po-total { font-weight: 700; white-space: nowrap; }
-  .po-kaki { display: flex; border-top: .35mm solid #000; }
-  .po-docno { flex: 1; padding: 2.5mm; }
-  .po-docno-nilai { font-size: 12pt; font-weight: 700; letter-spacing: .3px; }
-  /* Signed by: 42% (±66 mm, garis kirinya segaris dengan kotak-kotak di atas) x
-     50 mm -- tanda tangan + cap perusahaan (diameter ±40 mm) muat utuh, tidak
-     terpotong garis bingkai. */
-  .po-ttd { width: 42%; height: 50mm; display: flex; flex-direction: column; padding: 2.5mm; border-left: .25mm solid #000; text-align: center; }
-  .po-ttd .po-label { text-align: left; }
-  .po-ttd-ruang { flex: 1; }
-  .po-ttd-nama { font-weight: 700; text-decoration: underline; }
-  .po-ttd-jabatan { font-size: 9.5pt; }
-  .po-isi-bebas { min-height: 4mm; }
+  /* ===== PO (form Excel pengguna, warna navy) ===== */
+  .po { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 8.6pt; color: #1e293b;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .po table { table-layout: fixed; }
+  .po-tebal { font-weight: 700; }
+  /* Pita perusahaan */
+  .po-pita { background: ${PO_NAVY}; color: #fff; padding: 2.4mm 3mm 2.2mm; text-align: center; }
+  .po-pita-nama { font-size: 13.5pt; font-weight: 700; letter-spacing: .2px; line-height: 1.2; }
+  .po-pita-alamat { margin-top: 1mm; font-size: 7.6pt; color: #e2e8f0; white-space: pre-wrap; }
+  /* PURCHASE ORDER | OFFICIAL PROCUREMENT DOCUMENT, bergaris bawah navy */
+  .po-judul { display: flex; align-items: flex-end; justify-content: space-between; gap: 4mm;
+    margin-top: 2.5mm; padding-bottom: 1.2mm; border-bottom: .6mm solid ${PO_NAVY}; }
+  .po-judul h1 { margin: 0; font-size: 12.8pt; font-weight: 700; color: ${PO_NAVY}; line-height: 1.1; }
+  /* Doc No Groupware di tempat "OFFICIAL PROCUREMENT DOCUMENT": tebal, agak besar */
+  .po-docno { font-size: 11.5pt; font-weight: 700; color: ${PO_NAVY}; letter-spacing: .3px; line-height: 1.1;
+    font-variant-numeric: tabular-nums; white-space: nowrap; }
+  /* Kepala bagian (navy) & label (abu-abu di atas F0F4F8) */
+  .po-bagian { background: ${PO_NAVY}; color: #fff; font-size: 8pt; font-weight: 700; text-align: left; padding: 1.4mm 2mm; letter-spacing: .2px; }
+  .po-bagian.po-c { text-align: center; }
+  .po-label { background: #f0f4f8; color: #4a5568; font-size: 7.6pt; font-weight: 700; text-align: left; padding: 1.2mm 2mm;
+    border: .2mm solid #cbd5e1; vertical-align: middle; }
+  .po-nilai { padding: 1.2mm 2mm; border: .2mm solid #cbd5e1; vertical-align: middle; overflow-wrap: anywhere; }
+  /* Vendor | Buyer & Order Information */
+  .po-dua { margin-top: 2.5mm; }
+  .po-vendor { padding: 1.6mm 2mm; border: .2mm solid #cbd5e1; vertical-align: top; line-height: 1.35; overflow-wrap: anywhere; }
+  .po-dua tr:last-child > :is(th, td) { border-bottom-color: ${PO_NAVY}; }
+  /* Ship-To | Shipping Mode / Port | Final Destination | Order Remarks */
+  .po-kirim { margin-top: 2.5mm; }
+  .po-kirim td { height: 13mm; padding: 1.4mm 2mm; border: .2mm solid #cbd5e1; border-bottom-color: ${PO_NAVY};
+    vertical-align: middle; line-height: 1.3; overflow-wrap: anywhere; }
+  /* Tabel barang: kepala navy, baris berselang-seling, TOTAL bergaris ganda navy */
+  .po-barang { margin-top: 3mm; }
+  .po-barang thead th { background: ${PO_NAVY}; color: #fff; font-size: 8.6pt; font-weight: 700; text-align: center;
+    padding: 1.6mm 1mm; border: .3mm solid ${PO_NAVY}; line-height: 1.15; }
+  .po-barang tbody td { height: 6mm; padding: .8mm 1.4mm; border: .2mm solid #cbd5e1; vertical-align: middle; line-height: 1.2; overflow-wrap: anywhere; }
+  .po-barang tbody tr:nth-child(even) td { background: #f8fafc; }
+  .po-barang tfoot td { height: 7.4mm; padding: 1mm 1.4mm; background: #f0f4f8; color: ${PO_NAVY}; font-size: 9pt; font-weight: 700;
+    border-top: .3mm solid ${PO_NAVY}; border-bottom: .9mm double ${PO_NAVY}; border-left: .2mm solid #cbd5e1; border-right: .2mm solid #cbd5e1; vertical-align: middle; }
+  .po-total-label { text-align: left; }
+  .po-total { font-size: 9.6pt; }
+  /* Format akuntansi: simbol di tepi kiri, angka rata kanan -- desimalnya segaris */
+  .po-barang td.po-akt { text-align: right; white-space: nowrap; padding-left: 1.6mm; padding-right: 1.8mm; }
+  .po-akt-simbol { float: left; padding-right: 1mm; }
+  /* Ruang lentur: kotak syarat & tanda tangan menempel di margin bawah */
+  .po-lentur { flex: 1 1 auto; min-height: 5mm; }
+  .po-bawah { break-inside: avoid; }
+  .po-sela { border: 0; }
+  .po-syarat { height: 44mm; padding: 1.8mm 2mm; border: .2mm solid #cbd5e1; border-bottom-color: ${PO_NAVY}; vertical-align: top;
+    color: #4a5568; font-size: 7.6pt; line-height: 1.45; }
+  .po-syarat ol { margin: 0; padding-left: 4.2mm; }
+  .po-ttd { height: 44mm; padding: 0; border: .2mm solid #cbd5e1; border-bottom-color: ${PO_NAVY}; vertical-align: top; text-align: center; }
+  /* Isi kotak tanda tangan: "For and on behalf of" di atas, ruang tanda tangan & cap melentur,
+     nama & jabatan di dasar -- tanpa garis samar di antaranya (garis navy dasar kotak tetap) */
+  .po-ttd-isi { display: flex; flex-direction: column; height: 44mm; }
+  .po-ttd-untuk { padding: 1.4mm 2mm; color: #4a5568; font-size: 7.6pt; font-weight: 700; }
+  /* Ruang tanda tangan + cap perusahaan */
+  .po-ttd-ruang { flex: 1 1 auto; min-height: 22.5mm; }
+  .po-ttd-nama { padding: 0 2mm .3mm; font-size: 9pt; font-weight: 700; }
+  .po-ttd-jabatan { padding: 0 2mm 2.2mm; color: #64748b; font-size: 7.6pt; }
 
   /* ===== PR ===== */
   .pr { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 10.5pt; }
@@ -454,7 +455,7 @@ function poDokumenHtml(jenis, row) {
   return `<!doctype html>
 <html lang="${jenis === "pr" ? "id" : "en"}"><head><meta charset="utf-8">
 <title>${escapeHtml(judul)}</title>
-<style>${poCetakCss()}</style></head>
+<style>${poCetakCss(jenis)}</style></head>
 <body>${jenis === "pr" ? buildPrHtml(row) : buildPoHtml(row)}</body></html>`;
 }
 

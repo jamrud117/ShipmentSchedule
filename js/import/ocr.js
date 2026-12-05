@@ -65,8 +65,13 @@ const OCR_BAHASA = "eng";
    hampir semua mesin scan; di bawah ±200 dpi huruf kecil (titik desimal,
    koma) mulai hilang. */
 const OCR_DPI = 300;
-/* Batas piksel per halaman (memori peramban): A4 300 dpi = 8,7 juta. */
-const OCR_MAKS_PIKSEL = 14e6;
+/* Batas piksel per halaman (memori peramban): A4 300 dpi = 8,7 juta. Halaman
+   yang lebih besar (scan ponsel / iOS menyimpan foto 72 dpi -> halaman
+   "selebar 60 cm") dirender sampai batas ini saja: memperbesar foto tidak
+   menambah ketajaman, dan Tesseract menormalkan tinggi baris sendiri. Diukur
+   pada 6 halaman foto Prime: 14 -> 9,5 juta piksel, angka terbaca sama
+   (78/78), pembersihan ±40% & pembacaan ±6% lebih cepat. */
+const OCR_MAKS_PIKSEL = 9.5e6;
 /* Ambang kepercayaan Tesseract (0-100) di bawahnya sebuah kata dianggap
    meragukan -- angka seperti itu dibaca ulang. */
 const OCR_RAGU = 88;
@@ -76,6 +81,14 @@ const OCR_PUDAR_LEBAR = 20;
 /* Pekerja Tesseract dilepas bila tidak dipakai selama ini (ms): ia
    menahan ±100 MB memori. */
 const OCR_LEPAS_MS = 5 * 60 * 1000;
+/* GAMBAR ABU-ABU UNTUK TESSERACT (ocrAbuBersih): piksel <= OCR_LONGGAR (latar
+   kertas = 255 sesudah ocrRataiLatar) dianggap bagian tulisan -- longgar,
+   supaya goresan tipis foto yang lembut tetap utuh -- lalu garis tabel
+   dibuang dan sekitarnya OCR_LONGGAR_TEPI piksel ikut dipertahankan
+   (tepi huruf yang abu-abu); sisanya kertas putih. Diukur pada 6 halaman
+   foto invoice Prime (iPhone): angka terbaca 56 -> 76-78 dari 78. */
+const OCR_LONGGAR = 212;
+const OCR_LONGGAR_TEPI = 3;
 
 /* ------------------------------------------------------------------
    PRA-PROSES GAMBAR -- murni larik bertipe, tanpa DOM, jadi bisa diuji
@@ -646,8 +659,74 @@ function ocrBalik180(arr) {
   return hasil;
 }
 
+/* Tinta (1) diperlebar r piksel ke segala arah (jendela persegi): dua
+   sapuan mendatar lalu dua menegak, tanpa larik sementara selebar jendela. */
+function ocrLebarkan(ink, w, h, r) {
+  const n = w * h, a = new Uint8Array(n), b = new Uint8Array(n);
+  for (let y = 0; y < h; y++) {
+    const baris = y * w;
+    let tinta = -1e9; // posisi tinta terakhir yang dilewati
+    for (let x = 0; x < w; x++) {
+      if (ink[baris + x]) tinta = x;
+      if (x - tinta <= r) a[baris + x] = 1;
+    }
+    tinta = 1e9;
+    for (let x = w - 1; x >= 0; x--) {
+      if (ink[baris + x]) tinta = x;
+      if (tinta - x <= r) a[baris + x] = 1;
+    }
+  }
+  const lalu = new Int32Array(w).fill(-1e9);
+  for (let y = 0; y < h; y++) {
+    const baris = y * w;
+    for (let x = 0; x < w; x++) {
+      if (a[baris + x]) lalu[x] = y;
+      if (y - lalu[x] <= r) b[baris + x] = 1;
+    }
+  }
+  const depan = new Int32Array(w).fill(1e9);
+  for (let y = h - 1; y >= 0; y--) {
+    const baris = y * w;
+    for (let x = 0; x < w; x++) {
+      if (a[baris + x]) depan[x] = y;
+      if (depan[x] - y <= r) b[baris + x] = 1;
+    }
+  }
+  return b;
+}
+
+/* ABU-ABU BERSIH -- gambar yang BENAR-BENAR dibaca Tesseract.
+
+   Mesin LSTM Tesseract mengenali huruf dari gambar ABU-ABU barisnya;
+   ambang hitam-putih hanya untuk tata letak. Gambar 1-bit membuang tepi
+   abu-abu itu, dan pada FOTO (scan ponsel: goresan lembut, kontras rendah)
+   ambang ganda ocrTinta memutus goresan tipis -- "A" kehilangan kaki
+   kirinya, "4" jadi "1", titik desimal hilang. Di sini tulisannya tetap
+   abu-abu apa adanya (sesudah latar diratakan, diluruskan, diputar),
+   hanya yang BUKAN tulisan dijadikan kertas putih:
+     - tinta longgar (<= OCR_LONGGAR) yang termasuk garis tabel panjang
+       (ocrBuangGaris) dibuang, termasuk bagian garis yang menempel huruf;
+     - semua yang jauhnya > OCR_LONGGAR_TEPI piksel dari tinta longgar =
+       kertas (bintik jauh, bayangan pucat, tekstur kertas, sisa JPEG).
+   Noda tidak dibuang di sini: ocrBuangNoda menimbang rata-rata abu-abu
+   komponen, dan tepi lembut huruf foto membuatnya ikut terhapus (diukur:
+   angka terbaca 75 -> 33 dari 78). Gambar 1-bit (bw) tetap dipakai untuk
+   menentukan arah halaman & kemiringan. */
+function ocrAbuBersih(abu, w, h) {
+  const n = w * h;
+  const longgar = new Uint8Array(n);
+  for (let i = 0; i < n; i++) longgar[i] = abu[i] <= OCR_LONGGAR ? 1 : 0;
+  const tanpaGaris = longgar.slice();
+  ocrBuangGaris(tanpaGaris, w, h);
+  const simpan = ocrLebarkan(tanpaGaris, w, h, OCR_LONGGAR_TEPI);
+  const hasil = new Uint8Array(n);
+  for (let i = 0; i < n; i++) hasil[i] = simpan[i] && !(longgar[i] && !tanpaGaris[i]) ? abu[i] : 255;
+  return hasil;
+}
+
 /* RGBA halaman -> gambar hitam-putih bersih untuk Tesseract.
-   Hasil: { bw (0 = tinta, 255 = kertas), w, h, miring (derajat yang diluruskan),
+   Hasil: { bw (0 = tinta, 255 = kertas), gs (abu-abu bersih yang dibaca
+   Tesseract, ocrAbuBersih), w, h, miring (derajat yang diluruskan),
    putar (0 / 90: teks tegak sudah diputar searah jarum jam), arahRagu (90 atau
    270 belum dipastikan -- ocrPastikanArah, di pekerja) } */
 function ocrPraolah(rgba, wAsli, hAsli) {
@@ -676,7 +755,7 @@ function ocrPraolah(rgba, wAsli, hAsli) {
   ocrBuangNoda(ink, w, h, abu);
   const bw = new Uint8Array(w * h);
   for (let i = 0; i < bw.length; i++) bw[i] = ink[i] ? 0 : 255;
-  return { bw, w, h, miring, putar, arahRagu: putar === 90 };
+  return { bw, gs: ocrAbuBersih(abu, w, h), w, h, miring, putar, arahRagu: putar === 90 };
 }
 
 /* ------------------------------------------------------------------
@@ -854,8 +933,31 @@ function ocrSusunBaris(kata) {
     }
   });
   return baris
-    .map((b) => ({ y: b.jumlah / b.kata.length, teks: b.kata.map((k) => k.t).join(" "), kata: b.kata }))
+    .map((b) => {
+      const kata = ocrSambungDesimal(b.kata, med);
+      return { y: b.jumlah / b.kata.length, teks: kata.map((k) => k.t).join(" "), kata };
+    })
     .sort((a, b) => a.y - b.y || a.kata[0].x0 - b.kata[0].x0);
+}
+
+/* DESIMAL YANG TERPISAH: titik desimal yang pudar hilang dan dua digit sen
+   jadi kata sendiri -- "128,669.86" terbaca "128.669" + "86". Dua kata
+   sebaris yang BERDEKATAN (celah <= 0,6 x tinggi huruf; celah kolom jauh
+   lebih lebar) disambung bila yang kiri angka berkelompok ribuan
+   ("128.669", "1,900,000") dan yang kanan tepat dua digit. Nomor telepon /
+   kode ("527 9668") tidak berpemisah, jadi tidak tersentuh. */
+function ocrSambungDesimal(kata, med) {
+  const urut = kata.slice().sort((a, b) => a.x0 - b.x0);
+  const hasil = [];
+  urut.forEach((k) => {
+    const kiri = hasil[hasil.length - 1];
+    if (kiri && /^\(?-?\d{1,3}(?:[.,]\d{3})+$/.test(kiri.t) && /^\d{2}\)?$/.test(k.t) && k.x0 - kiri.x1 <= 0.6 * med) {
+      hasil[hasil.length - 1] = Object.assign({}, kiri, { t: ocrRapikanPemisah(kiri.t + "." + k.t), x1: k.x1, y0: Math.min(kiri.y0, k.y0), y1: Math.max(kiri.y1, k.y1), c: Math.min(kiri.c, k.c) });
+      return;
+    }
+    hasil.push(k);
+  });
+  return hasil;
 }
 
 const ocrRata2 = (kata) => (kata && kata.length ? kata.reduce((x, k) => x + k.c, 0) / kata.length : 0);
@@ -879,8 +981,11 @@ const ocrRata2 = (kata) => (kata && kata.length ? kata.reduce((x, k) => x + k.c,
 ------------------------------------------------------------------ */
 
 /* Pekerja serentak: satu per pembacaan halaman. Tiap pekerja menahan ±60-100 MB
-   selama hidup (dilepas bersama setelah OCR_LEPAS_MS menganggur). */
+   selama hidup (dilepas bersama setelah OCR_LEPAS_MS menganggur). Prosesor besar
+   (>= 6 inti, memori >= 8 GB) memakai sampai OCR_PEKERJA_MAKS_BESAR -- dua halaman
+   x tiga pembacaan berjalan bersamaan, bukan mengantre di tiga pekerja. */
 const OCR_PEKERJA_MAKS = 3;
+const OCR_PEKERJA_MAKS_BESAR = 6;
 
 let ocrTesseractPromise = null;
 let ocrPekerjaPromise = null; // pekerja utama
@@ -953,7 +1058,10 @@ function ocrPekerja() {
    perangkat < 4 GB (navigator.deviceMemory, Chrome / Edge) = 1. */
 function ocrJumlahPekerja() {
   const nav = typeof navigator !== "undefined" ? navigator : {};
-  if ((nav.deviceMemory && nav.deviceMemory < 4) || Number(nav.hardwareConcurrency) === 1) return 1;
+  const inti = Number(nav.hardwareConcurrency) || 0;
+  if ((nav.deviceMemory && nav.deviceMemory < 4) || inti === 1) return 1;
+  // satu inti disisakan untuk halaman & pekerja pra-proses
+  if (inti >= 6 && (!nav.deviceMemory || nav.deviceMemory >= 8)) return Math.min(OCR_PEKERJA_MAKS_BESAR, inti - 1);
   return OCR_PEKERJA_MAKS;
 }
 
@@ -1151,6 +1259,26 @@ function ocrBwKePbm(bw, w, h, kotak, tepi) {
   }
   return hasil;
 }
+
+/* Abu-abu -> gambar PGM 8-bit (P5) untuk Tesseract; `kotak` & `tepi` seperti
+   ocrBwKePbm (tepi = kertas putih). Tanpa kanvas & pemampatan, dibaca Leptonica
+   langsung -- sama seperti PBM, hanya 8 bit per piksel. */
+function ocrAbuKePgm(gs, w, h, kotak, tepi) {
+  const [x0, y0, x1, y1] = kotak || [0, 0, w, h];
+  const pad = tepi || 0;
+  const lebar = x1 - x0 + 2 * pad, tinggi = y1 - y0 + 2 * pad;
+  const kepala = `P5\n${lebar} ${tinggi}\n255\n`;
+  const hasil = new Uint8Array(kepala.length + lebar * tinggi).fill(255);
+  for (let i = 0; i < kepala.length; i++) hasil[i] = kepala.charCodeAt(i);
+  for (let y = 0; y < y1 - y0; y++) {
+    const asal = (y0 + y) * w + x0;
+    hasil.set(gs.subarray(asal, asal + (x1 - x0)), kepala.length + (y + pad) * lebar + pad);
+  }
+  return hasil;
+}
+
+/* Gambar halaman untuk Tesseract: PGM abu-abu bersih bila ada, selain itu PBM 1-bit */
+const ocrGambarHalaman = (pra) => (pra.gs ? ocrAbuKePgm(pra.gs, pra.w, pra.h) : ocrBwKePbm(pra.bw, pra.w, pra.h));
 
 /* Beri napas ke peramban (toast, animasi) di antara tahap yang berat */
 const ocrJeda = () => new Promise((selesai) => setTimeout(selesai, 0));
@@ -1405,7 +1533,9 @@ async function ocrBacaSatuAngka(pra, k, kolam, urutan) {
   const x0 = Math.max(0, Math.floor(k.x0 - tepiBaca)), y0 = Math.max(0, Math.floor(k.y0 - tepiBaca));
   const x1 = Math.min(pra.w, Math.ceil(k.x1 + tepiBaca)), y1 = Math.min(pra.h, Math.ceil(k.y1 + tepiBaca));
   if (x1 - x0 < 8 || y1 - y0 < 8) return null;
-  const hasil = await ocrBaca(ocrBwKePbm(pra.bw, pra.w, pra.h, [x0, y0, x1, y1], 14), OCR_PARAM_ANGKA, kolam, { urutan });
+  // potongan abu-abu (Tesseract memberi ambangnya sendiri, setempat) -- goresan lembut foto tetap utuh
+  const potong = pra.gs ? ocrAbuKePgm(pra.gs, pra.w, pra.h, [x0, y0, x1, y1], 14) : ocrBwKePbm(pra.bw, pra.w, pra.h, [x0, y0, x1, y1], 14);
+  const hasil = await ocrBaca(potong, OCR_PARAM_ANGKA, kolam, { urutan });
   const k2 = ocrKataDariBlocks(hasil.data.blocks);
   if (!k2.length) return null;
   // beberapa "kata" dalam satu potongan = digabung kiri ke kanan tanpa spasi
@@ -1494,7 +1624,7 @@ async function ocrSiapkanPiksel(rgba, w, h, lapor) {
   await ocrJeda();
   const pra = ocrPraolah(rgba, w, h);
   await ocrJeda();
-  return { pra, gambar: ocrBwKePbm(pra.bw, pra.w, pra.h) };
+  return { pra, gambar: ocrGambarHalaman(pra) };
 }
 
 /* ------------------------------------------------------------------
@@ -1624,8 +1754,9 @@ async function ocrPastikanArah(siap, kolam, urutan) {
   pra.arahRagu = false;
   if (skorBalik > skorIni * 1.2) {
     pra.bw = ocrBalik180(pra.bw);
+    if (pra.gs) pra.gs = ocrBalik180(pra.gs);
     pra.putar = 270;
-    siap.gambar = ocrBwKePbm(pra.bw, pra.w, pra.h);
+    siap.gambar = ocrGambarHalaman(pra);
   }
 }
 
@@ -1651,8 +1782,8 @@ async function ocrBacaSiap(siap, opsi) {
       ocrBacaCepat({ bw: ocrBalik180(kecil.bw), w: kecil.w, h: kecil.h }, kolam, o.urutan),
     ]);
     if (skorBalik > skorIni * 1.5) {
-      const bw = ocrBalik180(pra.bw);
-      const terbalik = { pra: Object.assign({}, pra, { bw, putar: 180 }), gambar: ocrBwKePbm(bw, pra.w, pra.h) };
+      const balik = Object.assign({}, pra, { bw: ocrBalik180(pra.bw), gs: pra.gs ? ocrBalik180(pra.gs) : null, putar: 180 });
+      const terbalik = { pra: balik, gambar: ocrGambarHalaman(balik) };
       const ulang = await ocrBacaSiapArah(terbalik, o, lapor, kolam);
       if (ulang.kepercayaan > hasil.kepercayaan) return ulang;
     }
@@ -1756,8 +1887,37 @@ function ocrKabariHalaman(o, halaman, n) {
   }
 }
 
+/* HASIL BACA DIINGAT selama halaman terbuka: berkas yang SAMA (nama, ukuran, waktu
+   ubah) yang diunggah lagi -- Split lalu Merge, salah pilih mode, review ditutup --
+   tidak dibaca ulang (dulu ±3 detik per halaman lagi). Hanya beberapa berkas
+   terakhir (OCR_INGAT_MAKS); isinya teks & kotak kata, bukan gambar. */
+const OCR_INGAT_MAKS = 8;
+const ocrIngatan = new Map();
+const ocrKunciBerkas = (f, o) =>
+  f && f.name && f.size ? [f.name, f.size, f.lastModified || 0, o.maksHalaman || OCR_MAKS_HALAMAN, o.bacaGanda !== false, o.bacaUlang !== false].join("|") : "";
+
 async function ocrBacaBerkas(berkas, opsi) {
   const o = opsi || {};
+  const kunci = ocrKunciBerkas(berkas, o);
+  const ingat = kunci && ocrIngatan.get(kunci);
+  if (ingat) {
+    const halaman = [];
+    ingat.halaman.forEach((h) => {
+      halaman.push(h);
+      ocrKabariHalaman(o, halaman, ingat.halaman.length);
+    });
+    return Object.assign({}, ingat, { halaman: ingat.halaman.slice(), dariIngatan: true });
+  }
+  const hasil = await ocrBacaBerkasBaru(berkas, o);
+  if (kunci) {
+    ocrIngatan.delete(kunci);
+    ocrIngatan.set(kunci, hasil);
+    while (ocrIngatan.size > OCR_INGAT_MAKS) ocrIngatan.delete(ocrIngatan.keys().next().value);
+  }
+  return hasil;
+}
+
+async function ocrBacaBerkasBaru(berkas, o) {
   const lapor = typeof o.progres === "function" ? o.progres : () => {};
   const maks = o.maksHalaman || OCR_MAKS_HALAMAN;
   const urutan = ++ocrNomorBaca;

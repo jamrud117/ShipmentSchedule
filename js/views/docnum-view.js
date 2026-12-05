@@ -104,11 +104,14 @@ function bacaDocNumTabTersimpan() {
   }
 }
 
-/* PURCHASING & ENGINEERING hanya membuka tab PO & PR (session.js:
-   hanyaPoPr). Peran lain membuka semua jenis. */
-const dnHanyaPoPr = () => typeof hanyaPoPr === "function" && hanyaPoPr();
-const dnTabBoleh = (v) => !!v && !!DOCNUM_TYPES[v] && (!dnHanyaPoPr() || v === "po");
-const dnTabBawaan = () => (dnHanyaPoPr() ? "po" : DOCNUM_DEFAULT_TAB);
+/* TAB MENURUT PERAN (session.js: `docnum` di PERAN, bolehBukaTabDocNum):
+   Finance hanya Invoice & Pengajuan Dana, Purchasing & Engineering hanya
+   PO & PR, peran lain semua jenis. Tab bawaan = Invoice, atau tab pertama
+   yang terbuka bagi peran itu. */
+const dnTabBoleh = (v) =>
+  !!v && !!DOCNUM_TYPES[v] && (typeof bolehBukaTabDocNum !== "function" || bolehBukaTabDocNum(v));
+const dnTabBawaan = () =>
+  dnTabBoleh(DOCNUM_DEFAULT_TAB) ? DOCNUM_DEFAULT_TAB : Object.keys(DOCNUM_TYPES).find(dnTabBoleh) || DOCNUM_DEFAULT_TAB;
 
 let docNumActiveTab = bacaDocNumTabTersimpan();
 /* Sub-jenis yang sedang DITELUSURI di riwayat. null = ikut pilihan di
@@ -2255,9 +2258,62 @@ async function submitDocNumRequest(opsi) {
 }
 
 function tampilkanHasilDocNum(nomor) {
-  $("#docNumResultNumber").textContent = nomor;
+  // Satu baris di samping tombol Salin (dnPasSatuBaris; tombol Salin membaca textContent)
+  const el = $("#docNumResultNumber");
+  el.textContent = String(nomor == null ? "" : nomor);
   $("#docNumResult").classList.remove("d-none");
+  dnPasSatuBaris(el);
 }
+
+/* NOMOR TIKET SATU BARIS (Nomor Berikutnya & nomor yang baru terbit):
+   nomor yang lebih lebar dari tempatnya diperkecil hurufnya seperlunya --
+   bukan dibungkus ke baris kedua -- sampai DN_NOMOR_MIN_PX; baru bila
+   masih tak muat ia boleh pindah baris di <wbr> (.dn-nomor-bungkus).
+   Ukuran CSS dipulihkan dulu tiap kali, jadi nomor pendek / tiket yang
+   melebar kembali penuh. Tersembunyi (lebar 0) dilewati -- tiketnya
+   diamati (dnAmatiTiket) dan diukur lagi begitu tampil / berubah lebar.
+   <wbr> dipasang HANYA untuk pindah baris itu: Chrome tetap mematahkan
+   baris di <wbr> walau white-space: nowrap. */
+const DN_NOMOR_MIN_PX = 11;
+function dnNomorWbr(el, pasang) {
+  if (!!el.querySelector("wbr") === pasang) return;
+  const teks = el.textContent;
+  el.replaceChildren(...(pasang ? teks.split(/(?<=[/-])/).flatMap((bagian, i) => (i ? [document.createElement("wbr"), bagian] : [bagian])) : [teks]));
+}
+function dnPasSatuBaris(el) {
+  if (!el || !el.isConnected) return;
+  dnNomorWbr(el, false);
+  el.style.fontSize = "";
+  el.classList.remove("dn-nomor-bungkus");
+  const lebar = el.clientWidth;
+  if (!lebar || el.scrollWidth <= lebar) return;
+  const asal = parseFloat(getComputedStyle(el).fontSize) || 16;
+  let ukuran = Math.max(DN_NOMOR_MIN_PX, Math.floor(asal * (lebar / el.scrollWidth) * 10) / 10);
+  el.style.fontSize = `${ukuran}px`;
+  // pembulatan lebar huruf: turun setengah piksel sampai muat
+  for (let i = 0; i < 8 && el.scrollWidth > el.clientWidth && ukuran > DN_NOMOR_MIN_PX; i++) {
+    ukuran = Math.max(DN_NOMOR_MIN_PX, ukuran - 0.5);
+    el.style.fontSize = `${ukuran}px`;
+  }
+  if (el.scrollWidth > el.clientWidth) {
+    el.classList.add("dn-nomor-bungkus");
+    dnNomorWbr(el, true);
+  }
+}
+const dnPasNomorTiket = () => ["dnRelNomor", "docNumResultNumber"].forEach((id) => dnPasSatuBaris(document.getElementById(id)));
+// Lebar tiket berubah (halaman tampil, layar diputar, tata letak tablet / ponsel): ukur lagi
+(function dnAmatiTiket() {
+  const tiket = document.querySelector(".dn-tiket");
+  if (!tiket || typeof ResizeObserver !== "function") return;
+  let lebarLalu = -1;
+  new ResizeObserver((catatan) => {
+    const lebar = Math.round(catatan[0].contentRect.width);
+    if (lebar === lebarLalu) return;
+    lebarLalu = lebar;
+    dnPasNomorTiket();
+  }).observe(tiket);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(dnPasNomorTiket);
+})();
 
 // `keepIdentity` mempertahankan nama pemohon & departemen
 /* Mengisi pemilih "Jadwal Terkait" dari data yang sudah dimuat.
@@ -3503,12 +3559,14 @@ function showDocNumTab(key) {
        tidak sebanding dengan menggagalkan perpindahan tab. */
   }
 
-  tabs.forEach((tab) =>
-    tab.classList.toggle("active", tab.dataset.docnumTab === active),
-  );
+  tabs.forEach((tab) => {
+    tab.classList.toggle("active", tab.dataset.docnumTab === active);
+    tab.hidden = !dnTabBoleh(tab.dataset.docnumTab);
+  });
   panels.forEach((p) =>
     p.classList.toggle("active", p.dataset.docnumPanel === active),
   );
+  dnSelaraskanHakTampilan();
 
   $("#docNumResult").classList.add("d-none");
   $("#docNumHint").textContent = "";
@@ -3880,6 +3938,26 @@ function dnAturTampilan(tampilan) {
     b.setAttribute("aria-pressed", String(nyala));
   });
 }
+/* TAMPILAN MENURUT HAK PERAN. Tab yang tidak boleh diajukan peran ini
+   (bolehUbahDocNum: Finance & Marketing di tab mana pun) langsung tampil
+   sebagai RIWAYAT, dan pengalih Ajukan / Riwayat disembunyikan
+   (.dn-hanya-riwayat) -- dulu tampilan Ajukan-nya kosong melompong,
+   hanya rel "Nomor Berikutnya". Kembali ke tab yang boleh diajukan
+   (peran campuran) = kembali ke Ajukan, kecuali Riwayat dipilih sendiri.
+   Dipanggil showDocNumTab tiap tab dibuka / halaman ditampilkan. */
+function dnSelaraskanHakTampilan() {
+  const halaman = document.getElementById("viewDocNum");
+  if (!halaman) return;
+  const hanyaRiwayat = !bolehUbahDocNum(docNumActiveTab);
+  const tadinyaDipaksa = halaman.classList.contains("dn-hanya-riwayat");
+  halaman.classList.toggle("dn-hanya-riwayat", hanyaRiwayat);
+  if (hanyaRiwayat) {
+    if (halaman.classList.contains("dn-buka-pengaturan")) dnAturPengaturan(false);
+    dnAturTampilan("riwayat");
+  } else if (tadinyaDipaksa) {
+    dnAturTampilan("ajukan");
+  }
+}
 function dnAturPengaturan(buka) {
   const halaman = document.getElementById("viewDocNum");
   const tombol = document.getElementById("btnDnPengaturan");
@@ -3921,7 +3999,8 @@ function dnPintasanRiwayat(e) {
   e.preventDefault();
   if (e.repeat || e.isComposing) return;
   if (document.querySelector(".modal.show") || (typeof isCmdkOpen === "function" && isCmdkOpen())) return;
-  const keRiwayat = !halaman.classList.contains("dn-lihat-riwayat");
+  // Peran tanpa hak mengajukan: hanya ada Riwayat -- Ctrl + H cukup ke kotak cari
+  const keRiwayat = halaman.classList.contains("dn-hanya-riwayat") || !halaman.classList.contains("dn-lihat-riwayat");
   dnAturTampilan(keRiwayat ? "riwayat" : "ajukan");
   if (keRiwayat) {
     const cari = document.getElementById("docNumSearch");
@@ -3943,10 +4022,10 @@ function dnRelSalin() {
   const sumber = document.querySelector(`[data-dn-preview="${docNumActiveTab}"]`);
   const teks = (sumber ? sumber.textContent.trim() : "") || "\u2014";
   if (tujuan.textContent === teks) return;
-  /* Pindah baris hanya sesudah "/" & "-" (<wbr>, teksnya tetap sama):
-     di tiket sempit ponsel nomor tidak terpotong di tengah angka
-     ("001/EXIM/DDI/XI/2" + "026"). */
-  tujuan.replaceChildren(...teks.split(/(?<=[/-])/).flatMap((bagian, i) => (i ? [document.createElement("wbr"), bagian] : [bagian])));
+  /* Satu baris (dnPasSatuBaris); pindah baris -- hanya bila hurufnya sudah
+     sekecil-kecilnya -- sesudah "/" & "-", tidak di tengah angka. */
+  tujuan.textContent = teks;
+  dnPasSatuBaris(tujuan);
 }
 (function pasangRelSalin() {
   if (typeof MutationObserver !== "function") return;
@@ -3967,8 +4046,8 @@ function dnRelTerakhirGambar(rows, jenis) {
   box.innerHTML = rows
     .map((r) => {
       const p = r.payload || {};
-      // Urutan yang sama dengan kolom Keterangan riwayat (Pengajuan Dana: vendor dulu)
-      const ket = (jenis.key === "fund" ? p.payee : "") || p.customer || p.receiver || p.payee || p.recipient || p.subject || p.notes || "";
+      // Urutan yang sama dengan kolom Keterangan riwayat (Pengajuan Dana: vendor dulu; PO & PR: supplier)
+      const ket = (jenis.key === "fund" ? p.payee : "") || p.customer || p.receiver || p.payee || p.recipient || p.poPenjualNama || p.prPemasok || p.subject || p.notes || "";
       return `<li><b>${escapeHtml(r.doc_number)}</b><span class="dn-terakhir-tgl">${escapeHtml(fmtDate(r.doc_date))}</span>${
         ket ? `<span class="dn-terakhir-ket">${escapeHtml(String(ket).slice(0, 60))}</span>` : ""
       }</li>`;

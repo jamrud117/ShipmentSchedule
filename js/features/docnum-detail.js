@@ -86,7 +86,7 @@ const DN_LABEL_FIELD = {
   get quantity() { return tt("Jumlah", "Quantity"); },
   get unit() { return tt("Satuan", "Unit"); },
   // Isian Surat Jalan
-  get doKind() { return tt("Jenis Surat Jalan", "Delivery Note Type"); },
+  get doKind() { return tt("Jenis DO", "DO Type"); },
   get knownBy() { return tt("Mengetahui", "Acknowledged By"); },
   get sentBy() { return tt("Dikirim Oleh", "Sent By"); },
   get receivedBy() { return tt("Diterima Oleh", "Received By"); },
@@ -341,7 +341,7 @@ function dnRingkasBarisPayload(b) {
     b.desc || b.nama || "",
     [b.qty, b.satuan].filter((v) => String(v ?? "").trim()).join(" "),
     b.amount != null && String(b.amount).trim() ? "Rp " + formatNilai(parseRupiah(b.amount)) : "",
-    b.ppnRate ? "PPN " + b.ppnRate + "%" : "",
+    (typeof fundLineRate === "function" ? fundLineRate(b) : b.ppnRate) ? "PPN " + (typeof fundLineRate === "function" ? fundLineRate(b) : b.ppnRate) + "%" : "",
     b.ket || "",
   ].filter((v) => String(v).trim());
   return bagian.join(" · ");
@@ -501,7 +501,7 @@ function dndTotalPerDokumenHtml(kelompok, tot, mata, jumlah) {
           <div class="fl-dok-judul">${escapeHtml(fundDokNama(d.jenis))}${nomor ? ` <b>${escapeHtml(nomor)}</b>` : ""}</div>
           ${jumlah(tt("Total Nilai", "Total Amount"), frNilai(x.totalNet, mata))}
           ${jumlah(tt("Total PPN", "Total PPN"), frNilai(x.totalPpn, mata))}
-          ${jumlah(tt(`Potongan PPH 23 (${FUND_PPH23_RATE}%)`, `PPH 23 deduction (${FUND_PPH23_RATE}%)`), x.pph ? "- " + frNilai(x.pph, mata) : "-", "fl-sum--minus")}
+          ${jumlah(labelPotonganPph(x.tarifPph), x.pph ? "- " + frNilai(x.pph, mata) : "-", "fl-sum--minus")}
           ${jumlah("TOTAL", frNilai(x.grandTotal, mata), "fl-sum--total")}
         </div>`;
     });
@@ -510,12 +510,27 @@ function dndTotalPerDokumenHtml(kelompok, tot, mata, jumlah) {
 }
 
 /* TOTAL yang disesuaikan manual di form (fundSesuaikanManual): hitungan
-   rumusnya disebut, supaya selisih Rp 1-nya tidak membingungkan. */
+   rumusnya disebut, supaya selisih Rp 1-nya tidak membingungkan. Total lain
+   yang diubah sendiri (Total Nilai, Diskon, PPN, PPH 23 -- fundTotalKelompok)
+   disebut juga, masing-masing dengan hitungan sistemnya. */
 function dndCatatanManualHtml(tot, mata) {
-  const selisih = fundBulatSen(tot.grandTotal - tot.grandTotalHitung);
-  return `<div class="fl-total-catatan"><span><i class="bi bi-pencil-square" aria-hidden="true"></i> ${escapeHtml(tt(
-    `TOTAL disesuaikan manual · hitungan sistem ${frNilai(tot.grandTotalHitung, mata)} (selisih ${selisih > 0 ? "+" : "−"}${frNilai(Math.abs(selisih), mata)})`,
-    `TOTAL adjusted manually · system total ${frNilai(tot.grandTotalHitung, mata)} (difference ${selisih > 0 ? "+" : "−"}${frNilai(Math.abs(selisih), mata)})`))}</span></div>`;
+  const selisihTeks = (v, sistem) => {
+    const selisih = fundBulatSen(v - sistem);
+    return `${selisih > 0 ? "+" : "−"}${frNilai(Math.abs(selisih), mata)}`;
+  };
+  const baris = [];
+  const bagian = tot.manualBagian || {};
+  const nama = { totalNilai: tt("Total Nilai", "Total Amount"), totalDiskon: tt("Total Diskon", "Total Discount"), totalPpn: "Total PPN", pph: "PPH 23" };
+  Object.keys(nama).forEach((k) => {
+    if (!bagian[k] || !tot.hitungBagian) return;
+    baris.push(tt(`${nama[k]} disesuaikan manual · hitungan sistem ${frNilai(tot.hitungBagian[k], mata)} (selisih ${selisihTeks(tot[k], tot.hitungBagian[k])})`,
+      `${nama[k]} adjusted manually · system total ${frNilai(tot.hitungBagian[k], mata)} (difference ${selisihTeks(tot[k], tot.hitungBagian[k])})`));
+  });
+  if (tot.manual) {
+    baris.push(tt(`TOTAL disesuaikan manual · hitungan sistem ${frNilai(tot.grandTotalHitung, mata)} (selisih ${selisihTeks(tot.grandTotal, tot.grandTotalHitung)})`,
+      `TOTAL adjusted manually · system total ${frNilai(tot.grandTotalHitung, mata)} (difference ${selisihTeks(tot.grandTotal, tot.grandTotalHitung)})`));
+  }
+  return baris.map((x) => `<div class="fl-total-catatan"><span><i class="bi bi-pencil-square" aria-hidden="true"></i> ${escapeHtml(x)}</span></div>`).join("");
 }
 
 function dndBiayaHtml(r) {
@@ -534,6 +549,7 @@ function dndBiayaHtml(r) {
     const daftar = normalisasiBarisDana(p.lines);
     const nilai = fundLineValues(daftar);
     const ppn = fundLinePpnDaftar(daftar, nilai, mata, p.payee);
+    const pph = fundLinePphDaftar(daftar, nilai, mata, p.payee);
     const tot = fundLineTotals(daftar, mata, p.payee, p.dokumen || [], p.totalManual);
     /* Pengajuan untuk beberapa BL/AWB: kolom BL/AWB per baris dan bagian
        tiap BL/AWB di bawah TOTAL -- sama dengan form & surat cetaknya. */
@@ -550,14 +566,19 @@ function dndBiayaHtml(r) {
        angka PPN-nya. Yang kedua hanya tampil di ponsel, tempat kolom
        tarif (dan nomor urut) disembunyikan supaya uraian dan kedua angka
        muat tanpa menggeser tabel ke samping. */
+    /* Non PKP: kolom tarif PPN menyebut "Non PKP" (tanpa PPN, PPH 23 tetap).
+       PPH (Rp): potongan PPH 23 baris itu, tarifnya kecil di bawahnya. */
     const barisPos = (b, i) => {
       const tarif = fundLineRate(b) ? escapeHtml(String(fundLineRate(b))) + "%" : "";
+      const nonPkp = fundLineNonPkp(b);
+      const tarifPph = fundLineKenaPph(b) ? escapeHtml(String(fundLinePphRate(b))) + "%" : "";
       return `<tr${barisDiskon(b) ? ' class="dnd-diskon"' : ""}>
         <td class="dnd-no">${i + 1}</td>
         <td>${escapeHtml(b.desc || "")}</td>${pakaiAwb ? `<td class="dnd-awb">${teksAwb(b)}</td>` : ""}
         <td class="dnd-angka">${escapeHtml(polos(nilai[i]))}</td>
-        <td class="dnd-tarif">${tarif || "—"}</td>
+        <td class="dnd-tarif">${tarif || (nonPkp ? "Non PKP" : "—")}</td>
         <td class="dnd-angka">${escapeHtml(polos(ppn[i]))}${tarif ? `<span class="dnd-tarif-kecil">${tarif}</span>` : ""}</td>
+        <td class="dnd-angka dnd-pph">${escapeHtml(polos(pph[i]))}${tarifPph ? `<span class="dnd-tarif-kecil">${tarifPph}</span>` : ""}</td>
       </tr>`;
     };
     /* Beberapa dokumen: pos tampil di bawah judul dokumennya -- sama
@@ -570,7 +591,7 @@ function dndBiayaHtml(r) {
       ? kelompok
           .map(
             (d) =>
-              `<tr class="dnd-grup"><td colspan="${pakaiAwb ? 6 : 5}">${escapeHtml(d.jenis === "debit" ? "Debit Note" : "Invoice")} ${escapeHtml(d.nomor || "—")}</td></tr>` +
+              `<tr class="dnd-grup"><td colspan="${pakaiAwb ? 7 : 6}">${escapeHtml(d.jenis === "debit" ? "Debit Note" : "Invoice")} ${escapeHtml(d.nomor || "—")}</td></tr>` +
               daftar.map((b, i) => (milik(b, d) ? barisPos(b, i) : "")).join(""),
           )
           .join("")
@@ -586,6 +607,7 @@ function dndBiayaHtml(r) {
             <th class="dnd-angka">${escapeHtml(tt("Nilai", "Amount"))} ${satuan}</th>
             <th class="dnd-tarif">PPN</th>
             <th class="dnd-angka">PPN ${satuan}</th>
+            <th class="dnd-angka dnd-pph">PPH ${satuan}</th>
           </tr></thead>
           <tbody>${badan}</tbody>
         </table>
@@ -593,9 +615,9 @@ function dndBiayaHtml(r) {
       <div class="fund-lines-foot dnd-jumlah">
         ${jumlah(tt("Total Nilai", "Total Amount"), frNilai(tot.totalNet, mata))}
         ${jumlah(tt("Total PPN", "Total PPN"), frNilai(tot.totalPpn, mata))}
-        ${jumlah(tt(`Potongan PPH 23 (${FUND_PPH23_RATE}%)`, `PPH 23 deduction (${FUND_PPH23_RATE}%)`), tot.pph ? "- " + frNilai(tot.pph, mata) : "-", "fl-sum--minus")}
+        ${jumlah(labelPotonganPph(tot.tarifPph), tot.pph ? "- " + frNilai(tot.pph, mata) : "-", "fl-sum--minus")}
         ${jumlah("TOTAL", frNilai(tot.grandTotal, mata), "fl-sum--total")}
-        ${tot.manual ? dndCatatanManualHtml(tot, mata) : ""}
+        ${tot.adaManual ? dndCatatanManualHtml(tot, mata) : ""}
         ${dndTotalPerDokumenHtml(kelompok, tot, mata, jumlah)}
         ${
           pakaiAwb

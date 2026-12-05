@@ -241,6 +241,7 @@ function ciplVnTata(jenis, row, shipment) {
         : { judul: "Packing details", baris: kemasan },
       { judul: "Shipping marks", baris: penanda.map((tx, i) => [tx, i === 0]) },
     ],
-    ttd: { atas: ["Signed by"] },
+    // Tanda tangan sama dengan lembar Dynamic Design (CIPL_TTD, cipl-print.js)
+    ttd: CIPL_TTD,
   });
 }

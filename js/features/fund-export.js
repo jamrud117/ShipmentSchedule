@@ -54,10 +54,11 @@
       fexSusunInvoiceSummary.
 
    3. GROUPWARE (ringkasan tagihan untuk pengajuan di Groupware, contoh
-      pengguna GROUPWARE_SUMMARY_INVOICE.xlsx) -- lihat fexSusunGroupware:
-      judul INVOICE SUMMARY <vendor>, SATU BARIS PER INVOICE / DEBIT NOTE
-      (Value, PPN, PPH23 masing-masing dokumen), Total Payment = yang harus
-      dibayar untuk pengajuan itu.
+      pengguna Dummy.xlsx) -- lihat fexSusunGroupware: judul INVOICE
+      SUMMARY <vendor>, SATU BARIS PER INVOICE / DEBIT NOTE (Value, PPN,
+      PPH23 masing-masing dokumen), Total Payment = yang harus dibayar untuk
+      pengajuan itu, baris TOTAL di bawahnya. Laporan HTML-nya (Invoice
+      Payment Report, tombol Salin Groupware) -- fund-export-groupware.js.
 
    Ketiga format diurutkan menurut tanggal yang dipakai saringan, terlama
    dulu.
@@ -123,33 +124,45 @@ const FEX_RP = '_-[$Rp-3809]* #,##0.00_-;\\-[$Rp-3809]* #,##0.00_-;_-[$Rp-3809]*
 const FEX_RP_BULAT = '_-[$Rp-421]* #,##0_-;\\-[$Rp-421]* #,##0_-;_-[$Rp-421]* "-"??_-;_-@_-';
 const FEX_BULAN = ["JAN.", "FEB.", "MAR.", "APR.", "MAY", "JUNE", "JULY", "AUG.", "SEPT.", "OCT.", "NOV.", "DEC."];
 
-/* GROUPWARE: kolom A-J lembar contoh pengguna (GROUPWARE_SUMMARY_INVOICE.xlsx),
-   judul ditulis APA ADANYA seperti lembar itu (bukan kapital semua) dan
-   lebarnya persis -- Detail Job & kolom uang boleh melebar bila isinya
-   lebih panjang (fexGwLebar). Kolom bertanda `gabung` digabung ke bawah
+/* GROUPWARE: kolom A-J lembar contoh pengguna (Dummy.xlsx), judul ditulis
+   APA ADANYA seperti lembar itu (bukan kapital semua) dan lebarnya persis --
+   kolom uang boleh melebar bila angkanya lebih panjang (fexGwLebar); Detail
+   Job & nomor dokumen tetap selebar itu dan DIBUNGKUS (tinggi barisnya
+   menyesuaikan, fexGwTinggi). Kolom bertanda `gabung` digabung ke bawah
    sepanjang dokumen satu pengajuan (A-E & Total Payment); kolom lain satu
    sel per invoice / debit note. */
 const FEX_GW_KOLOM = [
-  { judul: "No", lebar: 5, gabung: true },
-  { judul: "Invoice Date", lebar: 18.71, gabung: true, tanggal: true },
-  { judul: "Due Date", lebar: 16.86, gabung: true, tanggal: true },
-  { judul: "Terms", lebar: 8.29, gabung: true },
-  { judul: "Detail Job", lebar: 62, gabung: true, bungkus: true, subjek: true, maks: 100 },
-  { judul: "Invoice / Debit Note Number", lebar: 28.57, bungkus: true },
-  { judul: "Value", lebar: 18.71, uang: "nilai" },
-  { judul: "PPN", lebar: 19.43, uang: "ppn" },
-  { judul: "PPH23", lebar: 15.86, uang: "pph" },
-  { judul: "Total Payment", lebar: 23, gabung: true, uang: "total" },
+  { judul: "No", lebar: 4.57, gabung: true },
+  { judul: "Invoice Date", lebar: 16.71, gabung: true, tanggal: true },
+  { judul: "Due Date", lebar: 16.71, gabung: true, tanggal: true },
+  { judul: "Terms", lebar: 8.43, gabung: true },
+  { judul: "Detail Job", lebar: 49.43, gabung: true, bungkus: true, subjek: true },
+  { judul: "Invoice / Debit Note Number", lebar: 25.14, bungkus: true, nomor: true },
+  { judul: "Value", lebar: 20.29, uang: "nilai" },
+  { judul: "PPN", lebar: 16.43, uang: "ppn" },
+  { judul: "PPH23", lebar: 16.43, uang: "pph" },
+  { judul: "Total Payment", lebar: 20.29, gabung: true, uang: "total" },
 ];
-/* Rupiah tanpa sen seperti lembar contohnya (akuntansi "Rp" Indonesia, 3809);
-   huruf Abadi 11 di seluruh tabel, judul putih di biru tua 002060. Tanggal
-   memakai format tanggal pendek bawaan Excel (nomor 14, "mm-dd-yy" di
-   ExcelJS) seperti lembar itu: tampil menurut pengaturan wilayah komputernya
-   (dd/mm/yyyy di Windows berbahasa Indonesia). */
+/* Rupiah tanpa sen seperti lembar contohnya (akuntansi "Rp" Indonesia, 3809).
+   Huruf Abadi seperti lembar itu: judul 14 tebal, judul kolom 14 putih di
+   biru tua 002060, isi 14, baris TOTAL 11 tebal; gaya kolomnya (baris yang
+   diketik sendiri di bawah tabel) Abadi 11. Tanggal memakai format tanggal
+   pendek bawaan Excel (nomor 14, "mm-dd-yy" di ExcelJS) seperti lembar itu:
+   tampil menurut pengaturan wilayah komputernya (dd/mm/yyyy di Windows
+   berbahasa Indonesia). */
 const FEX_GW_RP = '_-[$Rp-3809]* #,##0_-;\\-[$Rp-3809]* #,##0_-;_-[$Rp-3809]* "-"??_-;_-@_-';
 const FEX_GW_TANGGAL = "mm-dd-yy";
 const FEX_GW_HURUF = "Abadi";
+const FEX_GW_UKURAN = 14;
+const FEX_GW_UKURAN_TOTAL = 11;
 const FEX_GW_BARIS_AWAL = 5; // judul A1:J2, kepala A3:J4
+/* Tinggi baris isi seperti lembar contohnya: 40,5 pt = dua baris Abadi 14
+   (20,25 pt sebaris) -- juga untuk kalimat yang muat sebaris, supaya semua
+   baris sama tinggi; kalimat yang lebih panjang menambah 20,25 pt per baris.
+   Muatan sebaris (huruf) kolom yang dibungkus pada lebar lembar contohnya. */
+const FEX_GW_TINGGI_BARIS = 20.25;
+const FEX_GW_TINGGI_MIN = 40.5;
+const FEX_GW_MUAT = { subjek: 40, nomor: 18 };
 
 const FEX_FORMAT = {
   paymentPlan: { label: "Payment Plan", berkas: "Payment_Plan", kolom: () => FEX_KOLOM.map((k) => k.judul) },
@@ -710,32 +723,67 @@ function fexGwTeksUang(v, m) {
   return `${m === "IDR" ? "Rp" : m} ` + angkaLokal(Number(v) || 0, "en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
 }
 
-/* Lebar kolom: lebar lembar contohnya; melebar bila isinya lebih panjang --
-   Detail Job menurut kalimat terpanjang (sampai `maks`, selebihnya
-   dibungkus), kolom uang menurut angka terpanjang supaya tidak tampil ####. */
+/* Lebar kolom: lebar lembar contohnya; kolom uang melebar menurut angka
+   terpanjangnya supaya tidak tampil ####. Satuan lebar Excel = satu angka
+   Calibri 11; angka Abadi 14 kira-kira 1,3 kalinya, ditambah ruang format
+   akuntansinya -- "Rp 28,006,269" pas di 20,29 seperti lembar contohnya. */
 function fexGwLebar(k, isi) {
   let perlu = 0;
   isi.forEach(({ b, dok }) => {
-    if (k.subjek) perlu = Math.max(perlu, String(b.subject || "").length + 2); // 60 huruf muat di 62 (lembar contohnya)
-    if (k.uang) {
-      const angka = k.uang === "total" ? [b.nominal] : dok.map((d) => d[k.uang]);
-      angka.forEach((v) => (perlu = Math.max(perlu, fexGwTeksUang(v, b.mataUang).length + 5)));
-    }
+    if (!k.uang) return;
+    const angka = k.uang === "total" ? [b.nominal] : dok.map((d) => d[k.uang]);
+    angka.forEach((v) => (perlu = Math.max(perlu, Math.ceil(fexGwTeksUang(v, b.mataUang).length * 1.3) + 3)));
   });
-  return Math.min(Math.max(k.lebar, perlu), k.maks || 60);
+  return Math.max(k.lebar, perlu);
+}
+
+/* Banyaknya baris teks yang dibungkus Excel pada lebar kolomnya: kata demi
+   kata, `muat` huruf sebaris; kata yang lebih panjang dari sebaris patah. */
+function fexGwBarisTeks(teks, muat) {
+  let baris = 0;
+  String(teks || "").split("\n").forEach((penggal) => {
+    let isi = 0;
+    baris += 1;
+    penggal.split(/\s+/).filter(Boolean).forEach((kata) => {
+      const n = kata.length;
+      if (!isi) {
+        isi = n;
+      } else if (isi + 1 + n <= muat) {
+        isi += 1 + n;
+      } else {
+        baris += 1;
+        isi = n;
+      }
+      while (isi > muat) {
+        baris += 1;
+        isi -= muat;
+      }
+    });
+  });
+  return Math.max(1, baris);
+}
+
+/* Tinggi tiap baris dokumen satu pengajuan: paling sedikit 40,5 pt (lembar
+   contohnya); Detail Job (digabung sepanjang dokumennya) dibagi rata ke
+   baris-barisnya, nomor dokumen menurut barisnya sendiri. */
+function fexGwTinggi(b, dok) {
+  const tinggi = (n) => n * FEX_GW_TINGGI_BARIS;
+  const subjek = tinggi(fexGwBarisTeks(b.subject, FEX_GW_MUAT.subjek)) / dok.length;
+  return dok.map((d) => Math.max(FEX_GW_TINGGI_MIN, Math.ceil(subjek * 4) / 4, tinggi(fexGwBarisTeks(d.nomor, FEX_GW_MUAT.nomor))));
 }
 
 /* GROUPWARE -- ringkasan tagihan untuk pengajuan pembayaran di Groupware,
-   format contoh pengguna GROUPWARE_SUMMARY_INVOICE.xlsx (lembar ini tidak
-   memakai tabel Excel, rumus NO, atau kepala dibekukan -- lembar aslinya
-   juga tidak):
-     - A1:J2 digabung: "INVOICE SUMMARY <vendor>" (fexGwJudul);
-     - A3:J4: judul kolom, tiap judul digabung dua baris; biru tua 002060,
-       huruf putih; "Invoice / Debit Note Number" dibungkus;
+   format contoh pengguna Dummy.xlsx (lembar ini tidak memakai tabel Excel,
+   rumus NO, atau kepala dibekukan -- lembar aslinya juga tidak):
+     - A1:J2 digabung: "INVOICE SUMMARY <vendor>" (fexGwJudul), Abadi 14 tebal;
+     - A3:J4: judul kolom, tiap judul digabung dua baris (baris 4 setinggi
+       27 pt); biru tua 002060, huruf putih Abadi 14; "Invoice / Debit Note
+       Number" dibungkus;
      - mulai baris 5, satu pengajuan = SATU BARIS PER INVOICE / DEBIT NOTE
        (fexGwDokumen): No, Invoice Date, Due Date, Terms (incoterm jadwal),
        Detail Job (= Subject / Rincian) dan Total Payment digabung ke bawah
-       sepanjang dokumennya; nomor, Value, PPN, PPH23 per dokumen;
+       sepanjang dokumennya; nomor, Value, PPN, PPH23 per dokumen. Isi Abadi
+       14, tiap baris paling sedikit 40,5 pt (fexGwTinggi);
      - Total Payment = yang HARUS DIBAYAR untuk pengajuan itu = Nominal /
        Terbilang surat (frTotalPengajuan): semua dokumen + PPN - PPH 23.
        Ditulis sebagai rumus lembar contohnya ((G5+G6+H5+H6)-(I5+I6)) selama
@@ -744,11 +792,16 @@ function fexGwLebar(k, isi) {
        Rp 1 dari Value + PPN - PPH23 yang tertulis -- sel itu berisi angka
        TOTAL invoice yang sebenarnya, dengan catatan sel yang menjelaskannya,
        supaya yang dibayar tidak pernah salah satu rupiah pun;
-     - seluruh sel Abadi 11, rata tengah (tengah-tengah), bergaris tipis
-       hitam; tanggal = tanggal Excel (format tanggal pendek); uang format
-       akuntansi Rp tanpa sen (USD -> format berkode USD dua desimal);
+     - TOTAL langsung di bawah tabel seperti lembar contohnya: dua baris,
+       "TOTAL" di A:I (rata kanan) dan =SUM(Total Payment) di J, Abadi 11
+       tebal. Mata uang campuran: satu TOTAL per mata uang ("TOTAL IDR",
+       "TOTAL USD") yang menjumlah sel mata uang itu saja;
+     - seluruh sel rata tengah (tengah-tengah), bergaris tipis hitam;
+       tanggal = tanggal Excel (format tanggal pendek); uang format akuntansi
+       Rp tanpa sen (USD -> format berkode USD dua desimal);
      - lebar kolom persis lembar contohnya, zoom 70% seperti lembar itu;
-       dicetak mendatar selebar kertas A4, judul kolom berulang tiap halaman. */
+       dicetak mendatar selebar kertas A4 di tengah halaman, judul kolom
+       berulang tiap halaman. */
 function fexSusunGroupware(baris) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "EXIM DDI";
@@ -758,8 +811,9 @@ function fexSusunGroupware(baris) {
     pageSetup: { paperSize: 9, orientation: "landscape", fitToPage: true, fitToWidth: 1, fitToHeight: 0, horizontalCentered: true },
   });
   const jumlahKolom = FEX_GW_KOLOM.length;
-  const huruf = (putih) => Object.assign({ name: FEX_GW_HURUF, size: 11, family: 2 }, putih ? { color: { argb: "FFFFFFFF" } } : {});
-  const rata = (bungkus) => Object.assign({ horizontal: "center", vertical: "middle" }, bungkus ? { wrapText: true } : {});
+  const huruf = (ukuran, opsi) => Object.assign({ name: FEX_GW_HURUF, size: ukuran, family: 2 }, opsi || {});
+  const putih = { color: { argb: "FFFFFFFF" } };
+  const rata = (bungkus, datar) => Object.assign({ horizontal: datar || "center", vertical: "middle" }, bungkus ? { wrapText: true } : {});
   const garis = () => ({ style: "thin", color: { indexed: 64 } });
   const tepi = () => ({ top: garis(), left: garis(), bottom: garis(), right: garis() });
   const isi = baris.map((b) => {
@@ -769,11 +823,11 @@ function fexSusunGroupware(baris) {
   });
 
   /* Gaya kolom (seperti <col style> lembar contohnya): baris yang diketik
-     sendiri di bawah tabel ikut Abadi rata tengah, kolom uang ikut format Rp. */
+     sendiri di bawah tabel ikut Abadi 11 rata tengah, kolom uang ikut format Rp. */
   FEX_GW_KOLOM.forEach((k, i) => {
     const kolom = ws.getColumn(i + 1);
     kolom.width = fexGwLebar(k, isi);
-    kolom.font = huruf(false);
+    kolom.font = huruf(11);
     kolom.alignment = rata(false);
     if (k.uang) kolom.numFmt = FEX_GW_RP;
   });
@@ -783,33 +837,36 @@ function fexSusunGroupware(baris) {
   ws.getCell(1, 1).value = fexGwJudul(baris);
   for (let r = 1; r <= 2; r++) {
     for (let c = 1; c <= jumlahKolom; c++) {
-      const sel = ws.getCell(r, c);
-      sel.style = { font: huruf(false), alignment: rata(false), border: tepi() };
+      ws.getCell(r, c).style = { font: huruf(FEX_GW_UKURAN, { bold: true }), alignment: rata(false), border: tepi() };
     }
   }
-  // Judul kolom A3:J4, tiap judul digabung dua baris
+  // Judul kolom A3:J4, tiap judul digabung dua baris; baris 4 setinggi 27 pt seperti lembar contohnya
   FEX_GW_KOLOM.forEach((k, i) => {
     ws.mergeCells(3, i + 1, 4, i + 1);
     ws.getCell(3, i + 1).value = k.judul;
     [3, 4].forEach((r) => {
       ws.getCell(r, i + 1).style = {
-        font: huruf(true),
+        font: huruf(FEX_GW_UKURAN, putih),
         fill: { type: "pattern", pattern: "solid", fgColor: { argb: FEX_INVSUM_NAVY } },
         alignment: rata(i === 5), // "Invoice / Debit Note Number" dibungkus, seperti lembar contohnya
         border: tepi(),
       };
     });
   });
+  ws.getRow(4).height = 27;
 
   let r = FEX_GW_BARIS_AWAL;
+  const selTotal = new Map(); // mata uang -> [{ sel, nilai }] Total Payment per pengajuan
   isi.forEach(({ b, dok, syarat }, n) => {
     const awal = r;
     const akhir = awal + dok.length - 1;
     const uang = fexGwFormatUang(b.mataUang);
     [n + 1, fexTanggalExcel(b.tglInvoice), fexTanggalExcel(b.jatuhTempo), syarat || null, b.subject || null]
       .forEach((v, c) => (ws.getCell(awal, c + 1).value = v));
+    const tinggi = fexGwTinggi(b, dok);
     dok.forEach((d, i) => {
       const row = ws.getRow(awal + i);
+      row.height = tinggi[i];
       row.getCell(6).value = d.nomor || null;
       row.getCell(7).value = d.nilai;
       row.getCell(8).value = d.ppn;
@@ -834,11 +891,13 @@ function fexSusunGroupware(baris) {
           `Total Payment = the vendor's invoice TOTAL (same as the fund request letter). The vendor works out VAT & PPH 23 exactly (with cents), then rounds the TOTAL up -- hence ${selisih} away from Value + VAT - PPH23 as written.`,
         );
     }
+    if (!selTotal.has(b.mataUang)) selTotal.set(b.mataUang, []);
+    selTotal.get(b.mataUang).push({ sel: `J${awal}`, nilai: b.nominal });
     if (dok.length > 1) FEX_GW_KOLOM.forEach((k, c) => k.gabung && ws.mergeCells(awal, c + 1, akhir, c + 1));
     for (let y = awal; y <= akhir; y++) {
       FEX_GW_KOLOM.forEach((k, c) => {
         const sel = ws.getCell(y, c + 1);
-        sel.font = huruf(false);
+        sel.font = huruf(FEX_GW_UKURAN);
         sel.alignment = rata(k.bungkus);
         sel.border = tepi();
         if (k.tanggal) sel.numFmt = FEX_GW_TANGGAL;
@@ -848,8 +907,34 @@ function fexSusunGroupware(baris) {
     r = akhir + 1;
   });
 
-  /* Dicetak: judul & tabelnya saja, judul kolom (baris 3-4) berulang di tiap
-     halaman. ExcelJS menulis "$" + teks ini, jadi "A$1" menjadi $A$1. */
+  /* TOTAL seperti lembar contohnya: dua baris digabung -- "TOTAL" di A:I
+     rata kanan, jumlah Total Payment di J; Abadi 11 tebal, bergaris tipis.
+     Satu mata uang: =SUM(J5:J<akhir>) seperti lembar itu; campuran: satu
+     TOTAL per mata uang (rupiah dulu) yang menjumlah selnya sendiri. */
+  const akhirIsi = r - 1;
+  const mataUang = fexUrutMataUang([...selTotal.keys()]);
+  mataUang.forEach((m) => {
+    const daftar = selTotal.get(m);
+    const nilai = fexBulat(daftar.reduce((x, d) => x + (Number(d.nilai) || 0), 0), m);
+    const rumus = mataUang.length === 1 ? `SUM(J${FEX_GW_BARIS_AWAL}:J${akhirIsi})` : daftar.length <= 255 ? `SUM(${daftar.map((d) => d.sel).join(",")})` : null;
+    ws.mergeCells(r, 1, r + 1, jumlahKolom - 1);
+    ws.mergeCells(r, jumlahKolom, r + 1, jumlahKolom);
+    ws.getCell(r, 1).value = mataUang.length === 1 ? "TOTAL" : `TOTAL ${m}`;
+    ws.getCell(r, jumlahKolom).value = rumus ? { formula: rumus, result: nilai } : nilai;
+    for (let y = r; y <= r + 1; y++) {
+      for (let c = 1; c <= jumlahKolom; c++) {
+        const akhirKolom = c === jumlahKolom;
+        ws.getCell(y, c).style = Object.assign(
+          { font: huruf(FEX_GW_UKURAN_TOTAL, { bold: true }), alignment: rata(false, akhirKolom ? "center" : "right"), border: tepi() },
+          akhirKolom ? { numFmt: fexGwFormatUang(m) } : {},
+        );
+      }
+    }
+    r += 2;
+  });
+
+  /* Dicetak: judul, tabel & TOTAL-nya saja, judul kolom (baris 3-4) berulang
+     di tiap halaman. ExcelJS menulis "$" + teks ini, jadi "A$1" menjadi $A$1. */
   ws.pageSetup.printArea = `A$1:${ws.getColumn(jumlahKolom).letter}$${Math.max(r - 1, 4)}`;
   ws.pageSetup.printTitlesRow = "3:4";
   return wb;
@@ -968,10 +1053,21 @@ function fexIsiDialogHtml() {
         </div>
       </div>
       <div class="fex-pratinjau" id="fexPratinjau" aria-live="polite"></div>
+      <div class="prompt-field fex-gw-bank${denganGw ? "" : " d-none"}" id="fexGwPanel"></div>
     </div>
     <div class="modal-footer dialog-foot">
       <button type="button" class="btn-quiet fex-reset" data-fex-reset><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
       <button type="button" class="btn-quiet" data-bs-dismiss="modal">${escapeHtml(tt("Batal", "Cancel"))}</button>
+      <!-- Pemisah baris kaki Format Groupware yang sempit: Reset & Batal di atas, aksi utama di bawah (css/docnum.css) -->
+      <span class="fex-kaki-pisah" aria-hidden="true"></span>
+      <!-- Format Groupware: gambar tabel Price Details + Salin Groupware, satu kelompok -->
+      <span class="fex-salin-grup${denganGw ? "" : " d-none"}">
+        <button type="button" class="btn-quiet fex-salin-gambar" data-fex-salin-gambar disabled
+          title="${escapeAttr(tt("Salin gambar tabel Price Details", "Copy the Price Details table image"))}"
+          aria-label="${escapeAttr(tt("Salin gambar tabel Price Details", "Copy the Price Details table image"))}"><i class="bi bi-image" aria-hidden="true"></i></button>
+        <button type="button" class="btn-quiet fex-salin-gw" data-fex-salin-gw disabled
+          title="${escapeAttr(tt("Kode HTML Invoice Payment Report untuk ditempel di Groupware", "Invoice Payment Report HTML code to paste into Groupware"))}"><i class="bi bi-code-slash" aria-hidden="true"></i> ${escapeHtml(tt("Salin Groupware", "Copy Groupware"))}</button>
+      </span>
       <button type="button" class="btn-primary-navy fex-unduh" id="danaEksporUnduh" data-fex-unduh disabled><i class="bi bi-download"></i> ${escapeHtml(tt("Unduh Excel", "Download Excel"))} <span class="fex-unduh-n"></span></button>
     </div>`;
 }
@@ -1007,8 +1103,8 @@ function fexIsiPetunjukGw() {
   const hasil = fexHasil();
   const judul = hasil.length ? fexGwJudul(hasil) : "";
   const baris = tt(
-    "Invoice & debit note satu pengajuan masing-masing satu baris (Value, PPN, PPH23); Total Payment = yang harus dibayar.",
-    "Each invoice & debit note of a request gets its own row (Value, VAT, PPH23); Total Payment = the amount to pay.");
+    "Invoice & debit note satu pengajuan masing-masing satu baris (Value, PPN, PPH23); Total Payment = yang harus dibayar, TOTAL di bawahnya. Salin Groupware = kode HTML laporan pembayarannya.",
+    "Each invoice & debit note of a request gets its own row (Value, VAT, PPH23); Total Payment = the amount to pay, with the TOTAL below. Copy Groupware = the payment report's HTML code.");
   let kepala;
   if (!judul) kepala = escapeHtml(tt("Judul mengikuti vendor yang dipilih: INVOICE SUMMARY <VENDOR>.", "The title follows the chosen vendor: INVOICE SUMMARY <VENDOR>."));
   else if (judul === "INVOICE SUMMARY") kepala = tt(
@@ -1064,7 +1160,7 @@ function fexGambarDaftar() {
   const isi = document.getElementById("fexDaftarIsi");
   if (!isi) return;
   const jatuh = fexSaringan.dasar === "jatuhTempo";
-  const th = document.getElementById("fexKolomTgl");
+  const th = document.getElementById("fexKolomTgl"); // ponsel: tanggalnya di bawah nomor invoice (.fex-tgl-ponsel)
   if (th) th.textContent = jatuh ? "Invoice Due Date" : "Invoice Date";
   const tampil = fexTampil();
   isi.innerHTML = tampil.length
@@ -1073,11 +1169,12 @@ function fexGambarDaftar() {
           const id = fexKunciBaris(b);
           const pilih = !fexTidakDipilih.has(id);
           const nama = [b.vendor || "—", b.nomor].filter(Boolean).join(" ");
+          const tgl = escapeHtml(fmtDate(jatuh ? b.jatuhTempo : b.tglInvoice) || "—");
           return `
     <tr class="fex-baris${pilih ? "" : " is-lepas"}" data-fex-baris="${escapeAttr(id)}">
       <td class="fex-cek"><input type="checkbox" class="form-check-input" data-fex-pilih="${escapeAttr(id)}"${pilih ? " checked" : ""} aria-label="${escapeAttr(tt(`Ekspor ${nama}`, `Export ${nama}`))}"></td>
-      <td class="fex-vendor">${escapeHtml(b.vendor || "—")}${b.nomor ? `<span class="fex-nomor">${escapeHtml(b.nomor)}</span>` : ""}</td>
-      <td class="fex-nowrap">${escapeHtml(fmtDate(jatuh ? b.jatuhTempo : b.tglInvoice) || "—")}</td>
+      <td class="fex-vendor">${escapeHtml(b.vendor || "—")}${b.nomor ? `<span class="fex-nomor">${escapeHtml(b.nomor)}</span>` : ""}<span class="fex-tgl-ponsel" aria-hidden="true">${tgl}</span></td>
+      <td class="fex-nowrap fex-tgl">${tgl}</td>
       <td class="fex-angka">${escapeHtml(typeof frNilai === "function" ? frNilai(b.nominal, b.mataUang) : String(b.nominal))}</td>
     </tr>`;
         })
@@ -1115,6 +1212,8 @@ function fexPerbaruiPilihan() {
     semua.indeterminate = n > 0 && n < tampil.length;
     semua.disabled = !tampil.length;
   }
+  // Format Groupware: tombol Salin Groupware & panel rekening vendornya (fund-export-groupware.js)
+  if (typeof fexGwSegarkan === "function") fexGwSegarkan();
 }
 
 // Centang satu baris: catatan pilihan, redupnya baris, lalu ringkasan
@@ -1189,9 +1288,10 @@ function fexBuka() {
   const el = fexDialog();
   if (!el || typeof bootstrap === "undefined") return;
   fexModal = fexModal || bootstrap.Modal.getOrCreateInstance(el);
-  // Dibuka lagi = pilihan baru: semua tercentang, tanpa pencarian
+  // Dibuka lagi = pilihan baru: semua tercentang, tanpa pencarian; rekening bawaan vendor dimuat ulang
   fexTidakDipilih.clear();
   fexCariDaftar = "";
+  if (typeof fexGwDialogDibuka === "function") fexGwDialogDibuka();
   fexGambarDialog();
   fexModal.show();
   return fexMuat();
@@ -1281,7 +1381,7 @@ document.addEventListener("change", (e) => {
     document.querySelectorAll("#danaEksporModal :is(.fex-bidang-tahun, .fex-petunjuk-tahun)").forEach((x) => x.classList.toggle("d-none", fexFormatPilih !== "invoiceSummary"));
     document.querySelectorAll("#danaEksporModal .fex-petunjuk-gw").forEach((x) => x.classList.toggle("d-none", fexFormatPilih !== "groupware"));
     fexIsiTahun();
-    fexGambarPratinjau();
+    fexGambarPratinjau(); // -> fexGwSegarkan: panel rekening & tombol Salin Groupware ikut format
     return;
   }
   if (el.dataset.fex === "tahun") {

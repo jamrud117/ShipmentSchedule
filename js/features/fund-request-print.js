@@ -364,14 +364,9 @@ function buildFundRequestHtml(row) {
       <tr><td class="meta-k">Attachment</td><td class="meta-s">:</td><td class="meta-v">${escapeHtml(p.attachment || "1 Set")}</td></tr>
     </table>
 
-    <!-- SATU BARIS SAJA. "Sincerely," sebagai pembuka memang keliru
-         (itu salam penutup), dan Subject-nya sudah tertulis utuh di
-         blok No Surat di atas -- mengulangnya di sini cuma menambah
-         satu baris yang dibaca dua kali. -->
-    <div class="pembuka">
-      <div>Please find the details below :</div>
-    </div>
-
+    <!-- Tanpa kalimat pembuka di atas tabel: rinciannya langsung di bawah
+         blok No Surat -- kalimat itu tidak menambah apa pun, dan ruangnya
+         dipakai untuk pos biaya. -->
     ${pakaiRinci ? frTabelRinci(p, mataUang) : `
     <table class="rincian">
       <thead>
@@ -460,15 +455,41 @@ function frBagianPerAwb(p) {
   return bagian.length < 2 || !bagian.some((b) => b.tautan) ? [] : bagian;
 }
 
+/* JENIS DOKUMEN ANGKUT tiap bagian per BL/AWB: "AWB" (udara / kurir) atau
+   "BL" (laut). Moda tiap nomor: jadwal yang Master / House BL/AWB-nya cocok
+   (bkKunciKiriman); nomor tanpa jadwal mengikuti Jenis Transaksi pengajuan
+   (Air ... -> AWB, Sea ... -> BL); tidak diketahui sama sekali -> "BL/AWB". */
+function frModaBagian(p, bagian) {
+  const jenis = String((p && p.transactionType) || "").trim();
+  const dariJenis = /^air\b/i.test(jenis) ? "AWB" : /^sea\b/i.test(jenis) ? "BL" : "BL/AWB";
+  const kiriman = typeof invsumKiriman === "function" ? invsumKiriman(p.blAwb) : [];
+  const kunciKiriman = (s) => (typeof bkKunciKiriman === "function" ? bkKunciKiriman(s) : [s.masterBL, s.houseBL].map(kunciAlnum));
+  return bagian.map((b) => {
+    const s = kiriman.find((x) => kunciKiriman(x).includes(b.kunci));
+    if (!s) return dariJenis;
+    return /^(udara|kurir)$/i.test(String(s.transport || "")) ? "AWB" : "BL";
+  });
+}
+
+/* JUDUL BAGIAN PER BL/AWB menurut moda kirimannya: SHARE PER AWB (udara),
+   SHARE PER BL (laut), SHARE PER BL/AWB hanya bila CAMPURAN. */
+function frDokAngkutBagian(p, bagian) {
+  const moda = new Set(frModaBagian(p, bagian));
+  return moda.size === 1 ? [...moda][0] : "BL/AWB";
+}
+
+/* Baris tiap bagian berlabel jenis dokumennya: "AWB No. : 879754732087",
+   "BL No. : FGLQS2609001" (moda tiap nomor, frModaBagian). */
 function frBarisPerAwb(p, mataUang, kolom) {
   const bagian = frBagianPerAwb(p);
   if (!bagian.length) return "";
+  const moda = frModaBagian(p, bagian);
   return `
-      <tr class="baris-rujukan"><td class="c-desc" colspan="${kolom}"><b>SHARE PER BL/AWB</b></td></tr>${bagian
+      <tr class="baris-rujukan"><td class="c-desc" colspan="${kolom}"><b>SHARE PER ${frDokAngkutBagian(p, bagian)}</b></td></tr>${bagian
         .map(
-          (b) => `
+          (b, i) => `
       <tr class="baris-awb">
-        <td class="c-desc" colspan="${kolom - 1}">${escapeHtml(b.teks)}${b.rata ? " (incl. equal share)" : ""}</td>
+        <td class="c-desc" colspan="${kolom - 1}">${escapeHtml(`${moda[i]} No. : ${b.teks}`)}${b.rata ? " (incl. equal share)" : ""}</td>
         <td class="c-amt">${frSelUang(b.dibayar, mataUang)}</td>
       </tr>`,
         )
@@ -549,7 +570,7 @@ function frTabelRinci(p, mataUang) {
         <td class="c-amt"${frPeran("jumlah", x.totalNet + x.totalPpn)}>${uang(x.totalNet + x.totalPpn)}</td>
       </tr>
       <tr class="baris-potongan baris-dok" data-fr-baris="pph"${frDok(d.id)}>
-        <td class="c-desc" colspan="4">PPH (${FUND_PPH23_RATE}%)</td>
+        <td class="c-desc" colspan="4">PPH (${fundLabelTarifPph(x.tarifPph)})</td>
         <td class="c-amt"${frPeran("pph", x.pph)}>${uang(x.pph)}</td>
         <td class="c-amt"${frPeran("pph-neg", -x.pph)}>${uang(-x.pph)}</td>
       </tr>
@@ -591,7 +612,7 @@ function frTabelRinci(p, mataUang) {
         <td class="c-amt"${frPeran("jumlah", r.totalNet + r.totalPpn)}>${uang(r.totalNet + r.totalPpn)}</td>
       </tr>
       <tr class="baris-potongan" data-fr-baris="pph">
-        <td class="c-desc" colspan="4">PPH (${FUND_PPH23_RATE}%)</td>
+        <td class="c-desc" colspan="4">PPH (${fundLabelTarifPph(r.tarifPph)})</td>
         <td class="c-amt"${frPeran("pph", r.pph)}>${uang(r.pph)}</td>
         <td class="c-amt"${frPeran("pph-neg", -r.pph)}>${
           /* Tanpa potongan, cukup "-" saja. frSelUang() menuliskan nol
@@ -922,15 +943,14 @@ ${kopSuratCss()}
     font-size: 11pt;
   }
 
-  .meta { border-collapse: collapse; margin-bottom: 4mm; }
+  .meta { border-collapse: collapse; margin-bottom: 6mm; }
   .meta-k { width: 90px; padding: 1px 0; vertical-align: top; }
   .meta-s { width: 12px; padding: 1px 0; vertical-align: top; }
   .meta-v { padding: 1px 0 1px 8px; }
 
   /* Tidak ada lagi salam pembuka berbahasa Korea (dulu .salam, tinggi
-     ~25 mm): ruangnya dipakai untuk pos biaya. Jarak di atas "Please
-     find..." menggantikan margin bawah blok salam yang dulu. */
-  .pembuka { margin: 7mm 0 3mm; break-after: avoid; }
+     ~25 mm) maupun kalimat "Please find the details below :" (dulu
+     .pembuka): ruangnya dipakai untuk pos biaya. */
 
   /* border-collapse, bukan border per elemen: garis tabel harus jatuh
      TEPAT di batas antar sel, tidak menggandakan diri di pertemuan

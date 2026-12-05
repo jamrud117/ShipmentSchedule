@@ -14,7 +14,8 @@
    tarif BM & PPh, metode penentuan nilai, perbedaan harga & voluntary
    declaration; PEB jenis ekspor, daerah asal, HE & tarif bea keluar.
    Isian kosong tampil dengan nilai bawaan barang (DP_BARANG_BAWAAN: PIB
-   METODE 1 & T); yang disimpan hanya isian yang berbeda darinya.
+   METODE 1 & T; PEB 1 - EKSPOR BIASA & 3209 - KAB. CIREBON); yang
+   disimpan hanya isian yang berbeda darinya.
    Pungutan barang ini dihitung ulang setiap tarifnya diketik.
 ================================================================== */
 
@@ -36,7 +37,7 @@ function bukaEditorBarangDp(idx) {
 
 function dpbbMuat(idx) {
   dpbbIdx = idx;
-  // Isian kosong tampil dengan nilai bawaannya (PIB: METODE 1, T -- dpBarangEfektif)
+  // Isian kosong tampil dengan nilai bawaannya (PIB: METODE 1, T; PEB: 1, 3209 -- dpBarangEfektif)
   dpbbIsi = dpBarangEfektif(draftItems[idx].dataPabean, activeMode);
   dpbbAwal = JSON.stringify(dpbbIsi);
   dpbbTanyaTutup = false;

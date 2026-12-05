@@ -353,10 +353,7 @@ body::-webkit-scrollbar,
     background: #dce5e2;
     color: var(--pl-navy);
   }
-  /* Toast & tombol yang menempel di dasar layar naik di atas menu bawah */
-  body.punya-kerangka .toast-stack--bawah {
-    bottom: calc(76px + env(safe-area-inset-bottom, 0px));
-  }
+
   /* Kembali ke atas: di atas menu bawah, tidak menutupi "Lainnya" */
   body.punya-kerangka .fab-top {
     right: 16px;
@@ -430,9 +427,7 @@ body::-webkit-scrollbar,
    D. LEMBAR, KONTROL & TOMBOL
 ================================================================== */
 .panel,
-.form-section-card,
-.docnum-card,
-.mst-panel {
+.form-section-card {
   border-color: var(--pl-garis);
   border-radius: var(--pl-r-lembar);
   box-shadow: none;
@@ -1351,7 +1346,6 @@ a:hover {
   color: var(--status-warna);
   font-weight: 650;
 }
-.pr-ket--dari,
 .pr-ket--merah {
   color: var(--pl-merah);
   font-weight: 650;
@@ -1646,10 +1640,23 @@ body.is-viewer .status-select.status-arrived {
 }
 /* Balok progres dokumen di kepala "Progres Dokumen" (baris dibuka --
    sel Dokumen baris ringkas pindah ke sini, dekat tahapnya):
-   ▮▮▮▮▮▯▯▯▯ 5 / 9 · Berikutnya: PIB, atau 9 / 9 Lengkap (hijau). */
-.docsteps-blok {
+   ▮▮▮▮▮▯▯▯▯ 5 / 9 · Berikutnya: PIB, atau 9 / 9 Lengkap (hijau).
+   Baloknya SELEBAR BALOK-BALOKNYA (8px + celah 2px per tahap), bukan
+   kotak tetap 112px: 9 tahap = 88px, dan sisa 24px kotak lama ditambah
+   celah 10px membuat "8 / 9" terpisah jauh dari baloknya. Hitungannya
+   rapat 6px di kanan balok (celah kepala 10px dikurangi margin -4px).
+   Lebar 8px ditulis sebagai `width` juga: <i> kosong tanpa lebar = 0.
+   Selektor berawalan .docsteps-hitung supaya lebar .pr-blok papan
+   sedang / ponsel (72px / 96px, aturan @container di bawah) tidak ikut. */
+.docsteps-hitung > .docsteps-blok {
   flex: 0 0 auto;
-  width: 112px;
+  width: auto;
+  max-width: none;
+  margin-right: -4px;
+}
+.docsteps-hitung > .docsteps-blok > i {
+  flex: 0 0 8px;
+  width: 8px;
   max-width: none;
 }
 .docsteps-lengkap {
@@ -2101,6 +2108,11 @@ body.is-viewer .status-select.status-arrived {
   background: var(--pl-navy);
   color: #fff;
 }
+/* Peran yang tidak boleh mengajukan jenis ini (dnSelaraskanHakTampilan):
+   hanya Riwayat -- pengalih Ajukan / Riwayat tidak ada artinya. */
+#viewDocNum.dn-hanya-riwayat .dn-tampilan {
+  display: none;
+}
 .dn-pengaturan-tombol {
   display: inline-flex;
   align-items: center;
@@ -2231,6 +2243,10 @@ body.is-viewer .status-select.status-arrived {
   font-weight: 600;
   color: rgba(255, 255, 255, 0.72);
 }
+/* Nomor berikutnya & nomor yang baru terbit: SATU BARIS -- nomor yang
+   lebih lebar dari tiketnya diperkecil hurufnya (dnPasSatuBaris,
+   docnum-view.js). Baru bila sampai ukuran terkecil masih tak muat ia
+   boleh pindah baris, di <wbr> sesudah "/" & "-" (.dn-nomor-bungkus). */
 .dn-tiket-nomor {
   margin: 4px 0 14px;
   font-size: 1.375rem;
@@ -2239,7 +2255,10 @@ body.is-viewer .status-select.status-arrived {
   line-height: 1.2;
   letter-spacing: 0.01em;
   font-variant-numeric: tabular-nums;
-  /* pindah baris di <wbr> sesudah "/" (dnRelSalin), bukan di tengah angka */
+  white-space: nowrap;
+}
+.dn-tiket :is(.dn-tiket-nomor, .docnum-result-number).dn-nomor-bungkus {
+  white-space: normal;
   overflow-wrap: break-word;
 }
 .dn-tiket .docnum-actions {
@@ -2286,23 +2305,57 @@ body.is-viewer .status-select.status-arrived {
   display: none;
 }
 .dn-tiket .docnum-result {
-  flex-wrap: wrap;
-  gap: 8px 12px;
+  display: block;
   margin: 0 0 12px;
   padding: 12px 14px;
   border-color: rgba(255, 255, 255, 0.26);
   background: rgba(255, 255, 255, 0.08);
   color: #fff;
 }
+/* Nomor & tombol Salin sebaris: nomor mengisi sisa lebar, tombol ikon di kanan */
+.dn-tiket .docnum-result-baris {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+}
 .dn-tiket .docnum-result-label,
 .dn-tiket .docnum-result-number {
   color: #fff;
 }
+/* Nomor yang baru terbit: satu baris seperti nomor berikutnya (bukan
+   word-break: break-all -- "529/EXIM/DDI/XII/202" + "6"). */
+.dn-tiket .docnum-result-number {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin-top: 0;
+  font-size: 1.08rem;
+  word-break: normal;
+  white-space: nowrap;
+}
+/* Tombol Salin: ikon saja, persegi kecil di ujung kanan baris nomor */
 .dn-tiket #btnCopyDocNum {
-  height: 34px;
+  flex: 0 0 auto;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid #f8fafc;
+  border-radius: 8px;
   background: #f8fafc;
-  border-color: #f8fafc;
   color: #0b1d33;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dn-tiket #btnCopyDocNum:hover {
+  background: #e2edf8;
+  border-color: #e2edf8;
+}
+.dn-tiket #btnCopyDocNum:focus-visible {
+  outline: 2px solid #7fb4ff;
+  outline-offset: 2px;
 }
 
 /* Terakhir terbit */

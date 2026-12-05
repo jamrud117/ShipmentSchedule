@@ -966,13 +966,64 @@ function danaPulihNoPrime(kode) {
   return /^[A-Z]{2}$/.test(awalan) && /^\d{7}$/.test(angka) ? awalan + angka : asal;
 }
 
-/* HAWB Prime = huruf kantor + angka ("PFIJKT006824"): "O" / "I" / "l" di EKOR angka
-   ("PFIJKTO06787") hanyalah angka 0 / 1 yang salah baca. */
+/* HAWB Prime = huruf kantor + angka ("PFIJKT006824", "PRI030085"): huruf di EKOR
+   angka ("PFIJKTO06787", "PRI03008S") hanyalah angka yang salah baca -- O 0, I/l 1,
+   S 5, B 8, Z 2, G 6. Ekornya harus sebagian besar memang angka (>= 4). */
 function danaPulihHawb(kode) {
   const asal = String(kode || "");
-  const m = asal.match(/^([A-Z]{3,6})([0-9OIl|]{5,7})$/);
-  if (!m || !/\d/.test(m[2])) return asal;
-  return m[1] + m[2].replace(/O/g, "0").replace(/[Il|]/g, "1");
+  /* ekor diawali angka (atau O = 0, l / | = 1 -- huruf kecil & garis bukan huruf kantor):
+     huruf BESAR lain di depan ekor masih bagian awalan ("FGLQS2609001") */
+  const m = asal.match(/^([A-Z]{3,6}?)([0-9Ol|][0-9OIl|SBZG]{4,7})$/);
+  if (!m || (m[2].match(/\d/g) || []).length < 4) return asal;
+  return m[1] + m[2].replace(/O/g, "0").replace(/[Il|]/g, "1").replace(/S/g, "5").replace(/B/g, "8").replace(/Z/g, "2").replace(/G/g, "6");
+}
+
+/* Nomor B/L laut Prime ("H.B/L NO. FGLQS2609001"): label bertitik & bergaris miring,
+   yang dibaca OCR juga "H.B/L NO," / "HB/L NO" / "H.BIL NO." */
+const DANA_RE_HBL_PRIME = /\bH\.?\s*B\s*[\/I1l|]?\s*L\.?\s*N[O0][.,:;]*\s*([A-Z0-9][A-Z0-9-]{5,})/i;
+const DANA_RE_MBL_PRIME = /\bM\.?\s*B\s*[\/I1l|]?\s*L\.?\s*N[O0][.,:;]*\s*([A-Z0-9][A-Z0-9-]{5,})/i;
+// "H" kop yang terbaca lain ("1L.B/L NO.", "II.B/L NO."): label B/L apa pun selain M.B/L
+const DANA_RE_BL_PRIME = /(?<!M\s?[.,]?\s?)(?<![A-Z])B\s*[\/I1l|]\s*L\.?\s*N[O0][.,:;]*\s*([A-Z0-9][A-Z0-9-]{5,})/i;
+
+/* Jenis transaksi dari judul cabang Prime: "(AIR INBOUND)", "(OCEAN INBOUND)",
+   "(SEA OUTBOUND)" -> "Air Import" / "Sea Import" / "Sea Export". */
+function danaArahPrime(isi, nomor) {
+  /* Judul cabang yang rusak dibaca OCR: "(ARINBOUND)", "(OCEAN INBOL ND)" -- dicari
+     pada baris tanpa spasi */
+  for (const l of String(isi || "").split(/\r?\n/).slice(0, 15)) {
+    const rapat = l.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    const m = rapat.match(/(A[I1L]?R|SEA|[O0]CEA?N?)(IN|[O0]UT)B[O0]?[UL]?N?D/);
+    if (m) return `${/^A/.test(m[1]) ? "Air" : "Sea"} ${/^IN/.test(m[2]) ? "Import" : "Export"}`;
+  }
+  /* Judulnya tak terbaca: awalan nomor invoice Prime -- AI / OI = Air / Ocean Import
+     (inbound), AO / OO = Air / Ocean Outbound -- lalu nomor REF (AIR / OIR / AOR / OOR) */
+  const kode = String(nomor || "").match(/^([AO])([IO])\d{7}$/) || String(isi || "").match(/REF\s*N[O0][.,:;]*\s*([AO0])([IO0])R\d{6,}/i);
+  if (!kode) return "";
+  return `${/^A$/i.test(kode[1]) ? "Air" : "Sea"} ${/^I$/i.test(kode[2]) ? "Import" : "Export"}`;
+}
+
+/* ANGKA UANG HASIL OCR yang pemisahnya rusak: dua pemisah atau lebih, atau
+   campuran ("1449.486.25", "5.695.889.76", "1.900,000.00") -- pemisah TERAKHIR
+   yang diikuti tepat dua angka = desimal, sisanya pemisah ribuan. Bentuk biasa
+   lewat danaAngka. */
+function danaAngkaOcr(tok) {
+  const teks = String(tok || "").trim();
+  const m = /^(\(?-?)([\d.,]*\d)[.,](\d{2})(\)?)$/.exec(teks);
+  if (m && (m[2].match(/[.,]/g) || []).length >= 1 && !/^\d{1,3}(,\d{3})*$/.test(m[2])) {
+    const n = parseFloat(m[2].replace(/[.,]/g, "") + "." + m[3]);
+    if (isFinite(n)) return /^\(|^-/.test(m[1]) ? -n : n;
+  }
+  return danaAngka(teks);
+}
+
+/* Satu baris rincian Prime: angka terakhir yang tercetak di kolom VAT harus
+   sama dengan nilai x tarif baku (1,1% / 11%, dibulatkan 2 desimal). Nilai
+   AMOUNT yang tidak cocok sedangkan RATE-nya cocok (baris IDR: RATE x 1 =
+   AMOUNT) = digit AMOUNT hilang / salah baca ("49,486.25" untuk 449,486.25):
+   RATE yang dipakai. Tanpa VAT tidak ada yang bisa dicek. */
+function danaPpnBarisSah(nilai, ppn) {
+  if (!(nilai > 0) || !(ppn > 0)) return false;
+  return [1.1, 11, 1.2, 12].some((tarif) => Math.abs(Math.round(nilai * tarif) / 100 - ppn) <= 0.011 || Math.abs((nilai * tarif) / 100 - ppn) <= 0.011);
 }
 
 /* Kepala tabel Prime: DESCRIPTION CUR RATE AMT (CUR) AMOUNT (IDR) VAT. Hasil OCR
@@ -1087,12 +1138,13 @@ function bacaInvoicePrime(teks) {
     if (!l || danaKepalaPrime(l)) continue; // kepala tabel yang berulang di halaman berikutnya
     if (/^(SUB\s*TOTAL|TOTAL)\b/i.test(l)) break;
     let uraian, mataUang, deretAngka;
-    const m = l.match(/^(.+?)\s+([A-Za-z0-9|]{3})((?:\s+-?[\d,]+(?:\.\d+)?)+)\s*$/);
+    // angka boleh berpemisah rusak hasil OCR ("1449.486.25") -- danaAngkaOcr menafsirkannya
+    const m = l.match(/^(.+?)\s+([A-Za-z0-9|]{3})((?:\s+-?\d[\d.,]*)+)\s*$/);
     if (m && danaMataUangBaris(m[2])) {
       [uraian, mataUang, deretAngka] = [m[1], danaMataUangBaris(m[2]), m[3]];
     } else {
       // kode mata uang hilang dari hasil baca ("DOC FEE 750,000.00 750,000.00 8,250.00"): angka berdesimal, anggap IDR
-      const n = l.match(/^(.+?)((?:\s+-?[\d,]+\.\d{2})+)\s*$/);
+      const n = l.match(/^(.+?)((?:\s+-?\d[\d.,]*[.,]\d{2})+)\s*$/);
       if (!n) {
         // Uraian panjang yang terpotong ke baris berikutnya (tanpa angka)
         if (rincian.length && /^[A-Z][A-Z &().,\/-]{2,40}$/.test(l) && /[AEIOU]/.test(l)) rincian[rincian.length - 1].desc += " " + l;
@@ -1100,14 +1152,22 @@ function bacaInvoicePrime(teks) {
       }
       [uraian, mataUang, deretAngka] = [n[1], "IDR", n[2]];
     }
-    const angka = deretAngka.trim().split(/\s+/).map(danaAngka);
+    const angka = deretAngka.trim().split(/\s+/).map(danaAngkaOcr);
     const kolomAmount = mataUang === "IDR" ? 1 : 2;
     if (angka.length <= kolomAmount) continue;
-    rincian.push({ desc: danaRapikanUraian(uraian.replace(/^[^A-Za-z0-9]+/, "")), amount: angka[kolomAmount], ppn: angka.length > kolomAmount + 1 ? angka[kolomAmount + 1] : 0 });
+    const ppn = angka.length > kolomAmount + 1 ? angka[kolomAmount + 1] : 0;
+    let amount = angka[kolomAmount];
+    let dariRate = false;
+    // VAT membuktikan AMOUNT salah baca dan RATE (baris IDR) benar -> RATE
+    if (mataUang === "IDR" && ppn > 0 && !danaPpnBarisSah(amount, ppn) && danaPpnBarisSah(angka[0], ppn)) {
+      amount = angka[0];
+      dariRate = true;
+    }
+    rincian.push({ desc: danaRapikanUraian(uraian.replace(/^[^A-Za-z0-9]+/, "")), amount, ppn, dariRate, dari: angka[kolomAmount] });
   }
   const angkaBaris = (re) => {
     const b = baris.find((l) => re.test(l.trim()));
-    return b ? (b.match(/-?[\d,]+\.\d{2}/g) || []).map(danaAngka) : [];
+    return b ? (b.match(/-?\d[\d.,]*[.,]\d{2}(?![\d])/g) || []).map(danaAngkaOcr) : [];
   };
   const angkaSub = angkaBaris(/^SUB\s*TOTAL\b/i);
   const angkaTotal = angkaBaris(/^TOTAL\b/i);
@@ -1115,7 +1175,7 @@ function bacaInvoicePrime(teks) {
   const total = angkaTotal.length ? angkaTotal[angkaTotal.length - 1] : angkaSub.length ? angkaSub.reduce((x, y) => x + y, 0) : 0;
   /* SUB TOTAL (DPP, PPN) yang cocok dengan TOTAL = dua pembacaan yang saling
      menguatkan: jumlah baris harus sama dengan DPP-nya (lihat danaPulihJumlahBaris). */
-  const pulih = [];
+  const pulih = rincian.filter((r) => r.dariRate).map((r) => ({ uraian: r.desc, dari: r.dari, ke: r.amount, alasan: "rate" }));
   if (rincian.length && angkaSub.length && total > 0 && Math.abs(angkaSub[0] + (angkaSub[1] || 0) - total) < 1) {
     const r = danaPulihJumlahBaris(rincian.map((x) => x.amount), angkaSub[0]);
     if (r) {
@@ -1124,9 +1184,9 @@ function bacaInvoicePrime(teks) {
     }
   }
   const judul = danaJudulLembar(isi);
-  const hawb = danaPulihHawb(ambil(/\bH(?:AWB|BL)\s*NO\.?\s*:?\s*([A-Z0-9][A-Z0-9-]*)/i));
-  const mawb = ambil(/\bM(?:AWB|BL)\s*NO\.?\s*:?\s*([A-Z0-9][A-Z0-9-]*)/i);
-  const arah = isi.match(/\((AIR|SEA)\s+(INBOUND|OUTBOUND)\)/i);
+  const hawb = danaPulihHawb(ambil(/\bH(?:AWB|BL)\s*N[O0][.,:;]*\s*([A-Z0-9][A-Z0-9-]*)/i)) || ambil(DANA_RE_HBL_PRIME) || ambil(DANA_RE_BL_PRIME);
+  const mawb = ambil(/\bM(?:AWB|BL)\s*N[O0][.,:;]*\s*([A-Z0-9][A-Z0-9-]*)/i) || ambil(DANA_RE_MBL_PRIME);
+  const noInvoice = danaPulihNoPrime(ambil(/INVOICE\s*N[O0][.,:;]*\s*([A-Z0-9|][A-Z0-9|\/.-]*)/i).replace(/[.\/-]+$/, ""));
   /* Perusahaan: baris kop "PT. PRIME FREIGHT INDONESIA" (juga di tanda tangan). Hasil OCR kadang
      memecah kop besar itu jadi potongan ("PT. PRIME" / "FREIGHT INDONESIA") -- nama terpanjang menang. */
   const kandidat = [...isi.matchAll(/^\s*(PT\.?\s+[A-Z][A-Z0-9 .&-]+?)\s*$/gm)].map((x) => x[1].replace(/\s+/g, " ")).sort((x, y) => y.length - x.length);
@@ -1136,12 +1196,12 @@ function bacaInvoicePrime(teks) {
     pulih,
     payee,
     debitNote: /DEBIT\s*NOTE/i.test(judul),
-    invoiceNo: danaPulihNoPrime(ambil(/INVOICE\s*NO\.?\s*:?\s*([A-Z0-9|][A-Z0-9|\/.-]*)/i).replace(/[.\/-]+$/, "")),
-    invoiceDate: danaTanggalIso(ambil(/INVOICE\s*DATE\s*:?\s*(\d{4}-\d{2}-\d{2})/i)),
-    invoiceDueDate: danaTanggalIso(ambil(/DUE\s*DATE\s*:?\s*(\d{4}-\d{2}-\d{2})/i)),
+    invoiceNo: noInvoice,
+    invoiceDate: danaTanggalIso(ambil(/INVOICE\s*DATE[.,:;]*\s*(\d{4}-\d{2}-\d{2})/i)),
+    invoiceDueDate: danaTanggalIso(ambil(/DUE\s*DATE[.,:;]*\s*(\d{4}-\d{2}-\d{2})/i)),
     blAwb: hawb || (/^\d{11}$/.test(mawb) ? mawb.replace(/^(\d{3})(\d{8})$/, "$1-$2") : mawb),
     expenseType: danaJenisInvoice(rincian),
-    transactionType: arah ? `${arah[1][0].toUpperCase()}${arah[1].slice(1).toLowerCase()} ${/^IN/i.test(arah[2]) ? "Import" : "Export"}` : "",
+    transactionType: danaArahPrime(isi, noInvoice),
     currency: "IDR",
     lines: rincian.map((r) => ({ desc: r.desc, amount: danaNilaiBaris(r.amount), ppnRate: danaTarifPpn(r.ppn, r.amount) })),
     totalInvoice: total,
@@ -1907,17 +1967,35 @@ function danaBedaBacaan(a, b) {
    banyak dokumen, lalu yang paling panjang. Nomor yang benar-benar berbeda dibiarkan
    (satu MAWB bisa membawa beberapa HAWB; satu vendor menagih banyak kiriman). Hanya
    untuk dokumen hasil OCR. */
+/* SATU HURUF SISIPAN: "FGLOQS2609001" lawan "FGLQS2609001" -- deret ANGKA-nya sama
+   persis (dan cukup panjang), hurufnya berbeda satu sisipan. Angka yang sama =
+   nomor kiriman yang sama; huruf noda OCR di tengah awalan tidak mengubahnya. */
+function danaSisipanHuruf(a, b) {
+  const x = String(a || "").toUpperCase(), y = String(b || "").toUpperCase();
+  const angka = (teks) => teks.replace(/\D/g, "");
+  if (angka(x) !== angka(y) || angka(x).length < 6 || Math.abs(x.length - y.length) !== 1) return false;
+  const [panjang, pendek] = x.length > y.length ? [x, y] : [y, x];
+  for (let i = 0; i < panjang.length; i++) {
+    if (/[A-Z]/.test(panjang[i]) && panjang.slice(0, i) + panjang.slice(i + 1) === pendek) return true;
+  }
+  return false;
+}
+
 function danaSamakanBl(terbaca) {
   const catatan = [];
   const ocr = terbaca.filter((h) => h.ocr && h.blAwb && !/[/]/.test(h.blAwb));
   const nomor = [...new Set(ocr.map((h) => h.blAwb))];
+  /* Awalan huruf yang PALING SERING di semua nomor terbaca ("FGLQS" dari tiga dokumen
+     lawan "FGLOQS" dari satu) memutuskan bacaan mana yang benar bila jumlahnya seri */
+  const awalan = (x) => (String(x).match(/^[A-Z]+/i) || [""])[0].toUpperCase();
+  const seringAwalan = (x) => ocr.filter((h) => awalan(h.blAwb) === awalan(x)).length;
   nomor.forEach((n) => {
     if (!ocr.some((h) => h.blAwb === n)) return; // sudah diganti di putaran ini
-    const dekat = nomor.filter((m) => m !== n && ocr.some((h) => h.blAwb === m) && danaBedaBacaan(n, m));
+    const dekat = nomor.filter((m) => m !== n && ocr.some((h) => h.blAwb === m) && (danaBedaBacaan(n, m) || danaSisipanHuruf(n, m)));
     if (!dekat.length) return;
     const kelompok = [n].concat(dekat);
     const hitung = (x) => ocr.filter((h) => h.blAwb === x).length;
-    const pilih = kelompok.slice().sort((a, b) => hitung(b) - hitung(a) || b.length - a.length)[0];
+    const pilih = kelompok.slice().sort((a, b) => hitung(b) - hitung(a) || seringAwalan(b) - seringAwalan(a) || b.length - a.length)[0];
     kelompok.filter((x) => x !== pilih).forEach((x) => ocr.filter((h) => h.blAwb === x).forEach((h) => { h.blAwb = pilih; }));
     catatan.push(tt(`Nomor B/L / AWB sedikit berbeda antar dokumen (${kelompok.join(" / ")}) — dipakai ${pilih}.`,
       `B/L / AWB numbers differ slightly between documents (${kelompok.join(" / ")}) — using ${pilih}.`));
@@ -1949,6 +2027,10 @@ function danaPesanPulih(p) {
   if (p.alasan === "ppn") {
     return tt(`Tarif PPN diselaraskan dengan baris TOTAL: ${p.uraian} ${persen(p.dari)} → ${persen(p.ke)}.`,
       `VAT rate aligned with the TOTAL row: ${p.uraian} ${persen(p.dari)} → ${persen(p.ke)}.`);
+  }
+  if (p.alasan === "rate") {
+    return tt(`Amount diperbaiki otomatis dari Rate karena VAT barisnya cocok dengan itu: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`,
+      `Amount corrected automatically from the Rate, which the line's VAT confirms: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`);
   }
   if (p.alasan === "baris") {
     return tt(`Amount diperbaiki otomatis dari Qty × Rate karena Total barisnya cocok dengan itu: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`,
@@ -2175,7 +2257,23 @@ async function danaDariBerkasPdf(berkas, mode) {
     const alir = mode === "split" && typeof danaReviewTambah === "function";
     let sesiAlir = false;
     let antreAlir = Promise.resolve();
+    /* B/L / AWB yang beda tipis KARENA OCR dari invoice yang sudah masuk review (invoice
+       & debit note satu kiriman) -- yang lebih dulu tampil dipakai (danaSamakanBl untuk
+       Merge memutuskan dari semua dokumen sekaligus). */
+    const blAlir = [];
+    const samakanBlAlir = (h) => {
+      if (!h || !h.ocr || !h.blAwb || /[/]/.test(h.blAwb)) return;
+      const sama = blAlir.find((b) => b !== h.blAwb && (danaBedaBacaan(b, h.blAwb) || danaSisipanHuruf(b, h.blAwb)));
+      if (!sama) {
+        if (!blAlir.includes(h.blAwb)) blAlir.push(h.blAwb);
+        return;
+      }
+      (h.catatanBaca = h.catatanBaca || []).push(tt(`Nomor B/L / AWB terbaca ${h.blAwb} — disamakan dengan dokumen sebelumnya: ${sama}.`,
+        `B/L / AWB read as ${h.blAwb} — aligned with the previous document: ${sama}.`));
+      h.blAwb = sama;
+    };
     const alirkan = (h) => {
+      samakanBlAlir(h);
       antreAlir = antreAlir.then(async () => {
         if (typeof belajarTerapkan === "function") await belajarTerapkan([h]);
         if (!sesiAlir) {

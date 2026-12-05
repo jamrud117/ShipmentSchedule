@@ -985,60 +985,6 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   }
 }
 
-/* PEMISAH TANGGAL */
-.date-section {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-4);
-}
-.date-section:first-of-type {
-  margin-top: var(--sp-4);
-}
-.date-section-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-.date-section-badge i {
-  color: var(--sec-500);
-  font-size: 0.85rem;
-}
-.date-section-badge.is-arrived-group {
-  color: var(--n-500);
-}
-.date-section-badge.is-arrived-group i {
-  color: var(--n-400);
-}
-.date-section-line {
-  flex: 1;
-  height: 1px;
-  background: var(--n-200);
-}
-.date-section-line:first-child {
-  display: none;
-}
-.date-section-count {
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-/* Ponsel: "1 pengiriman · ESTIMASI KIRIM" turun ke bawah tanggalnya --
-   sebaris dengan garis, ia melewati tepi kanan layar. */
-@media (max-width: 575.98px) {
-  .date-section {
-    flex-wrap: wrap;
-    gap: 2px var(--sp-3);
-  }
-  .date-section-line {
-    display: none;
-  }
-  .date-section-count {
-    flex-basis: 100%;
-    white-space: normal;
-  }
-}
-
 /* PAGINASI */
 .pagination-bar {
   display: flex;

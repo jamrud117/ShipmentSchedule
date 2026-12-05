@@ -35,6 +35,12 @@ const authState = { user: null, profile: null, siap: false };
                   (Import, `aturTanggalPabrik`), dari panel Detail. Orang
                   produksi yang tahu timeline produksinya.
 
+   `docnum` = tab Nomor Dokumen yang terbuka bagi peran itu (tanpa isian
+   = semua tab): Finance hanya Invoice & Pengajuan Dana, Purchasing &
+   Engineering hanya PO & PR. Tab yang tidak boleh DIAJUKAN peran itu
+   (bolehUbahDocNum, docnum-view.js) langsung tampil sebagai Riwayat --
+   tanpa tombol Ajukan.
+
    `halaman: null` = semua halaman. Kuncinya sama dengan PAGE_VIEWS di
    form-router.js. "form" (tambah/ubah jadwal), "accounts" dan "checker"
    (Cek PIB/PEB -- memeriksa draft CEISA sebelum diajukan, pekerjaan
@@ -66,6 +72,7 @@ const PERAN = {
     ubah: false,
     tandaiBayar: true,
     halaman: ["schedule", "docnum", "masterlist"],
+    docnum: ["invoice", "fund"],
     get ket() {
       return tt("lihat saja: Jadwal, No. Dokumen & Masterlist + tandai Paid/Unpaid", "view only: Schedule, Doc. Number & Masterlist + mark Paid/Unpaid");
     },
@@ -75,6 +82,7 @@ const PERAN = {
     ubah: false,
     poPr: true,
     halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
+    docnum: ["po"],
     get ket() { return tt("lihat saja + buat & ubah PO/PR", "view only + create & edit PO/PR"); },
   },
   engineering: {
@@ -82,6 +90,7 @@ const PERAN = {
     ubah: false,
     poPr: true,
     halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
+    docnum: ["po"],
     get ket() { return tt("lihat saja + buat & ubah PO/PR", "view only + create & edit PO/PR"); },
   },
   viewer: {
@@ -146,6 +155,12 @@ function bolehPoPr() {
 function hanyaPoPr() {
   const a = aturanPeran();
   return !!(a.poPr && !a.ubah);
+}
+/* Tab Nomor Dokumen yang boleh DIBUKA peran ini (`docnum` di PERAN;
+   tanpa daftar = semua tab). Membuka, bukan mengajukan. */
+function bolehBukaTabDocNum(tab) {
+  const daftar = aturanPeran().docnum;
+  return !Array.isArray(daftar) || daftar.indexOf(tab) >= 0;
 }
 /* Boleh MEMBUKA sebuah halaman? (membuka, bukan mengubah) */
 function bolehBuka(halaman) {
@@ -356,6 +371,12 @@ function applyPermissions() {
   /* Purchasing & Engineering: hanya tab PO & PR di Nomor Dokumen -- dan
      form + tombol Ajukan-nya tetap terbuka walau .is-viewer (auth.css). */
   document.body.classList.toggle("hanya-popr", hanyaPoPr());
+  /* Tab Nomor Dokumen yang tertutup bagi peran ini (`docnum` di PERAN):
+     Finance hanya Invoice & Pengajuan Dana, Purchasing & Engineering hanya
+     PO & PR. Penegaknya dnTabBoleh (docnum-view.js). */
+  document.querySelectorAll("#docNumTabs [data-docnum-tab]").forEach((b) => {
+    b.hidden = !bolehBukaTabDocNum(b.dataset.docnumTab);
+  });
   /* Halaman yang TERTUTUP untuk peran ini: body.tutup-<halaman>
      menyembunyikan tautannya (auth.css). Dari tabel PERAN, jadi peran
      baru tidak butuh aturan CSS baru. */

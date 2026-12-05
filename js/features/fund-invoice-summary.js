@@ -512,7 +512,8 @@ function gwRincian(p) {
     const bagian = tarif.length > 1 ? fundBulatkanBagian(tarif.map((r) => perTarif.get(r)), jumlah.totalPpn, fundRupiahPenuh(mata) ? 1 : FUND_SEN) : [jumlah.totalPpn];
     (tarif.length ? tarif : [0]).forEach((r, i) => baris.push({ uraian: "PPN (VAT)", catatan: r ? gwPersen(r) : "", nilai: bagian[i] }));
   }
-  if (jumlah.pph) baris.push({ uraian: "PPH23", catatan: gwPersen(FUND_PPH23_RATE), nilai: -jumlah.pph });
+  // Tarif PPH 23 per baris (2% bawaan / 2,5%): satu tarif -> "2%", campuran -> "2% / 2.5%"
+  if (jumlah.pph) baris.push({ uraian: "PPH23", catatan: (jumlah.tarifPph && jumlah.tarifPph.length ? jumlah.tarifPph : [FUND_PPH23_RATE]).map(gwPersen).join(" / "), nilai: -jumlah.pph });
   return { mata, baris, total: jumlah.grandTotal };
 }
 

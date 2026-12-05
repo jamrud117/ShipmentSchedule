@@ -46,7 +46,6 @@ table,
 .stat-value,
 .kt-nilai,
 .docsteps-count,
-.date-section-count,
 .list-count,
 .board-today-date,
 .agenda-count,
@@ -377,7 +376,6 @@ button.site-nav-link {
 .detail-badge-mode,
 .acct-self,
 .form-progress,
-.date-section-badge,
 .footer-brand,
 .footer-heading,
 .acct-legend-judul,
@@ -663,26 +661,6 @@ table.item-table th,
   font-size: var(--t-sm);
 }
 
-/* Pemisah tanggal: judul kelompok dan hitungan, satu garis tipis */
-.date-section {
-  margin: var(--sp-6) 0 var(--sp-2);
-}
-.date-section-badge {
-  font-family: var(--font-display);
-  font-size: var(--t-md);
-  font-weight: 600;
-  letter-spacing: 0;
-  color: var(--tp-700);
-}
-.date-section-badge i {
-  display: none;
-}
-.date-section-count {
-  font-family: var(--font-body);
-  font-size: var(--t-sm);
-  color: var(--n-500);
-}
-
 /* KARTU PENGIRIMAN
    Satu lembar: perjalanan, tanggal, rincian, dokumen. Kotak abu di dalam
    kartu dilepas -- kartu di dalam kartu membuat hierarki kabur. Tepi kiri
@@ -709,16 +687,7 @@ table.item-table th,
 .ship-card--arrived {
   border-left-color: var(--s-success);
 }
-.item-name {
-  font-family: var(--font-display);
-  font-weight: 600;
-  font-size: var(--t-lg);
-  letter-spacing: 0;
-}
-.item-count {
-  font-size: var(--t-sm);
-  font-weight: 500;
-}
+
 .po-code {
   font-size: var(--t-xs);
   margin-top: 4px;

@@ -398,13 +398,15 @@ const adaDataPabeanBarang = (dp) => Object.keys(rapikanDataPabeanBarang(dp)).len
 
 /* NILAI BAWAAN PER BARANG. PIB: Metode Penentuan Nilai Pabean METODE 1
    (nilai transaksi barang yang bersangkutan) & Statement Perbedaan Harga
-   T (tidak) -- isian hampir setiap PIB. Seperti nilai bawaan header:
+   T (tidak) -- isian hampir setiap PIB. PEB: Jenis Ekspor 1 - EKSPOR
+   BIASA & Daerah Asal Barang 3209 - KAB. CIREBON (pabrik DDI) -- isian
+   hampir setiap barang ekspor. Seperti nilai bawaan header:
    isian barang yang KOSONG berlaku sebagai nilai ini (editor pena barang
    menampilkannya terpilih, Cek PIB/PEB membandingkannya dengan draft);
    isian lain yang dipilih tetap menang. Yang tersimpan di barang hanya
    isian yang BERBEDA dari bawaan (dpBarangTanpaBawaan), jadi barang lama
    ikut memakainya tanpa diubah satu per satu. */
-const DP_BARANG_BAWAAN = { pib: { metodeNilai: "METODE 1", bedaHargaLevel: "T" }, peb: {} };
+const DP_BARANG_BAWAAN = { pib: { metodeNilai: "METODE 1", bedaHargaLevel: "T" }, peb: { jenisEkspor: "1", daerahAsal: "3209" } };
 function dpBarangEfektif(dp, mode) {
   const d = rapikanDataPabeanBarang(dp);
   const bawaan = DP_BARANG_BAWAAN[dpDok(mode)] || {};
@@ -445,9 +447,12 @@ function gabungDataPabeanBarang(lama, baru) {
    jenis transaksi LAI. Pengirim (impor) & pembeli (ekspor) bernama sama
    dengan Shipper / Buyer jadwal -- shipper impor yang dikenal
    (DP_PEMASOK) membawa alamat & negaranya; pihak pengikut DP_PIHAK_PASANGAN
-   menyalin sumbernya -- konteks.pihak = pihak yang tersimpan / sedang
-   diisi, jadi yang diketik di sumber ikut jadi bawaan pengikutnya. */
+   menyalin sumbernya selama namanya sama (pihak yang sama) -- konteks.pihak
+   = pihak yang tersimpan / sedang diisi, jadi yang diketik di sumber ikut
+   jadi bawaan pengikutnya. */
 const dpUdara = (transport) => /^(udara|kurir)$/i.test(String(transport || ""));
+// Nama pihak untuk dibandingkan: huruf & angka saja ("CO.,LTD" = "CO., LTD")
+const dpKunciNamaPihak = (nama) => dpTeks(nama).toUpperCase().replace(/[^A-Z0-9]/g, "");
 function dpBawaan(konteks) {
   const k = konteks || {};
   const ekspor = k.mode === "export";
@@ -488,6 +493,21 @@ function dpBawaan(konteks) {
     Object.keys(tersimpan[sumber] || {}).forEach((f) => {
       if (dpAda(tersimpan[sumber][f])) asal[f] = tersimpan[sumber][f];
     });
+    /* PIHAK BERBEDA: pengikut yang namanya sudah diganti ke perusahaan LAIN
+       (penjual / penerima pihak ketiga) tidak lagi menyalin sumbernya --
+       bawaannya = isiannya sendiri, jadi alamat & negaranya tidak ikut
+       tertimpa tiap kali Shipper / Buyer diubah (dulu: nama penjual sudah
+       diganti, tapi alamatnya tetap disalin dari pengirim). Beda tulisan
+       saja ("CO.,LTD" / "CO., LTD") masih pihak yang sama. */
+    const namaIkut = dpKunciNamaPihak((tersimpan[pengikut] || {}).nama);
+    if (namaIkut && dpKunciNamaPihak(asal.nama) && namaIkut !== dpKunciNamaPihak(asal.nama)) {
+      const sendiri = Object.assign({}, d.pihak[pengikut]);
+      Object.keys(tersimpan[pengikut] || {}).forEach((f) => {
+        if (dpAda(tersimpan[pengikut][f])) sendiri[f] = tersimpan[pengikut][f];
+      });
+      d.pihak[pengikut] = sendiri;
+      return;
+    }
     const ikut = Object.assign({}, d.pihak[pengikut]);
     isianPihak(sumber).filter((f) => isianPihak(pengikut).includes(f)).forEach((f) => {
       if (dpAda(asal[f])) ikut[f] = asal[f];

@@ -143,10 +143,6 @@ function tipElemen() {
   return tipEl;
 }
 
-function tipTeks(el) {
-  return tipIsi(el).teks;
-}
-
 function tipFokusPapanKetik(el) {
   try {
     return el.matches(":focus-visible");

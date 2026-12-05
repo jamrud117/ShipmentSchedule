@@ -205,7 +205,8 @@
             <p class="login-papan-judul" data-en="Every shipment, on one board.">Semua kiriman, satu papan.</p>
             <p class="login-papan-ket" data-en="Import and export schedules, ETA, customs documents, and PIB/PEB checks in one place.">Jadwal import dan export, ETA, dokumen kepabeanan, dan pengecekan PIB/PEB di satu tempat.</p>
             <!-- PETA JALUR PELAYARAN (pengganti pratinjau kartu jadwal): dari
-                 Tanjung Priok ke Vietnam, Korea, Romania, Finlandia & Rusia.
+                 Jakarta (Tanjung Priok) ke Vietnam, Korea, Romania, Finlandia & Rusia
+                 -- titik asalnya dinamai kotanya, seperti pelabuhan lain di peta.
                  Daratan Natural Earth 1:110m (domain publik), proyeksi Mercator
                  seperti peta laut, garis lintang-bujur tiap 15°. Lintasan
                  tergambar SEKALI saat layar dibuka dengan kecepatan sama --
@@ -231,7 +232,7 @@
                 <circle class="lpeta-asal-cincin" cx="749.3" cy="570.3" r="10" />
                 <circle class="lpeta-asal" cx="749.3" cy="570.3" r="5" />
               </svg>
-              <span class="lpeta-label lpeta-label--asal lpeta-label--priok"><b>Tanjung Priok</b><small>Indonesia</small></span>
+              <span class="lpeta-label lpeta-label--asal lpeta-label--priok"><b>Jakarta</b><small>Indonesia</small></span>
               <span class="lpeta-label lpeta-label--kiri lpeta-label--hcm"><b>Ho Chi Minh</b><small>Vietnam</small></span>
               <span class="lpeta-label lpeta-label--atas lpeta-label--busan"><b>Busan</b><small data-en="South Korea">Korea Selatan</small></span>
               <span class="lpeta-label lpeta-label--constanta"><b>Constanța</b><small>Romania</small></span>
@@ -1220,6 +1221,22 @@
                   <input type="date" class="form-control" id="cekHouseTgl" />
                   <small class="cek-bl-sumber" id="cekHouseTglSumber"></small>
                 </div>
+              </div>
+            </fieldset>
+
+            <!-- BAGI RATA FREIGHT + INSURANCE (cekBagiRata, views/checker-view.js): hanya nilai
+                 pemeriksaan; PIB ditambah, PEB dikurangi; rumusnya di #cekBagiHitung -->
+            <fieldset class="cek-bl cek-bagi">
+              <legend><span>Freight + Insurance</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="Apply: (Freight + Insurance) ÷ number of items is ADDED to each item's value for a PIB (compared with the item CIF) and SUBTRACTED from it for a PEB (compared with the item FOB; the export FOB total = item value − Freight − Insurance), whatever the incoterm.">Terapkan: (Freight + Insurance) ÷ jumlah barang DITAMBAHKAN ke nilai tiap barang untuk PIB (dibandingkan dengan CIF barang) dan DIKURANGKAN untuk PEB (dibandingkan dengan FOB barang; jumlah FOB ekspor = nilai barang − Freight − Insurance), apa pun incoterm-nya.</span><span class="ck-p" data-en="Only the values used for checking change — the schedule's prices and values stay as they are. Freight &amp;amp; Insurance come from the linked schedule, or from the draft header when no schedule is linked.">Hanya nilai pemeriksaannya yang berubah — harga &amp; nilai barang di jadwal tetap. Freight &amp; Insurance diambil dari jadwal terkait, atau dari header draft bila tanpa jadwal.</span></span></span></legend>
+              <div class="cek-bagi-baris">
+                <div class="cek-bl-isian cek-bagi-pilih">
+                  <label class="form-label" for="cekBagiRata" data-en="Split Evenly per Item">Bagi Rata per Barang</label>
+                  <select class="form-select" id="cekBagiRata">
+                    <option value="" data-en="Not Applied">Tidak Diterapkan</option>
+                    <option value="ya" data-en="Apply">Terapkan</option>
+                  </select>
+                </div>
+                <p class="cek-bagi-hitung" id="cekBagiHitung" aria-live="polite" hidden></p>
               </div>
             </fieldset>
 
@@ -2247,7 +2264,7 @@
                 <div class="dn-do-jenis fl-bertanggal fl-bertanggal--rapat">
                   <div>
                     <label class="form-label"
-                       data-en="Delivery Note Type <span class=&quot;req&quot;>*</span>" for="dn-do-doKind">Jenis Surat Jalan <span class="req">*</span></label
+                       data-en="DO Type <span class=&quot;req&quot;>*</span>" for="dn-do-doKind">Jenis DO <span class="req">*</span></label
                     >
                     <select id="dn-do-doKind"
                       class="form-select"
@@ -2908,7 +2925,7 @@
                 <!-- FORMAT RINCI (selain Billing): satu tagihan forwarder
                      berisi banyak pos, sebagian dipungut PPN dan sebagian
                      tidak, jadi tarifnya diisi per baris. -->
-                <div class="s12 tabel-isian" data-dn-when="!Billing|Billing SPTNP">
+                <div class="s12 tabel-isian tabel-dana" data-dn-when="!Billing|Billing SPTNP">
                   <div class="form-subhead">
                     <span data-i18n="f.rincian.biaya">Rincian Biaya</span>
                   </div>
@@ -2939,8 +2956,13 @@
                           <!-- Satuan kolom uang mengikuti Mata Uang pengajuan
                                ([data-mata-dana], fund-lines.js): (Rp) / (USD). -->
                           <th class="fl-amt"><span data-i18n="f.nilai">Nilai</span> (<span data-mata-dana>Rp</span>)</th>
+                          <!-- PKP / Non PKP & tarif PPH 23 per baris (fund-lines.js): Non PKP
+                               tanpa PPN tapi tetap dipotong PPH 23 (mis. ISPM Charge). -->
+                          <th class="fl-pkp">PKP</th>
                           <th class="fl-rate">PPN (%)</th>
                           <th class="fl-amt fl-ppn">PPN (<span data-mata-dana>Rp</span>)</th>
+                          <th class="fl-pph-rate">PPH (%)</th>
+                          <th class="fl-amt fl-pph">PPH (<span data-mata-dana>Rp</span>)</th>
                           <th class="fl-act"></th>
                         </tr>
                       </thead>
@@ -3421,9 +3443,11 @@ Kode Pos: 45193</textarea>
                   <!-- Tiga isian, masing-masing sepertiga baris (.s4) -- baris
                        penuh, tidak menyisakan seperempat kosong di ujungnya -->
                   <div class="s4">
-                    <!-- Doc No Groupware: bawaan DST-<YYMM>-0000 (bulan Tanggal
-                         PO); selama 0000 belum diganti tidak ikut tersimpan,
-                         dan PO mencetak bawaannya itu (po-form.js) -->
+                    <!-- Doc No Groupware DST-<YYMM>-<SEQ> (pola Doc No pengajuan
+                         dana): bawaan DST-<YYMM>-0000 (bulan Tanggal PO); selama
+                         0000 belum diganti tidak ikut tersimpan & PO mencetak
+                         bawaannya (po-form.js). Tercetak di kanan judul
+                         PURCHASE ORDER, tebal (po-print.js). -->
                     <label class="form-label" for="dn-po-docNo">Doc No (Groupware)</label>
                     <input id="dn-po-docNo" type="text" class="form-control" data-dn="docNo" autocomplete="off" spellcheck="false" />
                     <div class="form-text-note po-docno-ket" id="poDocNoKet"></div>
@@ -3627,20 +3651,18 @@ Kode Pos: 45193</textarea>
               <div class="dn-tiket">
                 <div class="dn-tiket-label" data-en="Next Number">Nomor Berikutnya</div>
                 <div class="dn-tiket-nomor" id="dnRelNomor">&mdash;</div>
-              <!-- Hasil penerbitan nomor -->
+              <!-- Hasil penerbitan nomor: label, lalu nomor & tombol Salin
+                   (ikon saja) SEBARIS -- nomornya satu baris, hurufnya
+                   mengecil seperlunya (dnPasSatuBaris, docnum-view.js). -->
               <div class="docnum-result d-none" id="docNumResult">
-                <div class="docnum-result-main">
-                  <div class="docnum-result-label" data-en="<i class=&quot;bi bi-check-circle-fill&quot;></i> Number issued successfully">
-                    <i class="bi bi-check-circle-fill"></i> Nomor berhasil
-                    diterbitkan
-                  </div>
-                  <div class="docnum-result-number" id="docNumResultNumber">
-                    &mdash;
-                  </div>
+                <div class="docnum-result-label" data-en="<i class=&quot;bi bi-check-circle-fill&quot;></i> Number issued successfully">
+                  <i class="bi bi-check-circle-fill"></i> Nomor berhasil
+                  diterbitkan
                 </div>
-                <button type="button" class="btn btn-form-cancel" id="btnCopyDocNum" data-en="<i class=&quot;bi bi-clipboard&quot;></i> Copy">
-                  <i class="bi bi-clipboard"></i> Salin
-                </button>
+                <div class="docnum-result-baris">
+                  <div class="docnum-result-number" id="docNumResultNumber">&mdash;</div>
+                  <button type="button" class="docnum-salin" id="btnCopyDocNum" title="Salin nomor" data-en-title="Copy number" aria-label="Salin nomor" data-en-aria="Copy number"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                </div>
               </div>
 
               <div class="docnum-actions">

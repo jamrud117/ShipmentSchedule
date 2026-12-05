@@ -18,12 +18,6 @@
 function sortBasis() {
   return activeMode === "export" ? "stuffing" : "estimasi kirim";
 }
-/* Label TAMPILAN untuk sortBasis(). Nilai aslinya tetap dipakai sebagai
-   kunci (board.js membandingkannya), jadi yang diterjemahkan hanya
-   teks yang tampil di kepala kelompok tanggal. */
-function sortBasisLabel() {
-  return sortBasis() === "stuffing" ? tt("stuffing", "stuffing") : tt("estimasi kirim", "est. delivery");
-}
 // Selalu menaik: yang paling dekat di paling atas
 function sortDirection() {
   return "asc";

@@ -587,41 +587,45 @@ function ketTanggalPapan(s, iso) {
 /* Satu sel tanggal. Labelnya hanya terlihat di tata letak ponsel; di
    layar lebar kepala kolom yang menyebutnya (bagi pembaca layar label
    tetap dibacakan). `asal` = rencana awal yang sudah diganti tanggal
-   revisi delay: "Dari 20 Nov", merah. */
-function selTanggalPapan(kelas, label, iso, ket, ketKelas, asal) {
+   revisi delay. Di baris tertutup ia TIDAK ditulis lagi: "5 Des / 4 Hari
+   Lagi / Dari 3 Des" terbaca seolah "4 hari dari 3 Des". Yang tampil
+   hanya tanggal revisinya + jaraknya dari hari ini (ketTanggalPapan
+   menghitung dari tanggal revisi itu, effectiveEta / effectiveEtd);
+   rencana awalnya di tooltip tanggal, dan dicoret di rincian yang dibuka. */
+function selTanggalPapan(kelas, label, iso, ket, ketKelas, asal, judul) {
+  const teksJudul = asal ? tt(`Delay · rencana awal ${fmtDate(asal)}`, `Delayed · original plan ${fmtDate(asal)}`) : judul || "";
+  const judulAsal = teksJudul ? ` title="${escapeAttr(teksJudul)}"` : "";
   return `<div class="pr-tgl ${kelas}">
         <span class="pr-label">${label}</span>
-        <b class="pr-tgl-nilai">${iso ? escapeHtml(tglPapan(iso)) : "—"}</b>${
+        <b class="pr-tgl-nilai"${judulAsal}>${iso ? escapeHtml(tglPapan(iso)) : "—"}</b>${
           ket ? `<span class="pr-ket${ketKelas ? " " + ketKelas : ""}">${escapeHtml(ket)}</span>` : ""
-        }${
-          asal
-            ? `<span class="pr-ket pr-ket--dari" title="${escapeAttr(tt(`Rencana awal ${fmtDate(asal)}`, `Original plan ${fmtDate(asal)}`))}">${escapeHtml(tt(`Dari ${tglPapan(asal)}`, `From ${tglPapan(asal)}`))}</span>`
-            : ""
         }
       </div>`;
 }
 
 const asalRevisiPapan = (s, kolom, revisi) => (s[kolom] && s[revisi] && s[revisi] !== s[kolom] ? s[kolom] : "");
 
-/* Est. Delivery (Import) / Stuffing (Export). Import yang masih jalan
-   menyebut asal angkanya: "Auto · 68%" (keyakinan mesin prediksi),
-   "Manual", atau "Telat 3 Hari" kalau perkiraannya sudah terlewat. Yang
-   sudah tiba menyebut In Factory. */
+/* Est. Delivery (Import) / Stuffing (Export). Di bawah tanggalnya NAMA
+   HARI ("Kamis") -- asal angkanya (Auto · 68% keyakinan mesin prediksi /
+   Manual) cukup di tooltip tanggalnya. Perkiraan yang sudah terlewat tetap
+   "Telat 3 Hari" (merah). Yang sudah tiba menyebut In Factory. */
 function selActualPapan(s, d) {
   const lbl = ML();
   let ket = "";
   let kelas = "";
+  let judul = "";
   if (s.mode !== "export" && isArrived(s)) {
     ket = "In Factory" + (s.factoryDate && s.factoryDate !== s.actual ? " " + tglPapan(s.factoryDate) : "");
   } else if (d) {
-    if (!d.ok) ket = "Auto";
-    else if (d.shifted) {
+    if (d.ok && d.shifted) {
       ket = tt(`Telat ${d.overdueDays} Hari`, `${d.overdueDays} Days Late`);
       kelas = "pr-ket--merah";
-    } else if (d.source === "manual") ket = "Manual";
-    else ket = `Auto · ${d.confidence && d.confidence.percent != null ? d.confidence.percent + "%" : ""}`.replace(/ · $/, "");
+    } else ket = hariTanggalKartu(s.actual);
+    judul = !d.ok || d.source !== "manual"
+      ? `Auto${d.ok && d.confidence && d.confidence.percent != null ? ` · ${d.confidence.percent}%` : ""}`
+      : "Manual";
   } else ket = ketTanggalPapan(s, s.actual);
-  return selTanggalPapan("pr-actual", lbl.actual, s.actual, ket, kelas);
+  return selTanggalPapan("pr-actual", lbl.actual, s.actual, ket, kelas, "", judul);
 }
 
 /* Nama pelabuhan pendek untuk ujung garis rute: "Busan", "Tanjung

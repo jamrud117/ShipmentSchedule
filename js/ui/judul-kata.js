@@ -25,7 +25,12 @@
 
    Ringan: satu lintasan saat halaman dimuat, lalu hanya simpul yang
    BARU ditambahkan / diubah (MutationObserver). Teks yang sudah Title
-   Case tidak ditulis ulang, jadi tidak memicu dirinya sendiri.
+   Case tidak ditulis ulang, dan perubahan yang ditulis modul ini sendiri
+   dibuang dari antrean pengamatnya (takeRecords) -- tidak diproses dua
+   kali. Hasil judulKata() diingat per teks (JK_INGAT): label yang sama di
+   tiap kartu / baris ("Ubah", "Hapus", tooltip tombol) cukup dihitung
+   sekali. jkLanjutan() -- menelusuri saudara & induk -- hanya dipanggil
+   bila kata pertamanya memang kata tugas (satu-satunya yang terpengaruh).
    Di jsdom (tes otomatis) tidak dipasang: teks sumber diuji apa adanya;
    judulKata() sendiri diuji terpisah.
    ================================================================== */
@@ -52,9 +57,27 @@ const jkAkhirRuas = (potong) => JK_AKHIR_RUAS.test(potong) && !JK_SINGKATAN.test
 
 /* `lanjutan` = teksnya menyambung kalimat sebelumnya (simpul teks sesudah
    <b>/<a>/<span> sebaris): kata tugas pertamanya tetap kecil --
-   "Dipakai sebagai <b>Subject</b> pada form". */
+   "Dipakai sebagai <b>Subject</b> pada form". Boleh berupa fungsi: baru
+   dipanggil bila kata pertamanya kata tugas (jkLanjutan menelusuri DOM). */
+const JK_INGAT = new Map(); // "<0|1><teks>" -> hasil
+const JK_INGAT_MAKS = 4000;
+// Kata pertama teks ini kata tugas kecil? Hanya itu yang hasilnya bergantung pada `lanjutan`.
+const jkAwalKataTugas = (teks) => {
+  const m = /\p{L}[\p{L}'’]*/u.exec(teks);
+  return !!m && JK_TUGAS.has(m[0]);
+};
 function judulKata(teks, lanjutan) {
   if (typeof teks !== "string" || !/[a-zà-ÿ]/.test(teks)) return teks;
+  const sambung = typeof lanjutan === "function" ? jkAwalKataTugas(teks) && lanjutan() : !!lanjutan && jkAwalKataTugas(teks);
+  const kunci = (sambung ? "1" : "0") + teks;
+  const ingat = JK_INGAT.get(kunci);
+  if (ingat !== undefined) return ingat;
+  const hasil = jkJudulKata(teks, sambung);
+  if (JK_INGAT.size >= JK_INGAT_MAKS) JK_INGAT.clear();
+  JK_INGAT.set(kunci, hasil);
+  return hasil;
+}
+function jkJudulKata(teks, lanjutan) {
   let mulai = !lanjutan;
   return teks.replace(/\S+/g, (potong) => {
     if (JK_POTONGAN_UTUH.test(potong)) {
@@ -106,13 +129,6 @@ const JK_LEWATI = [
   ".docnum-result-number", ".dn-tiket-nomor", ".tanpa-judul", "[data-tanpa-judul]", ".notranslate",
 ].join(",");
 
-const JK_SARING = {
-  acceptNode(n) {
-    if (n.nodeType === 1) return n.matches(JK_LEWATI) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP;
-    return NodeFilter.FILTER_ACCEPT;
-  },
-};
-
 /* <option> tanpa atribut value: nilainya = teksnya. Dikunci ke nilai
    aslinya sebelum labelnya ditulis ulang -- yang terpilih & tersimpan
    tetap sama ("Ahmad Riyan", "1 Set"). */
@@ -122,40 +138,71 @@ function jkJagaNilaiOpsi(el) {
 
 function jkUbahTeks(simpul) {
   const induk = simpul.parentElement;
-  if (!induk || induk.closest(JK_LEWATI)) return;
   const lama = simpul.data;
-  const baru = judulKata(lama, jkLanjutan(simpul));
+  if (!induk || !/[a-z\u00e0-\u00ff]/.test(lama) || induk.closest(JK_LEWATI)) return;
+  const baru = judulKata(lama, () => jkLanjutan(simpul));
   if (baru === lama) return;
   jkJagaNilaiOpsi(induk);
   simpul.data = baru;
 }
 
-function jkUbahAtribut(el, nama) {
+const JK_TANPA_JUDUL = ".tanpa-judul,[data-tanpa-judul]";
+// `periksa` = false: pemanggil sudah tahu elemen ini tidak berada di dalam .tanpa-judul
+function jkUbahAtribut(el, nama, periksa) {
   const lama = el.getAttribute(nama);
-  if (!lama || el.closest(".tanpa-judul,[data-tanpa-judul]")) return;
+  if (!lama || (periksa !== false && el.closest(JK_TANPA_JUDUL))) return;
   // Placeholder kotak tanggal ("dd-mm-yyyy") dsb. dijaga JK_POTONGAN_UTUH
   const baru = judulKata(lama);
   if (baru !== lama) el.setAttribute(nama, baru);
 }
 
+/* Seluruh teks & atribut di bawah `akar`. Elemen yang dilewati (JK_LEWATI)
+   dikumpulkan sekali dengan querySelectorAll, lalu isinya dilompati di
+   penelusuran -- tanpa penyaring JS yang dipanggil untuk tiap simpul (dulu
+   bagian terberat modul ini saat papan / daftar besar digambar). */
 function jkProsesElemen(akar) {
   if (!akar || akar.nodeType !== 1 || akar.closest(JK_LEWATI)) return;
-  // Seluruh teks di bawahnya; anak yang dilewati (JK_LEWATI) tidak dimasuki sama sekali
-  const jalan = document.createTreeWalker(akar, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, JK_SARING);
-  let n;
-  while ((n = jalan.nextNode())) {
-    const lama = n.data;
-    if (!/[a-z\u00e0-\u00ff]/.test(lama)) continue;
-    const baru = judulKata(lama, jkLanjutan(n));
-    if (baru === lama) continue;
-    jkJagaNilaiOpsi(n.parentElement);
-    n.data = baru;
+  const lewati = akar.querySelectorAll(JK_LEWATI);
+  const dilewati = lewati.length ? new Set(lewati) : null;
+  const jalan = document.createTreeWalker(akar, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
+  let n = jalan.nextNode();
+  while (n) {
+    if (n.nodeType === 1) {
+      if (dilewati && dilewati.has(n)) {
+        // lompat ke simpul sesudah seluruh isi elemen ini
+        n = null;
+        while (!n) {
+          n = jalan.nextSibling();
+          if (n) break;
+          const induk = jalan.parentNode();
+          if (!induk || induk === akar) break;
+        }
+        continue;
+      }
+    } else {
+      const lama = n.data;
+      if (/[a-z\u00e0-\u00ff]/.test(lama)) {
+        const simpul = n;
+        const baru = judulKata(lama, () => jkLanjutan(simpul));
+        if (baru !== lama) {
+          jkJagaNilaiOpsi(n.parentElement);
+          n.data = baru;
+        }
+      }
+    }
+    n = jalan.nextNode();
   }
-  const beratribut = akar.matches("[title],[placeholder]") ? [akar] : [];
-  beratribut.concat([...akar.querySelectorAll("[title],[placeholder]")]).forEach((el) => {
-    if (el.hasAttribute("title")) jkUbahAtribut(el, "title");
-    if (el.hasAttribute("placeholder")) jkUbahAtribut(el, "placeholder");
-  });
+  /* Atribut: tanpa .tanpa-judul di dalam akar (yang biasa), closest() per
+     elemen tidak perlu. */
+  const periksa = !!akar.querySelector(JK_TANPA_JUDUL);
+  if (!periksa && akar.closest(JK_TANPA_JUDUL)) return;
+  const atribut = (el) => {
+    if (el.hasAttribute("title")) jkUbahAtribut(el, "title", periksa);
+    if (el.hasAttribute("placeholder")) jkUbahAtribut(el, "placeholder", periksa);
+  };
+  if (akar.matches("[title],[placeholder]")) atribut(akar);
+  const daftar = akar.querySelectorAll("[title],[placeholder]");
+  for (let i = 0; i < daftar.length; i++) atribut(daftar[i]);
 }
 
 (function pasangJudulKata() {
@@ -163,17 +210,25 @@ function jkProsesElemen(akar) {
   if (/jsdom/i.test((typeof navigator !== "undefined" && navigator.userAgent) || "")) return;
   const mulaiAmati = () => {
     jkProsesElemen(document.body);
-    new MutationObserver((daftar) => {
+    const pengamat = new MutationObserver((daftar) => {
+      /* Simpul yang ditambahkan lalu langsung dilepas lagi (digambar ulang
+         dalam satu tugas) tidak perlu diproses; yang sama tidak dua kali. */
+      const sudah = new Set();
       for (const m of daftar) {
         if (m.type === "childList") {
           m.addedNodes.forEach((n) => {
+            if (sudah.has(n) || !n.isConnected) return;
+            sudah.add(n);
             if (n.nodeType === 1) jkProsesElemen(n);
             else if (n.nodeType === 3) jkUbahTeks(n);
           });
         } else if (m.type === "characterData") jkUbahTeks(m.target);
         else if (m.type === "attributes") jkUbahAtribut(m.target, m.attributeName);
       }
-    }).observe(document.body, {
+      // Yang baru saja ditulis modul ini sendiri tidak diantrekan lagi
+      pengamat.takeRecords();
+    });
+    pengamat.observe(document.body, {
       subtree: true,
       childList: true,
       characterData: true,

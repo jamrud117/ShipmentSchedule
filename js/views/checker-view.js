@@ -60,6 +60,7 @@ const cekKeadaan = {
   hasil: null,
   galatCek: "",
   saring: "ALL",
+  bagiRata: false, // pilihan "Bagi Rata Freight + Insurance" (cekBagiRata)
   pendukung: null, // Promise: Database HS Code
   dbHs: "", // "" | "ok" | "gagal"
 };
@@ -1471,6 +1472,43 @@ function cekPreferensiTarifDraft(bc, no) {
     });
 }
 
+/* Dengan CIPL: baris harga barang mesin ("Item n Amount / ...") diganti
+   hitungan Bagi Rata Freight + Insurance yang sama dengan jalur tanpa
+   CIPL (cekBarisNilaiBagiRata) -- nilai barang (gabungan jadwal + CIPL,
+   atau CIPL saja) ditambah (PIB) / dikurangi (PEB) (Freight + Insurance)
+   ÷ N barang, vs kolom CIF (PIB) / FOB (PEB) draft. Baris Total Amount
+   mesin (jalur CIPL tanpa jadwal) ikut: jumlah CIPL ± (Freight +
+   Insurance) vs CIF / FOB header draft. p = cekBagiRata. */
+function cekTerapkanBagiRata(res, items, decl, p) {
+  if (!p || !items) return;
+  const perNo = new Map(items.map((x) => [String(x.no), x]));
+  const draftPerNo = new Map((decl.items || []).map((d) => [String(d.no), d]));
+  res.checks.forEach((x) => {
+    if (x.section === "VALUE" && /^Total Amount \//.test(String(x.field || ""))) {
+      const jumlah = items.reduce((n, c) => n + (Number(c.amount) || 0), 0);
+      const draft = p.kolom === "FOB" ? decl.fob : decl.cif;
+      if (!(jumlah > 0) || draft == null) return;
+      const nilai = Math.round((jumlah + p.tanda * p.total) * 100) / 100;
+      const sama = Math.abs(nilai - draft) <= 0.01 + p.n * 0.005;
+      Object.assign(x, {
+        field: `Total Amount / ${p.kolom}`, status: sama ? "MATCH" : "MISMATCH", severity: sama ? "OK" : "ERROR",
+        cipl: nilai, pib: draft, cipl_display: nilai, pib_display: draft, numeric: true, diff: Math.round((nilai - draft) * 1000) / 1000,
+        expected_note: cekCatatanBagiRata(jumlah, nilai, p, true),
+      });
+      return;
+    }
+    const m = x.section === "ITEM" && /^Item (\S+) Amount \//.exec(String(x.field || ""));
+    const it = m && perNo.get(m[1]);
+    const d = m && draftPerNo.get(m[1]);
+    const nilai = it ? Number(it.amount) : NaN;
+    if (!d || !Number.isFinite(nilai) || nilai <= 0) return;
+    // Nilai dari jadwal = jumlah × harga satuan jadwal: hasil kali tanpa pembulatan, seperti jalur tanpa CIPL
+    const dariCipl = !it._sumber || it._sumber.amount === "cipl";
+    const tepat = !dariCipl && Number(it.qty) > 0 && Number(it.unit_price) > 0 ? Number(it.qty) * Number(it.unit_price) : null;
+    Object.assign(x, cekBarisNilaiBagiRata(m[1], nilai, d, p, dariCipl ? "CIPL" : tt("Jadwal", "Schedule"), tepat));
+  });
+}
+
 /* Baris hasil mesin sesudah barangnya diambil dari jadwal: sumber tiap
    nilai (Jadwal / CIPL), kolom barang CEISA kolom demi kolom
    (cekBarisKolomBarang), baris "tidak ada" memakai istilah jadwal,
@@ -1697,7 +1735,11 @@ function cekBarisNdpbm(s, decl, tambah, kosong, tanpaDraft) {
    (jumlah × harga satuan); PEB 38 "Jumlah Nilai Ekspor" (FOB header
    draft) = nilai barang jadwal dikurangi freight & asuransi yang termasuk
    incoterm-nya (CIF / CIP: keduanya, CFR / CPT: freight) -- hitungan
-   halaman Data PIB/PEB jadwal (dpNilaiHitung). */
+   halaman Data PIB/PEB jadwal (dpNilaiHitung). Bagi Rata Freight +
+   Insurance diterapkan (cekBagiRata, pilihan halaman Cek): FOB PEB =
+   nilai barang − (Freight + Insurance), apa pun incoterm-nya; tiap barang
+   dibulatkan sendiri (2 desimal), jadi selisih sampai N × 0,005 hanya
+   pembulatan. PIB tidak berubah: NILAI INCOTERM = nilai transaksinya. */
 function cekBarisNilaiTotal(s, decl, bc, tambah, kosong, tanpaDraft) {
   const isPeb = decl.type === "PEB";
   const h = (bc && bc.lembar && bc.lembar.header) || {};
@@ -1709,6 +1751,8 @@ function cekBarisNilaiTotal(s, decl, bc, tambah, kosong, tanpaDraft) {
   const term = String(h["KODE INCOTERM"] || decl.incoterm || "").trim().toUpperCase();
   const draft = isPeb ? angka(h["FOB"]) || angka(decl.fob) : angka(h["NILAI INCOTERM"]) || angka(h[term === "FOB" ? "FOB" : "CIF"]) || angka(term === "FOB" ? decl.fob : decl.cif);
   const hitung = dpNilaiHitung(Object.assign({}, s, { mode: isPeb ? "export" : "import" }));
+  const bagi = isPeb ? cekBagiRata(s, decl, cekJumlahBarangJadwal(s)) : null;
+  if (bagi) hitung.fob = Math.max(0, hitung.harga - bagi.total);
   const jadwal = Math.round((isPeb ? hitung.fob : hitung.harga) * 100) / 100;
   const field = isPeb ? tt("Jumlah nilai ekspor (FOB)", "Total export value (FOB)") : tt("Nilai (incoterm)", "Value (incoterm)");
   if (!jadwal && !draft) return;
@@ -1716,9 +1760,11 @@ function cekBarisNilaiTotal(s, decl, bc, tambah, kosong, tanpaDraft) {
   if (draft == null) return tanpaDraft("VALUE", "nilai", field, cekAngka(jadwal), isPeb ? tt("nilai FOB", "FOB value") : tt("nilai incoterm", "incoterm value"));
   const beda = Math.round((jadwal - draft) * 100) / 100;
   // Harga satuan jadwal dibulatkan 4 desimal: selisih sampai jumlah × 0,00005 per barang hanya pembulatan itu
-  const toleransi = 0.01 + (s.items || []).reduce((n, it) => n + Math.abs(parseLooseNumber(it.qty) || 0), 0) * 0.00005;
+  const toleransi = 0.01 + (s.items || []).reduce((n, it) => n + Math.abs(parseLooseNumber(it.qty) || 0), 0) * 0.00005 + (bagi ? bagi.n * 0.005 : 0);
   const dasar = isPeb
-    ? hitung.fob !== hitung.harga
+    ? bagi
+      ? cekCatatanBagiRata(hitung.harga, hitung.fob, bagi, true)
+      : hitung.fob !== hitung.harga
       ? tt(`Nilai barang jadwal ${cekAngka(hitung.harga)} dikurangi biaya yang termasuk incoterm ${String(s.incoterm || "").toUpperCase()}.`, `The schedule's item value ${cekAngka(hitung.harga)} less the costs included in the ${String(s.incoterm || "").toUpperCase()} incoterm.`)
       : tt("Jumlah nilai barang jadwal (jumlah × harga satuan).", "Total of the schedule's item values (quantity × unit price).")
     : tt("Jumlah nilai barang jadwal (jumlah × harga satuan) vs NILAI INCOTERM draft.", "Total of the schedule's item values (quantity × unit price) vs the draft's NILAI INCOTERM.");
@@ -2536,12 +2582,64 @@ function cekCatatanNilai(kode, x) {
   }
 }
 
-function cekBarisHargaBarang(no, it, d, hint) {
+/* BAGI RATA FREIGHT + INSURANCE (pilihan "Bagi Rata per Barang" di halaman
+   Cek, #cekBagiRata; bawaan Tidak Diterapkan). Diterapkan:
+
+       (Freight + Insurance) ÷ N barang
+
+   DITAMBAHKAN ke nilai tiap barang untuk draft PIB (dibandingkan dengan
+   kolom CIF barang) dan DIKURANGKAN untuk draft PEB (kolom FOB barang;
+   FOB header juga = nilai barang − Freight − Insurance) -- apa pun
+   incoterm-nya. Hanya nilai PEMERIKSAAN yang berubah: harga & nilai barang
+   jadwal / CIPL tidak disentuh. Freight & Insurance dari jadwal terkait,
+   tanpa jadwal dari header draft. n = barang yang dibandingkan. null =
+   tidak diterapkan / tidak ada barang. */
+function cekBagiRata(s, decl, n) {
+  if (!cekKeadaan.bagiRata || !decl || !(n > 0)) return null;
+  const angka = (v) => {
+    const x = typeof v === "number" ? v : parseLooseNumber(v);
+    return Number.isFinite(x) ? x : 0;
+  };
+  const sumber = s ? "jadwal" : "draft";
+  const freight = angka(s ? s.freight : decl.freight);
+  const asuransi = angka(s ? s.insurance : decl.insurance);
+  const total = freight + asuransi;
+  const peb = decl.type === "PEB";
+  return { freight, asuransi, total, n, perBarang: total / n, tanda: peb ? -1 : 1, kolom: peb ? "FOB" : "CIF", sumber };
+}
+const cekJumlahBarangJadwal = (s) => ((s && s.items) || []).filter((it) => String((it && it.namaBarang) || "").trim()).length;
+
+/* Catatan baris: "Nilai barang 2,000 + (Freight 50 + Insurance 238.48) ÷ 8 barang (36.06) = 2,036.06" */
+function cekCatatanBagiRata(nilai, hasil, p, total) {
+  const angka = (v) => angkaLokal(Number(v) || 0, "en-US", { maximumFractionDigits: 4 });
+  const op = p.tanda < 0 ? "−" : "+";
+  const asal = p.sumber === "jadwal" ? tt("jadwal", "schedule") : tt("header draft", "draft header");
+  return total
+    ? tt(`Jumlah nilai barang ${angka(nilai)} ${op} Freight ${angka(p.freight)} + Insurance ${angka(p.asuransi)} (${asal}) = ${angka(hasil)} — Bagi Rata Freight + Insurance diterapkan.`,
+      `Total item value ${angka(nilai)} ${op} Freight ${angka(p.freight)} + Insurance ${angka(p.asuransi)} (${asal}) = ${angka(hasil)} — Freight + Insurance split applied.`)
+    : tt(`Nilai barang ${angka(nilai)} ${op} (Freight + Insurance ${angka(p.total)}) ÷ ${p.n} barang (${angka(p.perBarang)}) = ${angka(hasil)} — Bagi Rata Freight + Insurance diterapkan.`,
+      `Item value ${angka(nilai)} ${op} (Freight + Insurance ${angka(p.total)}) ÷ ${p.n} ${p.n === 1 ? "item" : "items"} (${angka(p.perBarang)}) = ${angka(hasil)} — Freight + Insurance split applied.`);
+}
+
+/* Harga satu barang dengan bagi rata: nilai barang (jumlah × harga satuan)
+   ± (Freight + Insurance) ÷ N, dibulatkan 2 desimal, vs kolom CIF (PIB) /
+   FOB (PEB) draft. `tepat` = jumlah × harga satuan tanpa dibulatkan dulu
+   (barang jadwal), supaya hasilnya sama dengan nilai draft yang dihitung
+   dengan rumus yang sama. */
+function cekBarisNilaiBagiRata(no, nilai, d, p, sisi, tepat) {
+  const hasil = Math.round(((tepat != null ? tepat : nilai) + p.tanda * p.perBarang) * 100) / 100;
+  const baris = EximEngine.itemAmountRow(no, hasil, d, p.kolom, { side: sisi, say: cekCatatanNilai });
+  baris.expected_note = [cekCatatanBagiRata(nilai, hasil, p, false), baris.expected_note].filter(Boolean).join(" ");
+  return baris;
+}
+
+function cekBarisHargaBarang(no, it, d, hint, bagi) {
   const ada = (v) => Number.isFinite(v) && v > 0;
   const qty = parseLooseNumber(it.qty);
   const harga = parseLooseNumber(it.harga);
   const nilai = ada(qty) && ada(harga) ? Math.round(qty * harga * 100) / 100 : null;
-  const baris = EximEngine.itemAmountRow(no, nilai, d, hint, {
+  if (bagi && nilai !== null) return cekBarisNilaiBagiRata(no, nilai, d, bagi, tt("Jadwal", "Schedule"), qty * harga);
+  const baris = EximEngine.itemAmountRow(no, nilai, d, bagi ? bagi.kolom : hint, {
     qty: ada(qty) ? qty : null,
     unitPrice: ada(harga) ? harga : null,
     side: tt("Jadwal", "Schedule"),
@@ -2571,6 +2669,7 @@ function cekBarisHargaBarang(no, it, d, hint) {
 function cekBarisBarangJadwal(s, decl, resolve, bc) {
   const E = EximEngine;
   const hintHarga = cekBasisHarga(s, decl);
+  const bagi = cekBagiRata(s, decl, cekJumlahBarangJadwal(s));
   const rows = [];
   const items = (s && s.items) || [];
   const sumber = tt("Jadwal", "Schedule");
@@ -2607,7 +2706,7 @@ function cekBarisBarangJadwal(s, decl, resolve, bc) {
     rows.push(tandai(E.compareNum(`Item ${no} Quantity`, it.qty, d.qty, "ITEM"), "qty"));
     if (cekAda(it.satuan) && cekAda(d.unit)) rows.push(tandai(E.compareUnit(`Item ${no} Unit`, it.satuan, d.unit, "ITEM"), "satuan"));
     else if (cekAda(it.satuan) || cekAda(d.unit)) rows.push(satuSisi("Unit", it.satuan || "", d.unit || "", tt("satuan", "unit"), "satuan"));
-    rows.push(tandai(cekBarisHargaBarang(no, it, d, hintHarga), "harga"));
+    rows.push(tandai(cekBarisHargaBarang(no, it, d, hintHarga, bagi), "harga"));
     if (Number(it.netto) > 0 || d.net != null) rows.push(tandai(E.compareNum(`Item ${no} Net Weight`, it.netto, d.net, "ITEM"), "netto"));
   });
   return rows;
@@ -2801,6 +2900,9 @@ async function cekJalankan() {
       res = E.runCheck(pembanding, decl, extra);
       // Beberapa CIPL: Invoice & Packing List per invoice, bukan gabungan nomornya (cekGabungCipl)
       res.checks = cekGantiBarisDokumenCipl(res.checks, cipl, decl);
+      // Bagi Rata Freight + Insurance: nilai barang ± (F + I) ÷ N (cekBagiRata)
+      const barangBanding = gabung ? gabung.items : cipl.items || [];
+      cekTerapkanBagiRata(res, barangBanding, decl, cekBagiRata(s, decl, barangBanding.length));
       if (gabung) {
         res.jadwal = s; // indeks barang jadwal untuk letak isian (cekTandaiBarangJadwal)
         cekTandaiBarangJadwal(res, gabung, decl, bc);
@@ -3505,9 +3607,35 @@ function renderChecker() {
   cekGambarKurs();
   cekGambarJadwal();
   cekGambarSumberBl();
+  cekGambarBagiRata();
   cekGambarStatus();
   cekGambarHasil();
   cekGambarSaranHs();
+}
+
+/* Rumus Bagi Rata di sebelah pilihannya: "+ 36.06 per Barang ke Nilai Barang
+   PIB · (Freight 50.00 + Insurance 238.48) ÷ 8 Barang · Jadwal". Hanya saat
+   diterapkan dan draftnya sudah terbaca (PIB / PEB menentukan tandanya). */
+function cekGambarBagiRata() {
+  const el = $("#cekBagiHitung");
+  const pilih = $("#cekBagiRata");
+  if (pilih && pilih.value !== (cekKeadaan.bagiRata ? "ya" : "")) pilih.value = cekKeadaan.bagiRata ? "ya" : "";
+  if (!el) return;
+  const { decl, cipl } = cekKeadaan;
+  const s = cekJadwal();
+  const n = s ? cekJumlahBarangJadwal(s) : cipl ? (cipl.items || []).length : decl ? (decl.items || []).length : 0;
+  const p = cekBagiRata(s, decl, n);
+  el.hidden = !p;
+  if (!p) {
+    el.textContent = "";
+    return;
+  }
+  const angka = (v, maks) => angkaLokal(Number(v) || 0, "en-US", { minimumFractionDigits: 2, maximumFractionDigits: maks || 2 });
+  const peb = decl.type === "PEB";
+  const asal = p.sumber === "jadwal" ? tt("Jadwal", "Schedule") : tt("Header Draft", "Draft Header");
+  el.innerHTML = `<strong>${p.tanda < 0 ? "−" : "+"} ${escapeHtml(angka(p.perBarang, 4))}</strong> ${escapeHtml(peb
+    ? tt("per Barang dari Nilai Barang PEB (FOB)", "per Item off the PEB Item Value (FOB)")
+    : tt("per Barang ke Nilai Barang PIB (CIF)", "per Item on the PIB Item Value (CIF)"))} · ${escapeHtml(`(Freight ${angka(p.freight)} + Insurance ${angka(p.asuransi)}) ÷ ${p.n} ${tt("Barang", p.n === 1 ? "Item" : "Items")}`)} · ${escapeHtml(asal)}`;
 }
 
 /* Temuan sebagai teks -- siap ditempel ke pesan untuk PPJK / forwarder. */
@@ -3532,8 +3660,9 @@ function cekTeksTemuan() {
 function cekMulaiUlang() {
   Object.assign(cekKeadaan, {
     berkasCipl: [], berkasDraft: null, kunciCipl: "", kunciDraft: "", cipl: null, galatCipl: "", decl: null, bc: null, draftDiurutkan: false, galatDraft: "",
-    jadwalId: "", jadwalManual: false, kandidat: [], pilihTerbuka: false, hasil: null, galatCek: "", saring: "ALL",
+    jadwalId: "", jadwalManual: false, kandidat: [], pilihTerbuka: false, hasil: null, galatCek: "", saring: "ALL", bagiRata: false,
   });
+  if ($("#cekBagiRata")) $("#cekBagiRata").value = "";
   cekKeadaan.bacaKe++;
   cekKeadaan.jalanKe++;
   Object.values(CEK_BL).forEach((p) => {
@@ -3609,6 +3738,16 @@ function showCheckerView() {
     );
     kotak.addEventListener("drop", (e) => cekTerimaBerkas((e.dataTransfer && e.dataTransfer.files) || [], kotak.dataset.cekKotak));
   });
+
+  // Bagi Rata Freight + Insurance: nilai pemeriksaan saja -- hasil yang sudah ada dihitung ulang
+  const bagiRata = $("#cekBagiRata");
+  if (bagiRata) {
+    bagiRata.addEventListener("change", () => {
+      cekKeadaan.bagiRata = bagiRata.value === "ya";
+      cekGambarBagiRata();
+      if (cekKeadaan.decl && (cekKeadaan.cipl || cekJadwal())) cekJalankan();
+    });
+  }
 
   let tunda = null;
   Object.values(CEK_BL).forEach((p) => {

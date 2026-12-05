@@ -38,6 +38,34 @@ const FUND_PPN_RATES = [0, 1.1, 11];
    23.592.861) -- lihat pengujian. */
 const FUND_PPH23_RATE = 2;
 
+/* PKP / NON PKP & TARIF PPH 23 PER BARIS.
+
+   Tiap baris rincian punya status pajak penagihnya (`pkp`, kolom PKP):
+     - PKP (bawaan; data lama tanpa isian ini = PKP): PPN menurut kolom PPN
+       (%), dan PPH 23 dipotong hanya bila baris itu DIPUNGUT PPN -- pos
+       tanpa PPN (storage, talangan) di luar objek PPH 23, seperti dulu.
+     - NON PKP (`pkp: "nonpkp"`): TANPA PPN, tetapi PPH 23-nya TETAP
+       dipotong -- mis. ISPM Charge yang ditagihkan pihak bukan PKP. Kolom
+       PPN (%)-nya terkunci "—".
+   Tarif PPH 23 juga per baris (`pphRate`, kolom PPH (%)): 2% (bawaan,
+   data lama tanpa isian ini) atau 2,5%. PPH per baris = nilai baris x
+   tarifnya; diskon ikut mengurangi dasarnya dengan tarif diskon itu. */
+const FUND_PPH_RATES = [2, 2.5];
+const FUND_NON_PKP = "nonpkp";
+const fundLineNonPkp = (b) => !!b && String(b.pkp || "").toLowerCase() === FUND_NON_PKP;
+function fundLinePphRate(b) {
+  const r = parseLooseNumber(b && b.pphRate);
+  return FUND_PPH_RATES.includes(r) ? r : FUND_PPH23_RATE;
+}
+// Baris yang dipotong PPH 23: Non PKP, atau PKP yang dipungut PPN
+const fundLineKenaPph = (b) => fundLineNonPkp(b) || fundLineRate(b) > 0;
+/* Label tarif PPH 23 sebuah pengajuan: "2%", "2.5%", atau "2% / 2.5%" bila
+   barisnya bertarif campuran (totals.tarifPph). */
+function fundLabelTarifPph(tarif) {
+  const daftar = (Array.isArray(tarif) && tarif.length ? tarif : [FUND_PPH23_RATE]).slice().sort((a, b) => a - b);
+  return daftar.map((r) => `${r}%`).join(" / ");
+}
+
 /* PPN PER BARIS MENGIKUTI VENDORNYA (fund-vendor-aturan.js):
      - PRIME (dan mata uang selain IDR): sampai 2 desimal (sen) --
        16.873.095,68 x 1,1% = 185.604,05248 -> 185.604,05. Angka bulat
@@ -173,7 +201,9 @@ function fundLineAmount(baris) {
   return parseRupiah(baris && baris.amount);
 }
 
+// Tarif PPN baris; Non PKP selalu tanpa PPN (fundLineNonPkp)
 function fundLineRate(baris) {
+  if (fundLineNonPkp(baris)) return 0;
   const r = parseLooseNumber(baris && baris.ppnRate);
   return FUND_PPN_RATES.includes(r) ? r : 0;
 }
@@ -374,6 +404,36 @@ function fundLinePpnDaftar(daftar, nilai, mata, payee) {
   return hasil.map((v) => (v === 0 ? 0 : v));
 }
 
+/* PPH 23 PER BARIS (kolom PPH (Rp) rincian): nilai bertanda baris x tarif
+   PPH-nya (fundLinePphRate), hanya baris yang dipotong (fundLineKenaPph);
+   dibulatkan seperti PPN barisnya -- 2 desimal untuk vendor ber-PPN bersen
+   (PRIME) & mata uang selain IDR, rupiah penuh selain itu. Tampilan saja:
+   Total PPH 23 dihitung sekali dari jumlah tepatnya (fundTotalKelompok). */
+function fundLinePphDaftar(daftar, nilai, mata, payee) {
+  const perSen = fundPpnSen(mata, payee);
+  return daftar.map((b, i) => {
+    if (!fundLineKenaPph(b)) return 0;
+    const sen = fundSen(nilai[i]);
+    const kali = Math.abs(sen) * Math.round(fundLinePphRate(b) * 10); // sen x tarif x 10: bilangan bulat
+    const pembagi = perSen ? 1000 : 1000 * FUND_SEN;
+    const sisa = kali % pembagi;
+    const bulat = (kali - sisa) / pembagi + (sisa * 2 >= pembagi ? 1 : 0);
+    return bulat === 0 ? 0 : (sen < 0 ? -bulat : bulat) / (perSen ? FUND_SEN : 1);
+  });
+}
+
+/* Bilangan bulat `x` (dalam 1/`satuan`) -> satuan terdekat, setengah menjauhi nol */
+function fundBulatSatuan(x, satuan) {
+  const a = Math.abs(x);
+  const sisa = a % satuan;
+  const n = (a - sisa) / satuan + (sisa * 2 >= satuan ? 1 : 0);
+  return (x < 0 ? -n : n) || 0;
+}
+
+/* Total yang bisa DIUBAH sendiri per dokumen (payload.totalManual[id].bagian,
+   lihat fundTotalKelompok), selain GRAND TOTAL / TOTAL dokumen. */
+const FUND_TOTAL_BAGIAN = ["totalNilai", "totalDiskon", "totalPpn", "pph"];
+
 /* Seluruh angka lembar rincian, dihitung dari satu tempat supaya form
    dan surat cetak tidak mungkin menampilkan total yang berbeda.
 
@@ -424,7 +484,12 @@ function fundLineTotals(lines, mata, payee, dokumen, manual) {
   if (!kelompok.get("").length && kelompok.size > 1) kelompok.delete("");
   const urutan = [...kelompok.keys()].sort((a, b) => (a === "" ? -1 : b === "" ? 1 : 0) || (daftarDok.indexOf(a) - daftarDok.indexOf(b)));
   const perSen = fundPpnSen(mata, payee);
-  const perDokumen = urutan.map((id) => fundSesuaikanManual(Object.assign({ id }, fundTotalKelompok(daftar, nilai, ppnBaris, kelompok.get(id), mata, perSen)), manual, mata));
+  const bagianManual = (id) => {
+    const m = manual && typeof manual === "object" ? manual[id] : null;
+    return m && typeof m === "object" && m.bagian && typeof m.bagian === "object" ? m.bagian : null;
+  };
+  const perDokumen = urutan.map((id) =>
+    fundSesuaikanManual(Object.assign({ id }, fundTotalKelompok(daftar, nilai, ppnBaris, kelompok.get(id), mata, perSen, bagianManual(id))), manual, mata));
   if (perDokumen.length === 1) {
     const { id, ...satu } = perDokumen[0];
     return Object.assign(satu, { perDokumen });
@@ -437,11 +502,15 @@ function fundLineTotals(lines, mata, payee, dokumen, manual) {
     totalDiskon: rapi(jumlah("totalDiskon")),
     totalNet: rapi(jumlah("totalNet")),
     totalPpn: rapi(jumlah("totalPpn")),
+    dppPpn: rapi(jumlah("dppPpn")),
     dppPph: rapi(jumlah("dppPph")),
     pph: jumlah("pph"),
     grandTotal: rapi(jumlah("grandTotal")),
     grandTotalHitung: rapi(jumlah("grandTotalHitung")),
+    tarifPph: [...new Set([].concat(...perDokumen.map((d) => d.tarifPph || [])))].sort((a, b) => a - b),
     manual: perDokumen.some((d) => d.manual),
+    adaManual: perDokumen.some((d) => d.adaManual),
+    manualBagian: {},
     perDokumen,
   };
 }
@@ -473,79 +542,135 @@ function fundTotalsPengajuan(p) {
 function fundSesuaikanManual(d, manual, mata) {
   d.grandTotalHitung = d.grandTotal;
   d.manual = false;
+  // Total mana pun yang diubah sendiri (Total Nilai, Diskon, PPN, PPH 23 -- fundTotalKelompok -- atau TOTAL ini)
+  d.adaManual = !!(d.manualBagian && Object.keys(d.manualBagian).length);
   const m = manual && typeof manual === "object" ? manual[d.id] : null;
-  if (!m || typeof m !== "object") return d;
+  if (!m || typeof m !== "object" || m.nilai == null || m.nilai === "") return d;
   const nilai = Number(m.nilai);
   if (!isFinite(nilai) || nilai < 0 || fundSen(m.hitung) !== fundSen(d.grandTotal) || fundSen(nilai) === fundSen(d.grandTotal)) return d;
   d.grandTotal = fundRupiahPenuh(mata) ? Math.round(nilai) : fundBulatSen(nilai);
   d.manual = true;
+  d.adaManual = true;
   return d;
 }
 
-/* Pengajuan ini memakai TOTAL manual yang masih berlaku? */
+/* Pengajuan ini memakai total manual (TOTAL, PPN, PPH 23, ...) yang masih berlaku? */
 const fundTotalAdaManual = (p) => {
   const d = p || {};
-  return !!(Array.isArray(d.lines) && d.lines.length && d.totalManual && fundTotalsPengajuan(d).perDokumen.some((x) => x.manual));
+  return !!(Array.isArray(d.lines) && d.lines.length && d.totalManual && fundTotalsPengajuan(d).perDokumen.some((x) => x.adaManual));
 };
 
 /* Total SATU kelompok baris (seluruh pengajuan, atau satu dokumennya):
    `indeks` = nomor baris di `daftar` yang masuk kelompok ini. Nilai &
    PPN per baris dihitung sekali untuk seluruh tabel (diskon persen
-   memakai pos di atasnya), lalu dijumlah di sini. */
-function fundTotalKelompok(daftar, nilai, ppnBaris, indeks, mata, ppnBersen) {
+   memakai pos di atasnya), lalu dijumlah di sini.
+
+   TOTAL PPN (IDR):
+     - vendor ber-PPN bersen (PRIME): jumlah PPN baris (2 desimal)
+       dibulatkan KE ATAS -- 93.978,35 -> 93.979;
+     - vendor lain (WIDE, FedEx, DHL, ...): JUMLAH PPN TEPAT (sebelum
+       dibulatkan per baris / per AWB) dibulatkan SEKALI ke rupiah
+       terdekat -- 59.409.065 x 1,1% = 653.499,715 -> 653.500, seperti
+       invoice FedEx 873239376. Dulu yang dijumlah PPN yang sudah
+       dibulatkan per AWB (115.851 + 166.130 + 371.518 = 653.499), sehingga
+       Total PPN & GRAND TOTAL kurang Rp 1 dari invoice. Kolom PPN per
+       baris tetap angka bulat per baris, seperti di invoice vendornya.
+   TOTAL PPH 23: jumlah tepat nilai x tarif PPH baris yang dipotong
+   (fundLineKenaPph: Non PKP, atau dipungut PPN), dibulatkan sekali.
+   GRAND TOTAL (IDR): dari hitungan TEPAT, dibulatkan ke atas sekali (lihat
+   FUND_PPH23_RATE) -- nilai tepat + Total PPN + PPH 23 tepat.
+
+   `bagian` (opsional) = total yang DIUBAH SENDIRI pengguna untuk kelompok
+   ini (payload.totalManual[id].bagian): { totalNilai | totalDiskon |
+   totalPpn | pph: { nilai, hitung } }. Seperti GRAND TOTAL manual, angka
+   itu berlaku selama hitungan rumusnya masih `hitung` -- rincian berubah =
+   penyesuaiannya lepas. Total yang diubah menggantikan hitungannya di
+   GRAND TOTAL: PPN 653.499 diubah ke 653.500 -> GRAND TOTAL ikut naik. */
+function fundTotalKelompok(daftar, nilai, ppnBaris, indeks, mata, ppnBersen, bagian) {
   let totalNilai = 0;
   let totalDiskon = 0;
   let totalPpnSen = 0; // dijumlah dalam sen: tanpa derau pecahan biner
+  let ppnTepat = 0; // PPN belum dibulatkan, dalam 1/1.000.000 rupiah (sen x tarif x 100): bilangan bulat
+  let pphTepat = 0; // PPH 23 belum dibulatkan, dalam 1/100.000 rupiah (sen x tarif x 10): bilangan bulat
+  let dppPpn = 0;
   let dppPph = 0;
+  const tarifPph = new Set();
   indeks.forEach((i) => {
     const b = daftar[i];
     const v = nilai[i];
     if (v >= 0) totalNilai += v;
     else totalDiskon -= v;
     totalPpnSen += fundSen(ppnBaris[i]);
-    // Hanya baris yang dipungut PPN yang masuk dasar PPH 23 -- dengan
-    // nilai bertandanya, jadi diskon ikut mengurangi dasarnya.
-    if (fundLineRate(b) > 0) dppPph += v;
+    const tarifPpn = fundLineRate(b);
+    ppnTepat += fundSen(v) * Math.round(tarifPpn * 100);
+    if (tarifPpn > 0) dppPpn += v;
+    /* PPH 23: baris Non PKP, atau baris PKP yang dipungut PPN -- dengan
+       nilai bertandanya, jadi diskon ikut mengurangi dasarnya. */
+    if (fundLineKenaPph(b)) {
+      const tarif = fundLinePphRate(b);
+      dppPph += v;
+      pphTepat += fundSen(v) * Math.round(tarif * 10);
+      if (v) tarifPph.add(tarif);
+    }
   });
   const rupiah = fundRupiahPenuh(mata);
   /* IDR: rupiah penuh. Mata uang lain tetap bersen -- Total Nilai, Diskon
      dan DPP juga, bukan hanya PPN: 1.213,71 dolar tidak boleh menjadi
      1.214 (fundRupiahPenuh). PPh 23-nya tetap ke satuan terdekat. */
   const rapi = (v) => (rupiah ? Math.round(v) : fundBulatSen(v));
-  const nilaiTotal = rapi(totalNilai);
-  const totalPpn = rupiah ? fundNaikRupiah(totalPpnSen) : totalPpnSen / FUND_SEN;
-  const diskon = rapi(totalDiskon);
-  const totalNet = rupiah ? nilaiTotal - diskon : fundBulatSen(nilaiTotal - diskon);
-  const pph = Math.max(0, Math.round((dppPph * FUND_PPH23_RATE) / 100));
+  const SATUAN = 100000; // 1/100.000 rupiah per rupiah
+  const hitung = {
+    totalNilai: rapi(totalNilai), // pos biaya, SEBELUM diskon
+    totalDiskon: rapi(totalDiskon),
+    totalPpn: rupiah ? (ppnBersen ? fundNaikRupiah(totalPpnSen) : fundBulatSatuan(ppnTepat, 10 * SATUAN)) : totalPpnSen / FUND_SEN,
+    pph: Math.max(0, fundBulatSatuan(pphTepat, SATUAN)),
+  };
+  // Total yang diubah sendiri (masih berlaku untuk hitungan ini)
+  const pakai = Object.assign({}, hitung);
+  const manualBagian = {};
+  FUND_TOTAL_BAGIAN.forEach((k) => {
+    const m = bagian && bagian[k];
+    if (!m || typeof m !== "object") return;
+    const v = Number(m.nilai);
+    if (!isFinite(v) || v < 0 || fundSen(m.hitung) !== fundSen(hitung[k]) || fundSen(v) === fundSen(hitung[k])) return;
+    pakai[k] = rapi(v);
+    manualBagian[k] = true;
+  });
+  const totalNet = rupiah ? pakai.totalNilai - pakai.totalDiskon : fundBulatSen(pakai.totalNilai - pakai.totalDiskon);
   let grandTotal;
   if (rupiah) {
     /* TOTAL dari hitungan TEPAT, dibulatkan ke atas sekali (FUND_PPH23_RATE),
-       dalam 1/10.000 rupiah -- bilangan bulat tanpa derau pecahan biner: nilai &
-       PPN (sen x 100), PPH 23 (dasar dalam sen x tarif).
+       dalam 1/100.000 rupiah -- bilangan bulat tanpa derau pecahan biner.
        Nilai baris yang bersen (Qty x Rate tepat dari invoice, mis. 312,2 kg x
        18.138 = 5.662.683,60 tercetak 5.662.684) ikut TEPAT: WIDE menjumlah TOTAL
        dari nilai tepatnya (IN-WL2611-00037: 9.996.264,6 + 103.540 - 188.253,67 =
        9.911.550,93 -> 9.911.551). Vendor ber-PPN bersen (PRIME) menjumlah dari
-       Total Nilai yang sudah dibulatkan (23.592.860,74 -> 23.592.861). Nilai bulat:
-       keduanya sama. */
-    const satuan = FUND_SEN * 100;
-    const pphTepat = Math.max(0, fundSen(dppPph) * FUND_PPH23_RATE);
-    const netTepat = ppnBersen ? totalNet * satuan : (fundSen(totalNilai) - fundSen(totalDiskon)) * 100;
-    grandTotal = Math.ceil((netTepat + totalPpnSen * 100 - pphTepat) / satuan) || 0;
+       Total Nilai yang sudah dibulatkan & PPN baris bersen (23.592.860,74 ->
+       23.592.861). Angka yang diubah sendiri dipakai apa adanya. */
+    const netTepat = ppnBersen || manualBagian.totalNilai || manualBagian.totalDiskon
+      ? totalNet * SATUAN
+      : (fundSen(totalNilai) - fundSen(totalDiskon)) * (SATUAN / FUND_SEN);
+    const ppnPakai = ppnBersen && !manualBagian.totalPpn ? totalPpnSen * (SATUAN / FUND_SEN) : pakai.totalPpn * SATUAN;
+    const pphPakai = manualBagian.pph ? pakai.pph * SATUAN : Math.max(0, pphTepat);
+    grandTotal = Math.ceil((netTepat + ppnPakai - pphPakai) / SATUAN) || 0;
   } else {
-    grandTotal = fundBulatSen(totalNet + totalPpn - pph);
+    grandTotal = fundBulatSen(totalNet + pakai.totalPpn - pakai.pph);
   }
   return {
-    totalNilai: nilaiTotal, // pos biaya, SEBELUM diskon
-    totalDiskon: diskon,
+    totalNilai: pakai.totalNilai, // pos biaya, SEBELUM diskon
+    totalDiskon: pakai.totalDiskon,
     totalNet, // setelah diskon, sebelum pajak
-    totalPpn,
-    dppPph: rapi(dppPph),
-    pph,
+    totalPpn: pakai.totalPpn,
+    dppPpn: rapi(dppPpn), // dasar baris yang dipungut PPN
+    dppPph: rapi(dppPph), // dasar baris yang dipotong PPH 23
     /* PPH 23 MEMOTONG, bukan menambah: ia dipungut pemberi kerja dan
        disetor atas nama penyedia jasa, jadi yang dibayarkan ke
        forwarder sudah dikurangi angka itu. */
+    pph: pakai.pph,
     grandTotal,
+    tarifPph: [...tarifPph].sort((a, b) => a - b),
+    hitungBagian: hitung, // hitungan rumus tiap total, sebelum diubah sendiri
+    manualBagian,
   };
 }
 
@@ -605,7 +730,7 @@ function fundTotalKomponen(p) {
   const d = p || {};
   if (Array.isArray(d.lines) && d.lines.length) {
     const jumlah = fundTotalsPengajuan(d);
-    return { dpp: jumlah.totalNet, ppn: jumlah.totalPpn, pph: jumlah.pph, dibayar: jumlah.grandTotal, manual: !!jumlah.manual };
+    return { dpp: jumlah.totalNet, ppn: jumlah.totalPpn, pph: jumlah.pph, dibayar: jumlah.grandTotal, manual: !!(jumlah.manual || jumlah.adaManual) };
   }
   const total = typeof frTotalPengajuan === "function" ? frTotalPengajuan(d) : 0;
   return { dpp: total, ppn: 0, pph: 0, dibayar: total };
@@ -654,8 +779,9 @@ function fundBagiPerAwb(p) {
 
   const n = awb.length;
   const ada = new Set(awb.map((a) => a.kunci));
-  const isi = new Map(awb.map((a) => [a.kunci, { dpp: 0, ppn: 0, dasarPph: 0, tautan: false }]));
-  const bersama = { dpp: 0, ppn: 0, dasarPph: 0 };
+  // pph = PPH 23 belum dibulatkan (nilai x tarif PPH baris itu, fundLinePphRate)
+  const isi = new Map(awb.map((a) => [a.kunci, { dpp: 0, ppn: 0, pph: 0, tautan: false }]));
+  const bersama = { dpp: 0, ppn: 0, pph: 0 };
   const lines = Array.isArray(d.lines) && d.lines.length ? normalisasiBarisDana(d.lines) : [];
   if (lines.length) {
     const nilai = fundLineValues(lines);
@@ -672,7 +798,7 @@ function fundBagiPerAwb(p) {
       const wadah = k ? isi.get(k) : bersama;
       wadah.dpp += nilai[i];
       wadah.ppn += ppn[i];
-      if (fundLineRate(b) > 0) wadah.dasarPph += nilai[i];
+      if (fundLineKenaPph(b)) wadah.pph += (nilai[i] * fundLinePphRate(b)) / 100;
       if (k) wadah.tautan = true;
     });
   } else {
@@ -684,7 +810,7 @@ function fundBagiPerAwb(p) {
     return {
       dpp: x.dpp + bersama.dpp / n,
       ppn: x.ppn + bersama.ppn / n,
-      pph: Math.max(0, ((x.dasarPph + bersama.dasarPph / n) * FUND_PPH23_RATE) / 100),
+      pph: Math.max(0, x.pph + bersama.pph / n),
     };
   });
   const rupiah = fundRupiahPenuh(d.currency);
@@ -760,16 +886,22 @@ function fundLineBaru() {
   return { desc: "", amount: "", ppnRate: 1.1 };
 }
 
-// Baris diskon baru: tarif PPN mengikuti pos yang didiskonnya.
-function fundLineDiskonBaru(tarif) {
-  return { jenis: FUND_JENIS_DISKON, desc: "", amount: "", discType: "rp", ppnRate: tarif };
+// Baris diskon baru: tarif PPN -- dan status PKP & tarif PPH -- mengikuti pos yang didiskonnya.
+function fundLineDiskonBaru(tarif, pos) {
+  const b = { jenis: FUND_JENIS_DISKON, desc: "", amount: "", discType: "rp", ppnRate: tarif };
+  if (fundLineNonPkp(pos)) b.pkp = FUND_NON_PKP;
+  if (pos && fundLinePphRate(pos) !== FUND_PPH23_RATE) b.pphRate = fundLinePphRate(pos);
+  return b;
 }
 
-// Baris yang disimpan: yang berisi saja, nilainya angka (fundBarisDariSimpanan)
+/* Baris yang disimpan: yang berisi saja, nilainya angka (fundBarisDariSimpanan).
+   Baris Non PKP tersimpan bertarif PPN 0 -- pembaca payload mana pun melihatnya
+   tanpa PPN (di form tarif lamanya tetap diingat selama diubah). */
 function fundLinesBersih(lines) {
   return normalisasiBarisDana(lines)
     .filter((b) => String(b.desc || "").trim() !== "" || String(b.amount || "").trim() !== "")
-    .map(fundBarisDariSimpanan);
+    .map(fundBarisDariSimpanan)
+    .map((b) => (fundLineNonPkp(b) ? Object.assign(b, { ppnRate: 0 }) : b));
 }
 
 // Rumus yang belum valid -- dicegah ikut tersimpan sebagai teks.
@@ -802,6 +934,21 @@ function pilihanTarifHtml(b) {
     (r) => `<option value="${r}"${fundLineRate(b) === r ? " selected" : ""}>${r === 0 ? "—" : r + "%"}</option>`,
   ).join("");
 }
+
+// PKP (bawaan) / Non PKP -- Non PKP: tanpa PPN, PPH 23 tetap dipotong
+function pilihanPkpHtml(b) {
+  const non = fundLineNonPkp(b);
+  return `<option value="pkp"${non ? "" : " selected"}>PKP</option><option value="${FUND_NON_PKP}"${non ? " selected" : ""}>Non PKP</option>`;
+}
+/* Tarif PPH 23 (2% bawaan / 2,5%). Baris yang tidak dipotong PPH (PKP tanpa
+   PPN: storage, talangan) menampilkan "—", terkunci. */
+function pilihanPphHtml(b) {
+  if (!fundLineKenaPph(b)) return '<option value="" selected>—</option>';
+  const r = fundLinePphRate(b);
+  return FUND_PPH_RATES.map((x) => `<option value="${x}"${x === r ? " selected" : ""}>${x}%</option>`).join("");
+}
+const judulPphTerkunci = () => tt("Tanpa PPH 23: baris PKP yang tidak dipungut PPN. Pilih Non PKP bila penagihnya bukan PKP.",
+  "No PPH 23: a PKP line without VAT. Choose Non PKP when the biller is not a PKP.");
 
 /* Nominal diskon dalam rupiah, di KOTAK BACA-SAJA sebaris dengan kotak
    isiannya -- bukan teks di bawahnya, yang membuat baris diskon lebih
@@ -842,7 +989,10 @@ function segarkanSatuanDana() {
   document.querySelectorAll("#fundLinesBody td.fl-ppn").forEach((td) => {
     td.dataset.label = `PPN (${satuan})`;
   });
-  document.querySelectorAll('#fundLinesBody td.fl-amt:not(.fl-ppn)').forEach((td) => {
+  document.querySelectorAll("#fundLinesBody td.fl-pph").forEach((td) => {
+    td.dataset.label = `PPH (${satuan})`;
+  });
+  document.querySelectorAll('#fundLinesBody td.fl-amt:not(.fl-ppn):not(.fl-pph)').forEach((td) => {
     if (td.dataset.label) td.dataset.label = labelNilai;
     const kotak = td.querySelector('[data-fl-f="amount"]');
     if (kotak) kotak.setAttribute("aria-label", labelNilai);
@@ -880,7 +1030,7 @@ function selAwbHtml(b, daftar) {
     </select></td>`;
 }
 
-function barisRincianHtml(b, i, v, ppn, daftarAwb) {
+function barisRincianHtml(b, i, v, ppn, daftarAwb, pph) {
   const kolomAwb = daftarAwb && daftarAwb.length > 1 ? selAwbHtml(b, daftarAwb) : "";
   const tombolHapus = `
         <td class="fl-act">
@@ -892,9 +1042,19 @@ function barisRincianHtml(b, i, v, ppn, daftarAwb) {
   const kotakNilai = `<input type="text" data-fl-f="amount" inputmode="decimal" value="${escapeAttr(isiKotakNilai(b))}" placeholder="0" aria-label="${labelNilai}">`;
   /* data-label: judul kolomnya, tampil di atas isian saat tabel ini jadi
      kartu di layar sempit (docnum.css, @container tabel-isian). */
+  /* PKP | PPN (%) | PPN | PPH (%) | PPH. Non PKP: PPN terkunci "—" (PPH tetap);
+     baris PKP tanpa PPN: PPH terkunci "—". */
+  const nonPkp = fundLineNonPkp(b);
+  const kenaPph = fundLineKenaPph(b);
+  const satuan = escapeAttr(fundSatuanForm());
   const selTarif = `
-        <td class="fl-rate" data-label="PPN (%)"><select data-fl-f="ppnRate" aria-label="${escapeAttr(tt("Tarif PPN", "VAT rate"))}">${pilihanTarifHtml(b)}</select></td>
-        <td class="fl-amt fl-ppn" data-label="PPN (${escapeAttr(fundSatuanForm())})">${teksPpnSel(ppn)}</td>${tombolHapus}`;
+        <td class="fl-pkp" data-label="PKP"><select data-fl-f="pkp" aria-label="${escapeAttr(tt("Status PKP penagih", "Biller PKP status"))}">${pilihanPkpHtml(b)}</select></td>
+        <td class="fl-rate" data-label="PPN (%)"><select data-fl-f="ppnRate" aria-label="${escapeAttr(tt("Tarif PPN", "VAT rate"))}"${
+          nonPkp ? ` disabled title="${escapeAttr(tt("Non PKP: tanpa PPN", "Non PKP: no VAT"))}"` : ""}>${pilihanTarifHtml(b)}</select></td>
+        <td class="fl-amt fl-ppn" data-label="PPN (${satuan})">${teksPpnSel(ppn)}</td>
+        <td class="fl-pph-rate" data-label="PPH (%)"><select data-fl-f="pphRate" aria-label="${escapeAttr(tt("Tarif PPH 23", "PPH 23 rate"))}"${
+          kenaPph ? "" : ` disabled title="${escapeAttr(judulPphTerkunci())}"`}>${pilihanPphHtml(b)}</select></td>
+        <td class="fl-amt fl-pph" data-label="PPH (${satuan})">${kenaPph ? teksPpnSel(pph || 0) : "—"}</td>${tombolHapus}`;
   if (!barisDiskon(b)) {
     return `
       <tr data-fl="${i}">
@@ -1026,6 +1186,9 @@ function perbaruiJudulKelompok() {
   });
 }
 
+// Jumlah kolom tabel rincian (judul kelompok dokumen & baris tawaran Salin ke bawah selebar tabel)
+const fundKolomRincian = (pakaiAwb) => (pakaiAwb ? 10 : 9);
+
 function renderFundLines() {
   const body = document.getElementById("fundLinesBody");
   if (!body) return;
@@ -1035,19 +1198,24 @@ function renderFundLines() {
   if (fundDokumen.length) fundLinesUrutkan();
   const nilai = fundLineValues(fundLines);
   const ppn = fundLinePpnDaftar(fundLines, nilai, fundMataForm(), fundPayeeForm());
+  const pph = fundLinePphDaftar(fundLines, nilai, fundMataForm(), fundPayeeForm());
   // Kolom BL/AWB hanya saat pengajuan ini menagih dua BL/AWB atau lebih
   const daftarAwb = fundAwbForm();
   const pakaiAwb = daftarAwb.length > 1;
   const tabel = body.closest("table");
-  if (tabel) tabel.classList.toggle("fund-lines--awb", pakaiAwb);
-  const baris = (b, i) => barisRincianHtml(b, i, nilai[i], ppn[i], daftarAwb);
+  if (tabel) {
+    tabel.classList.toggle("fund-lines--awb", pakaiAwb);
+    // Kolom Nilai selebar tiga kotak hanya bila ada baris diskon
+    tabel.classList.toggle("fund-lines--diskon", fundLines.some(barisDiskon));
+  }
+  const baris = (b, i) => barisRincianHtml(b, i, nilai[i], ppn[i], daftarAwb, pph[i]);
   if (!fundDokumen.length) {
     body.innerHTML = fundLines.map(baris).join("");
   } else {
     const ada = new Set(fundDokKelompok().map((d) => d.id));
     body.innerHTML = fundDokKelompok().map((d) => `
       <tr class="fl-grup" data-fl-grup="${escapeAttr(d.id)}">
-        <td colspan="${pakaiAwb ? 7 : 6}">
+        <td colspan="${fundKolomRincian(pakaiAwb)}">
           <span class="fl-grup-judul">${escapeHtml(fundDokJudul(d.jenis))} :</span>
           <b class="fl-grup-nomor">${escapeHtml(d.nomor || tt("(nomor belum diisi)", "(number not filled)"))}</b>
           <button type="button" class="btn-quiet fl-grup-tambah" data-fl-grup-tambah="${escapeAttr(d.id)}" data-pintasan="Enter" data-pintasan-ket="di baris terakhir" data-pintasan-ket-en="on the last row"><i class="bi bi-plus-lg"></i> ${escapeHtml(tt("Baris", "Row"))}</button>
@@ -1065,11 +1233,14 @@ function renderFundLines() {
 function perbaruiHitunganRincian() {
   const nilai = fundLineValues(fundLines);
   const ppnBaris = fundLinePpnDaftar(fundLines, nilai, fundMataForm(), fundPayeeForm());
+  const pphBaris = fundLinePphDaftar(fundLines, nilai, fundMataForm(), fundPayeeForm());
   fundLines.forEach((b, i) => {
     const tr = document.querySelector(`#fundLinesBody [data-fl="${i}"]`);
     if (!tr) return;
     const ppn = tr.querySelector(".fl-ppn");
     if (ppn) ppn.textContent = teksPpnSel(ppnBaris[i]);
+    const pph = tr.querySelector(".fl-pph");
+    if (pph) pph.textContent = fundLineKenaPph(b) ? teksPpnSel(pphBaris[i] || 0) : "—";
     const nominal = tr.querySelector(".fl-disc-nominal");
     if (nominal) nominal.value = teksNominalDiskon(nilai[i]);
   });
@@ -1077,89 +1248,180 @@ function perbaruiHitunganRincian() {
 }
 
 /* Kaki tabel digambar ulang UTUH setiap kali -- baris "Total Diskon"
-   muncul dan hilang, dan kaki tabel tidak berisi kotak isian, jadi
-   menggambarnya ulang tidak merebut fokus. */
+   muncul dan hilang, dan kaki tabel tidak berisi kotak isian yang
+   diketik saat tabelnya digambar, jadi menggambarnya ulang tidak merebut
+   fokus.
+
+   SETIAP TOTAL BISA DIUBAH (pengajuan satu dokumen di sini; beberapa
+   dokumen: per dokumen di blok di bawahnya) -- Total Nilai, Total Diskon,
+   Total PPN, Potongan PPH 23 dan GRAND TOTAL. Pembulatan vendor kadang
+   berbeda Rp 1 dari hitungan form (PPN 653.499,715 -> 653.500); angka yang
+   diketik tersimpan (payload.totalManual) dan dipakai surat cetak, Detail,
+   ekspor & laporan. Total yang diubah ikut menghitung ulang GRAND TOTAL. */
+const labelPotonganPph = (tarif) => tt(`Potongan PPH 23 (${fundLabelTarifPph(tarif)})`, `PPH 23 deduction (${fundLabelTarifPph(tarif)})`);
+const FUND_LABEL_TOTAL = {
+  totalNilai: () => t("f.total.nilai"),
+  totalDiskon: () => tt("Total Diskon", "Total Discount"),
+  totalPpn: () => t("f.total.ppn"),
+  pph: (x) => labelPotonganPph(x && x.tarifPph),
+};
+/* Baris total yang bisa diubah: label | kotak. Diskon & PPH 23 bertanda minus. */
+function barisTotalHtml(x, k, kelas) {
+  return `<div class="fl-sum fl-sum--ubah${kelas ? " " + kelas : ""}"><span>${escapeHtml(FUND_LABEL_TOTAL[k](x))}</span>${kotakTotalHtml(x, FUND_LABEL_TOTAL[k](x), k)}</div>${catatanTotalHtml(x, k)}`;
+}
 function gambarKakiRincian() {
   segarkanSatuanDana();
   gambarTotalPdri(); // kaki format Billing: mata uang & bahasanya ikut
   const kaki = document.getElementById("fundLinesFoot");
   if (!kaki) return;
   const r = fundLineTotals(fundLines, fundMataForm(), fundPayeeForm(), fundDokumen, fundTotalManual);
-  // Satu dokumen berisi pos: GRAND TOTAL-nya yang bisa diubah. Beberapa: TOTAL tiap dokumen (di bawah).
+  // Satu dokumen berisi pos: semua total-nya bisa diubah di sini. Beberapa: per dokumen (di bawah).
   const satu = r.perDokumen.length === 1 ? r.perDokumen[0] : null;
-  kaki.innerHTML = `
+  kaki.innerHTML = satu
+    ? `
+      ${barisTotalHtml(satu, "totalNilai")}
+      ${satu.totalDiskon || (satu.manualBagian || {}).totalDiskon ? barisTotalHtml(satu, "totalDiskon", "fl-sum--minus") : ""}
+      ${barisTotalHtml(satu, "totalPpn")}
+      ${barisTotalHtml(satu, "pph", "fl-sum--minus")}
+      <div class="fl-sum fl-sum--total fl-sum--ubah"><span>GRAND TOTAL</span>${kotakTotalHtml(satu, "GRAND TOTAL")}</div>
+      ${catatanTotalHtml(satu)}
+      ${kakiPerAwbHtml()}`
+    : `
       <div class="fl-sum"><span>${escapeHtml(t("f.total.nilai"))}</span><b>${fundUangForm(r.totalNilai)}</b></div>
       ${r.totalDiskon ? `<div class="fl-sum fl-sum--minus"><span>${escapeHtml(tt("Total Diskon", "Total Discount"))}</span><b>${fundUangForm(r.totalDiskon, true)}</b></div>` : ""}
       <div class="fl-sum"><span>${escapeHtml(t("f.total.ppn"))}</span><b>${fundUangForm(r.totalPpn)}</b></div>
-      <div class="fl-sum fl-sum--minus"><span>${escapeHtml(t("f.potongan.pph23"))}</span><b>${fundUangForm(r.pph, true)}</b></div>
-      <div class="fl-sum fl-sum--total${satu ? " fl-sum--ubah" : ""}"><span>GRAND TOTAL</span>${satu ? kotakTotalHtml(satu, "GRAND TOTAL") : `<b${r.manual ? ` title="${escapeAttr(tt("Termasuk TOTAL dokumen yang disesuaikan manual", "Includes manually adjusted document totals"))}"` : ""}>${fundUangForm(r.grandTotal)}</b>`}</div>
-      ${satu ? catatanTotalHtml(satu) : ""}
+      <div class="fl-sum fl-sum--minus"><span>${escapeHtml(labelPotonganPph(r.tarifPph))}</span><b>${fundUangForm(r.pph, true)}</b></div>
+      <div class="fl-sum fl-sum--total"><span>GRAND TOTAL</span><b${r.adaManual ? ` title="${escapeAttr(tt("Termasuk total dokumen yang disesuaikan manual", "Includes manually adjusted document totals"))}"` : ""}>${fundUangForm(r.grandTotal)}</b></div>
       ${kakiPerDokumenHtml(r)}
       ${kakiPerAwbHtml()}`;
 }
 
-/* Kotak TOTAL yang bisa diubah (lihat fundSesuaikanManual): tampil seperti
-   angka tebal biasa dengan ikon pensil; diklik = kotak isian. Nilainya
-   disimpan saat Enter / pindah kotak (fundSimpanTotalManual). */
-function kotakTotalHtml(x, label) {
+/* Kotak total yang bisa diubah (lihat fundSesuaikanManual & fundTotalKelompok):
+   tampil seperti angka tebal biasa dengan ikon pensil; diklik = kotak isian.
+   Nilainya disimpan saat Enter / pindah kotak (fundSimpanTotalManual).
+   `k` = totalNilai | totalDiskon | totalPpn | pph; tanpa `k` = GRAND TOTAL /
+   TOTAL dokumen (data-fl-total). Total lain: data-fl-bagian + data-fl-bagian-k. */
+function kotakTotalHtml(x, label, k) {
   const satuan = fundSatuanForm();
-  const teks = formatNilai(x.grandTotal);
+  const nilai = k ? x[k] : x.grandTotal;
+  const manual = k ? !!(x.manualBagian && x.manualBagian[k]) : x.manual;
+  const minus = k === "totalDiskon" || k === "pph";
+  const teks = formatNilai(nilai);
   const judul = tt(`${label} bisa diubah bila berbeda pembulatan dengan invoice / hitungan finance`, `${label} can be changed when its rounding differs from the invoice / finance`);
+  const kunci = k ? `data-fl-bagian="${escapeAttr(x.id)}" data-fl-bagian-k="${k}"` : `data-fl-total="${escapeAttr(x.id)}"`;
   // rapat tanpa spasi di tepi: teks kakinya tetap "GRAND TOTALRp. 1,234" seperti angka tebal dulu
-  return `<label class="fl-total-ubah${x.manual ? " is-manual" : ""}" title="${escapeAttr(judul)}"><span class="fl-total-satuan">${escapeHtml(satuan === "Rp" ? "Rp." : satuan)}</span> `
-    + `<input type="text" inputmode="decimal" autocomplete="off" class="fl-total-input" data-fl-total="${escapeAttr(x.id)}" size="${teks.length + 1}" value="${escapeAttr(teks)}" aria-label="${escapeAttr(tt(`${label} (bisa diubah)`, `${label} (editable)`))}">`
+  return `<label class="fl-total-ubah${manual ? " is-manual" : ""}" title="${escapeAttr(judul)}"><span class="fl-total-satuan">${minus ? "- " : ""}${escapeHtml(satuan === "Rp" ? "Rp." : satuan)}</span> `
+    + `<input type="text" inputmode="decimal" autocomplete="off" class="fl-total-input" ${kunci} size="${teks.length + 1}" value="${escapeAttr(teks)}" aria-label="${escapeAttr(tt(`${label} (bisa diubah)`, `${label} (editable)`))}">`
     + `<i class="bi bi-pencil fl-total-pensil" aria-hidden="true"></i></label>`;
 }
 
-/* Keterangan di bawah TOTAL yang disesuaikan: hitungan rumusnya, selisihnya,
+/* Keterangan di bawah total yang disesuaikan: hitungan rumusnya, selisihnya,
    tombol Kembalikan. Penyesuaian yang tidak berlaku lagi karena rinciannya
-   berubah juga diberitahukan (lalu tidak ikut tersimpan). */
-function catatanTotalHtml(x) {
+   berubah juga diberitahukan (lalu tidak ikut tersimpan). `k` seperti di
+   kotakTotalHtml; tanpa `k` = GRAND TOTAL / TOTAL dokumen. */
+function catatanTotalHtml(x, k) {
   const id = escapeAttr(x.id);
-  if (x.manual) {
-    const selisih = fundBulatSen(x.grandTotal - x.grandTotalHitung);
+  const manual = k ? !!(x.manualBagian && x.manualBagian[k]) : x.manual;
+  const atribut = k ? `data-fl-bagian-catatan="${id}" data-fl-bagian-k="${k}"` : `data-fl-total-catatan="${id}"`;
+  const tombol = k ? `data-fl-bagian-kembali="${id}" data-fl-bagian-k="${k}"` : `data-fl-total-kembali="${id}"`;
+  if (manual) {
+    const sekarang = k ? x[k] : x.grandTotal;
+    const sistem = k ? (x.hitungBagian || {})[k] : x.grandTotalHitung;
+    const selisih = fundBulatSen(sekarang - sistem);
     const besar = Math.abs(selisih) > (fundRupiahPenuh(fundMataForm()) ? 100 : 1);
     const teksSelisih = `${selisih > 0 ? "+" : "−"}${formatNilai(Math.abs(selisih))}`;
-    return `<div class="fl-total-catatan${besar ? " is-besar" : ""}" data-fl-total-catatan="${id}">
-        <span><i class="bi ${besar ? "bi-exclamation-triangle" : "bi-pencil-square"}" aria-hidden="true"></i> ${escapeHtml(tt(`Disesuaikan manual · hitungan sistem ${fundUangForm(x.grandTotalHitung)} (selisih ${teksSelisih})${besar ? " — selisihnya besar, periksa lagi" : ""}`,
-          `Adjusted manually · system total ${fundUangForm(x.grandTotalHitung)} (difference ${teksSelisih})${besar ? " — a large difference, double-check" : ""}`))}</span>
-        <button type="button" class="btn-quiet fl-total-kembali" data-fl-total-kembali="${id}"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> ${escapeHtml(tt("Kembalikan", "Reset"))}</button>
+    return `<div class="fl-total-catatan${besar ? " is-besar" : ""}" ${atribut}>
+        <span><i class="bi ${besar ? "bi-exclamation-triangle" : "bi-pencil-square"}" aria-hidden="true"></i> ${escapeHtml(tt(`Disesuaikan manual · hitungan sistem ${fundUangForm(sistem)} (selisih ${teksSelisih})${besar ? " — selisihnya besar, periksa lagi" : ""}`,
+          `Adjusted manually · system total ${fundUangForm(sistem)} (difference ${teksSelisih})${besar ? " — a large difference, double-check" : ""}`))}</span>
+        <button type="button" class="btn-quiet fl-total-kembali" ${tombol}><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> ${escapeHtml(tt("Kembalikan", "Reset"))}</button>
       </div>`;
   }
-  const lama = fundTotalManual[x.id];
-  if (lama && fundSen(lama.hitung) !== fundSen(x.grandTotalHitung)) {
-    return `<div class="fl-total-catatan is-lepas" data-fl-total-catatan="${id}">
-        <span><i class="bi bi-info-circle" aria-hidden="true"></i> ${escapeHtml(tt(`TOTAL manual ${fundUangForm(lama.nilai)} dilepas karena rinciannya berubah — ubah lagi bila perlu.`,
-          `Manual TOTAL ${fundUangForm(lama.nilai)} released because the lines changed — adjust again if needed.`))}</span>
+  const entri = fundTotalManual[x.id];
+  const lama = k ? entri && entri.bagian && entri.bagian[k] : entri && entri.nilai != null ? entri : null;
+  const sistemKini = k ? (x.hitungBagian || {})[k] : x.grandTotalHitung;
+  if (lama && fundSen(lama.hitung) !== fundSen(sistemKini)) {
+    const nama = k ? FUND_LABEL_TOTAL[k](x) : "TOTAL";
+    return `<div class="fl-total-catatan is-lepas" ${atribut}>
+        <span><i class="bi bi-info-circle" aria-hidden="true"></i> ${escapeHtml(tt(`${nama} manual ${fundUangForm(lama.nilai)} dilepas karena rinciannya berubah — ubah lagi bila perlu.`,
+          `Manual ${nama} ${fundUangForm(lama.nilai)} released because the lines changed — adjust again if needed.`))}</span>
       </div>`;
   }
   return "";
 }
 
-/* Simpan isi kotak TOTAL dokumen `id`: kosong / sama dengan hitungan rumus =
-   penyesuaiannya dihapus. */
-function fundSimpanTotalManual(id, teks) {
-  const r = fundLineTotals(fundLines, fundMataForm(), fundPayeeForm(), fundDokumen, null);
+/* Penyesuaian dokumen `id` tanpa angka GRAND TOTAL-nya sendiri (total lain tetap):
+   dasar hitungan "sistem" GRAND TOTAL yang sedang diubah. */
+function fundManualTanpaTotal(id) {
+  const salin = {};
+  Object.keys(fundTotalManual).forEach((k) => {
+    const e = fundTotalManual[k];
+    salin[k] = k === id ? (e && e.bagian ? { bagian: e.bagian } : {}) : e;
+  });
+  return salin;
+}
+
+/* Simpan isi kotak total dokumen `id`: kosong / sama dengan hitungan rumus =
+   penyesuaiannya dihapus. `k` = totalNilai | totalDiskon | totalPpn | pph;
+   tanpa `k` = GRAND TOTAL / TOTAL dokumen. */
+function fundSimpanTotalManual(id, teks, k) {
+  const r = fundLineTotals(fundLines, fundMataForm(), fundPayeeForm(), fundDokumen, fundManualTanpaTotal(id));
   const x = r.perDokumen.find((d) => d.id === id);
   if (!x) return;
   // rumus ("=32950915-1") dihitung seperti di kotak Nilai; kosong = kembali ke hitungan
   const v = adalahRumus(teks) ? hitungRumus(teks) : nilaiKotakDana(teks, false);
-  if (v === "") delete fundTotalManual[id];
-  else if (typeof v === "number" && isFinite(v) && v >= 0) {
+  const entri = Object.assign({}, fundTotalManual[id]);
+  if (k) {
+    const bagian = Object.assign({}, entri.bagian);
+    const hitung = x.hitungBagian[k];
+    if (v === "") delete bagian[k];
+    else if (typeof v === "number" && isFinite(v) && v >= 0) {
+      const nilai = fundRupiahPenuh(fundMataForm()) ? Math.round(v) : fundBulatSen(v);
+      if (fundSen(nilai) === fundSen(hitung)) delete bagian[k];
+      else bagian[k] = { nilai, hitung };
+    }
+    if (Object.keys(bagian).length) entri.bagian = bagian;
+    else delete entri.bagian;
+  } else if (v === "") {
+    delete entri.nilai;
+    delete entri.hitung;
+  } else if (typeof v === "number" && isFinite(v) && v >= 0) {
     const nilai = fundRupiahPenuh(fundMataForm()) ? Math.round(v) : fundBulatSen(v);
-    if (fundSen(nilai) === fundSen(x.grandTotal)) delete fundTotalManual[id];
-    else fundTotalManual[id] = { nilai, hitung: x.grandTotal };
+    if (fundSen(nilai) === fundSen(x.grandTotal)) {
+      delete entri.nilai;
+      delete entri.hitung;
+    } else Object.assign(entri, { nilai, hitung: x.grandTotal });
   }
+  if (entri.nilai != null || entri.bagian) fundTotalManual[id] = fundRapikanEntriManual(entri);
+  else delete fundTotalManual[id];
   gambarKakiRincian(); // isian yang tidak bisa dibaca kembali ke angka yang berlaku
 }
 
-/* TOTAL manual dari payload (memuat pengajuan / draf / impor) */
+/* Bentuk tersimpan satu dokumen: { nilai, hitung } (GRAND TOTAL / TOTAL dokumen,
+   bentuk lama) dan/atau bagian: { totalNilai | totalDiskon | totalPpn | pph:
+   { nilai, hitung } }. Isian yang bukan angka dibuang; null = kosong. */
+function fundRapikanEntriManual(x) {
+  if (!x || typeof x !== "object") return null;
+  const angka = (v) => v != null && v !== "" && isFinite(Number(v));
+  const hasil = {};
+  if (angka(x.nilai) && angka(x.hitung)) Object.assign(hasil, { nilai: Number(x.nilai), hitung: Number(x.hitung) });
+  if (x.bagian && typeof x.bagian === "object") {
+    const bagian = {};
+    FUND_TOTAL_BAGIAN.forEach((k) => {
+      const b = x.bagian[k];
+      if (b && angka(b.nilai) && angka(b.hitung)) bagian[k] = { nilai: Number(b.nilai), hitung: Number(b.hitung) };
+    });
+    if (Object.keys(bagian).length) hasil.bagian = bagian;
+  }
+  return Object.keys(hasil).length ? hasil : null;
+}
+
+/* Total manual dari payload (memuat pengajuan / draf / impor) */
 function setFundTotalManual(m) {
   fundTotalManual = {};
   if (m && typeof m === "object") {
     Object.keys(m).forEach((k) => {
-      const x = m[k];
-      if (x && typeof x === "object" && isFinite(Number(x.nilai)) && isFinite(Number(x.hitung))) fundTotalManual[k] = { nilai: Number(x.nilai), hitung: Number(x.hitung) };
+      const x = fundRapikanEntriManual(m[k]);
+      if (x) fundTotalManual[k] = x;
     });
   }
   gambarKakiRincian();
@@ -1172,17 +1434,25 @@ function fundTotalManualBersih(lines) {
   const r = fundLineTotals(lines, fundMataForm(), fundPayeeForm(), fundDokumen, fundTotalManual);
   const hasil = {};
   r.perDokumen.forEach((d) => {
-    if (d.manual) hasil[d.id] = { nilai: d.grandTotal, hitung: d.grandTotalHitung };
+    const entri = {};
+    if (d.manual) Object.assign(entri, { nilai: d.grandTotal, hitung: d.grandTotalHitung });
+    const bagian = {};
+    FUND_TOTAL_BAGIAN.forEach((k) => {
+      if (d.manualBagian && d.manualBagian[k]) bagian[k] = { nilai: d[k], hitung: d.hitungBagian[k] };
+    });
+    if (Object.keys(bagian).length) entri.bagian = bagian;
+    if (Object.keys(entri).length) hasil[d.id] = entri;
   });
   return Object.keys(hasil).length ? hasil : null;
 }
 
 /* TOTAL PER DOKUMEN di bawah TOTAL -- hanya kalau pengajuan memuat lebih
    dari satu dokumen (invoice + invoice / debit note). Tiap dokumen
-   dengan Total Nilai, Diskon, PPN, PPH 23 dan TOTAL-nya sendiri, supaya
-   PPN & PPH 23 masing-masing bisa dicocokkan dengan dokumen aslinya.
-   Angkanya dari fundLineTotals().perDokumen: TOTAL di atas = jumlah
-   TOTAL tiap dokumen. Dokumen yang belum punya baris tidak ditampilkan. */
+   dengan Total Nilai, Diskon, PPN, PPH 23 dan TOTAL-nya sendiri -- semuanya
+   bisa diubah -- supaya PPN & PPH 23 masing-masing bisa dicocokkan dengan
+   dokumen aslinya. Angkanya dari fundLineTotals().perDokumen: TOTAL di atas
+   = jumlah TOTAL tiap dokumen. Dokumen yang belum punya baris tidak
+   ditampilkan. */
 function kakiPerDokumenHtml(r) {
   if (!fundDokumen.length || !r || !Array.isArray(r.perDokumen)) return "";
   const perDok = new Map(r.perDokumen.map((x) => [x.id, x]));
@@ -1194,10 +1464,10 @@ function kakiPerDokumenHtml(r) {
       return `
         <div class="fl-dok-blok" data-fl-dok-total="${escapeAttr(d.id)}">
           <div class="fl-dok-judul">${escapeHtml(fundDokNama(d.jenis))}${nomor ? ` <b>${escapeHtml(nomor)}</b>` : ""}</div>
-          <div class="fl-sum"><span>${escapeHtml(t("f.total.nilai"))}</span><b>${fundUangForm(x.totalNilai)}</b></div>
-          ${x.totalDiskon ? `<div class="fl-sum fl-sum--minus"><span>${escapeHtml(tt("Total Diskon", "Total Discount"))}</span><b>${fundUangForm(x.totalDiskon, true)}</b></div>` : ""}
-          <div class="fl-sum"><span>${escapeHtml(t("f.total.ppn"))}</span><b>${fundUangForm(x.totalPpn)}</b></div>
-          <div class="fl-sum fl-sum--minus"><span>${escapeHtml(t("f.potongan.pph23"))}</span><b>${fundUangForm(x.pph, true)}</b></div>
+          ${barisTotalHtml(x, "totalNilai")}
+          ${x.totalDiskon || (x.manualBagian || {}).totalDiskon ? barisTotalHtml(x, "totalDiskon", "fl-sum--minus") : ""}
+          ${barisTotalHtml(x, "totalPpn")}
+          ${barisTotalHtml(x, "pph", "fl-sum--minus")}
           <div class="fl-sum fl-sum--total fl-sum--ubah"><span>TOTAL</span>${kotakTotalHtml(x, "TOTAL")}</div>
           ${catatanTotalHtml(x)}
         </div>`;
@@ -1240,12 +1510,13 @@ const kotakPersen = (b, f) => f === "amount" && barisDiskon(b) && b.discType ===
 /* Kotak TOTAL di kaki tabel (kotakTotalHtml): koma ribuan saat diketik,
    Enter = simpan, Esc = batal, pindah kotak = simpan. */
 const fundKakiEl = document.getElementById("fundLinesFoot");
+const FUND_KOTAK_TOTAL = "[data-fl-total], [data-fl-bagian]";
 if (fundKakiEl) {
   fundKakiEl.addEventListener("input", (e) => {
-    if (e.target.matches("[data-fl-total]") && !adalahRumus(e.target.value)) formatKotakRupiah(e.target);
+    if (e.target.matches(FUND_KOTAK_TOTAL) && !adalahRumus(e.target.value)) formatKotakRupiah(e.target);
   });
   fundKakiEl.addEventListener("keydown", (e) => {
-    if (!e.target.matches("[data-fl-total]")) return;
+    if (!e.target.matches(FUND_KOTAK_TOTAL)) return;
     if (e.key === "Enter" && !e.isComposing) {
       e.preventDefault();
       e.target.blur();
@@ -1257,18 +1528,32 @@ if (fundKakiEl) {
     }
   });
   fundKakiEl.addEventListener("focusin", (e) => {
-    if (e.target.matches("[data-fl-total]")) e.target.select();
+    if (e.target.matches(FUND_KOTAK_TOTAL)) e.target.select();
   });
   fundKakiEl.addEventListener("focusout", (e) => {
     const el = e.target;
-    if (!el.matches("[data-fl-total]")) return;
+    if (!el.matches(FUND_KOTAK_TOTAL)) return;
     if (el.dataset.flBatal) return gambarKakiRincian();
-    fundSimpanTotalManual(el.dataset.flTotal, el.value);
+    if (el.matches("[data-fl-bagian]")) fundSimpanTotalManual(el.dataset.flBagian, el.value, el.dataset.flBagianK);
+    else fundSimpanTotalManual(el.dataset.flTotal, el.value);
   });
   fundKakiEl.addEventListener("click", (e) => {
     const b = e.target.closest("[data-fl-total-kembali]");
-    if (!b) return;
-    delete fundTotalManual[b.dataset.flTotalKembali];
+    const bagian = e.target.closest("[data-fl-bagian-kembali]");
+    if (b) {
+      // GRAND TOTAL / TOTAL dokumen kembali ke hitungan; total lain yang diubah tetap
+      const entri = fundTotalManual[b.dataset.flTotalKembali];
+      if (entri && entri.bagian) fundTotalManual[b.dataset.flTotalKembali] = { bagian: entri.bagian };
+      else delete fundTotalManual[b.dataset.flTotalKembali];
+    } else if (bagian) {
+      const id = bagian.dataset.flBagianKembali;
+      const entri = fundTotalManual[id];
+      if (entri && entri.bagian) {
+        delete entri.bagian[bagian.dataset.flBagianK];
+        if (!Object.keys(entri.bagian).length) delete entri.bagian;
+        if (entri.nilai == null && !entri.bagian) delete fundTotalManual[id];
+      }
+    } else return;
     gambarKakiRincian();
   });
 }
@@ -1326,12 +1611,26 @@ const fundLinesBodyEl = document.getElementById("fundLinesBody");
    di bawahnya dalam invoice yang sama (fundSalinTawarkan). Dipanggil dari
    "input" DAN "change": peramban memicu "input" lebih dulu, dan tabel yang
    digambar ulang di sana membuat "change" jatuh ke <select> yang sudah lepas. */
+// Isian <select> baris rincian: disimpan & tabel digambar ulang (fundPilihanBerubah)
+const FUND_ISIAN_PILIHAN = ["ppnRate", "discType", "awb", "pkp", "pphRate"];
+/* PKP disimpan hanya bila Non PKP; tarif PPH hanya bila bukan 2% (bawaan):
+   data lama & baris bawaan tetap tanpa isian ini. */
+function fundSetelPilihan(b, f, nilai) {
+  if (f === "pkp") {
+    if (nilai === FUND_NON_PKP) b.pkp = FUND_NON_PKP;
+    else delete b.pkp;
+  } else if (f === "pphRate") {
+    const r = parseLooseNumber(nilai);
+    if (FUND_PPH_RATES.includes(r) && r !== FUND_PPH23_RATE) b.pphRate = r;
+    else delete b.pphRate;
+  } else b[f] = nilai;
+}
 function fundPilihanBerubah(tr, f, nilai) {
   const idx = Number(tr.dataset.fl);
   if (!fundLines[idx]) return;
-  fundLines[idx][f] = nilai;
+  fundSetelPilihan(fundLines[idx], f, nilai);
   renderFundLines();
-  if (f === "awb" || f === "ppnRate") fundSalinTawarkan(idx, f);
+  if (f === "awb" || f === "ppnRate" || f === "pkp" || f === "pphRate") fundSalinTawarkan(idx, f);
 }
 if (fundLinesBodyEl) {
   fundLinesBodyEl.addEventListener("input", (e) => {
@@ -1350,7 +1649,7 @@ if (fundLinesBodyEl) {
     }
     // Tarif / jenis diskon / BL/AWB: digambar ulang (fundPilihanBerubah). Selain itu
     // hanya sel hitungan, supaya fokus tidak direbut dari kotak yang sedang diketik.
-    if (f === "ppnRate" || f === "discType" || f === "awb") return fundPilihanBerubah(tr, f, e.target.value);
+    if (FUND_ISIAN_PILIHAN.includes(f)) return fundPilihanBerubah(tr, f, e.target.value);
     baris[f] = f === "amount" ? nilaiKotakDana(e.target.value, kotakPersen(baris, f)) : e.target.value;
     perbaruiHitunganRincian();
   });
@@ -1359,7 +1658,7 @@ if (fundLinesBodyEl) {
      kebetulan ikut terpicu pada <select> di peramban modern. */
   fundLinesBodyEl.addEventListener("change", (e) => {
     const f = e.target.dataset.flF;
-    if (f !== "ppnRate" && f !== "discType" && f !== "awb") return;
+    if (!FUND_ISIAN_PILIHAN.includes(f)) return;
     const tr = e.target.closest("[data-fl]");
     if (tr) fundPilihanBerubah(tr, f, e.target.value);
   });
@@ -1404,6 +1703,8 @@ if (fundLinesBodyEl) {
 const FUND_SALIN_LABEL = {
   awb: () => "BL/AWB",
   ppnRate: () => "PPN",
+  pkp: () => "PKP",
+  pphRate: () => "PPH",
   desc: () => tt("Uraian", "Description"),
   amount: () => tt("Nilai", "Amount"),
 };
@@ -1424,6 +1725,8 @@ function fundSalinSasaran(idx) {
 function fundSalinNilai(b, f) {
   if (f === "awb") return kunciAlnum(b.awb);
   if (f === "ppnRate") return String(fundLineRate(b));
+  if (f === "pkp") return fundLineNonPkp(b) ? FUND_NON_PKP : "pkp";
+  if (f === "pphRate") return String(fundLinePphRate(b));
   return String(b[f] == null ? "" : b[f]).trim();
 }
 
@@ -1435,6 +1738,8 @@ function fundSalinTeks(b, f) {
     return kunci ? (a ? a.teks : kunci) : tt("Dibagi rata", "Split evenly");
   }
   if (f === "ppnRate") return fundLineRate(b) ? `${fundLineRate(b)}%` : tt("tanpa PPN", "no VAT");
+  if (f === "pkp") return fundLineNonPkp(b) ? "Non PKP" : "PKP";
+  if (f === "pphRate") return `${fundLinePphRate(b)}%`;
   if (f === "amount") return isiKotakNilai(b) || "0";
   return String(b[f] || "").trim() || tt("(kosong)", "(empty)");
 }
@@ -1455,7 +1760,7 @@ function fundSalinBarisInfo(idx, isi) {
   const tr = body && body.querySelector(`[data-fl="${idx}"]`);
   if (!tr) return;
   body.querySelectorAll("tr.fl-salin").forEach((x) => x.remove());
-  const kolom = tr.closest("table").classList.contains("fund-lines--awb") ? 7 : 6;
+  const kolom = fundKolomRincian(tr.closest("table").classList.contains("fund-lines--awb"));
   tr.insertAdjacentHTML("afterend", `<tr class="fl-salin" role="status"><td colspan="${kolom}"><div class="fl-salin-isi">${isi}</div></td></tr>`);
 }
 
@@ -1486,7 +1791,8 @@ function fundSalinKeBawah(idx, f) {
     const b = fundLines[i];
     if (fundSalinNilai(b, f) === fundSalinNilai(sumber, f)) return;
     perubahan.push({ i, f, lama: b[f], baru: sumber[f], desc: String(b.desc || "") });
-    b[f] = sumber[f];
+    if (sumber[f] === undefined) delete b[f]; // PKP / PPH 2% bawaan: tanpa isian
+    else b[f] = sumber[f];
   });
   renderFundLines();
   if (!perubahan.length) {
@@ -1515,7 +1821,8 @@ function fundSalinUrungkan() {
   u.perubahan.forEach((c) => {
     const b = fundLines[c.i];
     if (!b || String(b.desc || "") !== c.desc || String(b[c.f]) !== String(c.baru)) return;
-    b[c.f] = c.lama;
+    if (c.lama === undefined) delete b[c.f];
+    else b[c.f] = c.lama;
     n++;
   });
   renderFundLines();
@@ -1546,7 +1853,7 @@ if (fundLinesBodyEl) {
       if (adalahRumus(e.target.value) && !terapkanRumusKotak(e.target, kotakPersen(fundLines[idx], f))) return;
       fundLines[idx].amount = nilaiKotakDana(e.target.value, kotakPersen(fundLines[idx], f));
     } else if (f === "desc") fundLines[idx].desc = e.target.value;
-    else fundLines[idx][f] = e.target.value;
+    else fundSetelPilihan(fundLines[idx], f, e.target.value);
     fundSalinKeBawah(idx, f);
     const kotak = fundLinesBodyEl.querySelector(`[data-fl="${idx}"] [data-fl-f="${f}"]`);
     if (kotak) kotak.focus();
@@ -1638,7 +1945,7 @@ const btnFundDiscAddEl = document.getElementById("btnFundDiscAdd");
 if (btnFundDiscAddEl) {
   btnFundDiscAddEl.addEventListener("click", () => {
     const posTerakhir = [...fundLines].reverse().find((b) => !barisDiskon(b));
-    fundLines.push(Object.assign(fundLineDiskonBaru(posTerakhir ? fundLineRate(posTerakhir) : 0),
+    fundLines.push(Object.assign(fundLineDiskonBaru(posTerakhir ? fundLineRate(posTerakhir) : 0, posTerakhir),
       { dok: fundDokumen.length ? fundDokumen[fundDokumen.length - 1].id : "" }));
     renderFundLines();
     const kotak = fundLinesBodyEl.querySelector("tr:last-child [data-fl-f='amount']");
@@ -1656,7 +1963,7 @@ if (fundLinesBodyEl) {
     if (tambah) fundLines.push(Object.assign(fundLineBaru(), { dok }));
     else {
       const pos = [...fundLines].reverse().find((b) => !barisDiskon(b) && String(b.dok || "") === dok);
-      fundLines.push(Object.assign(fundLineDiskonBaru(pos ? fundLineRate(pos) : 0), { dok }));
+      fundLines.push(Object.assign(fundLineDiskonBaru(pos ? fundLineRate(pos) : 0, pos), { dok }));
     }
     renderFundLines();
   });

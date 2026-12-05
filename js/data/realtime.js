@@ -580,6 +580,11 @@ const RT_PENGATURAN = [
     kunci: () => (typeof INV_CUSTOMER_KUNCI !== "undefined" ? INV_CUSTOMER_KUNCI : null),
     muat: () => rtDiDocNum() && typeof invCustomerMuat === "function" && invCustomerMuat(),
   },
+  // Rekening bawaan per vendor, dialog Export Pengajuan Dana (fund-export-groupware.js)
+  {
+    kunci: () => (typeof FEX_BANK_KUNCI !== "undefined" ? FEX_BANK_KUNCI : null),
+    muat: () => typeof fexBankMuatUlang === "function" && fexBankMuatUlang(),
+  },
   {
     kunci: () => (typeof SKB_BAWAAN_KUNCI !== "undefined" ? SKB_BAWAAN_KUNCI : null),
     muat: () =>

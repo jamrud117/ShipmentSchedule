@@ -125,11 +125,75 @@ function ttUkuranPas(barisTeks, h, lebar, min) {
 
 /* ---------------- MODEL ---------------- */
 
-/* Satu baris teks: { runs: [{ t, h }], pitch } -- pitch = jarak baris (pt). */
+/* Satu baris teks: { runs: [{ t, h }], pitch } -- pitch = jarak baris (pt).
+   Potongan boleh ber-`lebar` (pt): selebar itu, apa pun panjang teksnya
+   (label berlebar tetap, ttBarisLabel) -- cetak: inline-block selebar itu,
+   Excel: spasi tak-putus selebar sisanya (ttExcelRuns). */
 const ttBaris = (tx, h, pitch) => ({ runs: [{ t: String(tx == null ? "" : tx), h }], pitch: pitch || h.s * 1.15 });
 const ttSpasi = (pitch) => ({ runs: [], pitch });
 /* Teks dibungkus selebar `lebar` pt; tiap baris berjarak `lh` x ukuran. */
 const ttTeks = (teks, h, lebar, lh) => ttBungkus(teks, h, lebar).map((x) => ttBaris(x, h, h.s * (lh || 1.15)));
+
+/* LABEL BERTITIK DUA DI KOTAK PIHAK -- "ATTN : ...", "TEL : ...",
+   "TAX ID : ...". Titik duanya disejajarkan dengan titik dua TERJAUH di
+   kotak itu (Shipper, Consignee, Seller, Buyer): label diberi lebar tetap
+   selebar label terlebar sekotak.
+       ATTN   : JJH2296@DYNAMICDESIGN.CO.KR
+       TEL    : +622318886161
+       TAX ID : 0656 3197 7906 1000
+   Dulu ditulis apa adanya dan titik duanya berkelok; profil Kumho bahkan
+   meluruskannya dengan spasi ketikan ("T E L      :"), yang tidak pernah
+   lurus di huruf proporsional. Label = 1-4 kata huruf di awal baris (paling
+   panjang 14 huruf), diikuti titik dua -- bukan "HTTP://"; huruf yang dieja
+   berspasi ("T E L") dirapatkan. Baris lain (nama jalan, kota) apa adanya. */
+const TT_LABEL_TITIK_DUA = /^\s*([A-Za-z][A-Za-z.&\/-]*(?:\s+[A-Za-z.&\/-]+){0,3})\s*:(?!\/)\s*(.*)$/;
+const TT_SAMBUNG_LABEL = " : ";
+function ttPecahLabel(tx) {
+  const m = TT_LABEL_TITIK_DUA.exec(String(tx == null ? "" : tx));
+  if (!m) return null;
+  let label = m[1].replace(/\s+/g, " ").trim();
+  if (/^(?:[A-Za-z] )+[A-Za-z]$/.test(label)) label = label.replace(/ /g, "");
+  if (label.length > 14) return null;
+  return { label, isi: m[2].trim() };
+}
+// Lebar label terlebar (pt) di antara baris-baris sekotak; 0 = tidak ada label
+function ttLebarLabel(baris, h) {
+  return Math.max(0, ...(baris || []).map(ttPecahLabel).filter(Boolean).map((p) => ttLebar(p.label, h)));
+}
+// Lebar satu baris bila labelnya selebar `lebarLabel` (0 = baris biasa)
+function ttLebarBarisLabel(tx, h, lebarLabel) {
+  const p = lebarLabel ? ttPecahLabel(tx) : null;
+  return p ? lebarLabel + ttLebar(TT_SAMBUNG_LABEL + p.isi, h) : ttLebar(tx, h);
+}
+/* ttUkuranPas untuk baris berlabel: lebar tiap baris dihitung SESUDAH
+   labelnya diberi lebar tetap (lebar teks sebanding dengan ukuran huruf). */
+function ttUkuranPasLabel(barisTeks, h, lebar, min) {
+  const lb = ttLebarLabel(barisTeks, h);
+  const terlebar = Math.max(0, ...barisTeks.map((tx) => ttLebarBarisLabel(tx, h, lb)));
+  if (terlebar <= lebar) return h.s;
+  const s = Math.floor(((h.s * lebar) / terlebar) * 20) / 20;
+  return s >= (min || 7) ? s : null;
+}
+// Satu baris: label selebar `lebarLabel` lalu " : isi" -- atau baris biasa
+function ttBarisLabel(tx, h, pitch, lebarLabel) {
+  const p = lebarLabel ? ttPecahLabel(tx) : null;
+  if (!p) return ttBaris(tx, h, pitch);
+  return { runs: [{ t: p.label, h, lebar: lebarLabel }, { t: TT_SAMBUNG_LABEL + p.isi, h }], pitch: pitch || h.s * 1.15 };
+}
+/* ttTeks untuk baris berlabel: isinya dibungkus di sebelah kanan titik dua,
+   baris lanjutannya menjorok sejajar awal isi (bukan kembali ke tepi kiri). */
+function ttTeksLabel(teks, h, lebar, lh, lebarLabel) {
+  const p = lebarLabel ? ttPecahLabel(teks) : null;
+  if (!p) return ttTeks(teks, h, lebar, lh);
+  const pitch = h.s * (lh || 1.15);
+  const jorok = lebarLabel + ttLebar(TT_SAMBUNG_LABEL, h);
+  return ttBungkus(p.isi, h, Math.max(lebar - jorok, lebar * 0.4)).map((x, i) => ({
+    runs: i
+      ? [{ t: "", h, lebar: jorok }, { t: x, h }]
+      : [{ t: p.label, h, lebar: lebarLabel }, { t: TT_SAMBUNG_LABEL + x, h }],
+    pitch,
+  }));
+}
 
 function ttTataBaru(nama, kolomMm, opsi) {
   const o = opsi || {};
@@ -266,7 +330,8 @@ function ttHtml(T) {
       `padding:0 ${ttN(s.padR || 0)}pt 0 ${ttN(s.padL || 0)}pt`,
     ];
     if (s.fill) gaya.push(`background:${s.fill}`);
-    const potongan = (r) => `<span style="${ttGayaHuruf(r.h)}${r.samar ? "visibility:hidden;" : ""}">${ttEsc(r.t)}</span>`;
+    const potongan = (r) => `<span style="${ttGayaHuruf(r.h)}${r.samar ? "visibility:hidden;" : ""}${
+      r.lebar ? `display:inline-block;width:${ttN(r.lebar)}pt;` : ""}">${ttEsc(r.t)}</span>`;
     /* Baris `sebar`: potongan pertama & sisanya masing-masing dibungkus span
        polos (butir flex) yang mewarisi huruf & jarak baris sel -- garis
        dasar teksnya sama persis dengan sel lain di baris itu, tidak naik
@@ -274,8 +339,15 @@ function ttHtml(T) {
     const isiBaris = (b) => (b.sebar
       ? `<span>${potongan(b.runs[0])}</span><span>${b.runs.slice(1).map(potongan).join("")}</span>`
       : b.runs.map(potongan).join(""));
+    /* Sel `pilih` (nama barang CIPL): tiap barisnya position: relative --
+       digambar sesudah teks biasa halaman itu, jadi di PDF hasil cetak
+       nama barang berdiri sebagai BARIS TEKS SENDIRI (penampil PDF Chrome
+       / Edge memecah baris di antara teks yang tidak berdampingan). Klik
+       tiga kali memilih nama barang saja, bukan seluruh baris tabel (No,
+       Qty, harga). Tampilannya tidak berubah. Klik ganda tetap satu kata:
+       penampil itu memutus kata di spasi & "/". */
     const isi = (s.isi || []).map((b) => `<div class="tt-l" style="height:${ttN(b.pitch)}pt;line-height:${ttN(b.pitch)}pt` +
-      `${b.sebar ? ";display:flex;justify-content:space-between" : ""}">${isiBaris(b)}</div>`).join("");
+      `${b.sebar ? ";display:flex;justify-content:space-between" : ""}${s.pilih ? ";position:relative" : ""}">${isiBaris(b)}</div>`).join("");
     return `<td${span} style="${gaya.join(";")}">${isi}</td>`;
   };
   let isiTabel = "";
@@ -369,7 +441,12 @@ function ttXlSpasi(lebar, maks, f, warna) {
    spasi tak-putus, rata tengah yang jarak tepinya tidak sama (kop SI)
    digeser dengan cara yang sama. */
 function ttExcelRuns(s, b) {
-  const isi = b.runs.filter((r) => r.t !== "").map((r) => ({ text: r.t, font: ttXlHuruf(r.h) }));
+  // Potongan ber-lebar (label berlebar tetap): teksnya + spasi tak-putus selebar sisanya
+  const isi = b.runs.flatMap((r) => {
+    const teks = r.t !== "" ? [{ text: r.t, font: ttXlHuruf(r.h) }] : [];
+    const sisa = r.lebar ? r.lebar - ttLebar(r.t, r.h) : 0;
+    return sisa > 0.3 ? teks.concat(ttXlSpasi(sisa, r.h.s, r.h.f === "times" ? "times" : "arial", r.h.c)) : teks;
+  });
   const h0 = b.runs[0].h;
   const f = h0.f === "times" ? "times" : "arial";
   const kecil = Math.min(...b.runs.map((r) => r.h.s));

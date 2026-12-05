@@ -227,6 +227,7 @@ function drPeriksa(butir) {
     }
   }
   (h.pulih || []).forEach((p) => hasil.push({ jenis: "info", teks: danaPesanPulih(p) }));
+  (h.catatanBaca || []).forEach((teks) => hasil.push({ jenis: "info", teks }));
   // nilai tepat Qty x Rate -- selama barisnya belum diubah
   (h.tepat || []).filter((x) => h.lines.some((l) => Math.abs(parseRupiah(l.amount) - x.nilai) < 0.005)).forEach((x) => hasil.push({ jenis: "info", ikon: "bi-calculator", teks: danaPesanTepat(x) }));
   (h.belajar || []).forEach((b) => hasil.push({ jenis: "info", ikon: "bi-mortarboard", teks: b.teks }));
@@ -439,7 +440,7 @@ function drGambarJumlah() {
       <div class="fl-sum"><span>${escapeHtml(tt("Total Nilai", "Total Amount"))}</span><b>${uang(r.totalNilai)}</b></div>
       ${r.totalDiskon ? `<div class="fl-sum fl-sum--minus"><span>${escapeHtml(tt("Total Diskon", "Total Discount"))}</span><b>${uang(r.totalDiskon, true)}</b></div>` : ""}
       <div class="fl-sum"><span>${escapeHtml(tt("Total PPN", "Total VAT"))}</span><b>${uang(r.totalPpn)}</b></div>
-      <div class="fl-sum fl-sum--minus"><span>${escapeHtml(tt(`Potongan PPH 23 (${FUND_PPH23_RATE}%)`, `PPH 23 deduction (${FUND_PPH23_RATE}%)`))}</span><b>${uang(r.pph, true)}</b></div>
+      <div class="fl-sum fl-sum--minus"><span>${escapeHtml(labelPotonganPph(r.tarifPph))}</span><b>${uang(r.pph, true)}</b></div>
       <div class="fl-sum fl-sum--total fl-sum--ubah"><span>GRAND TOTAL</span>${kotak}</div>
       ${catatan}
       ${h.totalInvoice > 0 ? `<div class="dr-total-invoice"><span>${escapeHtml(tt("TOTAL di invoice", "Invoice TOTAL"))}</span><b>${uang(h.totalInvoice)}</b></div>` : ""}`;

@@ -141,10 +141,13 @@ function ciplXlGaris(ws, r1, c1, r2, c2, sisi, spek) {
 
 /* Teks kaya (beberapa gaya dalam satu sel), baris dipisah "\n".
    bagian: [[teks, font] ...] -> nilai sel. */
+/* bagian = [[teks, huruf, sambung?]]: tiap bagian baris baru, kecuali yang
+   `sambung` -- lanjutan baris sebelumnya (label + spasi pengisi + isi,
+   kotak pihak berlabel bertitik dua sejajar). */
 function ciplXlTeksKaya(bagian) {
   const isi = bagian.filter(([tx]) => String(tx == null ? "" : tx) !== "");
   if (!isi.length) return "";
-  return { richText: isi.map(([tx, font], i) => ({ text: (i ? "\n" : "") + tx, font })) };
+  return { richText: isi.map(([tx, font, sambung], i) => ({ text: (i && !sambung ? "\n" : "") + tx, font })) };
 }
 
 /* Penyusun baris: mencatat tinggi rancangan tiap baris dan baris mana
@@ -334,11 +337,23 @@ function ciplXlFormal(wb, spek, mdw) {
     const lebar = ruang(c1, c2, 1);
     const [nama, ...alamat] = kotak.teks || [];
     const barisNama = nama ? ttBungkus(nama, ukur(9, { b: true }), lebar) : [];
-    const pas = alamat.length && kotak.alamatSatuBaris ? ttUkuranPas(alamat, ukur(8.5), lebar, CIPL_UKURAN_MIN_PT) : null;
+    const pas = alamat.length && kotak.alamatSatuBaris ? ttUkuranPasLabel(alamat, ukur(8.5), lebar, CIPL_UKURAN_MIN_PT) : null;
     const s = pas || 8.5;
     const barisAlamat = pas ? alamat : alamat.flatMap((tx) => ttBungkus(tx, ukur(8.5), lebar));
+    /* Baris berlabel ("ATTN :", "TEL :", "TAX ID :"): label + spasi tak-putus
+       sampai lebar label terlebar sekotak, lalu " : isi" -- titik duanya
+       sejajar seperti cetakan (ttBarisLabel, cipl-tata.js). */
+    const lebarLabel = ttLebarLabel(alamat, ukur(s));
+    const barisKaya = (tx) => {
+      const p = lebarLabel ? ttPecahLabel(tx) : null;
+      if (!p) return [[tx, A(s)]];
+      const pengisi = ttXlSpasi(lebarLabel - ttLebar(p.label, ukur(s)), s, "arial", W.teks);
+      return [[p.label, A(s)]]
+        .concat(lebarLabel - ttLebar(p.label, ukur(s)) > 0.3 ? pengisi.map((x) => [x.text, x.font, true]) : [])
+        .concat([[TT_SAMBUNG_LABEL + p.isi, A(s), true]]);
+    };
     return {
-      nilai: ciplXlTeksKaya([[nama, A(9, { b: true })]].concat(alamat.map((tx) => [tx, A(s)]))),
+      nilai: ciplXlTeksKaya([[nama, A(9, { b: true })]].concat(...alamat.map(barisKaya))),
       tinggi: ciplXlTinggiTeks(barisNama.map(() => 9).concat(barisAlamat.map(() => s))),
     };
   };
@@ -543,7 +558,7 @@ function ciplXlFormal(wb, spek, mdw) {
     ciplXlSel(ws, rKB1, KI[0], rKB2, KI[1], ciplXlTeksKaya(daftar.map(([tx, tebal]) => [tx, A(8.5, { b: tebal })])), { indent: 1, wrap: true });
     ciplXlGaris(ws, rKK, KI[0], rKB2, KI[1], "atas bawah kiri kanan", { warna: W.navy });
   });
-  const atas = (spek.ttd.atas || []).map((tx, i) => [tx, i ? A(8.5, { b: true }) : A(8)]);
+  const atas = ((spek.ttd || CIPL_TTD).atas || []).map((tx, i) => [tx, i ? A(8.5, { b: true }) : A(8)]);
   const tinggiTtd = ttPx(3) + ciplXlTinggiTeks([8]);
   const ruangTtd = ttPt(CIPL_TTD_MM) - tinggiTtd;
   let sudah = 0;
@@ -642,14 +657,30 @@ function ciplXlSi(wb, d, mdw) {
     if (!o.sub) ciplXlSel(ws, r, 3, r, 3, ":", { font: H(10.5) });
     const gaya = { font: H(10.5, { b: !!o.tebal }), wrap: true, ha: "left" };
     if (o.angka) ciplXlSel(ws, r, 4, r, 4, o.angka.v, Object.assign(gaya, { numFmt: o.angka.fmt }));
-    else ciplXlSel(ws, r, 4, r, 4, isiTeks, gaya);
+    else ciplXlSel(ws, r, 4, r, 4, o.alamat ? alamatKaya(isiTeks, o.tebal) : isiTeks, gaya);
+  };
+  /* Address: "ATTN :", "TEL :", "TAX ID :" titik duanya sejajar (spasi
+     tak-putus sampai lebar label terlebar, seperti cetakan -- ttTeksLabel). */
+  const alamatKaya = (teks, tebal) => {
+    const baris = String(teks || "").split("\n");
+    const h = ukur(10.5, { b: !!tebal });
+    const lebarLabel = ttLebarLabel(baris, h);
+    if (!lebarLabel) return teks;
+    return ciplXlTeksKaya([].concat(...baris.map((tx) => {
+      const p = ttPecahLabel(tx);
+      if (!p) return [[tx || "\u00a0", H(10.5, { b: !!tebal })]];
+      const sisa = lebarLabel - ttLebar(p.label, h);
+      return [[p.label, H(10.5, { b: !!tebal })]]
+        .concat(sisa > 0.3 ? ttXlSpasi(sisa, 10.5, "times", "#000000").map((x) => [x.text, x.font, true]) : [])
+        .concat([[TT_SAMBUNG_LABEL + p.isi, H(10.5, { b: !!tebal }), true]]);
+    })));
   };
   const fmtBerat = (v, satuan) => `#,##0${Math.abs(v - Math.round(v)) < 1e-9 ? "" : ".00"}"   ${satuan}"`;
   CIPL_SI_BARIS.forEach((def) => {
     if (def.alamat) {
       const isi = d[def.alamat] || [];
       butir(def.k, isi[0] || "", {});
-      butir("Address", isi.slice(1).join("\n"), { sub: true });
+      butir("Address", isi.slice(1).join("\n"), { sub: true, alamat: true });
       return;
     }
     const nilai = ciplSiNilai(def, d);

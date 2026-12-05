@@ -151,8 +151,13 @@ table.fund-lines {
    muat -- kolomnya tergencet sampai kotak Qty tinggal 26px dan isi
    dropdown PPN hilang. Lebarnya dijaga dan pembungkusnya yang digulir
    mendatar (.fund-lines-wrap / .sb-wrap sudah overflow-x: auto). */
+/* Rincian Biaya: No | Uraian | [BL/AWB] | Nilai | PKP | PPN (%) | PPN | PPH (%)
+   | PPH | x. Di wadah < 920px tabelnya jadi kartu (tabel-dana, di bawah). */
 #fundLinesTable {
-  min-width: 860px;
+  min-width: 920px;
+}
+#fundLinesTable.fund-lines--diskon {
+  min-width: 1000px;
 }
 #doLinesTable {
   min-width: 620px;
@@ -169,7 +174,9 @@ table.fund-lines th {
    kanan ikut menempel ke tepi dan terbaca seperti bagian dari kolom
    sebelahnya. */
 table.fund-lines th.fl-amt,
-table.fund-lines th.fl-rate {
+table.fund-lines th.fl-rate,
+table.fund-lines th.fl-pkp,
+table.fund-lines th.fl-pph-rate {
   text-align: center;
 }
 table.fund-lines td {
@@ -192,29 +199,48 @@ table.fund-lines select {
   color: var(--n-500);
   font-family: var(--font-mono);
 }
-/* 320px: baris diskon memuat TIGA kotak di kolom ini (nilai, Rp/%,
-   nominal). Dengan 150px kotak nilainya tergencet ke 56px dan angka
-   seperti 4.762.450 terbaca "4.762." -- terpotong. */
+/* Kolom Nilai selebar satu kotak angka jutaan. Ada baris diskon
+   (.fund-lines--diskon): TIGA kotak di kolom ini (nilai, Rp/%, nominal) --
+   dengan 150px kotak nilainya tergencet ke 56px dan angka seperti
+   4.762.450 terbaca "4.762." (terpotong), jadi kolomnya 280px. */
 .fund-lines .fl-amt {
-  width: 320px;
   text-align: right;
+}
+/* Lebar kolom Nilai saja -- sel PPN & PPH juga ber-.fl-amt (rata kanan),
+   lebarnya sendiri di bawah */
+.fund-lines .fl-amt:not(.fl-ppn, .fl-pph) {
+  width: 190px;
+}
+.fund-lines.fund-lines--diskon .fl-amt:not(.fl-ppn, .fl-pph) {
+  width: 270px;
 }
 .fund-lines .fl-rate {
   width: 90px;
 }
-/* Kolom PPN dihitung, bukan diketik -- ditampilkan sebagai teks supaya
+#fundLinesTable .fl-rate,
+.fund-lines .fl-pph-rate {
+  width: 84px;
+}
+.fund-lines .fl-pkp {
+  width: 104px;
+}
+/* Kolom PPN & PPH dihitung, bukan diketik -- ditampilkan sebagai teks supaya
    tidak terlihat seperti isian yang bisa diubah. */
-.fund-lines td.fl-ppn {
+.fund-lines td:is(.fl-ppn, .fl-pph) {
   font-family: var(--font-mono);
   color: var(--n-600);
   white-space: nowrap;
 }
-/* Kolom PPN (Rp) memuat SATU angka hasil hitungan -- tidak butuh 320px
-   seperti kolom Nilai (yang di baris diskon memuat tiga kotak). Sisanya
+/* Kolom PPN (Rp) & PPH (Rp) memuat SATU angka hasil hitungan -- sisanya
    dikembalikan ke Uraian, satu-satunya kolom yang isinya kalimat. */
-.fund-lines th.fl-ppn,
-.fund-lines td.fl-ppn {
-  width: 170px;
+.fund-lines :is(th, td):is(.fl-ppn, .fl-pph) {
+  width: 106px;
+}
+/* PPN (%) Non PKP & PPH (%) baris tanpa PPH: terkunci "—" */
+.fund-lines select:disabled {
+  background-color: var(--n-50);
+  color: var(--n-500);
+  cursor: not-allowed;
 }
 .fund-lines .fl-act {
   width: 46px;
@@ -230,10 +256,13 @@ table.fund-lines select {
   display: table-cell;
 }
 .fund-lines .fl-awb {
-  width: 190px;
+  width: 160px;
 }
 #fundLinesTable.fund-lines--awb {
-  min-width: 1050px;
+  min-width: 1080px;
+}
+#fundLinesTable.fund-lines--awb.fund-lines--diskon {
+  min-width: 1160px;
 }
 .fund-lines select.fl-awb-hilang {
   border-color: var(--s-danger);
@@ -320,7 +349,8 @@ table.fund-lines select {
 .fl-sum b {
   white-space: nowrap;
 }
-.fl-sum--minus b {
+.fl-sum--minus b,
+.fl-sum--minus .fl-total-ubah:not(.is-manual) {
   color: var(--ts-danger);
 }
 .fl-sum--total {
@@ -1955,8 +1985,10 @@ table.fund-lines select {
 ------------------------------------------------------------------ */
 /* Selebar form di halaman, supaya kisi isiannya tersusun sama persis
    dengan saat mengajukan; tidak pernah menempel tepi layar. */
+/* 1320px: Rincian Biaya pengajuan dana (kolom PKP, PPN, PPH -- juga BL/AWB
+   & baris diskon) tetap tabel, uraiannya tidak tergencet */
 .dn-edit-dialog {
-  max-width: min(1080px, calc(100% - 2 * var(--bs-modal-margin)));
+  max-width: min(1320px, calc(100% - 2 * var(--bs-modal-margin)));
 }
 /* Isinya hanya judul + tombol tutup: tombolnya tetap di kanan, tidak
    turun ke baris sendiri di ponsel (.dnd-kepala dasarnya melipat). */
@@ -2316,6 +2348,12 @@ button.dn-bayar--lunas:hover {
   min-width: 1080px;
 }
 @media (max-width: 767px) {
+  /* Kaki Export Pengajuan Dana: tombol utama navy setinggi 44px di layar
+     sentuh (dashboard.css) -- tombol lain di kaki itu disamakan, jadi
+     barisnya rata (kaki format Groupware, lihat container fexkaki). */
+  .fex-dialog .dialog-foot :is(.btn-quiet, .btn-primary-navy) {
+    height: 44px;
+  }
   .fsum-tabel th,
   .fsum-tabel td {
     padding: 6px 8px;
@@ -2518,7 +2556,7 @@ button.dn-bayar--lunas:hover {
   font-weight: 700;
   letter-spacing: 0.02em;
 }
-.fl-row-diskon .fl-ppn {
+.fl-row-diskon :is(.fl-ppn, .fl-pph) {
   color: var(--w-teks-b42318);
 }
 /* Baris diskon: kotak isian, pilihan Rp/%, dan kotak nominal SEBARIS --
@@ -2532,7 +2570,7 @@ button.dn-bayar--lunas:hover {
    jutaan utuh. */
 .fl-disc-in input[data-fl-f="amount"] {
   flex: 1 1 0;
-  min-width: 104px;
+  min-width: 92px;
 }
 .fl-disc-in select {
   flex: 0 0 58px;
@@ -2541,7 +2579,7 @@ button.dn-bayar--lunas:hover {
    (latar redup, tanpa kursor ketik) supaya tidak dikira bisa diisi. */
 .fl-disc-in .fl-disc-nominal {
   flex: 1 1 0;
-  min-width: 104px;
+  min-width: 92px;
   text-align: right;
   color: var(--w-teks-b42318);
   background: var(--n-50);
@@ -3422,6 +3460,157 @@ button.dn-bayar--lunas:hover {
     display: none;
   }
 }
+/* RINCIAN BIAYA PENGAJUAN DANA SEBAGAI KARTU -- di bawah 920px, bukan
+   860px seperti tabel isian lain: dengan kolom PKP, PPN (%), PPN, PPH (%) &
+   PPH tabelnya butuh ±920px (baris diskon / kolom BL/AWB lebih: 1.000 -
+   1.160px, digeser mendatar di wadah selebar itu). Wadahnya kontainer
+   sendiri (tabel-dana), jadi aturan kartu 860px di atas tidak berlaku
+   untuknya. Kartunya: nomor | uraian | hapus; lalu [BL/AWB], Nilai, PKP;
+   lalu PPN (%) | PPN dan PPH (%) | PPH berpasangan. */
+.tabel-isian.tabel-dana {
+  container: tabel-dana / inline-size;
+}
+@container tabel-dana (max-width: 919.98px) {
+  .tabel-dana .fund-lines-wrap {
+    border: 0;
+    border-radius: 0;
+    overflow: visible;
+  }
+  .tabel-dana table.fund-lines,
+  .tabel-dana table.fund-lines > tbody,
+  .tabel-dana table.fund-lines > tbody > tr > td {
+    display: block;
+  }
+  .tabel-dana #fundLinesTable,
+  .tabel-dana #fundLinesTable:is(.fund-lines--awb, .fund-lines--diskon) {
+    min-width: 0;
+  }
+  .tabel-dana table.fund-lines > thead {
+    display: none;
+  }
+  .tabel-dana table.fund-lines > tbody > tr[data-fl] {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 30px;
+    gap: 8px;
+    align-items: start;
+    margin-bottom: 8px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+  }
+  .tabel-dana table.fund-lines > tbody > tr > td {
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+  .tabel-dana table.fund-lines td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    font-size: var(--t-xs);
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    line-height: 1.3;
+    font-family: var(--font-body);
+    color: var(--n-500);
+  }
+  .tabel-dana table.fund-lines > tbody > tr > td.fl-no {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+    text-align: center;
+  }
+  .tabel-dana td.fl-desc {
+    grid-column: 2 / 4;
+    grid-row: 1;
+  }
+  .tabel-dana td.fl-act {
+    grid-column: 4;
+    grid-row: 1;
+    align-self: center;
+  }
+  .tabel-dana td:is(.fl-awb, .fl-amt, .fl-pkp) {
+    grid-column: 2 / -1;
+  }
+  .tabel-dana td:is(.fl-rate, .fl-pph-rate) {
+    grid-column: 2;
+  }
+  /* Angka PPN (Rp) & PPH (Rp) setinggi kotak pilihan di sebelahnya */
+  .tabel-dana td:is(.fl-ppn, .fl-pph) {
+    grid-column: 3 / -1;
+    line-height: 34px;
+  }
+  /* Baris diskon: kartu bersemu merah; kotak nominal turun selebar kartu */
+  .tabel-dana table.fund-lines > tbody > tr.fl-row-diskon {
+    background: var(--w-bg-fff8f7);
+    border-color: var(--w-garis-f6d4cf);
+  }
+  .tabel-dana tr.fl-row-diskon > td {
+    background: none;
+  }
+  .tabel-dana .fl-disc-in {
+    flex-wrap: wrap;
+  }
+  .tabel-dana .fl-disc-in input[data-fl-f="amount"] {
+    min-width: 0;
+  }
+  .tabel-dana .fl-disc-in .fl-disc-nominal {
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  /* Judul kelompok per dokumen tagihan: selebar daftar */
+  .tabel-dana table.fund-lines > tbody > tr.fl-grup {
+    display: block;
+    margin-bottom: 8px;
+  }
+  .tabel-dana table.fund-lines > tbody > tr.fl-grup > td {
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--n-50);
+  }
+}
+/* Kartu selebar tablet (560-920px): [BL/AWB] Nilai | PKP sebaris, lalu
+   PPN (%) | PPN | PPH (%) | PPH sebaris. */
+@container tabel-dana (min-width: 560px) and (max-width: 919.98px) {
+  .tabel-dana table.fund-lines > tbody > tr[data-fl] {
+    grid-template-columns: 22px repeat(6, minmax(0, 1fr)) 30px;
+  }
+  .tabel-dana tr[data-fl] > td.fl-desc {
+    grid-column: 2 / 8;
+  }
+  .tabel-dana tr[data-fl] > td.fl-act {
+    grid-column: 8;
+  }
+  .tabel-dana tr[data-fl] > td.fl-awb {
+    grid-column: 2 / 4;
+  }
+  .tabel-dana tr[data-fl] > td.fl-amt:not(.fl-ppn, .fl-pph) {
+    grid-column: 2 / 6;
+  }
+  .tabel-dana tr[data-fl] > td.fl-awb ~ td.fl-amt:not(.fl-ppn, .fl-pph) {
+    grid-column: 4 / 6;
+  }
+  .tabel-dana tr[data-fl] > td.fl-pkp {
+    grid-column: 6 / 8;
+  }
+  .tabel-dana tr[data-fl] > td.fl-rate {
+    grid-column: 2 / 3;
+  }
+  .tabel-dana tr[data-fl] > td.fl-ppn {
+    grid-column: 3 / 5;
+  }
+  .tabel-dana tr[data-fl] > td.fl-pph-rate {
+    grid-column: 5 / 6;
+  }
+  .tabel-dana tr[data-fl] > td.fl-pph {
+    grid-column: 6 / 8;
+  }
+}
 /* Kartu selebar tablet: isian di bawah uraian / nama barang sebaris,
    bukan bertumpuk satu per baris -- kartunya tidak setinggi di ponsel. */
 @container tabel-isian (min-width: 560px) and (max-width: 859.98px) {
@@ -3702,6 +3891,11 @@ button.dn-bayar--lunas:hover {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
+/* Tanggal di bawah No. Invoice -- hanya ponsel sempit (lihat @media 479px):
+   kolom Tanggal yang tidak bisa dipatah tidak lagi mendorong Nominal keluar. */
+.fex-tabel .fex-tgl-ponsel {
+  display: none;
+}
 .fex-tabel .fex-nowrap {
   white-space: nowrap;
 }
@@ -3816,6 +4010,237 @@ button.dn-bayar--lunas:hover {
 .dialog-foot > .btn-quiet.fex-reset {
   margin-right: auto;
 }
+/* KAKI FORMAT GROUPWARE -- lima tombol: Reset | Batal [gambar] [Salin
+   Groupware] [Unduh Excel]. Dialognya 780 px supaya di layar lebar
+   semuanya SEBARIS (perlu ±630 px; bahasa Inggris paling lebar). Kaki
+   yang lebih sempit (tablet, ponsel; kakinya sendiri yang diukur --
+   container fexkaki) disusun rapi, bukan Unduh
+   Excel yang terlempar sendirian ke baris kedua: Reset & Batal di baris
+   atas, aksi utama [gambar] [Salin Groupware] [Unduh Excel] selebar kaki
+   di bawahnya (.fex-kaki-pisah memutus barisnya); ponsel: Unduh Excel
+   sebaris sendiri paling bawah. */
+.fex-dialog.is-gw {
+  max-width: 780px;
+}
+.fex-dialog .dialog-foot {
+  container: fexkaki / inline-size;
+}
+.dialog-foot > :is(.fex-salin-grup, .fex-kaki-pisah) {
+  margin: 0;
+}
+.dialog-foot > .fex-kaki-pisah {
+  display: none;
+}
+@container fexkaki (max-width: 649.98px) {
+  .fex-dialog.is-gw .dialog-foot > .fex-reset {
+    order: 0;
+  }
+  .fex-dialog.is-gw .dialog-foot > [data-bs-dismiss] {
+    order: 1;
+  }
+  .fex-dialog.is-gw .dialog-foot > .fex-kaki-pisah {
+    display: block;
+    order: 2;
+    flex: 0 0 100%;
+    height: 0;
+  }
+  .fex-dialog.is-gw .dialog-foot > .fex-salin-grup {
+    order: 3;
+    flex: 1 1 auto;
+  }
+  .fex-dialog.is-gw .dialog-foot .fex-salin-grup > .fex-salin-gw {
+    flex: 1 1 auto;
+  }
+  .fex-dialog.is-gw .dialog-foot > .fex-unduh {
+    order: 4;
+    flex: 1 1 auto;
+  }
+}
+@container fexkaki (max-width: 459.98px) {
+  .fex-dialog.is-gw .dialog-foot > :is(.fex-reset, [data-bs-dismiss]) {
+    flex: 1 1 0;
+    margin-right: 0;
+  }
+  .fex-dialog.is-gw .dialog-foot > .fex-unduh {
+    flex-basis: 100%;
+  }
+}
+.dialog-foot .fex-salin-gw .bi {
+  margin-right: 2px;
+}
+/* Format Groupware: [gambar tabel] [Salin Groupware] satu kelompok */
+.fex-salin-grup {
+  display: inline-flex;
+  gap: 8px;
+}
+.dialog-foot .fex-salin-grup > .btn-quiet {
+  margin: 0;
+}
+/* Gambar tabel Price Details: tombol ikon persegi */
+.dialog-foot .fex-salin-grup > .fex-salin-gambar {
+  flex: 0 0 44px;
+  width: 44px;
+  padding-left: 0;
+  padding-right: 0;
+  justify-content: center;
+}
+
+/* REKENING PEMBAYARAN (Format Groupware, fund-export-groupware.js):
+   satu kartu per rekening -- [centang] Nama Bank [mata uang] [x], di
+   bawahnya No. Rekening & Cabang -- lalu Atas Nama dan aksinya. Rekening
+   yang tidak dicentang meredup (tidak tampil di laporan). */
+.fex-gw-bank {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.fex-gw-kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-bottom: 8px;
+}
+.fex-gw-kepala .prompt-label {
+  margin: 0;
+}
+/* Vendor + asal bawaannya berdua di kanan; di layar sempit turun bersama */
+.fex-gw-tanda {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-left: auto;
+}
+.fex-gw-vendor {
+  font-size: var(--t-xs);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--n-700);
+}
+.fex-gw-sumber {
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--n-100);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--n-600);
+  white-space: nowrap;
+}
+.fex-gw-sumber.is-simpan {
+  background: var(--s-ok-bg);
+  color: var(--tp-700);
+}
+.fex-gw-sumber.is-ubah {
+  background: var(--s-warn-bg);
+  color: var(--s-warn-ink);
+}
+.fex-gw-pesan {
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--text-subtle);
+}
+.fex-gw-daftar {
+  display: grid;
+  gap: 8px;
+}
+.fex-gw-rek {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) minmax(0, 1fr) 84px 32px;
+  grid-template-areas:
+    "pakai bank bank mata hapus"
+    ". nomor cabang cabang cabang";
+  align-items: center;
+  gap: 6px 8px;
+  padding: 10px 8px 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+}
+.fex-gw-pakai {
+  grid-area: pakai;
+  display: inline-flex;
+  margin: 0;
+  cursor: pointer;
+}
+.fex-gw-pakai .form-check-input {
+  margin: 0;
+  cursor: pointer;
+}
+.fex-gw-rek > .fex-gw-isi-bank {
+  grid-area: bank;
+}
+.fex-gw-rek > .fex-gw-mata {
+  grid-area: mata;
+}
+.fex-gw-rek > .fex-gw-hapus {
+  grid-area: hapus;
+}
+.fex-gw-rek > .fex-gw-isi-nomor {
+  grid-area: nomor;
+  font-variant-numeric: tabular-nums;
+}
+.fex-gw-rek > .fex-gw-isi-cabang {
+  grid-area: cabang;
+}
+.fex-gw-bank .login-input {
+  height: 36px;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--t-sm);
+}
+.fex-gw-bank select.login-input {
+  padding-right: 24px;
+}
+.fex-gw-rek.is-lepas > :not(.fex-gw-pakai) {
+  opacity: 0.5;
+}
+.dialog-body .fex-gw-hapus {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  margin: 0;
+  border-radius: 8px;
+  color: var(--n-500);
+}
+/* Atas Nama: label di depan kotaknya -- isian yang sudah terisi tetap jelas maksudnya */
+.fex-gw-an {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 8px 0 0;
+}
+.fex-gw-an-label {
+  flex: 0 0 auto;
+  padding-left: 2px;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--n-600);
+  white-space: nowrap;
+}
+.fex-gw-an .login-input {
+  flex: 1 1 auto;
+}
+.fex-gw-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+}
+.dialog-body .fex-gw-aksi .btn-quiet {
+  height: 34px;
+  padding: 0 12px;
+  margin: 0;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.dialog-body .fex-gw-aksi .fex-gw-simpan {
+  margin-left: auto;
+}
 /* PONSEL (< 768px) -- satu blok untuk ambang ini:
    - Export Excel: kotak pilihannya setinggi pemicu & tombol (target
      sentuh 44px, dashboard.css).
@@ -3823,8 +4248,22 @@ button.dn-bayar--lunas:hover {
      baris lagi (.fl-bertanggal); Nama Bank & No. Resi berdampingan, Mata
      Uang & Lampiran berdampingan. */
 @media (max-width: 767.98px) {
-  .fex-saring .login-input {
+  .fex-saring .login-input,
+  .fex-gw-bank .login-input {
     height: 44px;
+  }
+  .dialog-body .fex-gw-hapus {
+    width: 44px;
+    height: 44px;
+  }
+  /* Nama bank & nomor rekening selebar kartu (nama bank panjang, nomor
+     PRIME 18 huruf); mata uang turun ke samping Cabang. */
+  .fex-gw-rek {
+    grid-template-columns: 20px 84px minmax(0, 1fr) 44px;
+    grid-template-areas:
+      "pakai bank bank hapus"
+      ". nomor nomor nomor"
+      ". mata cabang cabang";
   }
   .dn-tagihan,
   .dn-tagihan.is-rekening,
@@ -3851,6 +4290,16 @@ button.dn-bayar--lunas:hover {
   .fex-tanggal .fex-dasar {
     flex: 1 1 100%;
   }
+  .fex-tabel #fexKolomTgl,
+  .fex-tabel .fex-tgl {
+    display: none;
+  }
+  .fex-tabel .fex-tgl-ponsel {
+    display: block;
+    margin-top: 1px;
+    color: var(--n-500);
+    font-variant-numeric: tabular-nums;
+  }
   /* ponsel: Tahun rekap turun ke bawah Format, selebar barisnya */
   .fex-format-baris {
     row-gap: 14px;
@@ -3866,7 +4315,8 @@ button.dn-bayar--lunas:hover {
    (sama dengan aksi ketiga kotak isian, auth.css). Bilah Simpan halaman
    name plate: "Cetak name plate" cukup "Cetak" supaya tidak patah dua baris. */
 @media (max-width: 419.98px) {
-  .dialog-foot > .btn-quiet.fex-reset {
+  /* Format lain (Groupware punya susunannya sendiri, container fexkaki di atas) */
+  .fex-dialog:not(.is-gw) .dialog-foot > .btn-quiet.fex-reset {
     flex-basis: 100%;
     order: 2;
     margin-right: 0;

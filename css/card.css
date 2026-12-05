@@ -24,50 +24,6 @@
   }
 }
 
-.ship-card-top {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  flex-wrap: wrap;
-}
-.ship-title-block {
-  /* Dasar 320px, BUKAN 260px.
-
-     Blok tombol di kanan tidak pernah menyusut (flex-shrink: 0), jadi
-     kekurangan ruang selalu ditanggung judul. Dengan dasar 260px,
-     pada lebar tablet nama customer pecah dua baris dan "No. Aju:"
-     terpisah dari nomornya — padahal .ship-card-top boleh membungkus,
-     dan menurunkan barisan tombol ke baris sendiri jauh lebih terbaca.
-
-     min-width memakai min() supaya di layar telepon judulnya tetap
-     boleh menyempit penuh dan tidak memaksa kartu bergeser mendatar.
-     Angkanya diukur, bukan dikira: barisan tombol selebar 276px dan
-     blok judul butuh 354px untuk menaruh nama customer serta baris
-     "No. SPPB / No. Aju" masing-masing dalam satu baris. 360px memberi
-     sedikit kelonggaran di atas itu. */
-  flex: 1 1 360px;
-  min-width: min(360px, 100%);
-}
-.ship-actions-block {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-
-.item-name {
-  color: var(--tp-700);
-  line-height: 1.25;
-}
-/* "· 3 Barang": keterangan nama pihak, bukan bagian namanya */
-.item-count {
-  font-family: var(--font-body);
-  letter-spacing: 0;
-  color: var(--n-500);
-  white-space: nowrap;
-}
 /* Nomor dokumen & No. Aju: dua pasangan label-nomor yang berjarak,
    tanpa titik pemisah; label huruf biasa, nomornya monospace. */
 .po-code {
@@ -278,11 +234,6 @@
   background: var(--surface);
 }
 
-/* ---- Action icon buttons ---- */
-.actions-col {
-  display: flex;
-  gap: 7px;
-}
 /* Tombol ikon: satu bentuk di kartu, tabel riwayat, akun, HS Code.
    Labelnya di title (tooltip) & aria-label. Hover bertinta navy --
    bukan abu-abu kertas yang nyaris tak terlihat di atas putih. */
@@ -806,27 +757,7 @@
     contain-intrinsic-size: auto 1000px;
   }
 }
-.collapsed-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  flex-wrap: wrap;
-}
-.collapsed-check {
-  font-size: 1.35rem;
-  color: var(--ts-ok);
-  flex-shrink: 0;
-}
-.collapsed-main {
-  flex: 1 1 220px;
-  min-width: 0;
-}
-.collapsed-party {
-  font-family: var(--font-display);
-  font-weight: 700;
-  font-size: 0.98rem;
-  color: var(--tp-700);
-}
+
 .collapsed-meta {
   display: flex;
   flex-wrap: wrap;
@@ -961,26 +892,6 @@
   color: var(--tsec-700);
 }
 
-/* ISI TAMBAHAN DI KARTU SELESAI (ARRIVED / DELIVERED) */
-.collapsed-extra {
-  margin-top: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--n-200);
-}
-/* Rincian & nama barang memakai blok yang sama dengan kartu berjalan
-   (cardBodySplitHtml). Di sini jarak atasnya saja yang dirapatkan --
-   blok tanggal di atasnya sudah bergaris bawah. */
-.collapsed-extra .ship-body-split {
-  margin-top: 0;
-  border-top: 0;
-  padding-top: 4px;
-}
-/* Kronologi pada kartu selesai: jarak atas dirapatkan */
-.collapsed-extra .card-notes {
-  margin-top: 8px;
-  padding-top: 8px;
-}
-
 /* ANIMASI "BERANGKAT HARI INI" (ETD == hari ini) */
 /* Di dalam panel perjalanan, di bawah baris tanggal. Latar polos --
    gerak penandanya sudah cukup menarik mata. */
@@ -1068,21 +979,6 @@
   }
 }
 
-/* TAMBAHAN REDESAIN — KARTU */
-.ship-card-top {
-  align-items: center;
-}
-
-.ship-title-block {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-}
-.ship-title-text {
-  min-width: 0;
-}
-
-
 /* Lencana fasilitas di bawah rincian, sebelum progres dokumen */
 .tag-row {
   gap: 6px;
@@ -1111,57 +1007,6 @@
 }
 
 @media (max-width: 599.98px) {
-  /* BARIS AKSI: STATUS DI KIRI, IKON DI KANAN.
-
-     Dengan space-between, sisa ruangnya jatuh di antara status dan
-     ikon — bukan di ujung kanan yang kosong.
-
-     Menempelkan blok ini ke kiri mengikuti judul akan mengunci
-     lebarnya di 320px, sementara isi kartu di HP 360px cuma 292px:
-     barisnya MELUBER keluar kartu, bukan sekadar terlihat sesak. */
-  .ship-actions-block {
-    width: 100%;
-    justify-content: space-between;
-    flex-wrap: nowrap;
-    gap: 6px;
-  }
-  /* Status boleh menyusut kalau tulisannya panjang; ikon tidak. */
-  .ship-actions-block .status-select {
-    min-width: 0;
-    flex-shrink: 1;
-  }
-  /* Empat ikonnya SATU kelompok (.actions-col), jadi space-between
-     memisahkan status dari kelompok itu — bukan menyebar keenam
-     anaknya rata-rata, yang akan menaruh jarak lebar di antara ikon
-     yang seharusnya berdampingan. */
-  .ship-actions-block .actions-col {
-    flex-shrink: 0;
-    gap: 6px;
-  }
-
-  /* IKON DIPERKECIL DI HP.
-
-     dashboard.css menaikkan SEMUA .icon-btn jadi 44px di bawah 767px
-     demi target sentuh. Untuk tombol yang berdiri sendiri itu tepat,
-     tapi di kartu ada empat sekaligus: 4x44 + jarak = 320px, dan
-     ikonnya jadi bagian paling berat di kartu padahal isinya cuma
-     tindakan sekunder.
-
-     36px memang di bawah pedoman 44px. Yang menggantikannya bukan
-     ukuran melainkan JARAK: dengan space-between tombolnya renggang,
-     dan salah tekan lebih sering
-     datang dari target berdempetan daripada dari target kecil.
-
-     Tombol di luar kartu (bilah kendali, "+" dan "...") sengaja
-     dibiarkan 44px: ia sendirian, tidak berdempetan, dan tidak
-     kekurangan ruang. */
-  .ship-actions-block .icon-btn {
-    min-width: 36px;
-    min-height: 36px;
-    width: 36px;
-    height: 36px;
-    font-size: 0.86rem;
-  }
 
   /* Belahan kiri-kanan sudah ditumpuk sejak 1199.98px (di atas).
      auto-fit, bukan dua kolom tetap: di 600px dua kolom menyisakan
@@ -1225,7 +1070,6 @@
     animation: none;
   }
 }
-
 
 /* Lambang moda: SVG yang sudah menghadap kanan, jadi tidak diputar. */
 .marker-icon svg,

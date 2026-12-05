@@ -9,6 +9,12 @@ let boardStampDay = "";
    memuat semuanya sekaligus). Halaman yang membutuhkannya lebih dulu
    (alamat #/cek, #/docnum, ... dibuka langsung) memuatnya sendiri lewat
    router(). Gagal dimuat: halaman yang memakainya memberi tahu saat dibuka. */
+// Kerja yang tidak mendesak: saat peramban senggang, paling lambat `batas` ms
+function saatSenggang(fn, batas) {
+  if (typeof requestIdleCallback === "function") return requestIdleCallback(() => fn(), { timeout: batas || 1500 });
+  return setTimeout(fn, 200);
+}
+
 function muatModulTundaLatar() {
   const mulai = () => muatModulTunda().catch((e) => console.error("Modul tunda gagal dimuat:", e));
   if (typeof requestIdleCallback === "function") requestIdleCallback(mulai, { timeout: 2000 });
@@ -19,20 +25,22 @@ async function initApp() {
   restoreActiveMode();
   // Penanda tanggal disiapkan sebelum router() menggambar
   paintTodayStamps();
-  // Daftar referensi UN/LOCODE (requirement C) diisi sekali di awal
-  const dl = $("#unlocodeList");
-  if (dl) dl.innerHTML = unlocodeDatalistHtml("");
-  /* Daftar per moda untuk terminal transit. Isinya tidak bergantung
-     pada pilihan apa pun di form, jadi cukup diisi sekali di sini —
-     tidak perlu ikut refreshUnlocodeDatalist(). */
-  const dlLaut = $("#unlocodeListLaut");
-  if (dlLaut) dlLaut.innerHTML = unlocodeDatalistHtml("laut");
-  const dlUdara = $("#unlocodeListUdara");
-  if (dlUdara) dlUdara.innerHTML = unlocodeDatalistHtml("udara");
-  const clLaut = $("#carrierListLaut");
-  if (clLaut) clLaut.innerHTML = carrierDatalistHtml("laut");
-  const clUdara = $("#carrierListUdara");
-  if (clUdara) clUdara.innerHTML = carrierDatalistHtml("udara");
+  /* Saran pelabuhan (UN/LOCODE, requirement C) & kapal / maskapai hanya
+     dipakai kotak-kotak di form jadwal: diisi saat SENGGANG sesudah
+     papan tergambar (paling lambat 1,5 detik), bukan di jalur muat
+     pertama -- ratusan <option> per daftar. Daftar per moda untuk
+     terminal transit tidak bergantung pada pilihan apa pun di form, jadi
+     cukup diisi sekali; #unlocodeList yang sudah diisi form (moda
+     terpilih, refreshUnlocodeDatalist) tidak ditimpa. */
+  saatSenggang(() => {
+    const dl = $("#unlocodeList");
+    if (dl && !dl.firstElementChild) dl.innerHTML = unlocodeDatalistHtml("");
+    const dlLaut = $("#unlocodeListLaut");
+    if (dlLaut) dlLaut.innerHTML = unlocodeDatalistHtml("laut");
+    const dlUdara = $("#unlocodeListUdara");
+    if (dlUdara) dlUdara.innerHTML = unlocodeDatalistHtml("udara");
+  });
+  if (typeof jadwalkanDatalistCarrier === "function") jadwalkanDatalistCarrier();
 
   /* Login diperiksa SEBELUM apa pun digambar atau diambil. Tanpa sesi,
      router() & loadShipments() tidak dijalankan sama sekali */

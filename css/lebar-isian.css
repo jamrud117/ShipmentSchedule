@@ -69,4 +69,9 @@
   .fex-dialog :is(#fexFormat, #fexVendor) {
     max-width: none;
   }
+  /* Rekening Pembayaran (Format Groupware): kotak mengisi lajur kartunya;
+     Atas Nama selebar kartu-kartu di atasnya. */
+  .fex-dialog .fex-gw-bank :is(input.login-input, select) {
+    max-width: none;
+  }
 }

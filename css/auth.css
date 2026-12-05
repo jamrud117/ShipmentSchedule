@@ -345,17 +345,23 @@ body.tutup-form .pintasan-form {
    panel & tombolnya, bukan section-nya. */
 body.is-viewer [data-docnum-panel],
 body.is-viewer .docnum-actions,
-body.is-viewer .counter-box {
+body.is-viewer .counter-box,
+/* Pengaturan Nomor (Atur Nomor Urut, Aturan Doc No / No. Invoice) khusus
+   EXIM: bagi peran lain panelnya kosong -- tombolnya ikut disembunyikan. */
+body.is-viewer .dn-pengaturan-tombol {
   display: none !important;
 }
 /* PURCHASING & ENGINEERING (body.hanya-popr, session.js): Nomor Dokumen
    hanya tab PO & PR -- tab jenis lain disembunyikan, dan form PO & PR
    beserta tombol Ajukan-nya TETAP terbuka walau mereka .is-viewer. Atur
-   Nomor Urut & hapus nomor tetap tersembunyi (khusus EXIM). */
+   Nomor Urut & hapus nomor tetap tersembunyi (khusus EXIM).
+   Form PO terbuka HANYA di tampilan Ajukan: di Riwayat ia ikut
+   disembunyikan seperti form peran lain (dulu !important-nya menang atas
+   .dn-lihat-riwayat, dan form PO tertumpuk di atas riwayatnya). */
 body.hanya-popr .docnum-tab:not([data-docnum-tab="po"]) {
   display: none !important;
 }
-body.hanya-popr [data-docnum-panel="po"].active {
+body.hanya-popr #viewDocNum:not(.dn-lihat-riwayat) [data-docnum-panel="po"].active {
   display: block !important;
 }
 body.hanya-popr .docnum-actions {

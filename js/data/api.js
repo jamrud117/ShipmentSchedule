@@ -155,8 +155,8 @@ function selaraskanPrediksi() {
      lama akan tetap dipakai untuk data baru, dan perkiraan basi lebih
      berbahaya daripada tidak belajar sama sekali — ia terlihat pasti. */
   if (typeof resetPredictionLearning === "function") resetPredictionLearning();
-  // Saran kapal/pesawat dari riwayat baru bisa disusun setelah datanya sampai
-  if (typeof refreshCarrierDatalists === "function") refreshCarrierDatalists();
+  // Saran kapal/pesawat dari riwayat baru bisa disusun setelah datanya sampai (saat senggang, sesudah papan tergambar)
+  if (typeof jadwalkanDatalistCarrier === "function") jadwalkanDatalistCarrier();
   if (typeof applyPredictionToAll === "function") {
     applyPredictionToAll(data.import);
   }
