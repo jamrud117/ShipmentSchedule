@@ -202,10 +202,22 @@ const invRiwayatInvoice = () =>
   (typeof docNumHistoryRows !== "undefined" ? docNumHistoryRows || [] : []).filter((r) => /^invoice/.test(String(r.doc_type || "")) && r.payload);
 
 // Isian data pengisian dari sebuah objek (payload / form): hanya kunci data yang terisi
+/* SALAH KETIK YANG DIKENAL di data pihak tersimpan -- data pengisian
+   customer (report_settings) & pengajuan invoice lama, mis. alamat email
+   "info@dynamicdesing.co.kr": dibetulkan saat DIBACA. Form, cetak &
+   Excel CIPL memakai yang benar, dan data customer tersimpan ikut benar
+   begitu nomor invoice berikutnya untuknya terbit (invCustomerIngat).
+   Huruf besar-kecilnya mengikuti aslinya. */
+const INV_SALAH_KETIK = [[/dynamicdesing\.co\.kr/gi, "dynamicdesign.co.kr"]];
+function invBetulkanKetik(v) {
+  if (typeof v !== "string") return v;
+  return INV_SALAH_KETIK.reduce((s, [re, benar]) => s.replace(re, (m) => (m === m.toUpperCase() ? benar.toUpperCase() : benar)), v);
+}
+
 function invAmbilData(sumber) {
   const isian = {};
   INV_KUNCI_DATA.forEach((k) => {
-    const v = String((sumber || {})[k] == null ? "" : sumber[k]).trim();
+    const v = invBetulkanKetik(String((sumber || {})[k] == null ? "" : sumber[k]).trim());
     if (v) isian[k] = v;
   });
   return isian;
@@ -234,7 +246,7 @@ function invIsiDariSumber(panel, sumber) {
   if (pola && INV_POLA[sumber.polaPihak] && invBelumDiubah(pola)) invIsiOtomatis(pola, sumber.polaPihak);
   INV_KUNCI_PIHAK.forEach((k) => {
     const el = invEl(panel, k);
-    const v = sumber[k] == null ? "" : String(sumber[k]);
+    const v = sumber[k] == null ? "" : invBetulkanKetik(String(sumber[k]));
     if (el && v.trim() && invBelumDiubah(el)) invIsiOtomatis(el, v);
   });
 }
@@ -401,7 +413,7 @@ function invBentukBuku() {
   const buku = { pembeli: new Map(), penerima: new Map() };
   const catat = (peran, nama, alamat, negara) => {
     const n = String(nama || "").replace(/\s+/g, " ").trim();
-    const a = String(alamat || "").trim();
+    const a = invBetulkanKetik(String(alamat || "").trim());
     const k = kunciAlnum(n);
     if (!k || !a || buku[peran].has(k)) return;
     buku[peran].set(k, { nama: n, alamat: a, negara: String(negara || "").trim() });

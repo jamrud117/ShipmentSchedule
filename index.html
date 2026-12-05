@@ -2750,6 +2750,29 @@
                         <option>USD</option>
                       </select>
                     </div>
+                    <!-- INCOTERMS: jaga-jaga incoterm jadwal kirimannya belum
+                         diisi / tidak ada jadwal yang cocok. Kolom Terms
+                         Export Groupware memakai isian ini, lalu incoterm
+                         jadwal yang BL/AWB-nya cocok (fexGwSyarat). Terisi
+                         sendiri dari jadwal yang cocok selama belum dipilih
+                         sendiri (fund-rincian.js fundIsiDariAwb). -->
+                    <div class="dn-tagihan-incoterm">
+                      <label class="form-label" for="dn-fund-incoterm">Incoterms</label>
+                      <select id="dn-fund-incoterm" class="form-select" data-dn="incoterm">
+                        <option value="">&mdash;</option>
+                        <option value="EXW">EXW</option>
+                        <option value="FCA">FCA</option>
+                        <option value="FAS">FAS</option>
+                        <option value="FOB">FOB</option>
+                        <option value="CFR">CFR</option>
+                        <option value="CIF">CIF</option>
+                        <option value="CPT">CPT</option>
+                        <option value="CIP">CIP</option>
+                        <option value="DAP">DAP</option>
+                        <option value="DPU">DPU</option>
+                        <option value="DDP">DDP</option>
+                      </select>
+                    </div>
                     <div class="dn-tagihan-lampiran">
                       <label class="form-label" data-i18n="f.lampiran"
                          for="dn-fund-attachment">Lampiran</label

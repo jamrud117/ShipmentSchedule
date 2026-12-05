@@ -38,6 +38,9 @@ const FEX_GB_NAVY = "#002060";
 const FEX_GB_PX_PT = 96 / 72;
 // Ukuran lembar Excel pada zoom 100% (pt)
 const FEX_GB_PT = { judul: 30, kepala: 42, barisMin: 40.5, barisTeks: 20.25, total: 30, huruf: 14, hurufTotal: 11 };
+/* Judul kolom yang di GAMBAR dipersingkat (lembar Excel tetap seperti Dummy):
+   "Invoice / Debit Note Number" -> "Invoice / Debit Note". */
+const FEX_GB_JUDUL = { "Invoice / Debit Note Number": "Invoice / Debit Note" };
 
 // Lebar kolom Excel (satuan lebar) -> piksel pada zoom 100%: Calibri 11, 7 px per angka + 5 px ruang
 const fexGbPxKolom = (lebar) => Math.trunc(lebar * 7 + 5);
@@ -114,7 +117,7 @@ function fexGbTata(baris, ukur) {
   // Kepala kolom A3:J4
   const tinggiKepala = ptPx(FEX_GB_PT.kepala);
   FEX_GW_KOLOM.forEach((k, i) =>
-    tambah({ x: kolom[i].x, y, w: kolom[i].w, h: tinggiKepala, teks: bungkus(k.judul, i), warna: "#fff", latar: FEX_GB_NAVY }),
+    tambah({ x: kolom[i].x, y, w: kolom[i].w, h: tinggiKepala, teks: bungkus(FEX_GB_JUDUL[k.judul] || k.judul, i), warna: "#fff", latar: FEX_GB_NAVY }),
   );
   y += tinggiKepala;
 

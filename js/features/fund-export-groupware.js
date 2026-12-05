@@ -758,7 +758,7 @@ function fexGwLaporanHtml(baris, opsi) {
     tulis(6, "<table>");
     tulis(8, "<thead>");
     tulis(10, "<tr>");
-    [["No", "c"], ["Invoice Date"], ["Due Date"], ["Terms", "c"], ["Detail Job"], ["Invoice / Debit Note Number"], ["Value", "r"], ["PPN", "r"], ["PPH23", "r"], ["Total Payment", "r"]]
+    [["No", "c"], ["Invoice Date"], ["Due Date"], ["Terms", "c"], ["Detail Job"], ["Invoice / Debit Note"], ["Value", "r"], ["PPN", "r"], ["PPH23", "r"], ["Total Payment", "r"]]
       .forEach(([h, k]) => tulis(12, `<th${k ? ` class="${k}"` : ""}>${h}</th>`));
     tulis(10, "</tr>");
     tulis(8, "</thead>");

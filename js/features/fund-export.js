@@ -663,10 +663,16 @@ function fexGwJudul(baris) {
   return nama ? `INVOICE SUMMARY ${nama}` : "INVOICE SUMMARY";
 }
 
-/* Terms: incoterm jadwal yang BL/AWB-nya (Master / House) cocok dengan
-   isian BL/AWB pengajuan (fundJadwalDariAwb, sama dengan Rincian bawaan) --
-   "CIF", "FOB"; kiriman berlainan -> "CIF / FOB"; tanpa jadwal -> kosong. */
+/* Terms: Incoterms yang dipilih di form pengajuan (p.incoterm -- terisi
+   sendiri dari jadwal yang cocok, atau dipilih karena jadwalnya belum
+   berincoterm); kosong -> incoterm jadwal yang BL/AWB-nya (Master /
+   House) cocok dengan isian BL/AWB pengajuan (fundJadwalDariAwb, sama
+   dengan Rincian bawaan) -- "CIF", "FOB"; kiriman berlainan -> "CIF /
+   FOB"; tanpa keduanya -> kosong. */
 function fexGwSyarat(p) {
+  // Incoterms di form pengajuan lebih dulu -- jaga-jaga jadwalnya belum berincoterm / tidak ditemukan
+  const isian = String((p && p.incoterm) || "").trim().toUpperCase();
+  if (isian) return isian;
   if (typeof fundJadwalDariAwb !== "function") return "";
   const daftar = fundJadwalDariAwb(p && p.blAwb)
     .map(({ s }) => String((s && s.incoterm) || "").trim().toUpperCase())

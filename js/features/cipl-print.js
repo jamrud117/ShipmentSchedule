@@ -400,7 +400,9 @@ function ciplTanggal(iso) {
 }
 
 function ciplBarisTeks(teks) {
-  return String(teks || "")
+  // Salah ketik yang dikenal di data tersimpan (email Dynamic Design) dibetulkan saat dicetak (invoice-pihak.js)
+  const isi = typeof invBetulkanKetik === "function" ? invBetulkanKetik(String(teks || "")) : String(teks || "");
+  return isi
     .split(/\r?\n/)
     .map((x) => x.trim())
     .filter(Boolean);

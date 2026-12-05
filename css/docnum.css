@@ -1161,8 +1161,9 @@ table.fund-lines select {
    Lampiran (.dn-tagihan-tanggal) -- No. Rekening sampai Lampiran muat
    sebaris (form selebar ±960px ke atas; vendor tanpa rekening ±750px).
    Isiannya dipersempit secukupnya: nomor & resi 120px, Customer 150px,
-   Nama Bank 72px (BWS, BCA, Mandiri), Mata Uang 84px (IDR/USD), Lampiran
-   88px ("1 Set") -- sisa baris dibagi ke nomor, resi & Customer.
+   Nama Bank 72px (BWS, BCA, Mandiri), Mata Uang 84px (IDR/USD),
+   Incoterms 92px (CIF), Lampiran 88px ("1 Set") -- sisa baris dibagi ke
+   nomor, resi & Customer.
    Dasar kelompok nomor = jumlah dasar isiannya, jadi isiannya tidak
    terlipat di dalam kelompok; kelompok tanggal selebar isinya (lebar
    TETAP, bukan flex-basis, supaya lebar alaminya pasti). Tidak muat:
@@ -1196,6 +1197,10 @@ table.fund-lines select {
 .dn-tagihan-tanggal > .dn-tagihan-uang {
   flex: 0 0 auto;
   width: 84px;
+}
+.dn-tagihan-tanggal > .dn-tagihan-incoterm {
+  flex: 0 0 auto;
+  width: 92px;
 }
 .dn-tagihan-tanggal > .dn-tagihan-lampiran {
   flex: 0 0 auto;
@@ -4246,7 +4251,7 @@ button.dn-bayar--lunas:hover {
      sentuh 44px, dashboard.css).
    - Baris tagihan Pengajuan Dana (.dn-tagihan-baris): tiap isian selebar
      baris lagi (.fl-bertanggal); Nama Bank & No. Resi berdampingan, Mata
-     Uang & Lampiran berdampingan. */
+     Uang, Incoterms & Lampiran berdampingan. */
 @media (max-width: 767.98px) {
   .fex-saring .login-input,
   .fex-gw-bank .login-input {
@@ -4280,9 +4285,11 @@ button.dn-bayar--lunas:hover {
   .dn-tagihan > .dn-resi {
     flex: 1 1 0;
   }
+  /* Mata Uang, Incoterms & Lampiran sebaris, masing-masing sepertiga */
   .dn-tagihan-tanggal > .dn-tagihan-uang,
+  .dn-tagihan-tanggal > .dn-tagihan-incoterm,
   .dn-tagihan-tanggal > .dn-tagihan-lampiran {
-    flex: 1 1 40%;
+    flex: 1 1 26%;
     width: auto;
   }
 }

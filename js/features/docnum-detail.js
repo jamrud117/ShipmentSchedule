@@ -55,6 +55,7 @@ const DN_LABEL_FIELD = {
   get subject() { return tt("Perihal", "Subject"); },
   get amount() { return tt("Nilai", "Amount"); },
   get currency() { return tt("Mata Uang", "Currency"); },
+  get incoterm() { return "Incoterms"; },
   get purpose() { return tt("Keperluan", "Purpose"); },
   get notes() { return tt("Keterangan", "Notes"); },
   get reference() { return tt("Referensi", "Reference"); },
@@ -233,7 +234,7 @@ const DN_DETAIL_SUSUNAN = {
       judul: () => tt("Tagihan", "Bill"),
       isian: [
         "payee", "customer", "invoiceNo", "bankName", "trackingNo", "billingNo", "invoiceDate", "invoiceDueDate",
-        "blAwb", "docNo", "currency", { k: "dokumen", lebar: true },
+        "blAwb", "docNo", "currency", "incoterm", { k: "dokumen", lebar: true },
       ],
     },
     {

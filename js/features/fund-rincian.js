@@ -112,6 +112,8 @@ function fundSelaraskanRincian(panel) {
                         LOGISTIK" -> WIDE); tanpa padanan -> nama
                         forwarder-nya sendiri jadi pilihan
      Customer           buyer jadwal EXPORT
+     Incoterms          incoterm jadwal (jaga-jaga untuk kolom Terms
+                        Export Groupware, fexGwSyarat)
      (Rincian ikut lewat fundSelaraskanRincian: nama barang jadwal.)
 
    Tiap isian hanya diisi bila masih KOSONG atau masih isian otomatis
@@ -176,6 +178,7 @@ function fundIsiDariAwb(panel) {
     fundIsiOtomatisAwb(kotak("transactionType"), fundTransaksiDariAwb(awb.value)),
     fundIsiOtomatisAwb(kotak("payee"), forwarder && fundVendorDariForwarder(forwarder)),
     fundIsiOtomatisAwb(kotak("customer"), fundSatuNilai(cocok.filter((x) => x.buku === "export"), ({ s }) => s.party)),
+    fundIsiOtomatisAwb(kotak("incoterm"), fundSatuNilai(cocok, ({ s }) => String(s.incoterm || "").trim().toUpperCase())),
   ];
   return hasil.some(Boolean);
 }
@@ -186,7 +189,7 @@ document.addEventListener("input", (e) => {
 });
 // Dipilih / diketik sendiri (bukan oleh fundIsiOtomatisAwb): bukan otomatis lagi
 document.addEventListener("change", (e) => {
-  const el = e.target.closest('[data-docnum-panel="fund"] :is([data-dn="transactionType"], [data-dn="payee"], [data-dn="customer"])');
+  const el = e.target.closest('[data-docnum-panel="fund"] :is([data-dn="transactionType"], [data-dn="payee"], [data-dn="customer"], [data-dn="incoterm"])');
   if (el && e.isTrusted && el.value !== el.dataset.autoAwb) delete el.dataset.autoAwb;
 });
 
