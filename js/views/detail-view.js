@@ -354,9 +354,47 @@ function buildDetailHtml(s) {
     ${kartu(customsHtml, true)}
     ${kartu(catatanHtml, true)}
     ${kartu(typeof biayaKirimanKerangka === "function" ? biayaKirimanKerangka(s) : "", true)}
+    ${kartu(riwayatJadwalKerangka(s), true)}
     </div>
   `;
 }
+
+/* RIWAYAT PERUBAHAN (migration-riwayat-jadwal.sql; isinya oleh
+   features/riwayat-jadwal.js, modul tunda) -- dilipat, baru dimuat dari
+   database saat dibuka: kebanyakan panel dibuka tanpa melihat riwayat.
+   Tetap terbuka saat panelnya digambar ulang (realtime) untuk jadwal yang
+   sama. */
+let riwayatJadwalDibuka = null;
+function riwayatJadwalKerangka(s) {
+  const buka = riwayatJadwalDibuka != null && String(riwayatJadwalDibuka) === String(s.id);
+  return `<details class="dv-riwayat" data-riwayat-id="${escapeAttr(String(s.id))}"${buka ? " open" : ""}>
+      <summary class="subsection-title"><i class="bi bi-clock-history" aria-hidden="true"></i> <span>${escapeHtml(tt("Riwayat Perubahan", "Change History"))}</span><i class="bi bi-chevron-down dv-riwayat-panah" aria-hidden="true"></i></summary>
+      <div class="dv-riwayat-isi"><div class="form-text-note">${escapeHtml(tt("Memuat riwayat…", "Loading history…"))}</div></div>
+    </details>`;
+}
+function muatRiwayatJadwal(el) {
+  if (!el) return;
+  const gagal = () => {
+    const isi = el.querySelector(".dv-riwayat-isi");
+    if (isi) isi.innerHTML = `<div class="form-text-note">${escapeHtml(tt("Riwayat tidak bisa dimuat (koneksi terputus?).", "The history could not be loaded (connection lost?)."))}</div>`;
+  };
+  muatModulTunda().then(() => (typeof isiRiwayatJadwal === "function" ? isiRiwayatJadwal(el) : gagal()), gagal);
+}
+// Panel digambar ulang dengan riwayat terbuka: isinya dimuat lagi
+function muatRiwayatJadwalTerbuka(badan) {
+  muatRiwayatJadwal(badan && badan.querySelector(".dv-riwayat[open]"));
+}
+// "toggle" tidak menggelembung: ditangkap di fase capture
+document.addEventListener(
+  "toggle",
+  (e) => {
+    const el = e.target;
+    if (!el || !el.classList || !el.classList.contains("dv-riwayat")) return;
+    riwayatJadwalDibuka = el.open ? el.dataset.riwayatId : null;
+    if (el.open) muatRiwayatJadwal(el);
+  },
+  true,
+);
 
 /* PANEL GESER — pengendali */
 const detailScrimEl = $("#detailScrim");
@@ -412,9 +450,12 @@ function openDetailView(id, arah) {
   currentDetailId = id;
 
   const badan = $("#detailViewBody");
+  // Jadwal lain: riwayatnya mulai terlipat
+  if (riwayatJadwalDibuka != null && String(riwayatJadwalDibuka) !== String(id)) riwayatJadwalDibuka = null;
   badan.innerHTML = buildDetailHtml(s);
   // Biaya per kiriman dari Pengajuan Dana -- dimuat menyusul (database)
   if (typeof isiBiayaKiriman === "function") isiBiayaKiriman(s);
+  muatRiwayatJadwalTerbuka(badan);
   detailIsiKepala(s);
   /* Pindah pengiriman di dalam pop-up: isinya mulai dari atas lagi dan
      bergeser masuk dari arah tombolnya (→ dari kanan, ← dari kiri) --
@@ -455,6 +496,7 @@ function segarkanDetailView() {
   const gulir = badan.scrollTop;
   badan.innerHTML = buildDetailHtml(s);
   if (typeof isiBiayaKiriman === "function") isiBiayaKiriman(s);
+  muatRiwayatJadwalTerbuka(badan);
   detailIsiKepala(s);
   badan.scrollTop = gulir;
   const kembali = kunci ? badan.querySelector(kunci) : null;

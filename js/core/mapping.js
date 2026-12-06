@@ -187,6 +187,14 @@ function shipmentToRow(payload, mode) {
 // Baris dari Supabase (snake_case + items[] hasil join) -> objek shipment (camelCase)
 function rowToShipment(row) {
   const s = { id: row.id, mode: row.mode };
+  /* Versi baris & perubahan terakhirnya (migration-simpan-atomik.sql,
+     dinaikkan pemicu database tiap baris diubah). Bukan isian form:
+     tidak ada di FIELD_MAP, jadi tidak pernah ditulis balik. Form
+     membawanya ke simpan_jadwal untuk mendeteksi simpanan yang bentrok
+     (gabung-jadwal.js). Database tanpa migrasinya: null. */
+  s.versi = row.versi == null || row.versi === "" ? null : Number(row.versi);
+  s.diubahPada = row.updated_at || "";
+  s.diubahOleh = row.updated_by || "";
   Object.keys(FIELD_MAP).forEach((camel) => {
     const col = FIELD_MAP[camel];
     let val = row[col];

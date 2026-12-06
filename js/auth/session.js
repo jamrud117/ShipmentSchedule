@@ -333,6 +333,8 @@ async function signOut() {
   }
   authState.user = null;
   authState.profile = null;
+  // Halaman dimuat ulang sesudah keluar: form yang terbuka tidak ditanyakan lagi
+  if (typeof lepasPenjagaForm === "function") lepasPenjagaForm();
   location.hash = "#/";
   location.reload();
 }
@@ -567,6 +569,8 @@ async function handleLoginSubmit() {
   await loadShipments();
   routerSesudahMuat();
   if (typeof realtimeMulai === "function") realtimeMulai();
+  // Migrasi database yang belum dijalankan diketahui sebelum mengisi form (data/skema.js)
+  if (typeof periksaSkemaDb === "function") periksaSkemaDb();
 }
 
 $("#btnLogin").addEventListener("click", handleLoginSubmit);
@@ -628,6 +632,7 @@ function isiUserMenu() {
       "";
   }
   if (typeof rtGambarStatus === "function") rtGambarStatus();
+  if (typeof skemaGambarStatus === "function") skemaGambarStatus();
 }
 
 function bukaUserMenu() {

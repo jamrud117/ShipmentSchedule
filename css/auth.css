@@ -395,11 +395,6 @@ body.is-viewer .status-select {
 .acct-grid .panel-head {
   min-height: 67px;
 }
-@media (max-width: 991px) {
-  .acct-grid {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
 /* Kolom kanan: Daftarkan akun baru + Cadangan data bertumpuk */
 .acct-samping {
   display: grid;
@@ -408,6 +403,22 @@ body.is-viewer .status-select {
 }
 .acct-samping > .panel + .panel {
   margin-top: 0;
+}
+@media (max-width: 991px) {
+  .acct-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Satu kolom: "Daftarkan akun baru" naik ke ATAS daftar akun (bukan
+     tertimbun di bawah daftar yang panjang), Cadangan data tetap paling
+     bawah. `display: contents` meleburkan .acct-samping sehingga kedua
+     panelnya menjadi anak langsung kisi dan `order` bisa memindahkannya;
+     jaraknya tetap dari `gap` kisi. */
+  .acct-samping {
+    display: contents;
+  }
+  .acct-daftar-baru {
+    order: -1;
+  }
 }
 
 /* CADANGAN DATA (js/features/cadangan-data.js) */
@@ -424,6 +435,10 @@ body.is-viewer .status-select {
 }
 .cadangan-aksi > button {
   flex: 1 1 auto;
+}
+/* Baris kedua (lampiran .zip, cadangan-lampiran.js): jarak sama dengan antar tombol */
+.cadangan-aksi + .cadangan-aksi {
+  margin-top: 8px;
 }
 .cadangan-terakhir {
   margin-top: var(--sp-3);
@@ -1075,15 +1090,44 @@ body.is-viewer .status-select {
   opacity: 0.3;
   cursor: not-allowed;
 }
+/* HP: dua baris per akun -- baris 1 avatar + nama/username, baris 2
+   pilihan peran + tiga tombol (ubah, kata sandi, hapus) berdampingan.
+   .acct-main mengisi sisa baris 1 (lebar penuh dikurangi avatar 34px
+   dan satu jarak; -1px menjaga pembulatan subpiksel agar tidak ikut
+   terlipat), jadi pilihan peran terdorong ke baris 2 dan melebar
+   mengisi ruang di samping tombol-tombolnya. */
 @media (max-width: 575px) {
   .acct-since {
     display: none;
   }
   .acct-row {
     flex-wrap: wrap;
+    row-gap: var(--sp-2);
+  }
+  .acct-main {
+    flex: 1 1 calc(100% - 34px - var(--sp-3) - 1px);
   }
   .acct-role {
-    width: 100%;
+    flex: 1 1 0;
+    width: auto;
+    min-width: 0;
+  }
+}
+/* HP sangat sempit (< 360px, mis. 320px): jarak antar-kendali & ruang
+   panah pilihan dirapatkan supaya "Engineering" tetap terbaca utuh tanpa
+   mengecilkan sasaran sentuh 44px. Jarak avatar-nama tetap 12px lewat
+   margin, jadi nama tetap mengisi baris 1 dan peran tetap di baris 2. */
+@media (max-width: 359px) {
+  .acct-row {
+    column-gap: 6px;
+  }
+  .acct-main {
+    margin-left: 6px;
+  }
+  .acct-role {
+    padding-left: 8px;
+    padding-right: 24px;
+    background-position: right 5px center;
   }
 }
 

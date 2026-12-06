@@ -77,12 +77,16 @@ const MODUL_TUNDA = [
   "js/features/surat-bc-word.js",
   "js/views/accounts-view.js",
   "js/features/cadangan-data.js",
+  // Lampiran Storage ke satu .zip & pulihkan (audit F-07)
+  "js/features/cadangan-lampiran.js",
   "js/views/masterlist-view.js",
   "js/features/masterlist-print.js",
   "js/features/hscode-print.js",
   "js/views/checker-view.js",
   "js/features/cek-dokumen.js",
   "js/views/cek-dokumen-view.js",
+  // Riwayat perubahan jadwal di panel detail (migration-riwayat-jadwal.sql)
+  "js/features/riwayat-jadwal.js",
   "js/features/cek-cetak-templat.js",
   "js/features/cek-cetak.js",
 ];
@@ -96,6 +100,13 @@ let modulTundaJanji = null;
 function modulTundaTermuat() {
   return typeof cekCetakDraft === "function";
 }
+
+/* Tombol di toast "bagian aplikasi gagal dimuat": memuat ulang halaman --
+   satu-satunya cara memulihkan urutan skrip (lihat muatModulTunda). */
+const aksiMuatUlangHalaman = () => ({
+  label: tt("Muat Ulang Halaman", "Reload Page"),
+  onClick: () => location.reload(),
+});
 
 function muatModulTunda() {
   if (modulTundaTermuat()) return Promise.resolve(true);

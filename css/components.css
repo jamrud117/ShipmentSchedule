@@ -396,6 +396,28 @@ body:not(.punya-kerangka) .toast-stack {
   /* Baris baru di pesan dipertahankan (daftar nomor, dua kalimat) */
   white-space: pre-line;
 }
+/* Tombol tindakan di bawah pesan (opsi.aksi, feedback.js), mis. "Muat
+   Ulang Halaman" saat bagian aplikasi gagal dimuat. */
+.app-toast-aksi {
+  pointer-events: auto;
+  align-self: flex-start;
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--toast-hue);
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--toast-hue);
+  font-size: 0.8rem;
+  font-weight: 600;
+  line-height: 1.3;
+  transition: background-color var(--dur-1) var(--ease);
+}
+.app-toast-aksi:hover {
+  background: var(--toast-tint);
+}
+.app-toast-aksi[hidden] {
+  display: none;
+}
 .app-toast-close {
   pointer-events: auto;
   flex-shrink: 0;

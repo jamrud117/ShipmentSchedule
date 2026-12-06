@@ -115,6 +115,8 @@ function halamanDariHash(hash) {
 }
 
 function router() {
+  // Form jadwal berisi perubahan yang belum disimpan: ditanyakan dulu
+  if (penjagaFormMenahan()) return;
   const hash = location.hash || "#/";
   const editMatch = hash.match(/^#\/edit\/(.+)$/);
 
@@ -164,7 +166,7 @@ function router() {
           tt("Bagian aplikasi ini gagal dimuat (koneksi terputus?). Muat ulang halaman untuk mencoba lagi.",
             "This part of the app failed to load (connection lost?). Reload the page to try again."),
           "danger",
-          { tetap: true },
+          { tetap: true, aksi: aksiMuatUlangHalaman() },
         );
       },
     );
@@ -342,14 +344,225 @@ function tandaiFormDiubahLain(id, dihapus) {
   $("#formRemoteTeks").innerHTML = dihapus
     ? tt("<b>Jadwal ini baru saja dihapus pengguna lain.</b> Isian di form ini tidak bisa disimpan lagi.",
         "<b>This schedule was just deleted by another user.</b> The form can no longer be saved.")
-    : tt("<b>Jadwal ini baru saja diubah pengguna lain.</b> Form ini belum memuat perubahan itu — kalau disimpan, isian di form ini yang dipakai.",
-        "<b>This schedule was just changed by another user.</b> This form does not include that change yet — saving it keeps what is in this form.");
+    : simpanAtomikAktif()
+      ? tt("<b>Jadwal ini baru saja diubah pengguna lain.</b> Saat disimpan, perubahan mereka tetap dipertahankan; isian yang sama-sama diubah ditanyakan dulu.",
+          "<b>This schedule was just changed by another user.</b> Saving keeps their changes; fields you both changed are asked about first.")
+      : tt("<b>Jadwal ini baru saja diubah pengguna lain.</b> Form ini belum memuat perubahan itu — kalau disimpan, isian di form ini yang dipakai.",
+          "<b>This schedule was just changed by another user.</b> This form does not include that change yet — saving it keeps what is in this form.");
   $("#btnFormRemoteMuat").hidden = !!dihapus;
   ket.classList.remove("d-none");
 }
 function lepasTandaFormDiubahLain() {
   const ket = $("#formRemoteKet");
   if (ket) ket.classList.add("d-none");
+}
+
+// simpan_jadwal sudah terpasang di database (data/api.js, data/skema.js)?
+const simpanAtomikAktif = () =>
+  (typeof rpcSimpanJadwalAda !== "undefined" && rpcSimpanJadwalAda === true) ||
+  (typeof skemaDb !== "undefined" && skemaDb.atomik === true && (typeof rpcSimpanJadwalAda === "undefined" || rpcSimpanJadwalAda !== false));
+
+/* ------------------------------------------------------------------
+   ISI FORM SAAT DIBUKA (audit 6 Des 2026, F-04 & UI/UX #3)
+
+   Dicatat sekali tiap form dibuka (renderFormPage), lalu dipakai dua hal:
+   1. Penjaga "perubahan belum disimpan" -- isian sekarang vs saat dibuka.
+   2. Simpanan yang BENTROK (simpan_jadwal menjawab "bentrok"): isian
+      form & isi database saat dibuka jadi pembanding gabungan per kolom
+      (gabungSimpanBentrok, gabung-jadwal.js), dan `versi` yang dikirim.
+------------------------------------------------------------------ */
+let asalForm = null; // { id, versi, baris, sidik, jumlah, barisDb, sidikDb }
+let formDisentuh = false; // pengguna sudah mengetik / mengklik di form ini (bukan isian otomatis)
+let alamatFormTerbuka = ""; // #/new atau #/edit/<id> form yang sedang dibuka
+let lewatiPenjagaForm = false;
+
+function potretForm() {
+  const routeType = $("#fRouteType").value;
+  // Saringan yang sama dengan tombol Simpan (barang bernama, terminal terisi)
+  const barangIsi = draftItems.filter((it) => String(it.namaBarang || "").trim() !== "");
+  const transitIsi = routeType === "transit" ? draftStops.filter((st) => String(st.terminal || "").trim() !== "") : [];
+  const { payload, barangSimpan } = susunPayloadForm(barangIsi, routeType);
+  const id = $("#fId").value || null;
+  return {
+    baris: shipmentToRow(payload, activeMode),
+    sidik: sidikIsiJadwal(barangSimpan, transitIsi, id),
+    jumlah: { barang: barangSimpan.length, transit: transitIsi.length },
+  };
+}
+
+function catatAsalForm(id) {
+  formDisentuh = false;
+  alamatFormTerbuka = location.hash || "";
+  try {
+    const s = id ? currentList().find((x) => x.id === id) : null;
+    asalForm = Object.assign(potretForm(), {
+      id: id || null,
+      versi: s && s.versi != null ? s.versi : null,
+      barisDb: s ? shipmentToRow(s, s.mode) : null,
+      sidikDb: s ? sidikIsiJadwal(s.items, s.routeStops, s.id) : null,
+    });
+  } catch (e) {
+    console.error(e);
+    asalForm = null;
+  }
+}
+
+/* Isian berbeda dengan saat dibuka DAN pengguna memang sudah mengisi /
+   mengklik sesuatu di form -- isian yang terisi otomatis sesudah form
+   terbuka (data latar) saja tidak dihitung. */
+function formBelumDisimpan() {
+  if (!asalForm || !formDisentuh || !alamatFormTerbuka) return false;
+  if ((document.documentElement.dataset.halaman || "") !== "form") return false;
+  if (typeof canEdit === "function" && !canEdit()) return false;
+  try {
+    const p = potretForm();
+    return sidikNilaiKolom(p.baris) !== sidikNilaiKolom(asalForm.baris) || p.sidik.barang !== asalForm.sidik.barang || p.sidik.transit !== asalForm.sidik.transit;
+  } catch (e) {
+    console.error(e);
+    return false;
+  }
+}
+// Sesudah tersimpan / keluar akun: tidak ada lagi yang perlu dijaga
+function lepasPenjagaForm() {
+  alamatFormTerbuka = "";
+  formDisentuh = false;
+}
+
+["input", "change", "drop"].forEach((jenis) =>
+  $("#viewForm").addEventListener(jenis, (e) => {
+    if (e.isTrusted) formDisentuh = true;
+  }, true),
+);
+$("#viewForm").addEventListener("click", (e) => {
+  if (e.isTrusted && e.target.closest && e.target.closest("button, [role='button'], input[type='checkbox'], input[type='radio']")) formDisentuh = true;
+}, true);
+
+/* PENJAGA MENINGGALKAN FORM. Dipanggil router() paling awal: alamat
+   sudah berganti (menu, tombol Kembali peramban, Batal) padahal form
+   berisi perubahan yang belum disimpan -> alamatnya dikembalikan TANPA
+   menggambar ulang form (history.replaceState tidak memicu hashchange),
+   lalu ditanyakan. Tinggalkan -> pindah ke alamat tujuan. */
+function penjagaFormMenahan() {
+  const hash = location.hash || "#/";
+  if (!alamatFormTerbuka || hash === alamatFormTerbuka) return false;
+  if (lewatiPenjagaForm || !formBelumDisimpan()) {
+    lewatiPenjagaForm = false;
+    lepasPenjagaForm();
+    return false;
+  }
+  try {
+    history.replaceState(history.state, "", alamatFormTerbuka);
+  } catch (e) {
+    /* tanpa riwayat (berkas lokal): halaman tetap form */
+  }
+  showConfirm(
+    tt("Isian di form jadwal ini belum disimpan. Kalau ditinggalkan sekarang, perubahannya hilang.",
+      "This schedule form has unsaved changes. Leaving now discards them."),
+    () => {
+      lewatiPenjagaForm = true;
+      location.hash = hash;
+    },
+    {
+      title: tt("Perubahan Belum Disimpan", "Unsaved Changes"),
+      confirmText: tt("Tinggalkan", "Leave"),
+      cancelText: tt("Tetap Di Sini", "Stay Here"),
+      tone: "warning",
+      icon: "bi-exclamation-triangle-fill",
+    },
+  );
+  return true;
+}
+// Menutup / memuat ulang tab peramban: pertanyaan bawaan peramban
+window.addEventListener("beforeunload", (e) => {
+  if (!formBelumDisimpan()) return;
+  e.preventDefault();
+  e.returnValue = "";
+});
+
+/* ------------------------------------------------------------------
+   SIMPANAN BENTROK (updateShipmentRecord -> opsi.saatBentrok)
+
+   Isi terbaru dari database digabung per kolom dengan isian form.
+   Tidak ada isian yang sama-sama diubah: langsung disimpan, perubahan
+   orang lain di isian lain tetap. Ada: ditanyakan dulu -- "Simpan Isian
+   Saya" menimpa HANYA isian yang bentrok itu.
+------------------------------------------------------------------ */
+function pesanBentrok(bentrok, nama, pada, mode) {
+  const nilai = (b, sisi) =>
+    b.kolom === "items" || b.kolom === "routeStops"
+      ? b.kolom === "items"
+        ? tt(`${b[sisi]} barang`, `${b[sisi]} item${b[sisi] === 1 ? "" : "s"}`)
+        : tt(`${b[sisi]} terminal`, `${b[sisi]} terminal${b[sisi] === 1 ? "" : "s"}`)
+      : nilaiKolomTampil(b.kolom, b[sisi]);
+  const baris = bentrok.map((b) => `• ${labelKolomJadwal(b.kolom, mode)} — ${tt("Anda", "You")}: ${nilai(b, "saya")} · ${nama}: ${nilai(b, "mereka")}`);
+  const waktu = pada ? ` (${fmtWaktuJadwal(pada)})` : "";
+  return tt(
+    `${nama} menyimpan jadwal ini${waktu} sesudah form ini dibuka. Isian yang sama-sama diubah:\n${baris.join("\n")}\n\nPerubahan ${nama} di isian lain tetap dipertahankan.`,
+    `${nama} saved this schedule${waktu} after this form was opened. Fields you both changed:\n${baris.join("\n")}\n\n${nama}'s changes to other fields are kept.`,
+  );
+}
+
+function saatSimpanBentrok(hasil, ctx, laporan) {
+  const sKini = rowToShipment(hasil.jadwal);
+  const a = asalForm || {};
+  const g = gabungSimpanBentrok({
+    saya: ctx.baris,
+    asalForm: a.baris || {},
+    kini: shipmentToRow(sKini, sKini.mode),
+    asalDb: a.barisDb || {},
+    sidik: {
+      saya: ctx.sidik,
+      asalForm: a.sidik || {},
+      kini: sidikIsiJadwal(sKini.items, sKini.routeStops, sKini.id),
+      asalDb: a.sidikDb || {},
+    },
+    jumlah: {
+      barang: { saya: ctx.jumlah.barang, kini: sKini.items.length },
+      transit: { saya: ctx.jumlah.transit, kini: sKini.routeStops.length },
+    },
+  });
+  /* Progres dokumen hasil impor di form ini DIGABUNG ke progres terbaru
+     (gabungProgresImpor, doc-steps.js) -- bukan ditanyakan. */
+  if ("doc_progress" in ctx.baris && typeof progresSimpanFormKe === "function") {
+    const p = progresSimpanFormKe(sKini);
+    if (p) {
+      g.baris.doc_progress = p;
+      g.bentrok = g.bentrok.filter((b) => b.kolom !== "doc_progress");
+      g.ikutMereka = g.ikutMereka.filter((k) => k !== "doc_progress");
+    }
+  }
+  /* Isi terbaru langsung dipasang di data aplikasi (tanpa menulis apa pun):
+     "Muat versi terbaru" sesudah Tinjau Dulu memuat isi ini, walau kabar
+     realtime-nya belum tiba. */
+  const daftar = typeof data !== "undefined" && data ? data[sKini.mode] : null;
+  const ke = daftar ? daftar.findIndex((x) => String(x.id) === String(sKini.id)) : -1;
+  if (ke >= 0) {
+    daftar[ke] = sKini;
+    if (typeof selaraskanPrediksi === "function") selaraskanPrediksi();
+  }
+  const nama = hasil.jadwal.updated_by_nama || tt("Pengguna lain", "Another user");
+  laporan.nama = nama;
+  laporan.ikutMereka = g.ikutMereka;
+  laporan.mode = sKini.mode;
+  if (!g.bentrok.length) return Promise.resolve(g);
+  return new Promise((selesai) => {
+    let beres = false;
+    const putus = (x) => {
+      if (beres) return;
+      beres = true;
+      selesai(x);
+    };
+    // Ditutup lewat X / Esc / klik di luar = batal
+    if (typeof confirmModalEl !== "undefined" && confirmModalEl) confirmModalEl.addEventListener("hidden.bs.modal", () => putus(null), { once: true });
+    showConfirm(pesanBentrok(g.bentrok, nama, hasil.jadwal.updated_at, sKini.mode), () => putus(g), {
+      title: tt("Jadwal Ini Baru Diubah", "This Schedule Was Just Changed"),
+      confirmText: tt("Simpan Isian Saya", "Save My Entries"),
+      cancelText: tt("Tinjau Dulu", "Review First"),
+      onCancel: () => putus(null),
+      tone: "warning",
+      icon: "bi-people-fill",
+    });
+  });
 }
 $("#btnFormRemoteMuat")?.addEventListener("click", () => {
   const ket = $("#formRemoteKet");
@@ -571,6 +784,8 @@ function renderFormPage(id) {
   // Keterangan kurs terbaru di bawah NDPBM -- hanya keterangan, kotaknya tidak disentuh (kurs-sync.js)
   if (typeof kursSyncMulai === "function") kursSyncMulai();
   showFormView();
+  // Isi form saat dibuka: pembanding perubahan yang belum disimpan & simpanan yang bentrok
+  catatAsalForm(id);
   /* SIAP MENGETIK. Jadwal baru: kursor langsung di isian kosong pertama.
      Mengubah jadwal: isian pertama -- tapi tidak di layar sentuh, di
      sana papan ketiknya akan menutupi form padahal yang ingin diubah
@@ -1051,56 +1266,10 @@ function syncStatusTibaHint() {
   el.innerHTML = `${ikon}<span aria-hidden="true">${singkat}</span><span class="visually-hidden">${escapeHtml(lengkap)}</span>`;
 }
 
-$("#btnSaveShipment").addEventListener("click", async () => {
-  if (!requireEdit()) return;
-  /* Rumus "=" di Unit Price / Neto / Bruto yang belum dihitung (Simpan
-     ditekan tanpa meninggalkan kotaknya) dihitung dulu; yang tidak valid
-     menahan simpanan -- angka yang tersimpan harus angka yang terlihat. */
-  const rumusSalah = typeof terapkanRumusBarangSemua === "function" ? terapkanRumusBarangSemua() : null;
-  if (rumusSalah) {
-    showToast(
-      tt("Rumus di Daftar Barang belum benar — perbaiki kotak yang bergaris merah. Contoh: =1250*4", "A formula in the Item List is invalid — fix the box outlined in red. Example: =1250*4"),
-      "danger",
-      { judul: tt("Rumus tidak valid", "Invalid formula") },
-    );
-    pilihTabForm("barang");
-    fokuskan(rumusSalah);
-    return;
-  }
-  /* Isian yang kurang tidak hanya disebut di pesan: langkahnya dibuka
-     dan kursornya dibawa ke kotak itu, siap diisi. */
-  if (!$("#fEtd").value || !$("#fEta").value) {
-    showToast(t("m.mohon.isi.etd.dan.eta.terlebih.dahulu"), "danger", { judul: tt("Belum lengkap", "Incomplete") });
-    pilihTabForm("umum");
-    tandaiIsianKurang($(!$("#fEtd").value ? "#fEtd" : "#fEta"));
-    return;
-  }
-  const cleanItems = draftItems.filter((it) => it.namaBarang.trim() !== "");
-  if (cleanItems.length === 0) {
-    showToast(t("m.mohon.isi.minimal.1.nama.barang.pada.tab.dafta"), "danger", { judul: tt("Belum lengkap", "Incomplete") });
-    pilihTabForm("barang");
-    tandaiIsianKurang($('#itemTableBody [data-f="namaBarang"]'));
-    return;
-  }
-  const routeType = $("#fRouteType").value;
-  // Direct = persis 2 terminal (asal & tujuan yang sudah ada)
-  const cleanStops =
-    routeType === "transit"
-      ? draftStops.filter((st) => st.terminal.trim() !== "")
-      : [];
-  if (routeType === "transit" && cleanStops.length === 0) {
-    showToast(
-      tt('Mohon tambahkan minimal 1 Terminal Transit, atau ganti Tipe Rute ke "Direct".', 'Please add at least 1 Transit Terminal, or change the Route Type to "Direct".'),
-      "danger",
-      { judul: tt("Belum lengkap", "Incomplete") },
-    );
-    pilihTabForm("umum");
-    const terminal = $('#routeStopsBody [data-f="terminal"]');
-    if (terminal) tandaiIsianKurang(terminal);
-    else fokuskan($("#btnAddStop"));
-    return;
-  }
-  const id = $("#fId").value;
+/* ISIAN FORM -> payload jadwal + barang yang disimpan. Dipakai tombol
+   Simpan dan potretForm() (isi form saat dibuka -- pembanding bentrok &
+   perubahan yang belum disimpan). Tidak mengubah apa pun di form. */
+function susunPayloadForm(cleanItems, routeType) {
   const payload = {
     transport: $("#fTransport").value,
     docNo: $("#fDocNo").value.trim(),
@@ -1194,6 +1363,60 @@ $("#btnSaveShipment").addEventListener("click", async () => {
   payload.invoiceDate = ringkasInvoice.invoiceDate;
   // Invoice tiap barang dirapikan (barang tanpa tanda ikut tetangganya); satu invoice = tanpa tanda
   const barangSimpan = tandaiInvoiceBarang(cleanItems, payload.dokInvoice);
+  return { payload, barangSimpan };
+}
+
+$("#btnSaveShipment").addEventListener("click", async () => {
+  if (!requireEdit()) return;
+  /* Rumus "=" di Unit Price / Neto / Bruto yang belum dihitung (Simpan
+     ditekan tanpa meninggalkan kotaknya) dihitung dulu; yang tidak valid
+     menahan simpanan -- angka yang tersimpan harus angka yang terlihat. */
+  const rumusSalah = typeof terapkanRumusBarangSemua === "function" ? terapkanRumusBarangSemua() : null;
+  if (rumusSalah) {
+    showToast(
+      tt("Rumus di Daftar Barang belum benar — perbaiki kotak yang bergaris merah. Contoh: =1250*4", "A formula in the Item List is invalid — fix the box outlined in red. Example: =1250*4"),
+      "danger",
+      { judul: tt("Rumus tidak valid", "Invalid formula") },
+    );
+    pilihTabForm("barang");
+    fokuskan(rumusSalah);
+    return;
+  }
+  /* Isian yang kurang tidak hanya disebut di pesan: langkahnya dibuka
+     dan kursornya dibawa ke kotak itu, siap diisi. */
+  if (!$("#fEtd").value || !$("#fEta").value) {
+    showToast(t("m.mohon.isi.etd.dan.eta.terlebih.dahulu"), "danger", { judul: tt("Belum lengkap", "Incomplete") });
+    pilihTabForm("umum");
+    tandaiIsianKurang($(!$("#fEtd").value ? "#fEtd" : "#fEta"));
+    return;
+  }
+  const cleanItems = draftItems.filter((it) => it.namaBarang.trim() !== "");
+  if (cleanItems.length === 0) {
+    showToast(t("m.mohon.isi.minimal.1.nama.barang.pada.tab.dafta"), "danger", { judul: tt("Belum lengkap", "Incomplete") });
+    pilihTabForm("barang");
+    tandaiIsianKurang($('#itemTableBody [data-f="namaBarang"]'));
+    return;
+  }
+  const routeType = $("#fRouteType").value;
+  // Direct = persis 2 terminal (asal & tujuan yang sudah ada)
+  const cleanStops =
+    routeType === "transit"
+      ? draftStops.filter((st) => st.terminal.trim() !== "")
+      : [];
+  if (routeType === "transit" && cleanStops.length === 0) {
+    showToast(
+      tt('Mohon tambahkan minimal 1 Terminal Transit, atau ganti Tipe Rute ke "Direct".', 'Please add at least 1 Transit Terminal, or change the Route Type to "Direct".'),
+      "danger",
+      { judul: tt("Belum lengkap", "Incomplete") },
+    );
+    pilihTabForm("umum");
+    const terminal = $('#routeStopsBody [data-f="terminal"]');
+    if (terminal) tandaiIsianKurang(terminal);
+    else fokuskan($("#btnAddStop"));
+    return;
+  }
+  const id = $("#fId").value;
+  const { payload, barangSimpan } = susunPayloadForm(cleanItems, routeType);
 
   /* NOMOR GANDA (cek-duplikat.js): hanya House B/L-AWB yang sudah
      dipakai jadwal lain yang ditanyakan dulu -- jadwal yang sama tidak
@@ -1212,6 +1435,27 @@ $("#btnSaveShipment").addEventListener("click", async () => {
   }
   await simpanJadwalForm(id, payload, barangSimpan, cleanStops);
 });
+
+/* Galat simpan yang bisa dijelaskan: jadwal sudah dihapus / peran tidak
+   boleh menulis (simpan_jadwal: P0002), ditolak RLS (42501), atau sudah
+   terlalu sering diubah orang lain selagi disimpan. Selain itu pesan lama. */
+function pesanGagalSimpanJadwal(err) {
+  const kode = err && err.code;
+  if (kode === "P0002" || /JADWAL_TIDAK_ADA/.test((err && err.message) || "")) {
+    return tt("Jadwal ini tidak bisa disimpan: sudah dihapus pengguna lain, atau peran Anda tidak boleh mengubahnya. Tidak ada yang berubah.",
+      "This schedule could not be saved: another user deleted it, or your role may not change it. Nothing was changed.");
+  }
+  if (kode === "42501") {
+    return tt("Database menolak simpanan ini (hak akses). Tidak ada yang berubah — minta admin memeriksa peran akun Anda.",
+      "The database rejected this save (permissions). Nothing was changed — ask an admin to check your account role.");
+  }
+  if (kode === "BENTROK" || kode === "TERPOTONG") return err.message;
+  if (typeof rpcSimpanJadwalAda !== "undefined" && rpcSimpanJadwalAda === true) {
+    return tt("Gagal menyimpan jadwal ke database. Tidak ada yang berubah — isian masih di form, coba Simpan lagi.",
+      "Could not save the schedule to the database. Nothing was changed — your entries are still in the form, try Save again.");
+  }
+  return t("m.gagal.menyimpan.jadwal.ke.database");
+}
 
 /* LAMPIRAN & PROGRES IKUT TERSIMPAN BERSAMA JADWAL.
      1. Berkas PI / LS yang menunggu diunggah lebih dulu (dok-pelengkap.js)
@@ -1240,18 +1484,38 @@ async function simpanJadwalForm(id, payload, cleanItems, cleanStops) {
     const progres = progresSimpanForm(id);
     if (progres) payload.docProgress = progres;
     const migrasiAwal = toastMigrasiKe;
+    // Diisi saatSimpanBentrok: siapa yang menyimpan duluan & isian mereka yang dipertahankan
+    const laporan = { nama: "", ikutMereka: [], mode: activeMode };
     const tersimpan = id
-      ? await updateShipmentRecord(id, payload, cleanItems, cleanStops, sidikAsalForm)
+      ? await updateShipmentRecord(id, payload, cleanItems, cleanStops, sidikAsalForm, {
+          versi: asalForm && asalForm.id === id ? asalForm.versi : null,
+          saatBentrok: (hasil, ctx) => saatSimpanBentrok(hasil, ctx, laporan),
+        })
       : await createShipment(payload, cleanItems, cleanStops);
     hapusLampiran(berkasDilepasForm);
     berkasDilepasForm = [];
+    lepasPenjagaForm();
     await terapkanJadwalTersimpan(tersimpan);
     goBackToList();
     // "Jadwal tersimpan, tetapi ... migration-....sql" tidak ditimpa (toastMigrasiKe, feedback.js)
-    if (toastMigrasiKe === migrasiAwal) showToast(t("m.jadwal.berhasil.disimpan"), "success");
+    if (toastMigrasiKe === migrasiAwal) {
+      const ikut = laporan.ikutMereka.map((k) => labelKolomJadwal(k, laporan.mode));
+      showToast(
+        ikut.length
+          ? tt(`Jadwal tersimpan. Perubahan ${laporan.nama} di ${ikut.join(", ")} ikut dipertahankan.`,
+              `Schedule saved. ${laporan.nama}'s changes to ${ikut.join(", ")} were kept.`)
+          : t("m.jadwal.berhasil.disimpan"),
+        "success",
+      );
+    }
   } catch (err) {
+    // Pertanyaan bentrok dijawab "Tinjau Dulu": form tetap terbuka, tanpa pesan galat
+    if (typeof simpanDibatalkan === "function" && simpanDibatalkan(err)) {
+      if (id && typeof tandaiFormDiubahLain === "function") tandaiFormDiubahLain(id, false);
+      return;
+    }
     console.error(err);
-    showToast(t("m.gagal.menyimpan.jadwal.ke.database"), "danger");
+    showToast(pesanGagalSimpanJadwal(err), "danger");
   } finally {
     btn.disabled = false;
     btn.innerHTML = originalLabel;

@@ -71,6 +71,8 @@ async function initApp() {
 
   // Simpanan pengguna lain tampil tanpa memuat ulang halaman (data/realtime.js)
   if (typeof realtimeMulai === "function") realtimeMulai();
+  // Migrasi database yang belum dijalankan diketahui sebelum mengisi form (data/skema.js)
+  if (typeof periksaSkemaDb === "function") periksaSkemaDb();
 
   // Tanggal papan diperbarui kalau aplikasi dibiarkan terbuka melewati tengah malam
   setInterval(() => {

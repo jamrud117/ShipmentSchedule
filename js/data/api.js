@@ -48,25 +48,42 @@ function kueriShipments(opsi) {
    proyek berapa pun (500, 1000, ...) tetap terbaca habis. Kurang dari
    satu halaman = satu permintaan saja, seperti dulu. */
 const HALAMAN_BARIS = 1000;
+/* Batas pengaman putaran (500 x 1000 = 500.000 baris). Tercapai sebelum
+   semua baris terbaca = GALAT, bukan data separuh yang terlihat lengkap
+   (audit F-06): papan yang diam-diam kehilangan jadwal lebih berbahaya
+   daripada layar "Data tidak bisa dimuat". */
+const BATAS_HALAMAN = 500;
 /* Seperti kueri Supabase sendiri, janjinya TIDAK PERNAH ditolak: galat
    apa pun (termasuk pengecualian) kembali sebagai { data: null, error }. */
 async function ambilSemuaBaris(susun) {
   const semua = [];
   let total = null;
   try {
-    for (let ke = 0; ke < 500; ke++) {
+    for (let ke = 0; ke < BATAS_HALAMAN; ke++) {
       const dari = semua.length;
       const { data, error, count } = await susun(total == null ? { count: "exact" } : undefined).range(dari, dari + HALAMAN_BARIS - 1);
       if (error) return { data: null, error };
       if (total == null && typeof count === "number") total = count;
       const baris = data || [];
       for (let i = 0; i < baris.length; i++) semua.push(baris[i]);
-      if (!baris.length || (total != null ? semua.length >= total : baris.length < HALAMAN_BARIS)) break;
+      if (!baris.length || (total != null ? semua.length >= total : baris.length < HALAMAN_BARIS)) return { data: semua, error: null };
     }
   } catch (e) {
     return { data: null, error: e };
   }
-  return { data: semua, error: null };
+  const maks = (BATAS_HALAMAN * HALAMAN_BARIS).toLocaleString("id-ID");
+  return {
+    data: null,
+    error: {
+      code: "TERPOTONG",
+      message: tt(
+        `Data lebih dari ${maks} baris${total != null ? ` (${total.toLocaleString("id-ID")})` : ""}: tidak dimuat supaya tidak tampil separuh. Saring datanya di database.`,
+        `More than ${maks} rows${total != null ? ` (${total.toLocaleString("id-ID")})` : ""}: not loaded so it does not show half the data. Filter the data in the database.`,
+      ),
+      dimuat: semua.length,
+      total,
+    },
+  };
 }
 
 // Seluruh jadwal (+ barang & terminal transit); id sebagai pengurut kedua supaya halaman tidak bertumpang
@@ -435,14 +452,47 @@ const tanpaKolom = (rows, kolom) =>
     return x;
   });
 
+/* Baris barang siap simpan. Urutan di daftar barang ikut tersimpan:
+   1 = Seri Barang 1 (urutkanBarisBarang, mapping.js). Kolom opsional
+   yang kosong di SEMUA barang tidak dikirim (lihat di atas). */
+function barisBarangSimpan(items, shipmentId) {
+  const opsional = Object.keys(KOLOM_BARANG_OPSIONAL);
+  const rows = (items || []).map((it, i) => Object.assign(itemToRow(it, shipmentId), { urutan: i + 1 }));
+  return tanpaKolom(rows, opsional.filter((k) => !rows.some((r) => isianKolom(r[k]))));
+}
+
+/* "Jadwal tersimpan, tetapi ..." -- kolom barang yang belum dikenal
+   database. lebur = kolom nama barang CEISA digabung ke Uraian;
+   ditinggal = KOLOM_BARANG_OPSIONAL yang isiannya tidak ikut tersimpan. */
+function peringatkanKolomBarang(lebur, ditinggal) {
+  if (!(lebur || ditinggal.length) || typeof showToast !== "function") return;
+  const kode = ditinggal.map((k) => k.nama).join(" & ");
+  const berkas = [...new Set((lebur ? [BERKAS_BARANG_CEISA] : []).concat(ditinggal.map((k) => k.berkas)))].join(" & ");
+  showToast(
+    lebur && kode
+      ? tt(
+          `Jadwal tersimpan, tetapi database belum mengenal kolom barang CEISA: Kode Barang, Merek, Tipe, Ukuran & Spesifikasi Lain digabung ke Uraian, ${kode} belum tersimpan. Jalankan ${berkas} di Supabase (aman diulang).`,
+          `Schedule saved, but the database does not know the CEISA item columns yet: Item Code, Brand, Type, Size & Other Specification were merged into the Description, ${kode} was not saved. Run ${berkas} in Supabase (safe to re-run).`,
+        )
+      : lebur
+        ? tt(
+            `Jadwal tersimpan, tetapi kolom Kode Barang, Merek, Tipe, Ukuran & Spesifikasi Lain belum: database belum mengenal kolomnya, jadi isinya digabung ke Uraian. Jalankan ${berkas} di Supabase (aman diulang).`,
+            `Schedule saved, but Item Code, Brand, Type, Size & Other Specification were not: the database does not know the columns yet, so they were merged into the Description. Run ${berkas} in Supabase (safe to re-run).`,
+          )
+        : tt(
+            `Jadwal tersimpan, tetapi ${kode} belum: database belum mengenal kolomnya. Jalankan ${berkas} di Supabase (aman diulang).`,
+            `Schedule saved, but ${kode} was not: the database does not know the column yet. Run ${berkas} in Supabase (safe to re-run).`,
+          ),
+    "warning",
+  );
+}
+
 /* Mengembalikan baris barang yang tersisip (bentuk database) -- dipakai
    terapkanJadwalTersimpan tanpa membaca ulang. */
 async function sisipkanBarang(items, shipmentId, kirimBaris) {
   if (!items.length) return [];
   const opsional = Object.keys(KOLOM_BARANG_OPSIONAL);
-  // Urutan di daftar barang ikut tersimpan: 1 = Seri Barang 1 (urutkanBarisBarang, mapping.js)
-  let rows = items.map((it, i) => Object.assign(itemToRow(it, shipmentId), { urutan: i + 1 }));
-  rows = tanpaKolom(rows, opsional.filter((k) => !rows.some((r) => isianKolom(r[k]))));
+  let rows = barisBarangSimpan(items, shipmentId);
   const kirim = kirimBaris || ((r) => supabaseClient.from("shipment_items").insert(r).select());
   let { data: tersisip, error } = await kirim(rows);
   let lebur = false;
@@ -459,29 +509,24 @@ async function sisipkanBarang(items, shipmentId, kirimBaris) {
     }
     ({ data: tersisip, error } = await kirim(rows));
   }
-  if (!error && (lebur || ditinggal.length) && typeof showToast === "function") {
-    const kode = ditinggal.map((k) => k.nama).join(" & ");
-    const berkas = [...new Set((lebur ? [BERKAS_BARANG_CEISA] : []).concat(ditinggal.map((k) => k.berkas)))].join(" & ");
-    showToast(
-      lebur && kode
-        ? tt(
-            `Jadwal tersimpan, tetapi database belum mengenal kolom barang CEISA: Kode Barang, Merek, Tipe, Ukuran & Spesifikasi Lain digabung ke Uraian, ${kode} belum tersimpan. Jalankan ${berkas} di Supabase (aman diulang).`,
-            `Schedule saved, but the database does not know the CEISA item columns yet: Item Code, Brand, Type, Size & Other Specification were merged into the Description, ${kode} was not saved. Run ${berkas} in Supabase (safe to re-run).`,
-          )
-        : lebur
-          ? tt(
-              `Jadwal tersimpan, tetapi kolom Kode Barang, Merek, Tipe, Ukuran & Spesifikasi Lain belum: database belum mengenal kolomnya, jadi isinya digabung ke Uraian. Jalankan ${berkas} di Supabase (aman diulang).`,
-              `Schedule saved, but Item Code, Brand, Type, Size & Other Specification were not: the database does not know the columns yet, so they were merged into the Description. Run ${berkas} in Supabase (safe to re-run).`,
-            )
-          : tt(
-              `Jadwal tersimpan, tetapi ${kode} belum: database belum mengenal kolomnya. Jalankan ${berkas} di Supabase (aman diulang).`,
-              `Schedule saved, but ${kode} was not: the database does not know the column yet. Run ${berkas} in Supabase (safe to re-run).`,
-            ),
-      "warning",
-    );
-  }
+  if (!error) peringatkanKolomBarang(lebur, ditinggal);
   if (error) throw error;
   return tersisip || [];
+}
+
+/* Isian jadwal yang benar-benar tidak ikut tersimpan karena kolomnya
+   belum dikenal database. Kolom yang memang kosong (No. Kendaraan tidak
+   diisi) tidak kehilangan apa pun -- peringatan di situ cuma gangguan. */
+const kolomOpsionalHilang = (kolom, nilai) => {
+  const k = KOLOM_OPSIONAL[kolom];
+  return !!k && (k.hilang ? k.hilang(nilai) : isianKolom(nilai));
+};
+function peringatkanKolomJadwal(tertinggal) {
+  if (!tertinggal.length || typeof showToast !== "function") return;
+  const nama = tertinggal.map((k) => k.nama).join(", ");
+  const berkas = [...new Set(tertinggal.map((k) => k.berkas))].join(" & ");
+  showToast(tt(`Jadwal tersimpan, tetapi ${nama} belum: database belum mengenal kolomnya. Jalankan ${berkas} di Supabase (aman diulang).`,
+    `Schedule saved, but ${nama} was not: the database does not know the column yet. Run ${berkas} in Supabase (safe to re-run).`), "warning");
 }
 
 /* Satu kolom yang belum dikenal dibuang per percobaan -- beberapa kolom
@@ -493,20 +538,11 @@ async function simpanDenganCadangan(kirim, row) {
   for (let i = 0; i < Object.keys(KOLOM_OPSIONAL).length; i++) {
     const kolom = kolomBelumDikenal(hasil.error);
     if (!kolom || !(kolom in row)) break;
-    /* Diberi tahu HANYA kalau ada isian yang benar-benar tidak ikut
-       tersimpan. Kolom yang memang kosong (No. Kendaraan tidak diisi)
-       tidak kehilangan apa pun -- peringatan di situ cuma gangguan. */
-    const k = KOLOM_OPSIONAL[kolom];
-    if (k.hilang ? k.hilang(row[kolom]) : isianKolom(row[kolom])) tertinggal.push(k);
+    if (kolomOpsionalHilang(kolom, row[kolom])) tertinggal.push(KOLOM_OPSIONAL[kolom]);
     delete row[kolom];
     hasil = await kirim(row);
   }
-  if (tertinggal.length && typeof showToast === "function") {
-    const nama = tertinggal.map((k) => k.nama).join(", ");
-    const berkas = [...new Set(tertinggal.map((k) => k.berkas))].join(" & ");
-    showToast(tt(`Jadwal tersimpan, tetapi ${nama} belum: database belum mengenal kolomnya. Jalankan ${berkas} di Supabase (aman diulang).`,
-      `Schedule saved, but ${nama} was not: the database does not know the column yet. Run ${berkas} in Supabase (safe to re-run).`), "warning");
-  }
+  peringatkanKolomJadwal(tertinggal);
   return hasil;
 }
 
@@ -554,6 +590,79 @@ async function tungguSemua(janji) {
   return hasil.map((h) => h.value);
 }
 
+/* ==================================================================
+   SIMPAN ATOMIK -- fungsi database simpan_jadwal
+   (migration-simpan-atomik.sql; audit 6 Des 2026, F-01 & F-04)
+
+   Jadwal, barang & terminal transit ditulis dalam SATU transaksi: gagal
+   di langkah mana pun = tidak ada yang berubah (dulu jadwal bisa
+   tersimpan tanpa barang, dan barang lama sudah terhapus sebelum yang
+   baru masuk). Versi yang dibaca form ikut dikirim: kalau jadwalnya
+   sudah diubah orang lain, tidak ada yang ditulis -- jawabannya
+   "bentrok" + isi terbarunya, lalu form menggabungkan atau bertanya
+   (opsi.saatBentrok, gabung-jadwal.js).
+
+   Fungsinya belum ada (migrasi belum dijalankan, PGRST202): cara lama di
+   bawah tetap dipakai -- aplikasi jalan di database mana pun.
+================================================================== */
+const BERKAS_MIGRASI_SIMPAN_ATOMIK = "migration-simpan-atomik.sql";
+// null = belum diketahui, true = ada, false = belum dimigrasi (cara lama)
+let rpcSimpanJadwalAda = null;
+const fungsiDbBelumAda = (e, nama) =>
+  !!e && (e.code === "PGRST202" || (new RegExp(nama).test(e.message || "") && /could not find the function|does not exist/i.test(e.message || "")));
+
+// Simpanan yang dibatalkan pengguna di pertanyaan bentrok -- bukan galat
+class SimpanJadwalDibatalkan extends Error {}
+const simpanDibatalkan = (e) => e instanceof SimpanJadwalDibatalkan;
+
+/* null = fungsinya belum ada (pemanggil memakai cara lama). Jawaban
+   kosong juga dianggap begitu: fungsi ini tidak pernah menjawab kosong,
+   jadi belum ada yang tertulis. Jawaban lain yang tidak dikenal = galat
+   (BUKAN cara lama: simpanannya mungkin sudah terjadi). */
+async function rpcSimpanJadwal(id, row, barang, transit, versi) {
+  const { data, error } = await supabaseClient.rpc("simpan_jadwal", {
+    p_id: id == null || id === "" ? null : String(id),
+    p_jadwal: row || {},
+    p_barang: barang == null ? null : barang,
+    p_transit: transit == null ? null : transit,
+    p_versi: versi == null || versi === "" || !isFinite(Number(versi)) ? null : Number(versi),
+  });
+  if (error) {
+    if (fungsiDbBelumAda(error, "simpan_jadwal")) {
+      rpcSimpanJadwalAda = false;
+      return null;
+    }
+    throw error;
+  }
+  if (data == null) return null;
+  if ((data.status !== "ok" && data.status !== "bentrok") || !data.jadwal) throw new Error("simpan_jadwal: " + tt("jawaban database tidak dikenal", "unknown database response"));
+  rpcSimpanJadwalAda = true;
+  return data;
+}
+
+/* Kolom yang dilewati simpan_jadwal karena belum dikenal database
+   (jawaban `ditinggal`): pengguna diberi tahu migrasinya, sama dengan
+   cara lama. Kolom nama barang CEISA yang terisi dilebur ke Uraian lalu
+   barangnya ditulis ulang (transaksi kedua -- isi lain sudah aman
+   tersimpan di yang pertama). Mengembalikan baris jadwal terbaru. */
+async function terapkanDitinggal(hasil, row, barang, items) {
+  const d = hasil.ditinggal || {};
+  peringatkanKolomJadwal((d.shipments || []).filter((k) => kolomOpsionalHilang(k, row[k])).map((k) => KOLOM_OPSIONAL[k]));
+  const tolakBarang = d.shipment_items || [];
+  let jadwal = hasil.jadwal;
+  if (!barang || !tolakBarang.length) return jadwal;
+  const lebur = tolakBarang.some((k) => KOLOM_BARANG_CEISA.includes(k)) && barang.some((r) => KOLOM_BARANG_CEISA.some((k) => isianKolom(r[k])));
+  if (lebur) {
+    const rows = tanpaKolom(barang, KOLOM_BARANG_CEISA).map((r, j) => Object.assign(r, { nama_barang: itemDisplayName(items[j]) }));
+    const ulang = await rpcSimpanJadwal(jadwal.id, {}, rows, null, hasil.versi);
+    if (ulang && ulang.status === "ok") jadwal = ulang.jadwal;
+  }
+  peringatkanKolomBarang(lebur, tolakBarang.filter((k) => KOLOM_BARANG_OPSIONAL[k] && barang.some((r) => isianKolom(r[k]))).map((k) => KOLOM_BARANG_OPSIONAL[k]));
+  return jadwal;
+}
+
+const barisTransitSimpan = (stops, shipmentId) => (stops || []).map((st, i) => stopToRow(st, shipmentId, i + 1));
+
 /* Jadwal, barang & terminal transit ada di tabel yang saling lepas:
    ditulis BERSAMAAN, bukan berurutan -- satu perjalanan ke server, bukan
    lima. Mengembalikan baris jadwal lengkap (barang + terminal transit)
@@ -562,6 +671,16 @@ async function tungguSemua(janji) {
 async function createShipment(payload, items, stops, opsi) {
   const row = shipmentToRow(payload, activeMode);
   row.mode = activeMode;
+  if (rpcSimpanJadwalAda !== false) {
+    const barang = barisBarangSimpan(items, null);
+    const hasil = await rpcSimpanJadwal(null, row, barang, barisTransitSimpan(stops, null), null);
+    if (hasil) {
+      const jadwal = await terapkanDitinggal(hasil, row, barang, items);
+      if (typeof realtimeCatatTulis === "function") realtimeCatatTulis("shipments", jadwal.id);
+      if (!(opsi && opsi.tanpaSiaran) && typeof realtimeSiarkanJadwal === "function") realtimeSiarkanJadwal([jadwal.id]);
+      return jadwal;
+    }
+  }
   const { data: inserted, error } = await simpanDenganCadangan(
     (r) => supabaseClient.from("shipments").insert(r).select().single(), row);
   if (error) throw error;
@@ -574,12 +693,55 @@ async function createShipment(payload, items, stops, opsi) {
 
 /* `asal` = sidikIsiJadwal saat form dibuka: barang / terminal transit
    yang tidak berubah tidak dihapus-sisipkan ulang, cukup ikut terbaca
-   di jawaban simpan jadwalnya. */
-async function updateShipmentRecord(id, payload, items, stops, asal) {
+   di jawaban simpan jadwalnya.
+
+   opsi.versi       versi jadwal saat form dibuka (s.versi) -- cek bentrok
+   opsi.saatBentrok (jawabanBentrok, { baris, sidik, jumlah, tulisBarang,
+                    tulisTransit }) -- isian saya -- -> { baris, tulisBarang,
+                    tulisTransit } yang akan
+                    ditulis, atau null = batal (SimpanJadwalDibatalkan).
+                    Tanpa opsi ini, bentrok = galat. */
+async function updateShipmentRecord(id, payload, items, stops, asal, opsi) {
+  const o = opsi || {};
   const row = shipmentToRow(payload, activeMode);
   const kini = sidikIsiJadwal(items, stops, id);
-  const tulisBarang = !asal || asal.barang !== kini.barang;
-  const tulisTransit = !asal || asal.transit !== kini.transit;
+  let tulisBarang = !asal || asal.barang !== kini.barang;
+  let tulisTransit = !asal || asal.transit !== kini.transit;
+  if (rpcSimpanJadwalAda !== false) {
+    if (typeof realtimeCatatTulis === "function") realtimeCatatTulis("shipments", id);
+    let baris = row;
+    let versi = o.versi;
+    // Tiap putaran = orang lain menyimpan LAGI selagi pertanyaan bentrok terbuka
+    for (let putaran = 0; putaran < 5; putaran++) {
+      const barang = tulisBarang ? barisBarangSimpan(items, id) : null;
+      const hasil = await rpcSimpanJadwal(id, baris, barang, tulisTransit ? barisTransitSimpan(stops, id) : null, versi);
+      if (!hasil) break; // fungsinya belum ada: cara lama
+      if (hasil.status === "ok") {
+        const jadwal = await terapkanDitinggal(hasil, baris, barang, items);
+        if (typeof realtimeSiarkanJadwal === "function") realtimeSiarkanJadwal([id]);
+        return jadwal;
+      }
+      if (typeof o.saatBentrok !== "function") {
+        const e = new Error(tt("Jadwal ini sudah diubah pengguna lain sejak dibuka. Muat ulang versi terbarunya dulu.", "This schedule was changed by another user since it was opened. Reload its latest version first."));
+        e.code = "BENTROK";
+        throw e;
+      }
+      const putusan = await o.saatBentrok(hasil, {
+        baris: row,
+        sidik: kini,
+        jumlah: { barang: (items || []).length, transit: (stops || []).length },
+        tulisBarang,
+        tulisTransit,
+      });
+      if (!putusan) throw new SimpanJadwalDibatalkan("batal");
+      ({ baris, tulisBarang, tulisTransit } = putusan);
+      versi = hasil.versi;
+      if (typeof realtimeCatatTulis === "function") realtimeCatatTulis("shipments", id);
+    }
+    if (rpcSimpanJadwalAda) {
+      throw new Error(tt("Jadwal ini terus diubah pengguna lain. Coba simpan lagi sebentar lagi.", "This schedule keeps being changed by another user. Try saving again shortly."));
+    }
+  }
   const pilih = ["*"]
     .concat(tulisBarang ? [] : ["items:shipment_items(*)"], tulisTransit ? [] : ["routeStops:shipment_route_stops(*)"])
     .join(", ");

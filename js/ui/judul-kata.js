@@ -20,7 +20,8 @@
 
    Kata yang dibiarkan apa adanya: singkatan berkapital (PIB, CI/PL),
    kapital di tengah (eCOO), menempel angka (40HC, 2x, m3), alamat surel,
-   tautan, nama berkas, dan format tanggal (dd-mm-yyyy). Kata tugas yang
+   tautan, nama berkas (termasuk migration-*.sql yang disebut pesan
+   "Database perlu diperbarui"), dan format tanggal (dd-mm-yyyy). Kata tugas yang
    SUDAH berhuruf besar tidak dikecilkan (bisa jadi nama).
 
    Ringan: satu lintasan saat halaman dimuat, lalu hanya simpul yang
@@ -47,7 +48,7 @@ const JK_TUGAS = new Set([
 /* Potongan (dipisah spasi) yang dibiarkan utuh: surel, tautan, nama
    berkas, format tanggal / jam. */
 const JK_POTONGAN_UTUH =
-  /@|:\/\/|^www\.|\.(?:xlsx?|xlsm|pdf|csv|docx?|png|jpe?g|json|txt|zip)\b|^\(?(?:dd|mm|yyyy|yy|hh)(?:[-\/.:](?:dd|mm|yyyy|yy|hh|ss))+\)?[.,;:]?$/i;
+  /@|:\/\/|^www\.|\.(?:xlsx?|xlsm|pdf|csv|docx?|png|jpe?g|json|txt|zip|sql|md|js)\b|^\(?(?:dd|mm|yyyy|yy|hh)(?:[-\/.:](?:dd|mm|yyyy|yy|hh|ss))+\)?[.,;:]?$/i;
 // Sesudah tanda ini ruas baru dimulai: kata tugas pertamanya ikut berhuruf besar
 const JK_AKHIR_RUAS = /[.!?:·•—–|]$/;
 const JK_BUKA_RUAS = /[(\[“"‘']/;

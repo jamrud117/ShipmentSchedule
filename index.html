@@ -563,6 +563,14 @@
                 <span class="rt-titik" aria-hidden="true"></span><span class="rt-teks">Tidak aktif</span>
               </span>
             </div>
+            <!-- Kolom database jadwal sudah lengkap? (js/data/skema.js,
+                 skemaGambarStatus) -- hanya peran yang menulis jadwal. -->
+            <div class="user-menu-lang user-menu-rt" id="dbStatusBaris" hidden>
+              <span class="user-menu-lang-label">Database</span>
+              <span class="rt-status" id="dbStatus" data-rt="mati" title="">
+                <span class="rt-titik" aria-hidden="true"></span><span class="rt-teks">—</span>
+              </span>
+            </div>
             <button
               type="button"
               class="user-menu-item danger"
@@ -818,12 +826,14 @@
             </div>
           </section>
 
-          <!-- Kolom kanan: daftarkan akun + cadangan data, bertumpuk -->
+          <!-- Kolom kanan: daftarkan akun + cadangan data, bertumpuk.
+               Di layar sempit (satu kolom) "Daftarkan akun baru" naik ke
+               atas daftar akun -- lihat .acct-daftar-baru di css/auth.css. -->
           <div class="acct-samping">
-          <section class="panel">
+          <section class="panel acct-daftar-baru">
             <div class="panel-head">
               <h2 data-en="<i class=&quot;bi bi-person-plus&quot;></i> Register a new account"><i class="bi bi-person-plus"></i> Daftarkan akun baru</h2>
-              <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="New accounts always start with the <b>Viewer</b> role. Promote them to <b>Exim</b> from the list on the left.">Akun baru selalu berperan <b>Viewer</b>. Naikkan ke <b>Exim</b> lewat daftar di sebelah kiri.</span><span class="ck-p" data-en="No email address needed. Sign-in uses a <b>username</b>, and if someone forgets their password, reset it directly with the <i class=&quot;bi bi-key&quot;></i> button in the list.">Tidak perlu alamat email. Login memakai <b>username</b>, dan kalau ada yang lupa kata sandinya, setel langsung lewat tombol <i class="bi bi-key"></i> di daftar sebelah.</span><span class="ck-p" data-en="You cannot change your own role from this page — if the only Exim account demotes itself, nobody is left who can promote anyone.">Peran Anda sendiri tidak bisa diubah dari halaman ini — kalau satu-satunya akun Exim menurunkan dirinya, tidak ada lagi yang bisa menaikkan siapa pun.</span></span></span>
+              <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="New accounts always start with the <b>Viewer</b> role. Promote them to <b>Exim</b> from the Account list.">Akun baru selalu berperan <b>Viewer</b>. Naikkan ke <b>Exim</b> lewat Daftar Akun.</span><span class="ck-p" data-en="No email address needed. Sign-in uses a <b>username</b>, and if someone forgets their password, reset it directly with the <i class=&quot;bi bi-key&quot;></i> button in the Account list.">Tidak perlu alamat email. Login memakai <b>username</b>, dan kalau ada yang lupa kata sandinya, setel langsung lewat tombol <i class="bi bi-key"></i> di Daftar Akun.</span><span class="ck-p" data-en="You cannot change your own role from this page — if the only Exim account demotes itself, nobody is left who can promote anyone.">Peran Anda sendiri tidak bisa diubah dari halaman ini — kalau satu-satunya akun Exim menurunkan dirinya, tidak ada lagi yang bisa menaikkan siapa pun.</span></span></span>
             </div>
             <div class="panel-body" data-enter-lanjut data-enter-kirim="#btnRegister">
               <label
@@ -889,8 +899,9 @@
           <section class="panel cadangan" id="cadanganPanel">
             <div class="panel-head">
               <h2 data-en="<i class=&quot;bi bi-database-down&quot;></i> Data backup"><i class="bi bi-database-down"></i> Cadangan data</h2>
-              <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="&lt;b&gt;Download backup&lt;/b&gt; saves every page&#x27;s data in one Excel file, one sheet per table: Schedules (with items &amp;amp; transit stops), Document Numbers &amp;amp; their counters, Settings, Masterlist, HS Code, and Accounts (for reference). Attachment files (PDF/photos) are not included — only their references.">
-                <b>Unduh cadangan</b> menyimpan data setiap halaman dalam satu berkas Excel, satu lembar per tabel: Jadwal (beserta barang &amp; transit), Nomor Dokumen &amp; nomor urutnya, Pengaturan, Masterlist, HS Code, dan Akun (sebagai catatan). Berkas lampiran (PDF/foto) tidak ikut — hanya rujukannya.</span><span class="ck-p" data-en="&lt;b&gt;Restore from Excel&lt;/b&gt; reads that file and lets you pick the pages. &lt;i&gt;Add missing data only&lt;/i&gt; puts back what is no longer in the database and leaves the rest alone; &lt;i&gt;Match the backup&lt;/i&gt; also overwrites data with the same ID. Data created after the backup is never deleted, document number counters only go up, and accounts are not restored (passwords are never in a backup).">
+              <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="&lt;b&gt;Download backup&lt;/b&gt; saves every page&#x27;s data in one Excel file, one sheet per table: Schedules (with items &amp;amp; transit stops), Document Numbers &amp;amp; their counters, Settings, Masterlist, HS Code, and Accounts (for reference). Attachment files (PDF/photos) are not in it — only their references; the files themselves are backed up separately with &lt;b&gt;Download Attachments (.zip)&lt;/b&gt;.">
+                <b>Unduh cadangan</b> menyimpan data setiap halaman dalam satu berkas Excel, satu lembar per tabel: Jadwal (beserta barang &amp; transit), Nomor Dokumen &amp; nomor urutnya, Pengaturan, Masterlist, HS Code, dan Akun (sebagai catatan). Berkas lampiran (PDF/foto) tidak ada di dalamnya — hanya rujukannya; berkasnya sendiri dicadangkan terpisah lewat <b>Unduh Lampiran (.zip)</b>.</span><span class="ck-p" data-en="&lt;b&gt;Download Attachments (.zip)&lt;/b&gt; packs every attachment the data refers to (document steps, PI/LS/policies, payment proofs) into one .zip with a manifest (path, size, SHA-256). It counts toward the Supabase egress quota, so monthly is enough; a computer handles large attachments better than a phone. &lt;b&gt;Restore Attachments&lt;/b&gt; checks each file against the manifest and uploads only the ones missing from Storage — existing files are never overwritten.">
+                <b>Unduh Lampiran (.zip)</b> mengemas semua lampiran yang dirujuk data (tahap dokumen, PI/LS/polis, bukti bayar) jadi satu .zip beserta manifest (path, ukuran, SHA-256). Terhitung kuota egress Supabase, jadi cukup sebulan sekali; lampiran yang besar lebih ringan di komputer daripada di ponsel. <b>Pulihkan Lampiran</b> mencocokkan tiap berkas dengan manifest lalu mengunggah hanya yang tidak ada di Storage — berkas yang ada tidak pernah ditimpa.</span><span class="ck-p" data-en="&lt;b&gt;Restore from Excel&lt;/b&gt; reads that file and lets you pick the pages. &lt;i&gt;Add missing data only&lt;/i&gt; puts back what is no longer in the database and leaves the rest alone; &lt;i&gt;Match the backup&lt;/i&gt; also overwrites data with the same ID. Data created after the backup is never deleted, document number counters only go up, and accounts are not restored (passwords are never in a backup).">
                 <b>Pulihkan dari Excel</b> membaca berkas itu lalu Anda memilih halamannya. <i>Tambahkan yang hilang saja</i> mengembalikan data yang sudah tidak ada di database tanpa menyentuh yang lain; <i>Samakan dengan cadangan</i> juga menimpa data ber-ID sama. Data yang dibuat sesudah cadangan tidak pernah dihapus, nomor urut dokumen hanya dinaikkan, dan akun tidak dipulihkan (kata sandi tidak pernah ada di cadangan).</span><span class="ck-p" data-en="Do not rename the sheets or column headers in the file, and do not delete the hidden _skema sheet — it keeps every value exact (text stays text, numbers stay numbers).">
                 Jangan mengganti nama lembar atau judul kolom di berkasnya, dan jangan menghapus lembar tersembunyi _skema — lembar itu menjaga setiap nilai tetap persis (teks tetap teks, angka tetap angka).</span></span></span>
             </div>
@@ -905,6 +916,16 @@
                 </button>
                 <input type="file" id="cadanganBerkas" class="d-none" tabindex="-1" aria-hidden="true"
                        accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+              </div>
+              <!-- Berkas lampiran di Storage (js/features/cadangan-lampiran.js): .zip terpisah -->
+              <div class="cadangan-aksi">
+                <button type="button" class="btn btn-form-cancel mst-tombol" id="btnCadanganLampiranUnduh">
+                  <i class="bi bi-file-earmark-zip" aria-hidden="true"></i> <span data-en="Download Attachments (.zip)">Unduh Lampiran (.zip)</span>
+                </button>
+                <button type="button" class="btn btn-form-cancel mst-tombol" id="btnCadanganLampiranPulihkan">
+                  <i class="bi bi-upload" aria-hidden="true"></i> <span data-en="Restore Attachments">Pulihkan Lampiran</span>
+                </button>
+                <input type="file" id="cadanganLampiranBerkas" class="d-none" tabindex="-1" aria-hidden="true" accept=".zip,application/zip" />
               </div>
               <div class="cadangan-terakhir" id="cadanganTerakhir"></div>
               <div class="cadangan-hasil" id="cadanganHasil" role="status" aria-live="polite"></div>
@@ -6040,6 +6061,8 @@ Kode Pos: 45193</textarea>
           <span class="app-toast-body" id="toastMsg" data-i18n="u.pesan"
             >Pesan</span
           >
+          <!-- Tindakan langsung dari toast (opsi.aksi, js/ui/feedback.js) -->
+          <button type="button" class="app-toast-aksi" id="toastAksi" hidden></button>
         </div>
         <button
           type="button"
@@ -6203,6 +6226,7 @@ Kode Pos: 45193</textarea>
     <script src="js/core/referensi-ceisa.js"></script>
     <script src="js/core/data-pabean.js"></script>
     <script src="js/core/mapping.js"></script>
+    <script src="js/core/gabung-jadwal.js"></script>
     <script src="js/core/customs.js"></script>
     <!-- Kurs terbaru dari Google Sheet (sheet KURS). Hanya untuk Cek PIB/PEB
          dan tombol "Sync kurs terbaru" di form jadwal -- NDPBM yang
@@ -6235,6 +6259,7 @@ Kode Pos: 45193</textarea>
     <!-- ========================================= -->
     <script src="js/data/api.js"></script>
     <script src="js/data/realtime.js"></script>
+    <script src="js/data/skema.js"></script>
     <script src="js/data/lampiran.js"></script>
 
     <!-- ========================================= -->

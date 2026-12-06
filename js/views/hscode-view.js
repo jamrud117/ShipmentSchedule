@@ -719,7 +719,7 @@ function hsAlatTunda(nama) {
   return () =>
     muatModulTunda().then(
       () => window[nama](),
-      () => showToast(tt("Bagian aplikasi ini gagal dimuat (koneksi terputus?). Muat ulang halaman untuk mencoba lagi.", "This part of the app failed to load (connection lost?). Reload the page to try again."), "danger"),
+      () => showToast(tt("Bagian aplikasi ini gagal dimuat (koneksi terputus?). Muat ulang halaman untuk mencoba lagi.", "This part of the app failed to load (connection lost?). Reload the page to try again."), "danger", { tetap: true, aksi: aksiMuatUlangHalaman() }),
     );
 }
 [["#btnHsCodeCetak", "cetakHsCode"], ["#btnHsCodeExcel", "unduhExcelHsCode"]].forEach(([sel, nama]) => {

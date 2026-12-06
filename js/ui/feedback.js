@@ -15,6 +15,9 @@
             ("Berhasil", "Terjadi kesalahan", "Perhatian", "Info").
             { tetap: true } tidak hilang sendiri -- untuk pesan yang
             menuntut tindakan (pop-up diblokir, migrasi database).
+            { aksi: { label, onClick } } satu tombol tindakan di bawah
+            pesannya (mis. "Muat Ulang Halaman"); diklik = toast ditutup
+            lalu onClick dijalankan.
             Pesan yang menyuruh menjalankan berkas migration-*.sql
             otomatis tetap & berjudul "Database perlu diperbarui":
             pembacanya biasanya harus meneruskannya ke admin.
@@ -62,6 +65,8 @@ let toastTerakhir = "";
    mengabarkan simpanannya, dan toast "berhasil" sesudahnya menimpanya
    sebelum sempat terbaca. */
 let toastMigrasiKe = 0;
+// Tindakan tombol #toastAksi milik toast yang sedang tampil (opsi.aksi)
+let toastAksiFn = null;
 /* Pembukaan toast ditunda satu bingkai (supaya transisinya berjalan). Bila toast
    ditutup SEBELUM bingkai itu tiba, pembukaan tertunda itu dibatalkan -- kalau
    tidak, toast yang sudah ditutup muncul lagi dan tak pernah hilang (toast
@@ -131,6 +136,12 @@ function showToast(msg, type, opsi) {
   const judulEl = $("#toastJudul");
   if (judulEl) judulEl.textContent = judul;
   $("#toastMsg").textContent = msg;
+  const aksiEl = $("#toastAksi");
+  if (aksiEl) {
+    toastAksiFn = o.aksi && typeof o.aksi.onClick === "function" ? o.aksi.onClick : null;
+    aksiEl.hidden = !toastAksiFn;
+    aksiEl.textContent = toastAksiFn ? String(o.aksi.label || "") : "";
+  }
 
   /* Pesan yang sama selagi masih tampil: tidak dimunculkan ulang (tidak
      berkedip), waktunya saja yang dimulai lagi. Selain itu dua putaran
@@ -167,6 +178,15 @@ function hideToast() {
 }
 let toastFokusAsal = null;
 
+const toastAksiEl = document.getElementById("toastAksi");
+if (toastAksiEl) {
+  toastAksiEl.addEventListener("click", () => {
+    const fn = toastAksiFn;
+    toastAksiFn = null;
+    hideToast();
+    if (typeof fn === "function") fn();
+  });
+}
 const toastCloseEl = document.getElementById("toastClose");
 if (toastCloseEl) {
   toastCloseEl.addEventListener("click", hideToast);

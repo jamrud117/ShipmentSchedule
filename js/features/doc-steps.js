@@ -1307,6 +1307,12 @@ function progresSimpanForm(idJadwal) {
   const s = idJadwal ? currentList().find((x) => x.id === idJadwal) : null;
   return gabungProgresImpor(docProgressOf(s), progresImporForm).progres;
 }
+/* Sama, digabung ke progres jadwal `s` yang diberikan -- isi TERBARU dari
+   database saat simpanannya bentrok (saatSimpanBentrok, form-router.js). */
+function progresSimpanFormKe(s) {
+  if (!Object.keys(progresImporForm).length) return null;
+  return gabungProgresImpor(docProgressOf(s), progresImporForm).progres;
+}
 
 /* Tahap ini termasuk milestone prediksi atau bukan.
 

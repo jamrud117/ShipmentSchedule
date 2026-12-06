@@ -469,7 +469,7 @@ const I18N = {
     "a.mendaftarkan": "Mendaftarkan…",
     "w.gagal.menghapus.err": "Gagal menghapus: {err}",
     "w.nomor.dihapus": "Nomor {label} dihapus.",
-    "x.akun.dibuat.viewer": "Akun \"{nama}\" dibuat dengan peran Viewer. Naikkan ke Exim di daftar sebelah bila perlu.",
+    "x.akun.dibuat.viewer": "Akun \"{nama}\" dibuat dengan peran Viewer. Naikkan ke Exim di Daftar Akun bila perlu.",
     "x.akun.dihapus": "Akun \"{nama}\" dihapus.",
     "x.berdasarkan.klik.menyaring": "Berdasarkan {basis} · klik untuk menyaring",
     "x.hari.dari.basis": "+{n} hari dari {basis}",
@@ -1044,7 +1044,7 @@ const I18N = {
     "a.mendaftarkan": "Registering…",
     "w.gagal.menghapus.err": "Delete failed: {err}",
     "w.nomor.dihapus": "Number {label} has been deleted.",
-    "x.akun.dibuat.viewer": "The account \"{nama}\" was created with the Viewer role. Promote it to Exim in the list beside if needed.",
+    "x.akun.dibuat.viewer": "The account \"{nama}\" was created with the Viewer role. Promote it to Exim in the Account list if needed.",
     "x.akun.dihapus": "The account \"{nama}\" has been deleted.",
     "x.berdasarkan.klik.menyaring": "Based on {basis} · click to filter",
     "x.hari.dari.basis": "+{n} day(s) from {basis}",
@@ -1358,6 +1358,7 @@ function setLang(kode) {
   if (typeof paintTodayStamps === "function") paintTodayStamps();
   // Keadaan pembaruan langsung di menu akun (data/realtime.js)
   if (typeof rtGambarStatus === "function") rtGambarStatus();
+  if (typeof skemaGambarStatus === "function") skemaGambarStatus();
   if (tampil("viewDocNum")) {
     if (typeof renderDocNumSubTabs === "function") renderDocNumSubTabs();
     if (typeof renderDocNumHistory === "function") renderDocNumHistory();
