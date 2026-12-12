@@ -692,7 +692,8 @@ function ciplDdRincianData(row, shipment) {
     // Udara: No Flight saja; laut: kapal + voyage (carrierCipl, core/carrier-master.js)
     ["Vessel / Flight", carrierCipl(p, shipment)],
     // Elemen ke-3 { iso }: unduhan Excel menulis sel tanggal sungguhan (cetakan hanya membaca [label, nilai])
-    ["Sailing on or About", ciplTanggal(p.sailingDate || ""), { iso: p.sailingDate || "" }],
+    // KAPITAL seperti tanggal invoice & PO ("3 OCT 2026"), sama dengan sel tanggal Excel-nya
+    ["Sailing on or About", ciplTanggal(p.sailingDate || "").toUpperCase(), { iso: p.sailingDate || "" }],
     ["Terms of Delivery", ciplSyaratKirim(p.termsDelivery, tujuan, muat)],
     ["Terms of Payment", p.termPayment || ""],
     ["Country of Origin", CIPL_ASAL_BARANG],
@@ -716,17 +717,18 @@ const CIPL_UKURAN_MIN_PT = 7;
    tak muat, alamat dibungkus pada ukuran semula.
    Baris berlabel ("ATTN :", "TEL :", "TAX ID :") titik duanya sejajar
    dengan titik dua terjauh sekotak (ttBarisLabel, cipl-tata.js). */
-function ddIsiPihak(teks, lebar, alamatSatuBaris) {
+function ddIsiPihak(teks, lebar, alamatSatuBaris, R) {
+  const pitch = (R || CIPL_RAPAT[0]).pitchPihak;
   const isi = [ttSpasi(ttPx(6))];
   const [nama, ...alamat] = teks;
   const hNama = ddH(9, { b: true });
-  ttBungkus(nama || "", hNama, lebar).forEach((tx) => isi.push(ttBaris(tx, hNama, 9 * 1.42)));
+  ttBungkus(nama || "", hNama, lebar).forEach((tx) => isi.push(ttBaris(tx, hNama, 9 * pitch)));
   if (alamat.length) {
     const s = alamatSatuBaris ? ttUkuranPasLabel(alamat, ddH(8.5), lebar, CIPL_UKURAN_MIN_PT) : null;
     const h = ddH(s || 8.5);
     const lebarLabel = ttLebarLabel(alamat, h);
-    if (s) alamat.forEach((tx) => isi.push(ttBarisLabel(tx, h, s * 1.42, lebarLabel)));
-    else alamat.forEach((tx) => ttTeksLabel(tx, h, lebar, 1.42, lebarLabel).forEach((b) => isi.push(b)));
+    if (s) alamat.forEach((tx) => isi.push(ttBarisLabel(tx, h, s * pitch, lebarLabel)));
+    else alamat.forEach((tx) => ttTeksLabel(tx, h, lebar, pitch, lebarLabel).forEach((b) => isi.push(b)));
   }
   return isi;
 }
@@ -739,16 +741,17 @@ function ddIsiPihak(teks, lebar, alamatSatuBaris) {
    - X - 067 - 20261029" dulu turun ke baris kedua. Hurufnya dikecilkan
    seperlunya (paling kecil CIPL_UKURAN_MIN_PT); baru kalau itu pun tidak
    muat, dibungkus. Nama (Notify party) tetap boleh membungkus. */
-function ddIsiReferensi(kelompok, lebarNo, lebarLabel) {
+function ddIsiReferensi(kelompok, lebarNo, lebarLabel, R) {
+  const r = R || CIPL_RAPAT[0];
   const no = [ttSpasi(ttPx(6))];
   const tgl = [ttSpasi(ttPx(6))];
   const hK = ddH(6.8, { b: true, c: DD_WARNA.abu });
   const hV = ddH(8.8, { b: true });
   kelompok.forEach(([label, isi], k) => {
-    if (k) { no.push(ttSpasi(ttPx(11))); tgl.push(ttSpasi(ttPx(11))); }
+    if (k) { no.push(ttSpasi(ttPx(11) * r.celah)); tgl.push(ttSpasi(ttPx(11) * r.celah)); }
     ttBungkus(label.toUpperCase(), hK, lebarLabel).forEach((tx) => {
-      no.push(ttBaris(tx, hK, 6.8 * 1.42));
-      tgl.push(ttSpasi(6.8 * 1.42));
+      no.push(ttBaris(tx, hK, 6.8 * r.pitchPihak));
+      tgl.push(ttSpasi(6.8 * r.pitchPihak));
     });
     isi.forEach((x) => {
       const s = x.satuBaris ? ttUkuranPas([x.no], hV, lebarNo, CIPL_UKURAN_MIN_PT) : null;
@@ -837,10 +840,61 @@ function ddSelAngka(T, r, c1, c2, a, h, gaya) {
                   kiri -- keduanya berlaku untuk teks maupun angka; angka
                   ber-uang ({ kode, angka }) dirapikan sekolom (ciplRapikanUang,
                   ddSelAngka)
-     kiriBawah    [{ judul, baris: [[teks, tebal]] }] kotak bertumpuk, selebar isinya
+     kiriBawah    [{ judul, baris: [[teks, tebal]], sejajar?, lanjutan? }] kotak
+                  bertumpuk, SAMA LEBAR (selebar isi yang terlebar).
+                  sejajar: label bertitik dua sekotak sejajar ("*BANKER",
+                  "*ACCOUNT NO."); lanjutan: baris tanpa label sesudah baris
+                  berlabel = lanjutan isinya, menjorok sejajar awal isi --
+                  keduanya untuk Other references Kumho
      ttd          { atas: [teks...] } -- kotak tanda tangan 50 mm di kanan bawah
 */
+/* KERAPATAN LEMBAR CI / PL. Isi yang lebih tinggi dari satu halaman dulu
+   langsung DIPERKECIL (zoom, ttHtml): lebar lembar ikut menyusut dan sisi
+   kertas kiri & kanan melebar (CI Kumho 18 barang: 88%, ±21 mm tiap
+   sisi). Sekarang dirapatkan BERTAHAP dulu -- lebarnya tetap penuh -- dan
+   baru diperkecil kalau tahap terakhir pun tidak muat:
+     0  biasa
+     1  jarak dalam baris barang separuhnya
+     2  + baris barang seperempat, jarak antarbagian 60%, baris alamat &
+          kotak kiri bawah lebih rapat, jarak dalam atas 4 mm, ruang
+          pengisi paling sedikit 3 mm
+     3  + huruf baris barang 8 pt
+   Sisa ruang tahap yang muat (ruang pengisi di atas minimumnya)
+   DIKEMBALIKAN ke jarak dalam baris barang, paling banyak sampai jarak
+   biasanya: tabel tidak lebih sesak daripada perlu. Kotak tanda tangan
+   tetap 50 mm (stempel). Unduhan Excel menyusun tingginya sendiri
+   (cipl-excel.js). */
+const CIPL_RAPAT = [
+  { padBaris: 1, celah: 1, atas: 6, pengisi: 6, pitchPihak: 1.42, pitchKiri: 1.55, hurufBarang: 8.5 },
+  { padBaris: 0.5, celah: 1, atas: 6, pengisi: 6, pitchPihak: 1.42, pitchKiri: 1.55, hurufBarang: 8.5 },
+  { padBaris: 0.25, celah: 0.6, atas: 4, pengisi: 3, pitchPihak: 1.3, pitchKiri: 1.35, hurufBarang: 8.5 },
+  { padBaris: 0.25, celah: 0.6, atas: 4, pengisi: 3, pitchPihak: 1.3, pitchKiri: 1.35, hurufBarang: 8 },
+];
 function ciplTataFormal(spek) {
+  const muat = (T) => T.baris.reduce((a, b) => a + b, 0) <= ttBidang(T).h + 0.01;
+  let T = null;
+  for (let i = 0; i < CIPL_RAPAT.length; i++) {
+    T = ciplTataFormalRapat(spek, CIPL_RAPAT[i]);
+    T.rapat = i;
+    if (muat(T)) break;
+  }
+  const R = CIPL_RAPAT[T.rapat];
+  if (T.rapat > 0 && muat(T) && T.nBarang) {
+    /* Cadangan 0,375 pt per baris: tinggi baris dibulatkan ke kelipatan
+       0,75 pt (ttBulatkan) -- naik paling banyak setengahnya. Kalau tetap
+       lewat, jarak tambahannya dikurangi sekali lagi sebesar kelebihannya. */
+    const sisa = T.baris[T.pengisi] - ttPt(R.pengisi) - 0.375 * T.nBarang;
+    let pad = Math.min(T.padIsiBiasa, T.padIsi + Math.max(0, sisa) / T.nBarang);
+    for (let coba = 0; coba < 2 && pad > T.padIsi + 0.1; coba++) {
+      const lapang = ciplTataFormalRapat(spek, Object.assign({}, R, { padBarisPt: pad }));
+      lapang.rapat = T.rapat;
+      if (muat(lapang)) return lapang;
+      pad -= (lapang.baris.reduce((a, b) => a + b, 0) - ttBidang(lapang).h) / T.nBarang + 0.375;
+    }
+  }
+  return T;
+}
+function ciplTataFormalRapat(spek, R) {
   const W = DD_WARNA;
   const isiMm = spek.persen.map((x) => (DD_ISI_MM * x) / 100);
   const celah = ttMm(ttPx(8));
@@ -866,13 +920,33 @@ function ciplTataFormal(spek) {
     xRinci = [x].concat(spek.rinciPersen.slice(0, 3).map((pr) => belahDi((x += (DD_ISI_MM * pr) / 100), 0.5)), [kisi[7][1]]);
   }
 
-  // Kotak kiri bawah selebar isinya -> satu batas kolom sendiri (dibelah)
+  /* Kotak kiri bawah: SEMUA kotak selebar isi yang terlebar (satu batas kolom
+     sendiri, dibelah). Kotak `sejajar`: label bertitik dua sekotak sejajar --
+     label selebar label terlebarnya; kotak `lanjutan`: baris tanpa label
+     sesudah baris berlabel menjorok sejajar awal isinya:
+         *BANKER      : Citibank Korea Inc
+                        Jungang Citi Service Center (27)
+         *ACCOUNT NO. : 1-089331-143-01 */
   const kotakKiri = spek.kiriBawah || [];
+  const barisKiri = (k) => {
+    const daftar = (k.baris.length ? k.baris : [["—", false]]).map(([tx, tebal]) => ({ tx, h: ddH(8.5, { b: tebal }), p: ttPecahLabel(tx) }));
+    const lb = k.sejajar ? Math.max(0, ...daftar.filter((x) => x.p).map((x) => ttLebar(x.p.label, x.h))) : 0;
+    let berlabel = false;
+    return daftar.map((x) => {
+      if (x.p) berlabel = true;
+      const jorok = k.lanjutan && !x.p && berlabel && lb ? lb + ttLebar(TT_SAMBUNG_LABEL, x.h) : 0;
+      return Object.assign(x, { lb, jorok });
+    });
+  };
+  const lebarBarisKiri = (x) => (x.jorok ? x.jorok + ttLebar(x.tx, x.h) : ttLebarBarisLabel(x.tx, x.h, x.lb));
+  const barisKiriTt = (x, pitch) => (x.jorok
+    ? { runs: [{ t: "", h: x.h, lebar: x.jorok }, { t: x.tx, h: x.h }], pitch }
+    : ttBarisLabel(x.tx, x.h, pitch, x.lb));
   let ujungKiri = null;
   if (kotakKiri.length) {
     const lebarPt = Math.max(...kotakKiri.map((k) => Math.max(
       ttLebar(String(k.judul).toUpperCase(), ddH(7, { b: true })) + ttPx(20),
-      Math.max(...(k.baris.length ? k.baris : [["—", false]]).map(([tx, b]) => ttLebar(tx, ddH(8.5, { b }))) ) / TT_LONGGAR + ttPx(10) + ttPx(15),
+      Math.max(...barisKiri(k).map(lebarBarisKiri)) / TT_LONGGAR + ttPx(10) + ttPx(15),
     )));
     ujungKiri = kolDi(belahDi(kisi[0][0] + Math.min(ttMm(lebarPt), isiMm[0] + isiMm[1] + isiMm[2]), 1.5));
   }
@@ -893,11 +967,11 @@ function ciplTataFormal(spek) {
   const tambah = (pt) => ttTambahBaris(T, pt);
 
   // JARAK DALAM ATAS + JUDUL (garis hitam 2 px di bawahnya)
-  tambah(ttPt(6) + ttPx(2));
+  tambah(ttPt(R.atas) + ttPx(2));
   const rJudul = tambah(22 + ttPx(6));
   ttSel(T, rJudul, cKiri1, rJudul, cKanan2, [ttBaris(spek.judul, ddH(20, { b: true }), 22)], { ha: "center" });
   ttGaris(T, rJudul, cKiri1, rJudul, cKanan2, "bawah", { w: 2, warna: W.bingkai });
-  tambah(ttPx(10) + ttPx(2));
+  tambah(ttPx(10) * R.celah + ttPx(2));
 
   // PITA KARTU: kepala navy + badan; dua kartu berdampingan berbagi baris
   const lebarKiri = ttLebarIsi(T, cKiri1, cKiri2, DD_PAD, DD_PAD);
@@ -906,19 +980,19 @@ function ciplTataFormal(spek) {
   const kepalaKartu = (r, c1, c2, teks) => ttSel(T, r, c1, r, c2, [ttBaris(String(teks).toUpperCase(), ddH(7, { b: true, c: W.putih }), 7 * 1.15)],
     { fill: W.navy, va: "middle", padL: DD_PAD });
   spek.kartu.forEach((pita, i) => {
-    if (i) tambah(ttPx(8));
-    const isiKiri = pita.kiri.isi(lebarKiri);
+    if (i) tambah(ttPx(8) * R.celah);
+    const isiKiri = pita.kiri.isi(lebarKiri, R);
     let tinggiKanan;
     let pasangKanan;
     if (pita.kanan.referensi) {
-      const ref = pita.kanan.referensi(lebarNo, lebarKanan);
+      const ref = pita.kanan.referensi(lebarNo, lebarKanan, R);
       tinggiKanan = ttTinggiIsi(ref.no);
       pasangKanan = (r) => {
         ttSel(T, r, cKanan1, r, cTgl - 1, ref.no, { padL: DD_PAD });
         ttSel(T, r, cTgl, r, cKanan2, ref.tgl, { ha: "right", padR: DD_PAD });
       };
     } else {
-      const isi = pita.kanan.isi(lebarKanan);
+      const isi = pita.kanan.isi(lebarKanan, R);
       tinggiKanan = ttTinggiIsi(isi);
       pasangKanan = (r) => ttSel(T, r, cKanan1, r, cKanan2, isi, { padL: DD_PAD, padR: DD_PAD });
     }
@@ -931,7 +1005,7 @@ function ciplTataFormal(spek) {
     ttKotak(T, rK, cKiri1, rB, cKiri2, { warna: W.navy });
     ttKotak(T, rK, cKanan1, rB, cKanan2, { warna: W.navy });
   });
-  tambah(ttPx(8));
+  tambah(ttPx(8) * R.celah);
 
   // RINCIAN PENGIRIMAN: 2 pita x 4 kotak -- selebar rinciPersen (kolom dibelah), atau mengikuti kisi (22% | 24% | 26% | 28% kisi DD)
   const kelompok = xRinci
@@ -952,7 +1026,7 @@ function ciplTataFormal(spek) {
   });
   ttGaris(T, rRinci[0], cKiri1, rRinci[0], cKanan2, "bawah", { warna: W.garisRinciDalam });
   ttKotak(T, rRinci[0], cKiri1, rRinci[1], cKanan2, { warna: W.garisRinci });
-  tambah(ttPx(10));
+  tambah(ttPx(10) * R.celah);
 
   // TABEL BARANG (uang sekolom dirapikan dulu: dipakai cetakan & Excel lewat T.spek)
   const tb = ciplRapikanUang(spek.tabel);
@@ -965,9 +1039,12 @@ function ciplTataFormal(spek) {
   const rKepala = tambah(Math.max(...isiKepala.map(ttTinggiIsi)) + ttPx(12));
   kol.forEach(([c1, c2], i) => ttSel(T, rKepala, c1, rKepala, c2, isiKepala[i], { ha: "center", va: "middle", fill: W.navy }));
 
-  const hIsi = ddH(8.5);
-  const pitchIsi = 8.5 * 1.3;
-  const padIsi = tb.padBaris == null ? ttPx(8) : tb.padBaris;
+  const hIsi = ddH(R.hurufBarang);
+  const pitchIsi = R.hurufBarang * 1.3;
+  const padIsiBiasa = tb.padBaris == null ? ttPx(8) : tb.padBaris;
+  const padIsi = R.padBarisPt != null ? R.padBarisPt : padIsiBiasa * R.padBaris;
+  // Untuk ciplTataFormal: sisa ruang tahap rapat dikembalikan ke jarak dalam baris barang
+  Object.assign(T, { padIsi, padIsiBiasa, nBarang: tb.baris.length });
   /* SEMUA BARIS BARANG SAMA TINGGI -- setinggi barang yang teksnya paling
      banyak baris. Satu nama barang yang turun baris tidak lagi membuat
      barisnya sendiri lebih tinggi daripada yang lain (tabel tampak tidak
@@ -1009,14 +1086,14 @@ function ciplTataFormal(spek) {
   tb.total.forEach((x) => {
     const [c1, c2] = x.rentang ? rentang(x.rentang) : kol[x.kolom];
     const gaya = Object.assign({}, gT, x.kiri ? { ha: "left", padL: ttPx(9) } : {});
-    // Uang TOTAL seukuran uang barang (8,5 pt, tebal): digitnya segaris dengan angka di atasnya
-    if (x.angka) ddSelAngka(T, rTotal, c1, c2, x.angka, x.angka.uang ? ddH(8.5, { b: true }) : hT, gaya);
+    // Uang TOTAL seukuran uang barang (8,5 pt -- 8 pt saat paling rapat --, tebal): digitnya segaris dengan angka di atasnya
+    if (x.angka) ddSelAngka(T, rTotal, c1, c2, x.angka, x.angka.uang ? ddH(R.hurufBarang, { b: true }) : hT, gaya);
     else ttSel(T, rTotal, c1, rTotal, c2, x.teks ? [ttBaris(x.teks, hT, 9 * 1.15)] : [], gaya);
   });
   ttGaris(T, rTotal, cKiri1, rTotal, cKanan2, "atas bawah", { w: 2, warna: W.navy });
 
-  // RUANG PENGISI (mendorong bagian akhir ke dasar halaman, min. 6 mm)
-  const rPengisi = tambah(ttPt(6));
+  // RUANG PENGISI (mendorong bagian akhir ke dasar halaman, min. 6 mm -- 3 mm saat rapat)
+  const rPengisi = tambah(ttPt(R.pengisi));
 
   // BAGIAN AKHIR: kotak kiri bertumpuk & tanda tangan 50 mm di kanan
   const ttdAtas = [];
@@ -1027,8 +1104,8 @@ function ciplTataFormal(spek) {
   const ttdBawah = [ttSpasi(ttPx(3)), ttBaris("Authorized Signature", ddH(8), 8 * 1.15)];
   const rAkhirAtas = T.baris.length;
   kotakKiri.forEach((k, i) => {
-    if (i) tambah(ttPx(8));
-    const isi = [ttSpasi(ttPx(6))].concat((k.baris.length ? k.baris : [["—", false]]).map(([tx, tebal]) => ttBaris(tx, ddH(8.5, { b: tebal }), 8.5 * 1.55)));
+    if (i) tambah(ttPx(8) * R.celah);
+    const isi = [ttSpasi(ttPx(6))].concat(barisKiri(k).map((x) => barisKiriTt(x, 8.5 * R.pitchKiri)));
     const rKK = tambah(ttPx(8) + 7 * 1.15 + ttPx(1));
     const rKB = tambah(ttTinggiIsi(isi) + ttPx(7) + ttPx(1));
     const cUjung = ujungKiri - 1;
@@ -1061,10 +1138,10 @@ function ciplTataFormal(spek) {
    DATANYA: `teks` (baris kotak pihak) atau `ref` (butir referensi) --
    unduhan Excel menulis data yang sama ke sel lembar kerjanya. */
 function ciplKotakPihak(judul, teks, alamatSatuBaris) {
-  return { judul, teks, alamatSatuBaris, isi: (l) => ddIsiPihak(teks, l, alamatSatuBaris) };
+  return { judul, teks, alamatSatuBaris, isi: (l, R) => ddIsiPihak(teks, l, alamatSatuBaris, R) };
 }
 function ciplKotakReferensi(judul, ref) {
-  return { judul, ref, referensi: (lNo, lLabel) => ddIsiReferensi(ref, lNo, lLabel) };
+  return { judul, ref, referensi: (lNo, lLabel, R) => ddIsiReferensi(ref, lNo, lLabel, R) };
 }
 function ciplDdKartu(row, shipment, baris) {
   const p = row.payload || {};

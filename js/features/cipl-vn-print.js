@@ -128,6 +128,12 @@ const CIPL_VN_BANK = [
   "DYNAMIC DESIGN CO.,LTD",
 ];
 
+/* Lebar 4 kotak rincian lembar Kumho (% bidang isi): selebar isi khasnya
+   satu baris + jarak dalam -- "KMTC SURABAYA 2609N" | "JAKARTA, INDONESIA"
+   | "HOCHIMINH, VIETNAM" | "HOCHIMINH CITY, VIETNAM" -- sisanya dibagi
+   rata. Batasnya membelah kolom kisi sendiri (ciplTataFormal). */
+const CIPL_VN_RINCI_PERSEN = [25.5, 23.5, 23, 28];
+
 /* Penanda pengapalan: "Dynamic Design" / pembeli tanpa akhiran badan
    hukum / nomor invoice -- untuk dibaca di gudang, jadi ditulis ringkas. */
 function ciplVnPenanda(row, shipment) {
@@ -197,19 +203,26 @@ function ciplVnTata(jenis, row, shipment) {
           ["Notify (if other than consignee)", [{ no: ciplKapital(p.notifyParty || "SAME AS CONSIGNEE"), tgl: "" }]],
         ]) },
     ],
+    /* RINCIAN DIURUTKAN SEPERTI B/L (12 Des 2026): baris 1 = PENGANGKUTAN
+       -- kapal, lalu rute muat -> bongkar -> tujuan akhir, terbaca kiri ke
+       kanan; baris 2 = tanggal berangkat (tepat di bawah kapalnya) &
+       syarat dagang. Dulu Departure Date di depan rute & kapal di baris
+       syarat. Lebar kotak menurut isinya (CIPL_VN_RINCI_PERSEN). */
     rinci: [
-      // Elemen ke-3 { iso }: sel tanggal sungguhan di Excel (cetakan hanya membaca [label, nilai])
-      ["Departure Date", ciplTanggal(berangkat), { iso: berangkat }],
+      ["Vessel / Flight", carrierCipl(p, shipment)],
       ["Port of Loading", pelabuhan.muat],
       ["Port of Discharge", pelabuhan.bongkar],
       ["Final Destination", pelabuhan.tujuan],
-      ["Vessel / Flight", carrierCipl(p, shipment)],
+      // Elemen ke-3 { iso }: sel tanggal sungguhan di Excel (cetakan hanya membaca [label, nilai]); KAPITAL seperti tanggal invoice
+      ["Departure Date", ciplTanggal(berangkat).toUpperCase(), { iso: berangkat }],
       // "CIF - HOCHIMINH": tempatnya pelabuhan bongkar (ciplSyaratKirim, cipl-print.js)
       ["Terms of Delivery", ciplSyaratKirim(p.termsDelivery, pelabuhan.bongkar || pelabuhan.tujuan, pelabuhan.muat)],
       ["Terms of Payment", p.termPayment || "T/T 60 days after B/L date"],
       ["Country of Origin", CIPL_ASAL_BARANG],
     ],
-    rinciSatuBaris: ["Port of Loading", "Port of Discharge", "Final Destination"],
+    rinciPersen: CIPL_VN_RINCI_PERSEN,
+    // Nama kapal & pelabuhan satu baris (huruf dikecilkan seperlunya, min. 7 pt)
+    rinciSatuBaris: ["Vessel / Flight", "Port of Loading", "Port of Discharge", "Final Destination"],
     tabel: {
       kolom: [[0, 0], [1, 3.5], [4, 4], [5, 5], [6, 6], [7, 7]],
       kepala: [["Marks & No. PKGS"], ["Goods Description", "Description info : PTN, SIZE, MOLD NO"], ["Qty"], ["Unit"],
@@ -237,7 +250,8 @@ function ciplVnTata(jenis, row, shipment) {
     },
     kiriBawah: [
       // Jenis kemasan hanya di Packing details PL, bukan di CI
-      ci ? { judul: "Other references", baris: CIPL_VN_BANK.map((tx) => [tx, false]) }
+      // Titik dua sejajar; baris tanpa label = lanjutan isi di atasnya (nama cabang, SWIFT, nama rekening)
+      ci ? { judul: "Other references", baris: CIPL_VN_BANK.map((tx) => [tx, false]), sejajar: true, lanjutan: true }
         : { judul: "Packing details", baris: kemasan },
       { judul: "Shipping marks", baris: penanda.map((tx, i) => [tx, i === 0]) },
     ],

@@ -144,9 +144,10 @@ const ttTeks = (teks, h, lebar, lh) => ttBungkus(teks, h, lebar).map((x) => ttBa
    Dulu ditulis apa adanya dan titik duanya berkelok; profil Kumho bahkan
    meluruskannya dengan spasi ketikan ("T E L      :"), yang tidak pernah
    lurus di huruf proporsional. Label = 1-4 kata huruf di awal baris (paling
-   panjang 14 huruf), diikuti titik dua -- bukan "HTTP://"; huruf yang dieja
-   berspasi ("T E L") dirapatkan. Baris lain (nama jalan, kota) apa adanya. */
-const TT_LABEL_TITIK_DUA = /^\s*([A-Za-z][A-Za-z.&\/-]*(?:\s+[A-Za-z.&\/-]+){0,3})\s*:(?!\/)\s*(.*)$/;
+   panjang 14 huruf, boleh diawali bintang: "*BANKER", "*ACCOUNT NO."),
+   diikuti titik dua -- bukan "HTTP://"; huruf yang dieja berspasi ("T E L")
+   dirapatkan. Baris lain (nama jalan, kota) apa adanya. */
+const TT_LABEL_TITIK_DUA = /^\s*(\*?[A-Za-z][A-Za-z.&\/-]*(?:\s+[A-Za-z.&\/-]+){0,3})\s*:(?!\/)\s*(.*)$/;
 const TT_SAMBUNG_LABEL = " : ";
 function ttPecahLabel(tx) {
   const m = TT_LABEL_TITIK_DUA.exec(String(tx == null ? "" : tx));

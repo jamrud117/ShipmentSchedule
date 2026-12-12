@@ -1651,25 +1651,25 @@ table.item-table .is-disamakan {
   width: 794px;
   transform-origin: top left;
 }
-/* Pratinjau untuk dilihat, bukan diklik: kejadian tetikus & sentuh
-   dibiarkan lewat ke kotak di belakangnya, jadi menggulir tetap jalan
-   dan kursor papan ketik tidak pernah terjebak di dalam bingkai. */
+/* TEKS PRATINJAU BISA DIPILIH & DISALIN (12 Des 2026) -- nama barang
+   disalin untuk dicari; dulu bingkai tidak menangkap tetikus sama sekali
+   (pointer-events: none). Menggulir tetap jalan: bingkai setinggi isinya,
+   dokumennya tidak bisa digulir sendiri, jadi roda tetikus & sentuhan
+   diteruskan peramban ke kotak di belakangnya. Esc & Ctrl+P di dalam
+   bingkai ditangkap pendengarnya (cetakTekanTombolBingkai) -- kursor
+   tidak terjebak. Mengetik baru bisa di mode Ubah teks. */
 .cetak-bingkai {
   display: block;
   width: 794px;
   height: 1123px;
   border: 0;
   background: var(--kertas-cetak);
-  pointer-events: none;
 }
 .cetak-kaki {
   align-items: center;
 }
-/* MODE UBAH TEKS (cetak-modal.js): surat di bingkai bisa diklik & diketik
-   -- di luar mode ini pratinjau sengaja tidak menangkap tetikus. */
-.cetak-mode-ubah .cetak-bingkai {
-  pointer-events: auto;
-}
+/* MODE UBAH TEKS (cetak-modal.js): surat di bingkai bisa diketik -- di
+   luar mode ini teksnya hanya bisa dipilih & disalin. */
 .cetak-ubah[aria-pressed="true"] {
   background: var(--p-50);
   border-color: var(--p-400);
