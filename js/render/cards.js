@@ -445,35 +445,7 @@ function dateStripHtml(s, dSiap) {
           kelas: deliveryManual ? "date-field--pinned" : prediksiDelivery ? "date-field--auto" : "",
         })
       }
-      ${barangRingkasHtml(s)}
     </div>`;
-}
-
-/* NAMA BARANG DI SAMPING TANGGAL -- khusus tampilan Ringkas.
-
-   Ringkas melipat rincian kartu (.ship-body-split), termasuk daftar nama
-   barang di kanannya -- padahal nama barang itulah yang dipakai mengenali
-   jadwal sekali pandang ("yang mold HA52"). Jadi di Ringkas namanya pindah
-   ke kanan baris tanggal: kolom keempat di layar lebar, di samping
-   Estimated Delivery (kisi 2x2) di panel sempit (css/desain.css, bagian
-   KEPADATAN DAFTAR). Di Nyaman blok ini disembunyikan -- namanya sudah
-   tampil di rincian. Paling banyak dua nama + "+n lainnya"; daftar
-   lengkapnya di tooltip. Kartu selesai memakai blok yang sama
-   (collapsedDatesHtml). */
-const BARANG_RINGKAS_MAKS = 2;
-function barangRingkasHtml(s) {
-  const semua = (s.items || []).map((it) => itemDisplayName(it)).filter(Boolean);
-  const sisa = semua.length - BARANG_RINGKAS_MAKS;
-  const isi = semua.length
-    ? semua.slice(0, BARANG_RINGKAS_MAKS).map((n) => `<div>${escapeHtml(n)}</div>`).join("") +
-      (sisa > 0 ? `<div class="date-barang-lagi">${tt(`+${sisa} lainnya`, `+${sisa} more`)}</div>` : "")
-    : "<div>—</div>";
-  // Nama panjang dipotong dua baris (css/card.css): daftar utuhnya di tooltip
-  const judul = semua.length ? ` title="${escapeAttr(semua.join("\n"))}"` : "";
-  return `<div class="date-barang"${judul}>
-        <div class="date-barang-label">${t("f.nama.barang")}</div>
-        <div class="date-barang-isi">${isi}</div>
-      </div>`;
 }
 
 /* PERJALANAN — jalur, tanggal kunci, keberangkatan hari ini, revisi
@@ -498,13 +470,8 @@ function cardAlertsHtml(s) {
   return isi ? `<div class="ship-alerts">${isi}</div>` : "";
 }
 
-/* LENCANA + PROGRES DOKUMEN dalam satu wadah (.ship-dokumen). Di Nyaman
-   tampilannya tidak berubah: lencana, lalu progres bergaris atas. Di
-   Ringkas wadahnya jadi kisi -- lencana di KIRI dan hitungan progres
-   ("6 / 9 · 1 draft · Berikutnya: Billing") di KANAN pada satu baris,
-   stepper di bawahnya; garis tipis memisahkan baris ini dari baris
-   tanggal dan dari stepper. Dulu keduanya menumpuk rapat di kiri di bawah
-   ETD. */
+/* LENCANA + PROGRES DOKUMEN dalam satu wadah (.ship-dokumen): lencana,
+   lalu progres bergaris atas. */
 function cardDokumenHtml(s, lencana, kelasLencana) {
   // bilah: balok progres dokumen di kepala stepper (sel Dokumen baris ringkas tersembunyi selama dibuka)
   const progres = docStepHtml(s, { bilah: true });
@@ -890,7 +857,6 @@ function collapsedDatesHtml(s) {
         kotak(ML().actual, s.actual)
       }
       ${mundur ? `<div class="collapsed-dates-note"><i class="bi bi-clock-history"></i> ${tt("Pernah dimundurkan", "Previously postponed")}</div>` : ""}
-      ${barangRingkasHtml(s)}
     </div>`;
 }
 

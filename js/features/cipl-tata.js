@@ -250,15 +250,23 @@ const ttBidang = (T) => ({ w: ttPt(T.halamanMm.w - 2 * T.margin), h: ttPt(T.hala
    lebar kolom piksel bulat (jumlahnya tetap). Aplikasi lembar kerja
    menggambar baris dalam piksel bulat -- LibreOffice memotong sisanya,
    Excel membulatkannya -- dan 23 baris yang masing-masing terpotong
-   0,2 mm membuat lembar Excel 4 mm lebih pendek daripada cetakannya. */
+   0,2 mm membuat lembar Excel 4 mm lebih pendek daripada cetakannya.
+   Kolom dibulatkan lewat BATAS-nya (jumlah berjalan), bukan lebarnya satu
+   per satu: tiap batas paling jauh 0,5 px dari letak rancangannya (12 Des
+   2026; dulu selisih pembulatan seluruh kolom ditumpuk ke kolom terlebar
+   -- batas kotak rincian bergeser 2-3 px dari lebar yang dibagi rata).
+   Tiap kolom paling sedikit 1 px. */
 function ttBulatkan(T) {
   T.baris = T.baris.map((pt) => Math.round(pt / 0.75) * 0.75);
-  const px = T.kolom.map((mm) => (mm / 25.4) * 96);
-  const bulat = px.map((x) => Math.max(1, Math.round(x)));
-  const selisih = Math.round(px.reduce((a, b) => a + b, 0)) - bulat.reduce((a, b) => a + b, 0);
-  const iMaks = bulat.indexOf(Math.max(...bulat));
-  bulat[iMaks] += selisih;
-  T.kolom = bulat.map((x) => (x / 96) * 25.4);
+  let jalan = 0;
+  let batasLalu = 0;
+  T.kolom = T.kolom.map((mm) => {
+    jalan += (mm / 25.4) * 96;
+    const batas = Math.max(batasLalu + 1, Math.round(jalan));
+    const px = batas - batasLalu;
+    batasLalu = batas;
+    return (px / 96) * 25.4;
+  });
 }
 
 /* Baris pengisi memanjang sampai lembar setinggi bidang cetak (sisa 0,2%
@@ -273,20 +281,33 @@ function ttPenuhiHalaman(T, rPengisi) {
   T.baris[rPengisi] = Math.max(T.baris[rPengisi], sisa);
 }
 
-/* Belah kolom supaya ada batas tepat di x (mm, diukur dari tepi kiri
-   kolom `dari`). Batas yang sudah ada dalam `toleransi` mm dipakai saja.
-   Mengembalikan indeks kolom PERTAMA sesudah batas itu. Dipanggil
-   SEBELUM sel dipasang. */
-function ttBelahKolom(kolom, dari, xMm, toleransi) {
+/* Belah kolom supaya ada batas tepat di x (mm dari tepi kiri kolom
+   PERTAMA). Batas yang sudah ada sejauh <= `toleransi` mm dipakai saja.
+   Mengembalikan LETAK batas sesungguhnya (mm) -- indeks kolomnya dicari
+   dengan ttKolomDi, jadi beberapa belahan berurutan tidak saling menggeser
+   indeks. Dipanggil SEBELUM sel dipasang. */
+function ttBelahKolom(kolom, xMm, toleransi) {
+  const tol = toleransi || 0;
   let kiri = 0;
-  for (let c = dari; c < kolom.length; c++) {
+  for (let c = 0; c < kolom.length; c++) {
     const kanan = kiri + kolom[c];
-    if (Math.abs(kanan - xMm) <= (toleransi || 0)) return c + 1;
+    if (Math.abs(xMm - kiri) <= tol) return kiri;
+    if (Math.abs(xMm - kanan) <= tol) return kanan;
     if (xMm < kanan) {
       kolom.splice(c, 1, xMm - kiri, kanan - xMm);
-      return c + 1;
+      return xMm;
     }
     kiri = kanan;
+  }
+  return kiri;
+}
+
+// Indeks kolom yang tepi kirinya di x (mm dari tepi kiri kolom pertama); x di ujung kanan -> kolom.length
+function ttKolomDi(kolom, xMm) {
+  let kiri = 0;
+  for (let c = 0; c < kolom.length; c++) {
+    if (Math.abs(xMm - kiri) < 1e-3) return c;
+    kiri += kolom[c];
   }
   return kolom.length;
 }
@@ -306,7 +327,11 @@ function ttGayaGaris(g) {
   return g ? `${g.w}px ${g.gaya === "dotted" ? "dotted" : "solid"} ${g.warna}` : "0";
 }
 
-function ttHtml(T) {
+/* `kaki` (opsional): teks kecil di kiri bawah halaman -- "Classified as
+   Confidential" cetakan CIPL (permintaan pengguna, 12 Des 2026). Duduk di
+   margin bawah, 2 mm di bawah bidang cetak, sejajar tepi kiri bingkai
+   tabelnya (yang rata tengah di bidang cetak). */
+function ttHtml(T, kaki) {
   const nR = T.baris.length;
   const nC = T.kolom.length;
   const milik = Array.from({ length: nR }, () => new Array(nC).fill(null));
@@ -365,18 +390,24 @@ function ttHtml(T) {
   const bidang = ttBidang(T);
   const zoom = Math.min(1, bidang.h / tinggiPt, bidang.w / ttPt(lebarMm));
   const gambar = T.gambar.map((g) => `<img src="${g.src}" alt="" style="position:absolute;left:${ttN(T.margin + g.xMm)}mm;top:${ttN(T.margin + g.yMm)}mm;width:${ttN(g.wMm)}mm;height:${ttN(g.hMm)}mm">`).join("");
+  const kiriBingkai = T.margin + Math.max(0, (T.halamanMm.w - 2 * T.margin - lebarMm * zoom) / 2);
+  const teksKaki = kaki
+    ? `<div class="tt-kaki" style="left:${ttN(kiriBingkai)}mm;top:${ttN(T.halamanMm.h - T.margin + 2)}mm">${ttEsc(kaki)}</div>`
+    : "";
   return `<div class="tt-hal" data-lembar="${ttEsc(T.nama)}">${gambar}` +
     `<table class="tt" style="width:${ttN(lebarMm)}mm${zoom < 0.999 ? `;zoom:${ttN(zoom)}` : ""}"><colgroup>` +
-    T.kolom.map((mm) => `<col style="width:${ttN(mm)}mm">`).join("") + `</colgroup>${isiTabel}</table></div>`;
+    T.kolom.map((mm) => `<col style="width:${ttN(mm)}mm">`).join("") + `</colgroup>${isiTabel}</table>${teksKaki}</div>`;
 }
 
-/* Dokumen cetak lengkap untuk beberapa lembar */
-function ttDokumenHtml(judul, daftarTata) {
+/* Dokumen cetak lengkap untuk beberapa lembar. opsi.kaki = teks kiri
+   bawah tiap halaman (ttHtml). */
+function ttDokumenHtml(judul, daftarTata, opsi) {
+  const kaki = (opsi && opsi.kaki) || "";
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>${ttEsc(judul)}</title>
 <style>${ttCss()}</style></head>
-<body>${daftarTata.map(ttHtml).join("")}</body></html>`;
+<body>${daftarTata.map((T) => ttHtml(T, kaki)).join("")}</body></html>`;
 }
 
 function ttCss() {
@@ -390,6 +421,7 @@ function ttCss() {
   .tt { border-collapse: collapse; table-layout: fixed; margin: 0 auto; }
   .tt td { padding: 0; overflow: visible; }
   .tt-l { white-space: pre; overflow: visible; }
+  .tt-kaki { position: absolute; font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; font-size: 7.5pt; line-height: 1.2; color: #333; white-space: nowrap; }
   `;
 }
 

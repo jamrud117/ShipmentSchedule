@@ -298,8 +298,8 @@ function npBarisHtml(b, i, pl, ubah) {
     ${["tread", "side", "br", "box"].map((k) => npSel(NP_LABEL_KOLOM[k], npKotakHtml(b, i, k, ubah), `np-c-isi np-a-${k}`)).join("")}
     ${npSel("N/W", b.hitung.nw == null ? npStrip : escapeHtml(npAngkaTeks(b.hitung.nw)), "np-c-hit np-a-nw")}
     ${npSel("GW", b.hitung.gw == null ? npStrip : escapeHtml(npAngkaTeks(b.hitung.gw)), "np-c-hit np-a-gw")}
+    ${npSel("Net / Gross", npPlHtml(b, pl), "np-c-pl np-a-pl")}
     ${npSel(NP_LABEL_KOLOM.tanggal, npKotakHtml(b, i, "tanggal", ubah), "np-c-tgl np-a-tgl")}
-    ${npSel(tt("Packing List (KG)", "Packing List (KG)"), npPlHtml(b, pl), "np-c-pl np-a-pl")}
   </tr>`;
 }
 
@@ -319,8 +319,8 @@ function npKakiHtml(model, pl) {
     <td colspan="4" class="np-kaki-kosong"></td>
     <td class="np-c-hit np-a-nw" data-label="N/W">${tot.berat ? escapeHtml(npAngkaTeks(tot.nw)) : npStrip}</td>
     <td class="np-c-hit np-a-gw" data-label="GW">${tot.berat ? escapeHtml(npAngkaTeks(tot.gw)) : npStrip}</td>
+    <td class="np-c-pl np-a-pl" data-label="Net / Gross"><b>${escapeHtml(npBulatTeks(n))}</b> <span class="np-redup">/</span> <b>${escapeHtml(npBulatTeks(g))}</b></td>
     <td class="np-kaki-kosong"></td>
-    <td class="np-c-pl np-a-pl" data-label="${escapeAttr(tt("Packing List (KG)", "Packing List (KG)"))}"><b>${escapeHtml(npBulatTeks(n))}</b> <span class="np-redup">/</span> <b>${escapeHtml(npBulatTeks(g))}</b></td>
   </tr>`;
 }
 
@@ -351,12 +351,13 @@ function npGambarTabel(model) {
       <th class="np-c-isi" scope="col"><span class="np-th">BOX ${npTombolSamakan("box")}</span></th>
       <th class="np-c-hit" scope="col">N/W</th>
       <th class="np-c-hit" scope="col">GW</th>
+      <th class="np-c-pl" scope="col" title="${escapeAttr(tt("Net / Gross Wt. Packing List (KG) — per set × Qty, dibulatkan per barang", "Packing List Net / Gross Wt. (KG) — per set × Qty, rounded per item"))}">Net / Gross</th>
       <th class="np-c-tgl" scope="col"><span class="np-th">${escapeHtml(NP_LABEL_KOLOM.tanggal)} ${npTombolSamakan("tanggal")}</span></th>
-      <th class="np-c-pl" scope="col">${escapeHtml(tt("Packing List (KG)", "Packing List (KG)"))}<small>${escapeHtml(tt("Net / Gross, dibulatkan", "Net / Gross, rounded"))}</small></th>
     </tr></thead>
     <tbody>${model.baris.map((b, i) => npBarisHtml(b, i, pl[i], ubah)).join("")}</tbody>
     <tfoot>${npKakiHtml(model, pl)}</tfoot>
   </table>`;
+  npTerapkanCari();
   if (fokus) {
     const el = wadah.querySelector(`.np-in[data-np-i="${fokus.i}"][data-np-k="${fokus.k}"]`);
     if (el) {
@@ -368,6 +369,46 @@ function npGambarTabel(model) {
       }
     }
   }
+}
+
+/* ---------------- CARI BARIS (Ctrl+F) ----------------
+
+   Ctrl/⌘+F selagi halaman ini tampil memilih kotak "Cari baris" (bukan
+   pencarian peramban). Hanya baris yang cocok yang tampil: tiap kata
+   ketikan harus ada di baris itu -- Carton No., Pattern, Size, Mold No,
+   isian Tread / Side / B/R / BOX / tanggal, N/W, GW, Net / Gross. Esc di
+   kotaknya mengosongkan pencarian. Saringan bertahan saat tabelnya
+   digambar ulang (ketikan, tempelan, realtime); total di kaki tabel
+   tetap total SEMUA baris. */
+function npTeksBarisCari(tr) {
+  const isian = [...tr.querySelectorAll(".np-in")].map((el) => el.value);
+  return (tr.textContent + " " + isian.join(" ")).toLowerCase().replace(/\s+/g, " ");
+}
+
+function npTerapkanCari() {
+  const kotak = npEl("npCari");
+  const wadah = npEl("npTabel");
+  const jumlah = npEl("npCariJumlah");
+  if (!kotak || !wadah) return;
+  const kata = String(kotak.value || "").toLowerCase().split(/\s+/).filter(Boolean);
+  const baris = [...wadah.querySelectorAll("tbody tr[data-np-baris]")];
+  let tampil = 0;
+  baris.forEach((tr) => {
+    const cocok = !kata.length || kata.every((k) => npTeksBarisCari(tr).includes(k));
+    tr.hidden = !cocok;
+    if (cocok) tampil++;
+  });
+  wadah.classList.toggle("is-disaring", kata.length > 0);
+  let kosong = wadah.querySelector(".np-cari-kosong");
+  if (kata.length && !tampil) {
+    if (!kosong) {
+      kosong = document.createElement("p");
+      kosong.className = "np-cari-kosong";
+      wadah.appendChild(kosong);
+    }
+    kosong.textContent = tt(`Tidak ada baris yang cocok dengan "${kotak.value.trim()}".`, `No rows match "${kotak.value.trim()}".`);
+  } else if (kosong) kosong.remove();
+  if (jumlah) jumlah.textContent = kata.length ? tt(`${tampil} dari ${baris.length}`, `${tampil} of ${baris.length}`) : "";
 }
 
 /* Satu baris diketik: yang dihitung saja yang diganti (hasil rumus, N/W,
@@ -424,10 +465,10 @@ function npGambarAtur(model) {
     return;
   }
   const tot = model.total;
-  const lembar = Math.ceil(tot.plat / NP_PER_HALAMAN);
+  const lembar = npHalamanCetak(model).length;
   if (jumlah) {
-    jumlah.textContent = tt(`${tot.box} box × ${model.sisi} copy = ${tot.plat} name plate · ${lembar} lembar A4`,
-      `${tot.box} box(es) × ${model.sisi} copies = ${tot.plat} name plates · ${lembar} A4 sheet(s)`);
+    jumlah.textContent = tt(`${tot.box} box × ${model.sisi} copy = ${tot.plat} name plate · ${lembar} lembar A3`,
+      `${tot.box} box(es) × ${model.sisi} copies = ${tot.plat} name plates · ${lembar} A3 sheet(s)`);
   }
   if (contoh) contoh.innerHTML = npContohHtml(model);
 }
@@ -438,14 +479,15 @@ function npContohHtml(model) {
   const b = model.baris.find((x) => x.hitung.nw != null && x.plat) || model.baris.find((x) => x.plat) || model.baris[0];
   if (!b) return "";
   const isi = npIsiPlat(b, model);
-  const sel = ([label, nilai]) => `<td><span>${escapeHtml(label)} : </span><b>${escapeHtml(nilai)}</b></td>`;
+  // Label | : | nilai -- titik dua segaris, seperti cetakannya (npKolomPlatHtml, name-plate.js)
+  const kiri = npKolomPlatHtml(isi.kiri);
+  const kanan = npKolomPlatHtml(isi.kanan);
   return `<div class="np-contoh" aria-label="${escapeAttr(tt("Contoh name plate", "Name plate sample"))}">
-      <table class="np-contoh-plat"><tbody>${[0, 1, 2, 3].map((k) => `<tr>${sel(isi.kiri[k])}${sel(isi.kanan[k])}</tr>`).join("")}</tbody></table>
-      <div class="np-contoh-tag"><b>${escapeHtml(b.marks)}</b><small>1/${b.plat || model.sisi}</small></div>
+      <table class="np-contoh-plat"><tbody>${[0, 1, 2, 3].map((k) => `<tr>${kiri[k]}${kanan[k]}</tr>`).join("")}</tbody></table>
     </div>
     <p class="np-contoh-ket">${escapeHtml(tt(
-      `Dicetak ${model.sisi} copy per box — satu untuk tiap sisi — berurutan per box, ${NP_PER_HALAMAN} name plate per lembar A4. Kotak kanan = Carton No. penanda box & copy ke berapa.`,
-      `Printed ${model.sisi} copies per box — one for each side — box by box, ${NP_PER_HALAMAN} name plates per A4 sheet. The right box = Carton No. marking the box & copy number.`))}</p>`;
+      `Dicetak di kertas A3 tegak: ${model.sisi} copy per box — satu untuk tiap sisi — berurutan, ${NP_PER_HALAMAN} baris name plate per lembar (selebar 277 mm, berjarak 5 mm). Carton No. tidak ikut dicetak. Lembar NAME PLATE di Excel CIPL berisi satu name plate per Carton No.`,
+      `Printed on A3 portrait: ${model.sisi} copies per box — one for each side — in order, ${NP_PER_HALAMAN} rows of name plates per sheet (277 mm wide, 5 mm apart). The Carton No. is not printed. The NAME PLATE sheet in the CIPL Excel holds one name plate per Carton No.`))}</p>`;
 }
 
 /* ---------------- STATUS & TOMBOL ---------------- */
@@ -1160,6 +1202,29 @@ function npJadwalBerubah(berubah, penuh) {
       );
     });
   }
+  // Cari baris: diketik -> disaring; Esc -> kosong
+  const cari = npEl("npCari");
+  if (cari) {
+    cari.addEventListener("input", npTerapkanCari);
+    cari.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape" || !cari.value) return;
+      e.preventDefault();
+      e.stopPropagation();
+      cari.value = "";
+      npTerapkanCari();
+    });
+  }
+  // Ctrl/⌘+F di halaman ini = kotak Cari baris (bukan pencarian peramban)
+  document.addEventListener("keydown", (e) => {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key !== "f" && e.key !== "F")) return;
+    const view = npEl("viewNamePlate");
+    const kotak = npEl("npCari");
+    if (!view || view.classList.contains("d-none") || !kotak || document.querySelector(".modal.show")) return;
+    if (npEl("npIsi") && npEl("npIsi").hidden) return;
+    e.preventDefault();
+    kotak.focus();
+    kotak.select();
+  });
   // Ctrl/⌘+S di halaman ini = Simpan (seperti form jadwal, modal-fields.js)
   document.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key !== "s" && e.key !== "S")) return;

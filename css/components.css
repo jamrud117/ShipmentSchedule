@@ -1952,3 +1952,11 @@ table.item-table .is-disamakan {
 .ck-panel-isi .bi-info-circle {
   display: none;
 }
+
+/* MODE NAVIGASI PANAH (Ctrl+`, js/ui/navigasi-panah.js): kotak yang
+   difokus bercincin tebal warna aksen, supaya jelas bahwa panah kini
+   memindahkan kotak, bukan kursor teks. */
+body.mode-panah :is(input, select, textarea):focus {
+  outline: 2px solid var(--sec-400);
+  outline-offset: 1px;
+}

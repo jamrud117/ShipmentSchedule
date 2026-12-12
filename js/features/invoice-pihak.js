@@ -160,8 +160,8 @@ function invSegarkanTanda(panel) {
       (pola === "langsung"
         ? tt("Direct Invoice: Pemilik Barang = Penjual, Pembeli = Penerima — terisi sama otomatis, tetap bisa diubah.",
           "Direct Invoice: Goods Owner = Seller, Buyer = Consignee — filled in automatically, still editable.")
-        : tt("Third Party Invoice: Pemilik Barang = Penjual; Pembeli & Penerima berbeda — isi masing-masing.",
-          "Third Party Invoice: Goods Owner = Seller; Buyer & Consignee differ — fill in each.")) +
+        : tt("Third Party Invoice: Pemilik Barang = Penjual; Pembeli & Penerima TIDAK disamakan — Pembeli bawaan Dynamic Design Co., Ltd. (Korea), Penerima mengikuti Customer (bawaan Kumho Tire Vietnam).",
+          "Third Party Invoice: Goods Owner = Seller; Buyer & Consignee are NOT made the same — Buyer defaults to Dynamic Design Co., Ltd. (Korea), Consignee follows the Customer (default Kumho Tire Vietnam).")) +
       " " + tt("Shipper di CI, PL & SI baku untuk semua customer: alamat PT Dynamic Design Indonesia yang sama di setiap invoice (kolom Penjual terkunci).",
         "The CI, PL & SI Shipper is fixed for every customer: the same PT Dynamic Design Indonesia address on every invoice (Seller column locked).");
   panel.dataset.polaKini = pola;
@@ -184,8 +184,18 @@ function invGantiPola(panel) {
       el.value = "";
       delete dnIsianOtomatis[b];
     });
+    /* Pindah ke Third Party tanpa customer: Penerima bawaan Kumho Vietnam
+       (customer-nya dipilih -- alamat, negara & bentuk nomor ikut profil). */
+    const kotakCustomer = invEl(panel, "customer");
+    const kumho = baru === "pihak-ketiga" && kotakCustomer && !invNilai(kotakCustomer) ? invCustomerPihakKetigaBawaan() : "";
+    if (kumho) {
+      panel.dataset.polaKini = baru;
+      pilihanPilih(kotakCustomer, kumho);
+      return;
+    }
   }
   invTeruskanSemua(panel);
+  invIsiPembeliBawaan(panel);
   invSegarkanTanda(panel);
 }
 
@@ -224,21 +234,56 @@ function invAmbilData(sumber) {
 }
 
 /* Data pengisian satu customer: tersimpan, lalu pengajuan invoice
-   terakhirnya yang berisi pihak, lalu profilnya. */
+   terakhirnya yang berisi pihak, lalu profilnya. Profil ber-pihakBaku
+   (Kumho: Third Party, pembeli Dynamic Design Korea) MENANG untuk isian
+   yang ia tentukan -- data tersimpan hanya melengkapi sisanya. */
 function invSumberCustomer(nama, opsi) {
   if (!pilihanKunci(nama)) return null;
-  if (!(opsi && opsi.profilSaja)) {
-    const entri = invCustomerEntri(nama);
-    if (entri) return entri.isian;
-    const k = pilihanKunci(nama);
-    const terakhir = invRiwayatInvoice()
-      .filter((r) => r.payload.polaPihak && pilihanKunci(r.payload.customer) === k)
-      .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")))[0];
-    if (terakhir) return terakhir.payload;
-  }
   const prof = ciplProfilCocok(nama);
-  return prof && prof.isianPihak ? prof.isianPihak : null;
+  const dariProfil = prof && prof.isianPihak ? prof.isianPihak : null;
+  if (!(opsi && opsi.profilSaja)) {
+    let dulu = null;
+    const entri = invCustomerEntri(nama);
+    if (entri) dulu = entri.isian;
+    else {
+      const k = pilihanKunci(nama);
+      const terakhir = invRiwayatInvoice()
+        .filter((r) => r.payload.polaPihak && pilihanKunci(r.payload.customer) === k)
+        .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")))[0];
+      if (terakhir) dulu = terakhir.payload;
+    }
+    if (dulu) return dariProfil && prof.pihakBaku ? Object.assign({}, dulu, dariProfil) : dulu;
+  }
+  return dariProfil;
 }
+
+/* PEMBELI BAWAAN THIRD PARTY (CIPL_PEMBELI_PIHAK_KETIGA, cipl-print.js):
+   Skema berganti ke / customer ber-Skema Third Party, kotak Pembeli yang
+   masih KOSONG & belum diubah sendiri diisi Dynamic Design Co., Ltd.
+   (Korea). Pembeli yang sudah diketik tidak disentuh. */
+function invIsiPembeliBawaan(panel) {
+  if (invPolaForm(panel) !== "pihak-ketiga" || typeof CIPL_PEMBELI_PIHAK_KETIGA === "undefined") return false;
+  const kotak = INV_PIHAK_ISIAN.pembeli.map((f) => invEl(panel, invKunci("pembeli", f))).filter(Boolean);
+  if (!kotak.length || invNilai(invEl(panel, "pembeliNama")) || !kotak.every(invBelumDiubah)) return false;
+  const isi = {
+    pembeliNama: CIPL_PEMBELI_PIHAK_KETIGA[0],
+    pembeliAlamat: CIPL_PEMBELI_PIHAK_KETIGA.slice(1).join("\n"),
+    pembeliNegara: CIPL_PEMBELI_PIHAK_KETIGA_NEGARA,
+  };
+  kotak.forEach((el) => {
+    if (invNilai(el) || !isi[el.dataset.dn]) return;
+    invIsiOtomatis(el, isi[el.dataset.dn]);
+    // Alamat & negara bawaan milik nama Dynamic Design: nama diganti ke nama tak dikenal -> dikosongkan (invIsiDariBuku)
+    if (el.dataset.dn !== "pembeliNama") invDariBuku[el.dataset.dn] = el.value;
+  });
+  return true;
+}
+
+// Penerima bawaan Third Party: customer berprofil pihakBaku (Kumho Vietnam)
+const invCustomerPihakKetigaBawaan = () => {
+  const prof = CIPL_PROFIL.find((b) => b.pihakBaku && b.isianPihak && b.isianPihak.polaPihak === "pihak-ketiga");
+  return prof ? prof.nama : "";
+};
 
 function invIsiDariSumber(panel, sumber) {
   if (!sumber) return;
@@ -423,16 +468,22 @@ function invBentukBuku() {
     catat("pembeli", x.pembeliNama, x.pembeliAlamat, x.pembeliNegara);
     catat("penerima", x.penerimaNama || x.customer, x.consigneeAddress, x.penerimaNegara);
   };
+  const dariProfil = (prof) => {
+    const ip = prof.isianPihak || {};
+    catat("penerima", prof.nama, (prof.lines || []).join("\n"), ip.penerimaNegara);
+    catat("pembeli", ip.pembeliNama, ip.pembeliAlamat, ip.pembeliNegara);
+  };
+  /* Profil ber-pihakBaku (Kumho Vietnam & pembelinya, Dynamic Design
+     Korea) DULUAN: blok alamat tulisan pengguna menang atas alamat lama di
+     riwayat invoice (yang bisa saja satu baris tanpa ATTN / TEL). Nama
+     lain: riwayat terbaru tetap yang menang. */
+  CIPL_PROFIL.filter((prof) => prof.pihakBaku).forEach(dariProfil);
   invRiwayatInvoice()
     .slice()
     .sort((a, b) => String(b.created_at || "").localeCompare(String(a.created_at || "")))
     .forEach((r) => dariIsian(r.payload));
   invCustomerTersimpan.forEach((c) => dariIsian(c.isian));
-  CIPL_PROFIL.forEach((prof) => {
-    const ip = prof.isianPihak || {};
-    catat("penerima", prof.nama, (prof.lines || []).join("\n"), ip.penerimaNegara);
-    catat("pembeli", ip.pembeliNama, ip.pembeliAlamat, ip.pembeliNegara);
-  });
+  CIPL_PROFIL.filter((prof) => !prof.pihakBaku).forEach(dariProfil);
   ((typeof data !== "undefined" && data.export) || []).forEach((s) => {
     const pihak = (s && s.dataPabean && s.dataPabean.pihak) || {};
     ["pembeli", "penerima"].forEach((peran) => {
@@ -463,7 +514,14 @@ function invIsiDariBuku(panel, peran, opsi) {
     const el = invEl(panel, k);
     if (!el) return;
     if (v) {
-      if (el.value === v || !invBelumDiubah(el) || (opsi && opsi.kosongSaja && invNilai(el))) return;
+      /* Sudah berisi persis isian buku (mis. bawaan Third Party / profil):
+         dicatat milik nama ini -- nama diganti ke nama tak dikenal ikut
+         mengosongkannya, seperti isian yang diisi buku sendiri. */
+      if (el.value === v) {
+        if (invBelumDiubah(el)) invDariBuku[k] = v;
+        return;
+      }
+      if (!invBelumDiubah(el) || (opsi && opsi.kosongSaja && invNilai(el))) return;
       invIsiOtomatis(el, v);
       invDariBuku[k] = el.value;
       diubah.push(k);
@@ -492,18 +550,43 @@ function invGambarSaranBuku(peran) {
     .join("");
 }
 
+/* Isian pihak yang DITETAPKAN profil pelanggan (cipl-print.js) untuk
+   customer ini: alamat Consignee = blok profil (alamat + ATTN / TEL /
+   E-MAIL / Fax), dan untuk profil ber-pihakBaku (Kumho) seluruh isian
+   Pihak-nya (pembeli Dynamic Design Korea berikut blok alamatnya). */
+function invIsianProfil(nama) {
+  const prof = typeof ciplProfilCocok === "function" ? ciplProfilCocok(nama) : null;
+  const kunci = new Set();
+  if (!prof) return kunci;
+  if ((prof.lines || []).length) kunci.add("consigneeAddress");
+  if (prof.pihakBaku) Object.keys(prof.isianPihak || {}).forEach((k) => kunci.add(k));
+  return kunci;
+}
+
 /* Jadwal export yang ditautkan: pihak dari Data PEB-nya (bila ada) --
-   eksportir -> Penjual. set = pengisi isian otomatis docnum-view.js. */
+   eksportir -> Penjual. set = pengisi isian otomatis docnum-view.js.
+   Isian yang ditetapkan profil pelanggan TIDAK diambil dari Data PEB:
+   alamat di Data PEB hanya baris alamatnya, satu baris (dpAlamatPeb,
+   untuk CEISA) -- dulu ia menimpa blok Consignee Kumho lengkap yang baru
+   diisikan dari profil (ATTN, TEL, E-MAIL & Fax hilang). */
 function invIsiDariJadwal(s, set) {
   const pihak = (s && s.dataPabean && s.dataPabean.pihak) || {};
+  const panel = invPanel();
+  const nama = invNilai(invEl(panel, "customer")) || (s && s.party) || "";
+  /* Customer berprofil pihakBaku (Kumho): isian Pihak-nya dari profil dulu
+     -- sama dengan memilih customer itu di dropdown (kotak Customer diisi
+     docnum-view.js tanpa peristiwa change). Isian yang diubah sendiri
+     tidak ditimpa (invIsiDariSumber). */
+  const prof = typeof ciplProfilCocok === "function" ? ciplProfilCocok(nama) : null;
+  if (panel && prof && prof.pihakBaku) invIsiDariSumber(panel, invSumberCustomer(nama));
+  const dariProfil = invIsianProfil(nama);
   [["eksportir", "penjual"], ["pemilik", "pemilik"], ["pembeli", "pembeli"], ["penerima", "penerima"]].forEach(([dari, ke]) => {
     const x = pihak[dari] || {};
     INV_PIHAK_ISIAN[ke].forEach((f) => {
       const v = f === "npwp" ? x.identitas || x.npwp : x[f];
-      if (dpAda(v)) set(invKunci(ke, f), String(v));
+      if (dpAda(v) && !dariProfil.has(invKunci(ke, f))) set(invKunci(ke, f), String(v));
     });
   });
-  const panel = invPanel();
   if (panel) invGantiPola(panel);
 }
 
@@ -559,6 +642,10 @@ function invPihakSegarkan(opsi) {
     if (k === "polaPihak") invGantiPola(panel);
     else if (k === "customer" && e.target.value !== INV_CUSTOMER_BARU) {
       invIsiDariSumber(panel, invSumberCustomer(e.target.value));
+      // Profil pihakBaku (Kumho): alamat consignee profil menang atas buku alamat / riwayat
+      const prof = ciplProfilCocok(e.target.value);
+      const alamat = invEl(panel, "consigneeAddress");
+      if (prof && prof.pihakBaku && alamat && invBelumDiubah(alamat) && (prof.lines || []).length) invIsiOtomatis(alamat, prof.lines.join("\n"));
       invGantiPola(panel);
       // Nama yang ikut Customer: alamat yang masih kosong dari buku alamat
       invBukuSimpan = null;

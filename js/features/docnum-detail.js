@@ -407,6 +407,13 @@ function dndNilai(k, r) {
   if (k === "vehicle") return dndDaftarKendaraan(p);
   if (k === "polaPihak") return INV_POLA_LABEL[v] ? escapeHtml(tt(...INV_POLA_LABEL[v])) : "";
   if (k === "portLoading" || k === "finalDestination") return escapeHtml(portKodeKeAlias(v));
+  /* Incoterms pengajuan dana: pengajuan lama tanpa isian ini memakai
+     incoterm jadwal BL/AWB-nya -- ditandai "dari jadwal" */
+  if (k === "incoterm" && r.doc_type === "fund" && typeof fundIncotermPengajuan === "function") {
+    const inc = fundIncotermPengajuan(p);
+    if (!inc.nilai) return "";
+    return escapeHtml(inc.nilai) + (inc.dariJadwal ? ` <span class="dnd-redup">${escapeHtml(tt("(dari jadwal BL/AWB)", "(from the BL/AWB schedule)"))}</span>` : "");
+  }
   // Nama lama "Local Sale" / "Inland Trucking" tampil dengan nama barunya, Trucking (fund-summary.js)
   if (k === "transactionType") {
     const jenis = fundJenisTransaksiBaku(v);

@@ -1,6 +1,15 @@
 "use strict";
 
-/* SAMAKAN ISIAN BARIS 1 KE BARIS-BARIS DI BAWAHNYA -- dan URUNGKAN.
+/* SAMAKAN ISIAN SEBUAH BARIS KE BARIS-BARIS DI BAWAHNYA -- dan URUNGKAN.
+
+   SUMBER = BARIS MANA PUN kecuali yang terakhir (Des 2026; dulu hanya
+   baris 1): Ctrl/⌘+D atau menu "Samakan ke bawah" di baris 3 menyalin
+   isiannya ke baris 4 sampai terakhir -- baris DI BAWAHNYA saja, baris
+   di atasnya tidak tersentuh. Tawaran otomatis (kotak dialog) tetap
+   lahir dari baris 1 seperti dulu; di baris 2 dst. hanya bila baris di
+   bawahnya MASIH SAMA dengan isian LAMA baris itu (dulu disamakan dari
+   sana, kini barisnya diubah) -- mengisi baris demi baris dengan nilai
+   yang memang berbeda tidak pernah memunculkannya.
 
    Isian detail barang sering sama untuk semua baris -- HS Code, kondisi,
    negara asal, jenis barang, qty, satuan, jenis kemasan, merek, PI,
@@ -54,9 +63,11 @@
    hasilnya dikabarkan di bilah yang sama.
 
    Aturan yang dijaga:
-     - HANYA baris pertama yang jadi sumber. Isian di baris 2 dan
-       seterusnya tidak pernah memunculkan tawaran: di sana orang sedang
-       mengisi nilai yang memang berbeda.
+     - Tawaran OTOMATIS dari baris 1 (aturan di atas). Baris 2 dst.
+       hanya menawarkan bila baris di bawahnya masih salinan isian
+       LAMA-nya -- di sana orang biasanya sedang mengisi nilai yang
+       memang berbeda. Atas permintaan (Ctrl/⌘+D, menu) baris mana pun
+       boleh jadi sumber.
      - Tidak ada yang disamakan kalau tidak perlu: barisnya cuma satu,
        isian baris 1 kosong (qty 0 dianggap kosong), kode negara tidak
        dikenal, atau semua baris di bawahnya sudah sama. Baris yang baru
@@ -212,6 +223,17 @@ const SAMAKAN_KOLOM = {
       return nama ? `${kode} — ${nama}` : kode;
     },
     sah: (it) => !!namaNegara(it.negaraAsal),
+    // Disamakan = pilihan sendiri: tidak lagi ikut negara tab Dokumen (negaraBarangIkutDokumen, item-table.js)
+    pasang: (it, v) => {
+      it.negaraAsal = v;
+      it._negaraTangan = true;
+    },
+    simpan: (it) => ({ negaraAsal: it.negaraAsal, _negaraTangan: it._negaraTangan }),
+    pulihkan: (it, lama) =>
+      Object.keys(lama).forEach((k) => {
+        if (lama[k] === undefined) delete it[k];
+        else it[k] = lama[k];
+      }),
   },
   marks: kolomTeksSamakan("marks", () => "Marks", false, bukuExport),
   jenisBarang: {
@@ -274,22 +296,29 @@ let urungSamakan = null;
    dipakai. Aturan "pintar" membaca baris lain yang masih sama dengan
    nilai lama ini sebagai baris yang mengikuti baris 1. */
 let samakanAwal = null;
+/* Baris sumber menu "Samakan ke bawah": baris kotak barang yang terakhir
+   difokus (indeks, 0 = baris 1). */
+let samakanBarisAktif = 0;
 
-/* Apa yang akan terjadi kalau kolom `f` disamakan SEKARANG, dihitung dari
-   data hidup (draftItems) -- bukan dari ingatan kotak dialognya. null =
-   tidak ada yang perlu disamakan. `ikut(awal)`: semua baris yang berbeda
-   belum diisi sendiri -- kosong / bawaan, atau sama dengan `awal`. */
-function rencanaSamakan(f) {
+/* Apa yang akan terjadi kalau kolom `f` baris `asal` (bawaan 0 = baris 1)
+   disamakan ke baris-baris di BAWAHNYA SEKARANG, dihitung dari data
+   hidup (draftItems) -- bukan dari ingatan kotak dialognya. null = tidak
+   ada yang perlu disamakan (atau `asal` baris terakhir). `ikut(awal)`:
+   semua baris yang berbeda belum diisi sendiri -- kosong / bawaan, atau
+   sama dengan `awal`. `ikutKetat(awal)`: semua baris yang berbeda masih
+   persis `awal` (salinan isian lama baris sumber) -- yang kosong tidak. */
+function rencanaSamakan(f, asal) {
+  const a = Math.max(0, Number(asal) || 0);
   const kol = SAMAKAN_KOLOM[f];
   const n = draftItems.length;
-  if (!kol || (kol.ada && !kol.ada()) || n < 2) return null;
-  const sumber = draftItems[0];
+  if (!kol || (kol.ada && !kol.ada()) || a >= n - 1) return null;
+  const sumber = draftItems[a];
   const kunci = kol.kunci(sumber);
   if (!kunci || (kol.sah && !kol.sah(sumber))) return null;
   const bawaan = kol.kunci(newItem());
   const lain = [];
   let timpa = 0;
-  for (let i = 1; i < n; i++) {
+  for (let i = a + 1; i < n; i++) {
     const k = kol.kunci(draftItems[i]);
     if (k === kunci) continue;
     lain.push(k);
@@ -297,12 +326,16 @@ function rencanaSamakan(f) {
   }
   if (!lain.length) return null;
   const ikut = (awal) => lain.every((k) => !k || k === bawaan || (awal != null && k === awal));
-  return { kol, f, kunci, n, timpa, beda: lain.length, ikut };
+  const ikutKetat = (awal) => !!awal && lain.every((k) => k === awal);
+  return { kol, f, asal: a, kunci, n, timpa, beda: lain.length, ikut, ikutKetat };
 }
 
-function rentangSamakan(n) {
-  return n === 2 ? tt("baris 2", "row 2") : tt(`baris 2–${n}`, `rows 2–${n}`);
+// Baris di bawah sumber `asal` (0 = baris 1): "baris 2–12", "baris 12"
+function rentangSamakan(n, asal) {
+  const dari = (Math.max(0, Number(asal) || 0)) + 2;
+  return dari >= n ? tt(`baris ${n}`, `row ${n}`) : tt(`baris ${dari}–${n}`, `rows ${dari}–${n}`);
 }
+const barisSumberSamakan = (asal) => tt(`baris ${(Number(asal) || 0) + 1}`, `row ${(Number(asal) || 0) + 1}`);
 
 /* ------------------------------------------------------------------
    FOKUS: dari mana, ke mana kembali
@@ -370,9 +403,11 @@ function isiTawaranSamakan(r) {
   // Rentang barisnya tidak dipatahkan di tanda pisah ("baris 2–" / "4?") di layar sempit
   const rentang = document.createElement("span");
   rentang.className = "text-nowrap";
-  rentang.textContent = rentangSamakan(r.n);
+  rentang.textContent = rentangSamakan(r.n, r.asal);
   $("#samakanJudul").replaceChildren(tt(`Samakan ${r.kol.label()} ke `, `Apply ${r.kol.label()} to `), rentang, "?");
-  $("#samakanNilai").textContent = r.kol.tampil(draftItems[0]);
+  $("#samakanNilai").textContent = r.kol.tampil(draftItems[r.asal]);
+  const label = document.querySelector("#samakanLapis .samakan-nilai-label");
+  if (label) label.textContent = tt(`Isian ${barisSumberSamakan(r.asal)}`, `Row ${r.asal + 1} value`);
   const catatan = $("#samakanCatatan");
   catatan.textContent = r.timpa
     ? tt(`${r.timpa} baris yang sudah terisi akan ditimpa — bisa diurungkan.`, `${r.timpa} filled ${r.timpa === 1 ? "row" : "rows"} will be overwritten — you can undo this.`)
@@ -382,7 +417,7 @@ function isiTawaranSamakan(r) {
 
 function tampilkanTawaranSamakan(r, idx) {
   const lama = tawaranSamakan;
-  tawaranSamakan = { f: r.f, kunci: r.kunci, asal: { idx, f: r.f }, kembali: lama ? lama.kembali : null };
+  tawaranSamakan = { f: r.f, dari: r.asal, kunci: r.kunci, asal: { idx, f: r.f }, kembali: lama ? lama.kembali : null };
   isiTawaranSamakan(r);
   if (lama) return; // sudah terbuka: isinya saja yang diganti
   samakanLapisEl.hidden = false;
@@ -442,8 +477,8 @@ function pulihkanSamakan(kol, f, it, lama) {
   else it[f] = lama;
 }
 
-/* Salin isian baris 1 ke baris 2..terakhir -- hanya kolom `f` -- menurut
-   rencana `r` yang baru dihitung. Nilai LAMA tiap sel yang ditimpa
+/* Salin isian baris sumber (r.asal) ke baris di bawahnya sampai terakhir
+   -- hanya kolom `f` -- menurut rencana `r` yang baru dihitung. Nilai LAMA tiap sel yang ditimpa
    dicatat untuk Urungkan; tabel digambar ulang, sel yang berubah
    berkedip, fokus kembali ke `kembali`, lalu bilah Urungkan. */
 /* Uraian / Tipe berganti: HS Code otomatis baris itu mengikuti namanya
@@ -455,19 +490,20 @@ function hsIkutNamaSamakan(f, perubahan) {
 
 function salinBaris1(r, kembali) {
   const { kol, f } = r;
+  const sumber = draftItems[r.asal];
   const perubahan = [];
-  for (let i = 1; i < draftItems.length; i++) {
+  for (let i = r.asal + 1; i < draftItems.length; i++) {
     // Baris yang sudah sama dibiarkan apa adanya (jangan ubah tulisannya)
     if (kol.kunci(draftItems[i]) === r.kunci) continue;
     perubahan.push({ item: draftItems[i], sebelum: simpanSamakan(kol, f, draftItems[i]) });
-    pasangSamakan(kol, f, draftItems[i], kol.salin(draftItems[0]));
+    pasangSamakan(kol, f, draftItems[i], kol.salin(sumber));
   }
   hsIkutNamaSamakan(f, perubahan);
   renderItemTable();
   sorotSamakan(f, perubahan);
   pulihkanFokusSamakan(kembali);
   // Yang lebih baru menggantikan catatan yang lama: hanya penyamaan terakhir yang bisa diurungkan
-  urungSamakan = { f, label: kol.label(), rentang: rentangSamakan(r.n), kunci: r.kunci, perubahan };
+  urungSamakan = { f, label: kol.label(), rentang: rentangSamakan(r.n, r.asal), kunci: r.kunci, perubahan };
   tampilkanBilahUrung("urung", tt(`${urungSamakan.label} disamakan ke ${urungSamakan.rentang}.`, `${urungSamakan.label} applied to ${urungSamakan.rentang}.`));
 }
 
@@ -477,7 +513,7 @@ function terapkanSamakan() {
   const o = tawaranSamakan;
   if (!o) return;
   const kembali = tutupTawaranSamakan(false);
-  const r = rencanaSamakan(o.f);
+  const r = rencanaSamakan(o.f, o.dari);
   if (!r || r.kunci !== o.kunci) {
     pulihkanFokusSamakan(kembali);
     return;
@@ -694,17 +730,20 @@ function kolomKotakSamakan(el) {
 }
 
 /* Isian `f` di baris `idx` baru selesai diisi (kejadian `change`) atau
-   diubah lewat pencarian HS Code. Selain baris pertama -- diam; begitu
-   juga kolom tanpa tawaran otomatis, dan kolom "pintar" yang baris
-   lainnya sudah diisi sendiri. */
+   diubah lewat pencarian HS Code. Baris 1: aturan "selalu" / "pintar".
+   Baris 2 sampai sebelum terakhir: hanya bila baris di bawahnya masih
+   salinan isian LAMA baris itu (ikutKetat). Baris terakhir, kolom tanpa
+   tawaran otomatis -- diam. */
 function tawarkanSamakan(f, idx) {
   const kol = SAMAKAN_KOLOM[f];
-  if (samakanDitahan || idx !== 0 || !kol || !kol.otomatis || !samakanLapisEl) return;
-  const r = rencanaSamakan(f);
-  const awal = samakanAwal && samakanAwal.f === f ? samakanAwal.kunci : null;
+  const i = Number(idx);
+  if (samakanDitahan || !(i >= 0) || !kol || !kol.otomatis || !samakanLapisEl) return;
+  const r = rencanaSamakan(f, i);
+  const awal = samakanAwal && samakanAwal.f === f && samakanAwal.idx === i ? samakanAwal.kunci : null;
   // Disunting lagi tanpa meninggalkan kotaknya: yang lama kini nilai ini
-  samakanAwal = { f, kunci: kol.kunci(draftItems[0]) };
-  if (r && (kol.otomatis === "selalu" || r.ikut(awal))) tampilkanTawaranSamakan(r, idx);
+  if (draftItems[i]) samakanAwal = { f, idx: i, kunci: kol.kunci(draftItems[i]) };
+  const tawar = r && (i === 0 ? kol.otomatis === "selalu" || r.ikut(awal) : r.ikutKetat(awal));
+  if (tawar) tampilkanTawaranSamakan(r, i);
   else if (tawaranSamakan && tawaranSamakan.f === f) tutupTawaranSamakan(true);
 }
 
@@ -714,21 +753,24 @@ function tawarkanSamakan(f, idx) {
    Semua kolom, kapan pun; langsung dijalankan tanpa kotak dialog --
    Urungkan pengamannya. Tidak ada yang disamakan: alasannya di bilah.
 ------------------------------------------------------------------ */
-function alasanTakAdaSamakan(f) {
+function alasanTakAdaSamakan(f, asal) {
+  const a = Math.max(0, Number(asal) || 0);
   const kol = SAMAKAN_KOLOM[f];
   const n = draftItems.length;
+  const sumber = barisSumberSamakan(a);
   if (n < 2) return tt("Baru ada satu barang — tidak ada baris lain untuk disamakan.", "There is only one item — no other rows to apply it to.");
-  if (!kol.kunci(draftItems[0])) return tt(`${kol.label()} baris 1 masih kosong.`, `${kol.label()} in row 1 is still empty.`);
-  if (kol.sah && !kol.sah(draftItems[0])) return tt(`${kol.label()} baris 1 belum sah — betulkan dulu.`, `${kol.label()} in row 1 is not valid yet — fix it first.`);
-  return tt(`${kol.label()} ${rentangSamakan(n)} sudah sama dengan baris 1.`, `${kol.label()} in ${rentangSamakan(n)} already matches row 1.`);
+  if (a >= n - 1) return tt(`Baris ${n} baris terakhir — tidak ada baris di bawahnya.`, `Row ${n} is the last row — there is no row below it.`);
+  if (!kol.kunci(draftItems[a])) return tt(`${kol.label()} ${sumber} masih kosong.`, `${kol.label()} in ${sumber} is still empty.`);
+  if (kol.sah && !kol.sah(draftItems[a])) return tt(`${kol.label()} ${sumber} belum sah — betulkan dulu.`, `${kol.label()} in ${sumber} is not valid yet — fix it first.`);
+  return tt(`${kol.label()} ${rentangSamakan(n, a)} sudah sama dengan ${sumber}.`, `${kol.label()} in ${rentangSamakan(n, a)} already matches ${sumber}.`);
 }
 
-function samakanAtasPermintaan(f) {
+function samakanAtasPermintaan(f, asal) {
   if (!SAMAKAN_KOLOM[f]) return false;
   if (tawaranSamakan) tutupTawaranSamakan(false);
-  const r = rencanaSamakan(f);
+  const r = rencanaSamakan(f, asal);
   if (!r) {
-    tampilkanBilahUrung("peringatan", alasanTakAdaSamakan(f));
+    tampilkanBilahUrung("peringatan", alasanTakAdaSamakan(f, asal));
     return false;
   }
   salinBaris1(r, tandaiFokusSamakan(document.activeElement));
@@ -742,51 +784,68 @@ const samakanMenuIsiEl = $("#samakanMenuIsi");
    berbeda dari baris 1, beserta nilai baris 1 & jumlah baris yang
    berubah. Dipanggil dari klik tombolnya -- sebelum Bootstrap
    membukanya. */
+/* Baris sumber menu: baris kotak barang yang terakhir difokus, paling
+   jauh baris sebelum terakhir (baris terakhir tak punya baris di bawah). */
+function barisMenuSamakan() {
+  return Math.max(0, Math.min(Number(samakanBarisAktif) || 0, draftItems.length - 2));
+}
+
 function isiMenuSamakan() {
   const n = draftItems.length;
-  const rencana = Object.keys(SAMAKAN_KOLOM).map(rencanaSamakan).filter(Boolean);
+  const a = barisMenuSamakan();
+  const sumber = barisSumberSamakan(a);
+  const rencana = Object.keys(SAMAKAN_KOLOM).map((f) => rencanaSamakan(f, a)).filter(Boolean);
   const butir = rencana.length
     ? rencana
         .map(
-          (r) => `<li><button type="button" class="dropdown-item samakan-menu-butir" data-samakan-kolom="${r.f}">
+          (r) => `<li><button type="button" class="dropdown-item samakan-menu-butir" data-samakan-kolom="${r.f}" data-samakan-dari="${a}">
             <span class="samakan-menu-kolom">${escapeHtml(r.kol.label())}</span>
-            <span class="samakan-menu-nilai">${escapeHtml(r.kol.tampil(draftItems[0]))}</span>
+            <span class="samakan-menu-nilai">${escapeHtml(r.kol.tampil(draftItems[a]))}</span>
             <span class="samakan-menu-jumlah">${escapeHtml(tt(`${r.beda} baris`, `${r.beda} ${r.beda === 1 ? "row" : "rows"}`))}</span>
           </button></li>`,
         )
         .join("")
-    : `<li><p class="samakan-menu-kosong">${escapeHtml(tt(`Isian ${rentangSamakan(n)} sudah sama dengan baris 1 (atau isian baris 1 masih kosong).`, `${rentangSamakan(n)} already match row 1 (or row 1 is still empty).`))}</p></li>`;
+    : `<li><p class="samakan-menu-kosong">${escapeHtml(tt(`Isian ${rentangSamakan(n, a)} sudah sama dengan ${sumber} (atau isian ${sumber} masih kosong).`, `${rentangSamakan(n, a)} already match ${sumber} (or ${sumber} is still empty).`))}</p></li>`;
   samakanMenuIsiEl.innerHTML = `
-    <li><h6 class="dropdown-header">${escapeHtml(tt(`Salin isian baris 1 ke ${rentangSamakan(n)}`, `Copy a row 1 field to ${rentangSamakan(n)}`))}</h6></li>
+    <li><h6 class="dropdown-header">${escapeHtml(tt(`Salin isian ${sumber} ke ${rentangSamakan(n, a)}`, `Copy a ${sumber} field to ${rentangSamakan(n, a)}`))}</h6></li>
     ${butir}
     <li><hr class="dropdown-divider"></li>
-    <li><p class="samakan-menu-tip">${escapeHtml(tt("Bisa diurungkan. Pintasan: Ctrl+D di kotak baris 1.", "Can be undone. Shortcut: Ctrl+D in a row 1 field."))}</p></li>`;
+    <li><p class="samakan-menu-tip">${escapeHtml(
+      tt(
+        "Sumbernya baris kotak yang terakhir Anda klik — klik kotak di baris lain untuk menyalin dari baris itu (hanya baris di bawahnya yang berubah). Bisa diurungkan. Pintasan: Ctrl+D di kotak baris sumber.",
+        "The source is the row of the field you last clicked — click a field in another row to copy from that row (only the rows below it change). Can be undone. Shortcut: Ctrl+D in a field of the source row.",
+      ),
+    )}</p></li>`;
 }
 
 if (samakanMenuEl) {
   $("#btnSamakanMenu").addEventListener("click", isiMenuSamakan);
   samakanMenuIsiEl.addEventListener("click", (e) => {
     const butir = e.target.closest("[data-samakan-kolom]");
-    if (butir) samakanAtasPermintaan(butir.dataset.samakanKolom);
+    if (butir) samakanAtasPermintaan(butir.dataset.samakanKolom, Number(butir.dataset.samakanDari) || 0);
   });
 }
 
 const itemTableBodySamakanEl = $("#itemTableBody");
 if (itemTableBodySamakanEl) {
-  // Isian baris 1 sebelum disunting (aturan "pintar")
+  // Isian sebuah baris sebelum disunting (aturan "pintar" & "ketat"); barisnya = sumber menu
   itemTableBodySamakanEl.addEventListener("focusin", (e) => {
     const k = kolomKotakSamakan(e.target);
-    if (k && k.idx === 0) samakanAwal = { f: k.f, kunci: SAMAKAN_KOLOM[k.f].kunci(draftItems[0]) };
+    if (!k || !draftItems[k.idx]) return;
+    samakanBarisAktif = k.idx;
+    samakanAwal = { f: k.f, idx: k.idx, kunci: SAMAKAN_KOLOM[k.f].kunci(draftItems[k.idx]) };
   });
-  // Ctrl/⌘+D di kotak baris 1 = samakan kolom itu ke semua baris (seperti "isi ke bawah" Excel)
+  /* Ctrl/⌘+D di kotak baris mana pun = samakan kolom itu ke baris-baris
+     DI BAWAHNYA (seperti "isi ke bawah" Excel). Baris terakhir: alasannya
+     di bilah (pintasan peramban tetap dicegah). */
   itemTableBodySamakanEl.addEventListener("keydown", (e) => {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.key !== "d" && e.key !== "D")) return;
     const k = kolomKotakSamakan(e.target);
-    if (!k || k.idx !== 0) return;
+    if (!k) return;
     e.preventDefault();
     // Kode negara yang baru diketik dibakukan dulu, seperti saat kotaknya ditinggalkan
-    if (k.f === "negaraAsal" && typeof bakukanIsianNegara === "function") bakukanIsianNegara(e.target, 0);
-    samakanAtasPermintaan(k.f);
+    if (k.f === "negaraAsal" && typeof bakukanIsianNegara === "function") bakukanIsianNegara(e.target, k.idx);
+    samakanAtasPermintaan(k.f, k.idx);
   });
 }
 
@@ -802,8 +861,9 @@ function perbaruiTawaranSamakan() {
     const ada = new Set(draftItems);
     if (!urungSamakan.perubahan.some((c) => ada.has(c.item))) sembunyikanBilahUrung();
   }
+  if (samakanBarisAktif > draftItems.length - 1) samakanBarisAktif = 0;
   if (!tawaranSamakan) return;
-  const r = rencanaSamakan(tawaranSamakan.f);
+  const r = rencanaSamakan(tawaranSamakan.f, tawaranSamakan.dari);
   if (!r || r.kunci !== tawaranSamakan.kunci) tutupTawaranSamakan(true);
   else isiTawaranSamakan(r);
 }
@@ -811,6 +871,9 @@ function perbaruiTawaranSamakan() {
 function sembunyikanSemuaSamakan() {
   tutupTawaranSamakan(false);
   sembunyikanBilahUrung();
+  // Tab / halaman ditinggalkan: sumber menu kembali ke baris 1
+  samakanBarisAktif = 0;
+  samakanAwal = null;
 }
 
 // Pindah halaman / tab: tawaran & Urungkan untuk tabel yang sudah tak terlihat ikut pergi

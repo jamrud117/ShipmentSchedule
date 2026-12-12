@@ -166,7 +166,11 @@ function autoSizeInput(el, minPx, maxPx) {
     px(cs.borderRightWidth) +
     // Sisa 3px: mencegah karakter terakhir tertutup caret.
     3;
-  const text = el.value || el.placeholder || "";
+  /* Placeholder diukur dalam bentuk TAMPILNYA: judul-kata.js menulis ulang
+     atributnya ke Title Case SESUDAH kotak ini diukur ("Terjumlah otomatis"
+     -> "Terjumlah Otomatis" lebih lebar), dulu ujungnya terpotong. */
+  const ph = el.placeholder && typeof judulKata === "function" ? judulKata(el.placeholder) : el.placeholder;
+  const text = el.value || ph || "";
   const needed = measureTextWidth(el, text, cs) + chrome;
   const min = minPx == null ? 72 : minPx;
   const max = maxPx == null ? 240 : maxPx;

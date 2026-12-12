@@ -14,7 +14,7 @@
    views/name-plate-view.js). Berkas ini memegang hitungannya, cetakan
    A4-nya, dan lembar Excel-nya -- satu model (npModel) untuk ketiganya,
    jadi angka di layar, di PL, di name plate, dan di Excel tidak bisa
-   berbeda.
+   berbeda. (Cetakan name plate-nya kini A3 tegak -- lihat NP_UKURAN.)
 
    HITUNGAN (rumus lembar aslinya, U = Q+R+S, V = U+T):
      N/W = Tread + Side + B/R          GW = N/W + BOX
@@ -32,7 +32,7 @@
    barisnya yang sudah bulat menjumlah 4.687).
 
    NAME PLATE = 4 COPY PER BOX (`sisi`, bisa diubah): satu di tiap sisi
-   box. Box per barang = kolom Kemasan barang itu -- aturan yang sama
+   box; dicetak A3 TEGAK, 5 baris name plate per lembar (NP_UKURAN). Box per barang = kolom Kemasan barang itu -- aturan yang sama
    dengan "N PACKAGES" & DIMENSION di Packing List (ciplVnDimensi):
    barang tanpa jumlah kemasan ikut box barang di atasnya, dan jadwal
    yang sama sekali tidak mencatat jumlah kemasan = satu set satu box.
@@ -58,12 +58,23 @@ const NP_SISI_MAKS = 8;
 const NP_ISIAN_BERAT = ["tread", "side", "br", "box"];
 const NP_ISIAN = NP_ISIAN_BERAT.concat(["tanggal"]);
 
-/* UKURAN CETAK (mm). Satu plate = 2 kolom x 4 baris seperti lembar
-   aslinya (kiri 98 | kanan 60), lalu celah 4 dan kotak Carton No. 28 --
-   190 mm, selebar bidang cetak A4 bermargin 10 mm. 8 plate per halaman
-   (= 2 box x 4 sisi): 8 x 30 + 7 x 4,5 = 271,5 mm. */
-const NP_UKURAN = { kiri: 98, kanan: 60, celah: 4, tag: 28, baris: 7.5, jarak: 4.5, pad: 2.5, margin: 10, hurufMaks: 13, hurufMin: 8 };
-const NP_PER_HALAMAN = 8;
+/* UKURAN CETAK (mm) -- PERMINTAAN PENGGUNA (12 Des 2026): kertas A3 TEGAK
+   297 x 420, margin 10 mm, LIMA BARIS name plate per lembar berjarak
+   5 mm: (420 - 2 x 10 - 4 x 5) / 5 = 76 mm tinggi satu plate (4 baris x
+   19 mm), selebar bidang cetak 277 mm. Plate diisi BERURUTAN lima per
+   lembar -- copy satu box tetap berurutan, box berikutnya menyambung di
+   lembar yang sama (lembar tidak lagi dikosongkan sisa per box). Kolom
+   kiri : kanan tetap 98 : 60 lembar aslinya (171,8 | 105,2 mm). Kotak
+   Carton No. ("C# 18-1 · 1/4") TIDAK dicetak.
+   Sebelumnya: A3 mendatar, plate 400 x 65,5 mm, satu lembar per box
+   (4 copy); sebelum itu A4 tegak, 8 plate per halaman. */
+const NP_UKURAN = { lebar: 277, kiri: 277 * (98 / 158), kanan: 277 * (60 / 158), baris: 76 / 4, jarak: 5, pad: 6, margin: 10, kertasL: 297, kertasT: 420, hurufMaks: 30, hurufMin: 10 };
+const NP_PER_HALAMAN = 5;
+/* Lembar NAME PLATE di Excel CIPL (berkas yang dikirim bersama invoice):
+   SATU plate per Carton No. (per barang), bukan 4 copy -- 4 copy hanya
+   untuk cetakan name plate dari halamannya. Ukurannya bentuk lembar
+   aslinya (A4, kiri 98 | kanan 60 mm, 8 per halaman). */
+const NP_UKURAN_XL = { kiri: 98, kanan: 60, baris: 7.5, jarak: 4.5, margin: 10, perHalaman: 8 };
 
 /* ---------------- PROFIL ---------------- */
 
@@ -186,9 +197,22 @@ function npUraiNama(nama) {
    Lain = Mold No (urutan nama CIPL Kumho: Description + Pattern + Size +
    Mold No). Kolom yang kosong diisi dari Uraian (barang lama). Ukuran
    yang tertulis juga di Uraian tidak diulang di Part Name. */
+/* NOMOR MOLD DI KOLOM UKURAN (Des 2026): mold ditulis sesudah ukurannya
+   di kolom Ukuran ("255/40R18 S03", "195/65R15 95V S07") -- dipisah
+   lewat pola yang sama dengan pemecah nama CIPL (splitMoldDescription,
+   import/exim-engine.js): ukuran (+ indeks beban / XL), lalu token mold
+   pendek di ujung. Ukuran tanpa mold dibiarkan utuh. */
+const NP_UKURAN_MOLD = /^(.*?\d{2,3}(?:[.,]\d{1,2})?\/\d{2}[A-Z]*\d{2}[A-Z]?(?:\s+\d{2,3}[A-Z]{1,2})?(?:\s+XL)?)\s+([A-Z]{0,2}\d{1,3}[A-Z]?)$/i;
+function npPisahUkuran(ukuran) {
+  const s = String(ukuran || "").replace(/\s+/g, " ").trim();
+  const m = NP_UKURAN_MOLD.exec(s);
+  return m ? { size: m[1].trim(), mold: m[2].toUpperCase() } : { size: s, mold: "" };
+}
+
 function npIdentitas(it) {
   const k = (f) => (typeof rapiBagianNama === "function" ? rapiBagianNama(it && it[f]) : String((it && it[f]) || "").trim());
-  const ceisa = { part: k("namaBarang"), pattern: k("tipe"), size: k("ukuran"), mold: k("spesifikasiLain") };
+  const ukuran = npPisahUkuran(k("ukuran"));
+  const ceisa = { part: k("namaBarang"), pattern: k("tipe"), size: ukuran.size, mold: k("spesifikasiLain") || ukuran.mold };
   const urai = npUraiNama(ceisa.part);
   const berkolom = !!(ceisa.pattern || ceisa.size || ceisa.mold);
   const hasil = {
@@ -406,70 +430,102 @@ function npIsiPlat(b, model) {
       ["DATE(Y/M/D)", npTanggalPlat(b.isian.tanggal)],
       ["WEIGHT", b.hitung.nw == null ? "" : `${npBulat(b.hitung.nw)} (KG)`],
       ["EDITION/CAV", kapital(model.edisi)],
-      ["TYPE", kapital(b.id.size)],
+      // Ukuran + nomor mold, seperti panduannya: "255/40R18 S03"
+      ["TYPE", kapital([b.id.size, b.id.mold].filter(Boolean).join(" "))],
     ],
   };
 }
 
-/* SATU UKURAN HURUF untuk semua plate (paling besar NP_UKURAN.hurufMaks
-   pt): yang terlebar -- label biasa + nilai tebal -- tetap satu baris di
-   kolomnya. Diukur dengan metrik Arial cipl-tata.js, jadi cetakan &
-   Excel memakai ukuran yang sama. */
-function npUkuranHuruf(model) {
-  const U = NP_UKURAN;
-  if (typeof ttLebar !== "function") return 12;
-  const lebar = ([label, nilai]) => ttLebar(`${label} : `, ttH("arial", 1)) + ttLebar(nilai, ttH("arial", 1, { b: true }));
-  const ruang = (mm) => ttPt(mm - 2 * U.pad) * TT_LONGGAR;
-  let s = U.hurufMaks;
+/* SATU UKURAN HURUF untuk semua plate (paling besar `U.hurufMaks` pt):
+   yang terlebar -- label selebar label terpanjang kolomnya (titik dua
+   SEGARIS) + " : " + nilai tebal -- tetap satu baris di kolomnya, dan
+   hurufnya tidak lebih tinggi dari barisnya. Diukur dengan metrik Arial
+   cipl-tata.js. `U` = ukuran cetak (NP_UKURAN) atau Excel (NP_UKURAN_XL). */
+function npUkuranHuruf(model, ukuran) {
+  const U = ukuran || NP_UKURAN;
+  const maks = U.hurufMaks || 13;
+  const min = U.hurufMin || 8;
+  if (typeof ttLebar !== "function") return Math.min(maks, 12);
+  const label = (daftar) => Math.max(...daftar.map(([l]) => ttLebar(l, ttH("arial", 1))));
+  const titik = ttLebar(" : ", ttH("arial", 1));
+  const nilai = (daftar) => Math.max(0, ...daftar.map(([, v]) => ttLebar(v, ttH("arial", 1, { b: true }))));
+  const ruang = (mm) => ttPt(mm - 2 * (U.pad || 2.5)) * TT_LONGGAR;
+  // Tinggi huruf paling banyak ±55% tinggi barisnya
+  let s = Math.min(maks, ttPt(U.baris) * 0.55);
   model.baris.forEach((b) => {
     const isi = npIsiPlat(b, model);
-    const kiri = Math.max(...isi.kiri.map(lebar));
-    const kanan = Math.max(...isi.kanan.map(lebar));
+    const kiri = label(isi.kiri) + titik + nilai(isi.kiri);
+    const kanan = label(isi.kanan) + titik + nilai(isi.kanan);
     if (kiri > 0) s = Math.min(s, ruang(U.kiri) / kiri);
     if (kanan > 0) s = Math.min(s, ruang(U.kanan) / kanan);
   });
-  return Math.max(U.hurufMin, Math.floor(s * 4) / 4);
+  return Math.max(min, Math.floor(s * 4) / 4);
 }
 
-/* LEMBAR CETAK A4: 8 plate per halaman, berurutan per box (4 copy satu
-   box berdampingan -- sesudah dipotong, satu tumpuk = satu box). Plate
-   bergaris tepi untuk dipotong; kotak Carton No. di kanannya (penanda
-   box & copy ke berapa, seperti kolom D lembar aslinya). */
-function npDokumenHtml(model) {
-  const U = NP_UKURAN;
+/* Halaman cetak: plate BERURUTAN (copy satu box berdampingan, lalu box
+   berikutnya), NP_PER_HALAMAN (5) per lembar A3 tegak. */
+function npHalamanCetak(model) {
   const plat = npPlat(model);
-  const s = npUkuranHuruf(model);
-  const nomor = String((model.row && model.row.doc_number) || "");
   const halaman = [];
   for (let i = 0; i < plat.length; i += NP_PER_HALAMAN) halaman.push(plat.slice(i, i + NP_PER_HALAMAN));
-  const sel = ([label, nilai]) => `<td><span class="np-l">${escapeHtml(label)} : </span><b>${escapeHtml(nilai)}</b></td>`;
+  return halaman;
+}
+
+/* Satu kolom plate -> sel-sel: label selebar label terpanjang kolomnya,
+   titik dua SEGARIS, lalu nilai tebal (dulu "LABEL : nilai" sambung-
+   menyambung -- titik duanya berselang-seling). */
+function npKolomPlatHtml(daftar) {
+  return daftar.map(([label, nilai]) => `<td class="np-lbl">${escapeHtml(label)}</td><td class="np-tt">:</td><td class="np-nilai"><b>${escapeHtml(nilai)}</b></td>`);
+}
+
+/* LEMBAR CETAK A3 TEGAK (permintaan pengguna): 5 plate per lembar,
+   selebar 277 mm, berjarak 5 mm, margin 10 mm. Plate bergaris tepi untuk
+   dipotong; titik dua segaris; TANPA kotak Carton No. */
+function npDokumenHtml(model) {
+  const U = NP_UKURAN;
+  const s = npUkuranHuruf(model);
+  const nomor = String((model.row && model.row.doc_number) || "");
+  const halaman = npHalamanCetak(model);
+  // Lebar label per kolom (mm) dari label terpanjangnya -- sama untuk semua plate
+  const mmLabel = (daftar) => {
+    if (typeof ttLebar !== "function") return 0.35 * Math.max(...daftar.map((x) => x[0].length)) * s;
+    return (Math.max(...daftar.map((x) => ttLebar(x[0], ttH("arial", s)))) / TT_LONGGAR) * 25.4 / 72 + 1;
+  };
+  const contoh = npIsiPlat(model.baris[0] || { id: {}, isian: {}, hitung: {} }, model);
+  const lblKiri = mmLabel(contoh.kiri);
+  const lblKanan = mmLabel(contoh.kanan);
+  const titik = s * 0.6 * 25.4 / 72 + 2;
   const slot = (x) => {
     const isi = npIsiPlat(x.b, model);
-    const baris = [0, 1, 2, 3].map((k) => `<tr>${sel(isi.kiri[k])}${sel(isi.kanan[k])}</tr>`).join("");
-    return `<div class="np-slot"><table class="np-plat"><colgroup><col style="width:${U.kiri}mm"><col style="width:${U.kanan}mm"></colgroup><tbody>${baris}</tbody></table>` +
-      `<div class="np-tag"><b>${escapeHtml(x.b.marks)}</b><small>${x.ke}/${x.dari}</small></div></div>`;
+    const kiri = npKolomPlatHtml(isi.kiri);
+    const kanan = npKolomPlatHtml(isi.kanan);
+    const baris = [0, 1, 2, 3].map((k) => `<tr>${kiri[k]}${kanan[k]}</tr>`).join("");
+    return `<div class="np-slot"><table class="np-plat"><colgroup>` +
+      `<col style="width:${(lblKiri + U.pad).toFixed(2)}mm"><col style="width:${titik.toFixed(2)}mm"><col style="width:${(U.kiri - lblKiri - U.pad - titik).toFixed(2)}mm">` +
+      `<col style="width:${(lblKanan + U.pad).toFixed(2)}mm"><col style="width:${titik.toFixed(2)}mm"><col style="width:${(U.kanan - lblKanan - U.pad - titik).toFixed(2)}mm">` +
+      `</colgroup><tbody>${baris}</tbody></table></div>`;
   };
   const isiHalaman = halaman.length
-    ? halaman.map((daftar, i) => `<section class="np-hal">${daftar.map(slot).join("")}` +
-        `<div class="np-kaki"><span>NAME PLATE${nomor ? " &middot; " + escapeHtml(nomor) : ""}</span><span>${i + 1} / ${halaman.length}</span></div></section>`).join("")
+    ? halaman.map((daftar) => `<section class="np-hal">${daftar.map(slot).join("")}</section>`).join("")
     : `<section class="np-hal"><p class="np-kosong">No goods to label.</p></section>`;
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <title>${escapeHtml(`NAME PLATE ${nomor}`.trim())}</title>
 <style>
-  @page { size: A4; margin: 0; }
+  @page { size: A3 portrait; margin: 0; }
   * { box-sizing: border-box; }
   html, body { margin: 0; padding: 0; background: #fff; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .np-hal { position: relative; width: 210mm; height: 297mm; padding: ${U.margin}mm; overflow: hidden; break-after: page; page-break-after: always; }
+  .np-hal { position: relative; width: ${U.kertasL}mm; height: ${U.kertasT}mm; padding: ${U.margin}mm; overflow: hidden; break-after: page; page-break-after: always; }
   .np-hal:last-child { break-after: auto; page-break-after: auto; }
-  .np-slot { display: flex; align-items: stretch; height: ${U.baris * 4}mm; margin-bottom: ${U.jarak}mm; }
-  .np-plat { border-collapse: collapse; table-layout: fixed; width: ${U.kiri + U.kanan}mm; height: ${U.baris * 4}mm; }
-  .np-plat td { height: ${U.baris}mm; padding: 0 ${U.pad}mm; border: 0.75pt solid #000; font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; font-size: ${s}pt; white-space: nowrap; overflow: hidden; vertical-align: middle; }
+  .np-slot { height: ${(U.baris * 4).toFixed(3)}mm; margin-bottom: ${U.jarak}mm; }
+  .np-slot:last-child { margin-bottom: 0; }
+  .np-plat { border-collapse: collapse; table-layout: fixed; width: ${U.lebar}mm; height: ${(U.baris * 4).toFixed(3)}mm; }
+  .np-plat td { height: ${U.baris.toFixed(3)}mm; padding: 0; border-top: 0.75pt solid #000; border-bottom: 0.75pt solid #000; font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; font-size: ${s}pt; white-space: nowrap; overflow: hidden; vertical-align: middle; }
+  /* Satu kolom plate = label | : | nilai -- garis tegak hanya di tepi kolomnya */
+  .np-plat td.np-lbl { padding-left: ${U.pad}mm; border-left: 0.75pt solid #000; }
+  .np-plat td.np-tt { text-align: center; }
+  .np-plat td.np-nilai { padding-right: ${U.pad}mm; border-right: 0.75pt solid #000; }
   .np-plat b { font-weight: 700; }
-  .np-tag { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1mm; width: ${U.tag}mm; margin-left: ${U.celah}mm; border: 0.75pt solid #000; font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; text-align: center; }
-  .np-tag b { font-size: 10pt; white-space: nowrap; }
-  .np-tag small { font-size: 7pt; color: #555; }
-  .np-kaki { position: absolute; left: ${U.margin}mm; right: ${U.margin}mm; bottom: 6mm; display: flex; justify-content: space-between; font-family: Arial, 'Liberation Sans', Helvetica, sans-serif; font-size: 7pt; color: #777; }
   .np-kosong { font-family: Arial, sans-serif; font-size: 11pt; color: #555; }
 </style></head>
 <body>${isiHalaman}</body></html>`;
@@ -481,7 +537,8 @@ function npDokumenHtml(model) {
 function cetakNamePlate(model) {
   const nomor = String((model.row && model.row.doc_number) || "");
   return bukaModalCetak({
-    jenis: "Name Plate",
+    jenis: "Name Plate (A3)",
+    kertas: "a3",
     nomor,
     judulBerkas: `NAME PLATE ${nomor}`.trim(),
     muat: async () => npDokumenHtml(model),
@@ -492,20 +549,21 @@ function cetakNamePlate(model) {
 
    Ikut unduhan Excel CIPL Kumho (ciplBukuKerja, cipl-excel.js) begitu
    tabel beratnya pernah diisi -- seperti lembar NAME PLATE buku kerja
-   aslinya. Susunannya sama dengan cetakan: A = kolom kiri plate, B =
-   kanan, C = celah, D = Carton No.; label biasa + nilai tebal dalam satu
-   sel (teks kaya), 8 plate per halaman A4 (pemisah halaman sesudah
-   plate ke-8, ke-16, ...). */
+   aslinya. SATU plate per Carton No. (per barang / ukuran) -- TIDAK 4
+   copy: copy per sisi box hanya untuk cetakan name plate dari halamannya
+   (Des 2026). A = kolom kiri plate, B = kanan, C = celah, D = Carton No.;
+   label biasa + nilai tebal dalam satu sel (teks kaya), 8 plate per
+   halaman A4 (pemisah halaman sesudah plate ke-8, ke-16, ...). */
 function npXlLembar(wb, row, shipment, mdw) {
   const simpan = ((row && row.payload) || {}).namePlate;
   if (!npProfilBaris(row, shipment).namePlate || !npAdaIsian(simpan)) return null;
   const model = npModel(row, shipment);
-  const plat = npPlat(model);
+  const plat = model.baris.filter((b) => b.plat > 0).map((b) => ({ b, ke: 1, dari: 1 }));
   if (!plat.length) return null;
-  const U = NP_UKURAN;
+  const U = Object.assign({}, NP_UKURAN_XL, { celah: 4, tag: 28, pad: 2.5, hurufMaks: 13, hurufMin: 8 });
   const ws = wb.addWorksheet("NAME PLATE", { views: [{ showGridLines: false }] });
   [U.kiri, U.kanan, U.celah, U.tag].forEach((mm, i) => (ws.getColumn(i + 1).width = ciplXlLebar(mm, mdw)));
-  const s = npUkuranHuruf(model);
+  const s = npUkuranHuruf(model, U);
   // Tinggi baris dibulatkan ke piksel (0,75 pt) KE BAWAH: 8 plate tetap muat satu halaman
   const pt = (mm) => Math.floor(ttPt(mm) / 0.75) * 0.75;
   const huruf = (ukuran, o) => Object.assign({ name: "Arial", size: ukuran, color: { argb: "FF000000" } }, o || {});
@@ -513,7 +571,7 @@ function npXlLembar(wb, row, shipment, mdw) {
   const kotak = { top: garis, bottom: garis, left: garis, right: garis };
   let r = 1;
   plat.forEach((x, i) => {
-    if (i % NP_PER_HALAMAN) ws.getRow(r++).height = pt(U.jarak);
+    if (i % U.perHalaman) ws.getRow(r++).height = pt(U.jarak);
     const isi = npIsiPlat(x.b, model);
     for (let k = 0; k < 4; k++) {
       ws.getRow(r + k).height = pt(U.baris);
@@ -526,13 +584,13 @@ function npXlLembar(wb, row, shipment, mdw) {
     }
     ws.mergeCells(r, 4, r + 3, 4);
     const tag = ws.getCell(r, 4);
-    tag.value = { richText: [{ text: x.b.marks, font: huruf(10, { bold: true }) }, { text: `\n${x.ke}/${x.dari}`, font: huruf(7, { color: { argb: "FF555555" } }) }] };
+    tag.value = { richText: [{ text: x.b.marks, font: huruf(10, { bold: true }) }] };
     tag.alignment = { horizontal: "center", vertical: "middle", wrapText: true };
     for (let k = 0; k < 4; k++) {
       ws.getCell(r + k, 4).border = { left: garis, right: garis, top: k === 0 ? garis : undefined, bottom: k === 3 ? garis : undefined };
     }
     r += 4;
-    if ((i + 1) % NP_PER_HALAMAN === 0 && i + 1 < plat.length) ws.getRow(r - 1).addPageBreak();
+    if ((i + 1) % U.perHalaman === 0 && i + 1 < plat.length) ws.getRow(r - 1).addPageBreak();
   });
   const inci = (mm) => Math.round((mm / 25.4) * 10000) / 10000;
   Object.assign(ws.pageSetup, {

@@ -139,11 +139,29 @@ const PUNGUTAN_KOLOM_DIBAYAR = 0;
 const PUNGUTAN_KOLOM_DIBEBASKAN = 4;
 const KUNCI_PUNGUTAN = { BM: "bm", PPN: "ppn", PPh: "pph" };
 
-function fasilitasPungutanBarang(it) {
+/* Kunci pilihan Dibayar / Dibebaskan per pungutan di data PIB barang
+   (editor pena barang -- SKEP yang membebaskan BM / PPN / PPh). */
+const FASILITAS_PUNGUTAN_KUNCI = { BM: "fasBm", PPN: "fasPpn", PPh: "fasPph" };
+
+// Dari fasilitas barang saja (SKB BM / Masterlist / PPN / PPh)
+function fasilitasPungutanSkb(it) {
   const bebas = { BM: false, PPN: false, PPh: false };
   ((it && it.skb) || []).forEach((sk) => {
     const j = FASILITAS_PUNGUTAN[sk && sk.jenis];
     if (j) bebas[j] = true;
+  });
+  return bebas;
+}
+
+/* Pungutan yang DIBEBASKAN untuk satu barang: fasilitas barangnya, lalu
+   pilihan Dibayar / Dibebaskan di data PIB barang (menang -- SKEP). */
+function fasilitasPungutanBarang(it) {
+  const bebas = fasilitasPungutanSkb(it);
+  const dp = (it && it.dataPabean) || {};
+  Object.keys(FASILITAS_PUNGUTAN_KUNCI).forEach((j) => {
+    const v = String(dp[FASILITAS_PUNGUTAN_KUNCI[j]] || "").trim().toUpperCase();
+    if (v === "DIBEBASKAN") bebas[j] = true;
+    else if (v === "DIBAYAR") bebas[j] = false;
   });
   return bebas;
 }

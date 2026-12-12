@@ -1541,7 +1541,7 @@ function cekBarisDataPabeanBarang(no, it, bc, sumber, isPib) {
   const BERLAKU = isPib
     ? { tarifBm: () => (typeof tarifBmBerlaku === "function" ? tarifBmBerlaku(it, cekJadwal()) : null), tarifPph: () => (typeof TARIF_PPH_IMPOR !== "undefined" ? TARIF_PPH_IMPOR : null) }
     : {};
-  DP_BARANG.filter((f) => dpBerlaku(f, mode)).forEach((f) => {
+  DP_BARANG.filter((f) => dpBerlaku(f, mode) && f.cek !== false).forEach((f) => {
     if (hanyaBawaan(f.k, b[f.k])) return;
     const pembuat = (status, kiri, kanan, catatan) =>
       Object.assign(cekBarisBaru("ITEM", sumber)(`Item ${no} ${dpLabel(f.label)}`, status, kiri, kanan, catatan), { kunci: `barang:${kunciSeri(no)}:${f.k}` });

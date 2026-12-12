@@ -69,11 +69,6 @@ function terbilang(nilai) {
   return bagian.join(" ").replace(/\s+/g, " ").trim();
 }
 
-// "Enam Juta Sembilan Ratus Tujuh Puluh Lima Ribu Dua Belas Rupiah"
-function terbilangRupiah(nilai) {
-  return terbilangMataUang(nilai, "IDR");
-}
-
 /* TERBILANG MENGIKUTI MATA UANG PENGAJUANNYA. Pengajuan USD dulu tetap
    ditutup "... Rupiah" walau seluruh angkanya USD. Kalimatnya tetap
    bahasa Indonesia (seperti label "Terbilang"-nya); mata uang selain
@@ -205,24 +200,21 @@ function frTanggalSurat(iso) {
 
 /* Isi sel baris rujukan: "Invoice No. : X". Vendor berekening (JNE --
    tidak memakai nomor invoice lagi): nomornya NOMOR REKENING, jadi
-   "Bank No. : X", disusul "Tracking No. : Y" bila resinya terisi. */
+   "Bank No. : X". No. Resi tidak ikut dicetak (permintaan pengguna,
+   12 Des 2026) -- tetap di Detail & kode Groupware. */
 function frIsiRujukan(label, nomor, p) {
   const rekening = typeof fundPakaiRekening === "function" && fundPakaiRekening(p) && label === "Invoice No.";
-  const resi = rekening ? String((p && p.trackingNo) || "").trim() : "";
-  const bagian = [];
-  if (String(nomor || "").trim()) bagian.push(`<b>${escapeHtml(rekening ? "Bank No." : label)} : ${escapeHtml(nomor)}</b>`);
-  if (resi) bagian.push(`<b class="rujukan-resi">Tracking No. : ${escapeHtml(resi)}</b>`);
-  return bagian.join("");
+  return String(nomor || "").trim() ? `<b>${escapeHtml(rekening ? "Bank No." : label)} : ${escapeHtml(nomor)}</b>` : "";
 }
 
 /* Baris judul di dalam tabel: "Nomor Billing : ..." atau
-   "Nomor Invoice : ...", mengikuti mana yang terisi (JNE: "Bank No."
-   + "Tracking No."). Kosong semuanya -> tidak ada barisnya sama sekali,
-   bukan baris kosong menggantung. */
+   "Nomor Invoice : ...", mengikuti mana yang terisi (JNE: "Bank No.").
+   Kosong semuanya -> tidak ada barisnya sama sekali, bukan baris kosong
+   menggantung. */
 function frBarisRujukan(p, kolom) {
   const pasangan = p.billingNo
     ? ["Billing No.", p.billingNo]
-    : p.invoiceNo || p.trackingNo
+    : p.invoiceNo
       ? ["Invoice No.", p.invoiceNo]
       : null;
   if (!pasangan) return "";
@@ -1020,7 +1012,6 @@ ${kopSuratCss()}
   .rincian tr { break-inside: avoid; }
   .rincian thead { break-after: avoid; }
   .rincian .baris-rujukan { break-after: avoid; }
-  .rincian .rujukan-resi { margin-left: 28px; }
   .rincian .baris-subtotal,
   .rincian .baris-potongan,
   .rincian .baris-total-dok,

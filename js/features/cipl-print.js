@@ -76,6 +76,22 @@ const ciplKapital = (s) => String(s == null ? "" : s).toUpperCase();
    profil di sini hanya untuk pelanggan yang bentuk CIPL-nya khusus.
 ------------------------------------------------------------------ */
 
+/* PEMBELI BAWAAN THIRD PARTY INVOICE -- Dynamic Design Co., Ltd.
+   (Korea) membeli dari PT DDI lalu menjual ke customer (Kumho Vietnam).
+   Tulisannya persis yang diberikan pengguna (Des 2026). Mengisi kotak
+   Pembeli form Permintaan Nomor Invoice saat Skema = Third Party (dan
+   customer Kumho), serta Pembeli Data PEB jadwal customer third party
+   (dpSkemaPihakKetiga, core/data-pabean.js). Pengajuan LAMA tanpa
+   isian Pembeli tetap tercetak dengan CIPL_VN_SELLER seperti dulu. */
+const CIPL_PEMBELI_PIHAK_KETIGA = [
+  "DYNAMIC DESIGN CO., LTD.",
+  "12, CHEOMDANYEONSIN-RO 29 BEON-GIL BUK-GU GWANGJU, 61089, KOREA",
+  "ATTN : Jae Jun, Kim",
+  "TEL : 82-62-720-7894",
+  "E-Mail : info@dynamicdesign.co.kr",
+];
+const CIPL_PEMBELI_PIHAK_KETIGA_NEGARA = "KR";
+
 /* ------------------------------------------------------------------
    PROFIL PELANGGAN
 
@@ -100,12 +116,17 @@ const CIPL_PROFIL = [
     /* Isian form Pihak saat customer ini dipilih (invoice-pihak.js):
        PIHAK KETIGA -- pembeli Dynamic Design Korea (kotak "Seller" CIPL
        Kumho), penerima Kumho Vietnam. Penjual tidak diisi di sini: untuk
-       SEMUA customer Penjual = blok baku CIPL_SHIPPER (ciplShipperBaku). */
+       SEMUA customer Penjual = blok baku CIPL_SHIPPER (ciplShipperBaku).
+       pihakBaku: isian ini MENANG atas data customer tersimpan & pengajuan
+       terakhir (dulu data tersimpan yang menang, jadi Kumho yang pernah
+       diterbitkan sebagai Direct Invoice terus terisi Direct) -- isian
+       yang diketik sendiri di form tetap tidak ditimpa. */
+    pihakBaku: true,
     isianPihak: {
       polaPihak: "pihak-ketiga",
-      pembeliNama: CIPL_VN_SELLER[0],
-      pembeliAlamat: CIPL_VN_SELLER.slice(1).join("\n"),
-      pembeliNegara: "KR",
+      pembeliNama: CIPL_PEMBELI_PIHAK_KETIGA[0],
+      pembeliAlamat: CIPL_PEMBELI_PIHAK_KETIGA.slice(1).join("\n"),
+      pembeliNegara: CIPL_PEMBELI_PIHAK_KETIGA_NEGARA,
       penerimaNegara: "VN",
     },
     /* Bentuk nomor invoice khusus pembeli ini ({ROM} = bulan romawi). {SEQ}
@@ -122,12 +143,16 @@ const CIPL_PROFIL = [
     portLoading: "JAKARTA",
     portDischarge: "HOCHIMINH, VIETNAM",
     finalDestination: "HOCHIMINH CITY, VIETNAM",
+    /* Alamat consignee (Penerima) -- PERSIS tulisan pengguna (12 Des 2026),
+       termasuk spasi perata titik dua & "T E L". Kotak Address Consignee form
+       Invoice berisi blok ini UTUH; Data PEB hanya memakai baris alamatnya
+       (dpAlamatPeb membuang baris ATTN / T E L / E-MAIL / Fax). */
     lines: [
       "LOT D-3-CN, MY PHUOC 3 INDUSTRIAL PARK",
       "THOI HOA WARD, HO CHI MINH CITY, VIETNAM.",
       "ATTN   : Nguyen Thi Hiep, Dang Thi Ninh",
-      "T E L      : +84 274 3599 000 , TAX ID : 3700747000",
-      "E-MAIL : thihiep@kumhotire.com , dangninh@kumhotire.com",
+      "T E L      : +84 274 3599 000, TAX ID : 3700747000",
+      "E-MAIL : thihiep@kumhotire.com, dangninh@kumhotire.com",
       "Fax : +84-274-357-6939",
     ],
   },
@@ -428,8 +453,9 @@ function ciplBarisTeks(teks) {
 
    KISI KOLOM (11 + 1 bila kotak Packing details perlu batas sendiri):
      A | No | Item | Type | HS Code | celah | Qty | Unit | Harga/NW | Jumlah/GW | K
-   A & K = tepi dalam bingkai. "celah" = jarak 8 px antara kartu kiri &
-   kanan, di tabel menyatu dengan kolom HS Code.
+   A & K = tepi dalam bingkai (garis 2 px + DD_JARAK_SISI). "celah" =
+   jarak 8 px antara kartu kiri & kanan, di tabel menyatu dengan kolom HS
+   Code.
 ================================================================== */
 const CIPL_ASAL_BARANG = "INDONESIA";
 const DD_WARNA = {
@@ -437,8 +463,19 @@ const DD_WARNA = {
   garisRinci: "#c8c8c8", garisRinciDalam: "#e4e4e4", garisBarang: "#e2e2e2",
   zebra: "#fafafa", total: "#eeeeee", bingkai: "#222222",
 };
-const DD_ISI_MM = 176.94; // 190 mm bingkai - 2 x 2 px garis - 2 x 6 mm jarak dalam
+/* Jarak isi ke bingkai di KIRI & KANAN (mm) -- 3 mm seperti jarak dalam
+   bingkai PO (12 Des 2026; dulu 6 mm seperti atas & bawah: sisi kertas
+   terlalu lapang). Atas & bawah tetap 6 mm. */
+const DD_JARAK_SISI = 3;
+const DD_ISI_MM = 190 - 2 * (ttMm(ttPx(2)) + DD_JARAK_SISI); // 182,94 mm = 190 mm bingkai - 2 x 2 px garis - 2 x jarak sisi
 const DD_TABEL_PERSEN = [4, 18, 24, 12, 7, 7, 14, 14];
+/* Lebar 4 kotak RINCIAN PENGIRIMAN lembar Dynamic Design (% bidang isi,
+   12 Des 2026): kotak ke-4 (Sailing on or About / Remarks) isinya pendek
+   -- cukup selebar labelnya satu baris (20%, dulu 28%); 8% sisanya DIBAGI
+   RATA ke tiga kotak di kirinya (22 / 24 / 26% -> +2,67% masing-masing).
+   Batas kotaknya membelah kolom kisi sendiri (ciplTataFormal). */
+const DD_RINCI_KE4 = 20;
+const DD_RINCI_PERSEN = [22, 24, 26].map((x) => x + (28 - DD_RINCI_KE4) / 3).concat(DD_RINCI_KE4);
 const CIPL_TTD_MM = 50; // kotak tanda tangan di kertas, muat stempel perusahaan
 const DD_PAD = ttPx(10); // 9 px jarak + 1 px garis kartu
 const ddH = (s, o) => ttH("arial", s, Object.assign({ c: DD_WARNA.teks }, o || {}));
@@ -789,6 +826,9 @@ function ddSelAngka(T, r, c1, c2, a, h, gaya) {
      kartu        [{ kiri: { judul, isi(lebar) }, kanan: { judul, isi(lebar) }
                     | { judul, referensi(lebarNo, lebarLabel) -> { no, tgl } } }]
      rinci        8 x [label, nilai] dalam 2 pita x 4 kotak
+     rinciPersen  (opsional) lebar 4 kotak rincian (%, jumlah 100) -- batasnya
+                  membelah kolom kisi sendiri; tanpanya kotak mengikuti kisi
+                  tabel (rinciKelompok, bawaan 22 | 24 | 26 | 28%)
      tabel        { kolom: [[k1, k2] ...] (indeks kisi 0..7), kepala: [[judul, sub?]],
                     baris: [[sel ...]], total: [sel ...], rataKiri: [k ...] }
                   sel = { teks: [baris...] } | { angka: { v, fmt, teks, uang? } } | null,
@@ -804,30 +844,46 @@ function ciplTataFormal(spek) {
   const W = DD_WARNA;
   const isiMm = spek.persen.map((x) => (DD_ISI_MM * x) / 100);
   const celah = ttMm(ttPx(8));
-  const tepi = 6 + ttMm(ttPx(2));
+  const tepi = DD_JARAK_SISI + ttMm(ttPx(2));
   const kolom = [tepi, isiMm[0], isiMm[1], isiMm[2], isiMm[3] - celah, celah, isiMm[4], isiMm[5], isiMm[6], isiMm[7], tepi];
+
+  /* KISI MENURUT LETAK (mm dari tepi kiri bingkai): kolom kisi tabel k
+     (0..7) & celah dicatat letaknya SEBELUM dibelah; batas lain (kotak
+     rincian, kotak kiri bawah) membelah kolom di letaknya sendiri
+     (ttBelahKolom). Indeks kolom sesungguhnya dicari dari letak (kolDi),
+     jadi berapa pun belahannya rentang k1..k2 tetap utuh. */
+  const xKol = [0];
+  kolom.forEach((w, i) => xKol.push(xKol[i] + w));
+  const kisi = [1, 2, 3, 4, 6, 7, 8, 9].map((i) => [xKol[i], xKol[i + 1]]);
+  const xCelah = [xKol[5], xKol[6]];
+  const belahDi = (x, toleransi) => ttBelahKolom(kolom, x, toleransi);
+  const kolDi = (x) => ttKolomDi(kolom, x);
+
+  // Kotak rincian pengiriman selebar rinciPersen: tiga batas di dalamnya membelah kolom sendiri
+  let xRinci = null;
+  if (spek.rinciPersen) {
+    let x = kisi[0][0];
+    xRinci = [x].concat(spek.rinciPersen.slice(0, 3).map((pr) => belahDi((x += (DD_ISI_MM * pr) / 100), 0.5)), [kisi[7][1]]);
+  }
 
   // Kotak kiri bawah selebar isinya -> satu batas kolom sendiri (dibelah)
   const kotakKiri = spek.kiriBawah || [];
-  let belah = null;
   let ujungKiri = null;
   if (kotakKiri.length) {
     const lebarPt = Math.max(...kotakKiri.map((k) => Math.max(
       ttLebar(String(k.judul).toUpperCase(), ddH(7, { b: true })) + ttPx(20),
       Math.max(...(k.baris.length ? k.baris : [["—", false]]).map(([tx, b]) => ttLebar(tx, ddH(8.5, { b }))) ) / TT_LONGGAR + ttPx(10) + ttPx(15),
     )));
-    const n0 = kolom.length;
-    ujungKiri = ttBelahKolom(kolom, 1, Math.min(ttMm(lebarPt), isiMm[0] + isiMm[1] + isiMm[2]), 1.5);
-    if (kolom.length > n0) belah = ujungKiri - 1;
+    ujungKiri = kolDi(belahDi(kisi[0][0] + Math.min(ttMm(lebarPt), isiMm[0] + isiMm[1] + isiMm[2]), 1.5));
   }
   // indeks kisi tabel (0..7, plus celah) -> kolom sesungguhnya sesudah dibelah
-  const asli = [1, 2, 3, 4, 6, 7, 8, 9];
-  const geser = (i) => (belah == null || i <= belah ? i : i + 1);
-  const awal = (k) => geser(asli[k]);
-  const akhir = (k) => (belah != null && asli[k] === belah ? belah + 1 : geser(asli[k]));
+  const awal = (k) => kolDi(kisi[k][0]);
+  const akhir = (k) => kolDi(kisi[k][1]) - 1;
   const cA = 0, cK = kolom.length - 1;
-  const cKiri1 = awal(0), cKiri2 = akhir(3), cCelah = geser(5), cKanan1 = awal(4), cKanan2 = akhir(7);
-  const rentang = ([k1, k2]) => [awal(k1), k2 === 3.5 ? cCelah : akhir(k2)];
+  const cKiri1 = awal(0), cKiri2 = akhir(3), cKanan1 = awal(4), cKanan2 = akhir(7);
+  // Kotak Document reference: nomor sampai sebelum kisi 7, tanggalnya di kisi 7
+  const cTgl = awal(7);
+  const rentang = ([k1, k2]) => [awal(k1), k2 === 3.5 ? kolDi(xCelah[1]) - 1 : akhir(k2)];
 
   const T = ttTataBaru(spek.nama, kolom);
   /* Spek ikut disimpan di model: unduhan Excel (cipl-excel.js) menyusun
@@ -846,7 +902,7 @@ function ciplTataFormal(spek) {
   // PITA KARTU: kepala navy + badan; dua kartu berdampingan berbagi baris
   const lebarKiri = ttLebarIsi(T, cKiri1, cKiri2, DD_PAD, DD_PAD);
   const lebarKanan = ttLebarIsi(T, cKanan1, cKanan2, DD_PAD, DD_PAD);
-  const lebarNo = ttLebarIsi(T, cKanan1, cKanan2 - 1, DD_PAD, ttPx(8));
+  const lebarNo = ttLebarIsi(T, cKanan1, cTgl - 1, DD_PAD, ttPx(8));
   const kepalaKartu = (r, c1, c2, teks) => ttSel(T, r, c1, r, c2, [ttBaris(String(teks).toUpperCase(), ddH(7, { b: true, c: W.putih }), 7 * 1.15)],
     { fill: W.navy, va: "middle", padL: DD_PAD });
   spek.kartu.forEach((pita, i) => {
@@ -858,8 +914,8 @@ function ciplTataFormal(spek) {
       const ref = pita.kanan.referensi(lebarNo, lebarKanan);
       tinggiKanan = ttTinggiIsi(ref.no);
       pasangKanan = (r) => {
-        ttSel(T, r, cKanan1, r, cKanan2 - 1, ref.no, { padL: DD_PAD });
-        ttSel(T, r, cKanan2, r, cKanan2, ref.tgl, { ha: "right", padR: DD_PAD });
+        ttSel(T, r, cKanan1, r, cTgl - 1, ref.no, { padL: DD_PAD });
+        ttSel(T, r, cTgl, r, cKanan2, ref.tgl, { ha: "right", padR: DD_PAD });
       };
     } else {
       const isi = pita.kanan.isi(lebarKanan);
@@ -877,8 +933,10 @@ function ciplTataFormal(spek) {
   });
   tambah(ttPx(8));
 
-  // RINCIAN PENGIRIMAN: 2 pita x 4 kotak (22% | 24% | 26% | 28% dari kisi DD)
-  const kelompok = (spek.rinciKelompok || [[0, 1], [2, 2], [3, 5], [6, 7]]).map(([k1, k2]) => [awal(k1), akhir(k2)]);
+  // RINCIAN PENGIRIMAN: 2 pita x 4 kotak -- selebar rinciPersen (kolom dibelah), atau mengikuti kisi (22% | 24% | 26% | 28% kisi DD)
+  const kelompok = xRinci
+    ? xRinci.slice(0, 4).map((x, k) => [kolDi(x), kolDi(xRinci[k + 1]) - 1])
+    : (spek.rinciKelompok || [[0, 1], [2, 2], [3, 5], [6, 7]]).map(([k1, k2]) => [awal(k1), akhir(k2)]);
   const rRinci = [];
   [0, 1].forEach((pitaKe) => {
     const isi = kelompok.map(([c1, c2], k) => {
@@ -1070,6 +1128,8 @@ function ciplDdTata(jenis, row, shipment, baris) {
     persen: DD_TABEL_PERSEN,
     kartu: ciplDdKartu(row, shipment, baris),
     rinci: ciplDdRincianData(row, shipment),
+    // Sailing on or About / Remarks lebih sempit, sisanya dibagi rata ke kiri (DD_RINCI_PERSEN)
+    rinciPersen: DD_RINCI_PERSEN,
     tabel: {
       kolom: [[0, 0], [1, 3.5], [4, 4], [5, 5], [6, 6], [7, 7]],
       kepala: [["No"], ["Goods Description", "Description info : PTN, SIZE, MOLD NO"], ["Qty"], ["Unit"], [ci ? "Unit Price" : "Net Wt."], [ci ? "Amount" : "Gross Wt."]],
@@ -1364,6 +1424,8 @@ function ciplCariBarisRiwayat(rowId) {
 /* ------------------------------------------------------------------
    PEMICU CETAK
 ------------------------------------------------------------------ */
+// Label klasifikasi di kiri bawah tiap halaman cetak CIPL (juga PO, po-print.js)
+const CIPL_KAKI = "Classified as Confidential";
 function cetakCipl(rowId) {
   const row = ciplCariBarisRiwayat(rowId);
   if (!row) return;
@@ -1384,12 +1446,14 @@ function cetakCipl(rowId) {
      yang sama dipakai unduhan Excel, jadi isi cetakan & Excel tidak bisa
      berbeda.
      Pratinjau & cetak di kotak cetak aplikasi (ui/cetak-modal.js): CI, PL
-     (& SI) satu dokumen, tanpa jendela pop-up kedua. */
-  const judul = `${ciplJudulInvoice(row)} ${row.doc_number || ""}`.trim();
+     (& SI) satu dokumen, tanpa jendela pop-up kedua. Tiap halamannya
+     berlabel "Classified as Confidential" di kiri bawah (CIPL_KAKI). */
+  // Nama berkas "Save as PDF" = NOMOR CIPL saja, sama dengan unduhan Excel (ciplNamaBerkas) -- tanpa "COMMERCIAL INVOICE" di depannya
+  const judul = ciplNamaBerkas(row.doc_number);
   return bukaModalCetak({
     jenis: tt("Commercial Invoice & Packing List", "Commercial Invoice & Packing List"),
     nomor: row.doc_number || "",
     judulBerkas: judul,
-    muat: async () => ttDokumenHtml(judul, ciplDaftarTata(row, shipment)),
+    muat: async () => ttDokumenHtml(judul, ciplDaftarTata(row, shipment), { kaki: CIPL_KAKI }),
   });
 }

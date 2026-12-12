@@ -70,6 +70,8 @@ const DP_PILIHAN = {
   valuta: dpRef("valuta"),
   // Seperti tercetak di kolom 36 PIB ("Tidak")
   bedaHarga: [["T", "TIDAK"], ["Y", "YA"]],
+  // Fasilitas pungutan per barang (editor pena barang, kolom Fasilitas Tarif & Fasilitas)
+  fasilitasPungutan: [["DIBAYAR", "DIBAYAR"], ["DIBEBASKAN", "DIBEBASKAN"]],
   metodeNilai: [["METODE 1", "NILAI TRANSAKSI BARANG YANG BERSANGKUTAN"], ["METODE 2", "NILAI TRANSAKSI BARANG IDENTIK"],
     ["METODE 3", "NILAI TRANSAKSI BARANG SERUPA"], ["METODE 4", "METODE DEDUKSI"], ["METODE 5", "METODE KOMPUTASI"], ["METODE 6", "METODE PENGULANGAN"]],
   daerah: dpRef("daerah"),
@@ -248,6 +250,16 @@ const DP_PUNGUTAN_KOLOM = [
 const DP_BARANG = [
   { k: "tarifBm", label: ["Tarif BM (%)", "Import Duty Rate (%)"], jenis: "angka", dok: "pib" },
   { k: "tarifPph", label: ["Tarif PPh (%)", "Income Tax Rate (%)"], jenis: "angka", dok: "pib" },
+  /* FASILITAS PUNGUTAN per barang: Dibayar / Dibebaskan untuk BM, PPN &
+     PPh -- untuk SKEP yang membebaskan / me-nol-kan pungutan tanpa entri
+     SKB di Daftar Barang. Kosong = mengikuti fasilitas barang (SKB BM /
+     Masterlist / PPN / PPh -> Dibebaskan). Yang tersimpan hanya pilihan
+     yang BERBEDA dari fasilitas barangnya (fasilitasPungutanBarang,
+     core/customs.js). Tidak dibandingkan dengan draft (cek: false) --
+     Cek PIB membandingkan angka pungutannya. */
+  { k: "fasBm", label: ["Fasilitas BM", "BM Facility"], jenis: "pilihan", pilihan: "fasilitasPungutan", dok: "pib", cek: false },
+  { k: "fasPpn", label: ["Fasilitas PPN", "VAT Facility"], jenis: "pilihan", pilihan: "fasilitasPungutan", dok: "pib", cek: false },
+  { k: "fasPph", label: ["Fasilitas PPh", "Income Tax Facility"], jenis: "pilihan", pilihan: "fasilitasPungutan", dok: "pib", cek: false },
   { k: "metodeNilai", label: ["Metode Penentuan Nilai Pabean", "Customs Valuation Method"], dok: "pib", jenis: "pilihan", pilihan: "metodeNilai" },
   { k: "bedaHargaLevel", label: ["Statement Perbedaan Harga", "Price Difference Statement"], dok: "pib", jenis: "pilihan", pilihan: "bedaHarga" },
   { k: "jenisVd", label: ["Jenis Voluntary Declaration", "Voluntary Declaration Type"], dok: "pib" },
@@ -453,6 +465,49 @@ function gabungDataPabeanBarang(lama, baru) {
 const dpUdara = (transport) => /^(udara|kurir)$/i.test(String(transport || ""));
 // Nama pihak untuk dibandingkan: huruf & angka saja ("CO.,LTD" = "CO., LTD")
 const dpKunciNamaPihak = (nama) => dpTeks(nama).toUpperCase().replace(/[^A-Z0-9]/g, "");
+/* THIRD PARTY INVOICE DI PEB. Customer yang Skema Invoice-nya Third
+   Party (form Permintaan Nomor Invoice: data tersimpan, pengajuan
+   terakhir, profil customer -- invSumberCustomer, invoice-pihak.js;
+   Kumho Vietnam) punya Pembeli & Penerima yang BERBEDA: Pembeli =
+   Dynamic Design Co., Ltd. Korea (isian Pembeli customer itu, cadangan
+   CIPL_PEMBELI_PIHAK_KETIGA), Penerima = customernya. Pasangan
+   Pembeli -> Penerima TIDAK berlaku untuknya -- dulu mengganti nama
+   Pembeli jadi Dynamic Design ikut menyeret Penerima, sehingga Kumho &
+   alamatnya harus diketik ulang. Alamat PEB satu baris, tanpa baris
+   kontak (ATTN / TEL / FAX / E-MAIL / TAX ID) yang hanya untuk CIPL.
+   null = bukan pihak ketiga (atau modul invoice belum dimuat). */
+const DP_BARIS_KONTAK = /^\s*(ATTN|T\s*E\s*L|TEL|FAX|E-?\s*MAIL|TAX\s*ID)\b/i;
+const dpAlamatPeb = (teks) => String(teks || "").split(/\r?\n/).map((b) => b.trim()).filter((b) => b && !DP_BARIS_KONTAK.test(b)).join(" ");
+function dpSkemaPihakKetiga(party) {
+  if (!dpAda(party) || typeof invSumberCustomer !== "function") return null;
+  let s = null;
+  try {
+    s = invSumberCustomer(party);
+  } catch (e) {
+    return null;
+  }
+  if (!s || s.polaPihak !== "pihak-ketiga") return null;
+  const baku = typeof CIPL_PEMBELI_PIHAK_KETIGA !== "undefined" ? CIPL_PEMBELI_PIHAK_KETIGA : [];
+  const adaPembeli = dpAda(s.pembeliNama);
+  const prof = typeof ciplProfilCocok === "function" ? ciplProfilCocok(party) : null;
+  const pembeli = {
+    nama: dpTeks(adaPembeli ? s.pembeliNama : baku[0]).toUpperCase(),
+    alamat: dpAlamatPeb(adaPembeli ? s.pembeliAlamat : baku.slice(1).join("\n")).toUpperCase(),
+    negara: dpTeks(adaPembeli ? s.pembeliNegara : typeof CIPL_PEMBELI_PIHAK_KETIGA_NEGARA !== "undefined" ? CIPL_PEMBELI_PIHAK_KETIGA_NEGARA : ""),
+  };
+  const penerima = {
+    alamat: dpAlamatPeb(s.consigneeAddress || (prof && prof.lines ? prof.lines.join("\n") : "")).toUpperCase(),
+    negara: dpTeks(s.penerimaNegara),
+  };
+  [pembeli, penerima].forEach((x) => Object.keys(x).forEach((f) => !dpAda(x[f]) && delete x[f]));
+  return pembeli.nama ? { pembeli, penerima } : null;
+}
+// Pasangan pihak yang berlaku untuk satu jadwal: Third Party -> tanpa Pembeli -> Penerima
+function dpPasanganPihak(mode, party) {
+  const semua = DP_PIHAK_PASANGAN[dpDok(mode)];
+  return mode === "export" && dpSkemaPihakKetiga(party) ? semua.filter(([a]) => a !== "pembeli") : semua;
+}
+
 function dpBawaan(konteks) {
   const k = konteks || {};
   const ekspor = k.mode === "export";
@@ -480,7 +535,12 @@ function dpBawaan(konteks) {
     d.pihak.pemilik = Object.assign({}, dasar, { hubungan: DP_PEMASOK_AFILIASI.test(pemasok) ? "AFL" : "TAH" });
     d.pihak.pemusatan = Object.assign({}, dasar);
   }
-  if (party) {
+  const pihakKetiga = ekspor && party ? dpSkemaPihakKetiga(party) : null;
+  if (pihakKetiga) {
+    // Third Party: Pembeli Dynamic Design Korea, Penerima = customer (tidak saling mengikuti)
+    d.pihak.pembeli = Object.assign({}, pihakKetiga.pembeli);
+    d.pihak.penerima = Object.assign({ nama: party }, pihakKetiga.penerima);
+  } else if (party) {
     d.pihak[ekspor ? "pembeli" : "pengirim"] = { nama: party };
     // Shipper impor yang dikenal: alamat & negaranya (DP_PEMASOK); Penjual ikut lewat DP_PIHAK_PASANGAN
     const dikenal = !ekspor && dpPemasok(party);
@@ -488,7 +548,7 @@ function dpBawaan(konteks) {
   }
   const tersimpan = k.pihak || {};
   const isianPihak = (p) => DP_PIHAK.find((x) => x.k === p).isian;
-  DP_PIHAK_PASANGAN[dpDok(k.mode)].forEach(([sumber, pengikut]) => {
+  dpPasanganPihak(k.mode, party).forEach(([sumber, pengikut]) => {
     const asal = Object.assign({}, d.pihak[sumber]);
     Object.keys(tersimpan[sumber] || {}).forEach((f) => {
       if (dpAda(tersimpan[sumber][f])) asal[f] = tersimpan[sumber][f];

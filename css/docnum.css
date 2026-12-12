@@ -476,20 +476,45 @@ table.fund-lines select {
   text-decoration: underline;
 }
 
-/* Tab sub-jenis pada riwayat nomor (Export|Lokal, Commercial|Non-Commercial) */
+/* Tab sub-jenis pada riwayat nomor (Export|Lokal, Commercial|Non-Commercial).
+   Baris yang tidak muat DIGESER MENDATAR (tanpa batang gulir), tidak
+   dipecah: sembilan tab Pengajuan Dana butuh ±770px -- di kartu selebar
+   tablet (±730px) "Billing SPTNP" & "Tax Advance" dulu terlipat dua
+   baris, di ponsel tab terakhir hilang di luar tepi. Tab aktif digeser
+   ke dalam pandangan oleh dnTabAktifTerlihat(). */
 .docnum-subtabs {
   display: flex;
   gap: 2px;
   padding: 0 var(--sp-4) var(--sp-2);
   border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.docnum-subtabs::-webkit-scrollbar {
+  display: none;
+}
+/* Tepi yang masih bisa digeser memudar (dnTandaiTepiTab) */
+.docnum-subtabs.luber-kanan {
+  -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
+}
+.docnum-subtabs.luber-kiri {
+  -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent);
+}
+.docnum-subtabs.luber-kiri.luber-kanan {
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
 }
 .docnum-subtab {
+  flex-shrink: 0;
   border: 0;
   background: transparent;
   padding: 7px 14px;
   font-size: var(--t-sm);
   font-weight: 600;
   color: var(--n-500);
+  white-space: nowrap;
   border-bottom: 2px solid transparent;
   margin-bottom: -1px;
 }
@@ -497,37 +522,14 @@ table.fund-lines select {
   color: var(--tp-600);
   border-bottom-color: var(--p-600);
 }
-/* PONSEL: baris tab digeser mendatar, tidak dipotong atau dipecah.
-   Enam tab Pengajuan Dana (Semua ... Summary) butuh ~450px; di layar
-   390px tab terakhir hilang begitu saja di luar tepi. Tab aktif
-   digeser ke dalam pandangan oleh dnTabAktifTerlihat(). */
+/* PONSEL: tab & tepi baris dirapatkan */
 @media (max-width: 575px) {
   .docnum-subtabs {
-    overflow-x: auto;
     padding-left: var(--sp-2);
     padding-right: var(--sp-2);
-    scrollbar-width: none;
-  }
-  .docnum-subtabs::-webkit-scrollbar {
-    display: none;
-  }
-  /* Tepi yang masih bisa digeser memudar (dnTandaiTepiTab) */
-  .docnum-subtabs.luber-kanan {
-    -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent);
-  }
-  .docnum-subtabs.luber-kiri {
-    -webkit-mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(270deg, #000 calc(100% - 32px), transparent);
-  }
-  .docnum-subtabs.luber-kiri.luber-kanan {
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
-    mask-image: linear-gradient(90deg, transparent, #000 32px, #000 calc(100% - 32px), transparent);
   }
   .docnum-subtab {
     padding: 7px 10px;
-    white-space: nowrap;
-    flex-shrink: 0;
   }
   /* Kepala panel terlipat jadi beberapa baris: tombol unggah ikut rata
      kiri, tidak terdorong sendirian ke kanan. Berawalan .docnum-panel
@@ -1232,9 +1234,12 @@ table.fund-lines select {
   pointer-events: none;
   transition-delay: 0.25s;
 }
+/* Tabel jenis / sub-tab LAIN: redup sesudah 120 ms -- jawaban cepat
+   (simpanan, jaringan kantor) tidak sempat berkedip abu-abu sama sekali;
+   yang benar-benar menunggu tetap diredupkan sebelum terbaca keliru. */
 #docNumHistory.is-memuat.is-ganti {
   opacity: 0.4;
-  transition-delay: 0s;
+  transition-delay: 0.12s;
 }
 .docnum-history-head {
   display: flex;
@@ -1366,13 +1371,13 @@ table.fund-lines select {
   }
   /* Tombolnya 30px di sini, jadi kolomnya boleh lebih sempit (Status
      Bayar yang menempel di kirinya ikut bergeser, lihat di bawah).
-     Berawalan .docnum-history: aturan dasarnya (min-width 205px) ditulis
+     Berawalan .docnum-history: aturan dasarnya (min-width 130px) ditulis
      LEBIH BAWAH dengan kekhususan yang sama dan dulu selalu menang --
-     kolom aksi tetap 205px sementara Status Bayar menempel di 186px,
+     kolom aksi tetap lebar dasarnya sementara Status Bayar menempel di 122px,
      19px ujung kanannya (klip bukti bayar) tertindih kolom aksi. */
   .docnum-history .docnum-table td.dn-act,
   .docnum-history .docnum-table th.dn-act {
-    min-width: 186px;
+    min-width: 122px;
   }
   /* Nama customer TIDAK lagi dipotong dengan elipsis.
 
@@ -1509,15 +1514,31 @@ table.fund-lines select {
 
 /* Kolom aksi tidak boleh menyusut — tombolnya berukuran tetap.
 
-   Lebarnya harus memuat SELURUH tombol: perbaiki, detail, cetak,
-   Excel, hapus. 118px cukup untuk tiga tombol; begitu tombol Excel
-   ditambahkan, isinya meluber ke sel sebelahnya dan tergambar di atas
-   nama Customer.
+   Sejak Des 2026 paling banyak TIGA tombol: Detail, Cetak & "⋯" (aksi
+   lain bertulisan di menunya -- dnAksiHtml, docnum-view.js). Dulu lima
+   sampai enam ikon (205px).
 
-   5 x 33px + 4 celah + padding = 205px. */
+   3 x 33px + 2 celah + padding = 130px. */
 .docnum-table td.dn-act,
 .docnum-table th.dn-act {
-  min-width: 205px;
+  min-width: 130px;
+}
+/* Kepala kolom "Aksi" / "Action" */
+.docnum-table thead th.dn-act {
+  text-align: center;
+}
+/* Menu "⋯": Hapus terpisah di bawah garis, merah */
+.dn-aksi-menu {
+  min-width: 230px;
+}
+.dn-aksi-menu .dn-aksi-hapus,
+.dn-aksi-menu .dn-aksi-hapus i {
+  color: var(--s-danger);
+}
+.dn-aksi-menu .dn-aksi-hapus:hover,
+.dn-aksi-menu .dn-aksi-hapus:focus {
+  background: var(--s-danger-bg);
+  color: var(--s-danger-hover);
 }
 
 /* KOLOM AKSI -- DAN STATUS BAYAR DI PENGAJUAN DANA -- MENEMPEL DI KANAN.
@@ -1528,7 +1549,7 @@ table.fund-lines select {
    baru terlihat sesudah tabelnya digeser. Keduanya kini menempel di
    tepi kanan; kolom rincian di antaranya yang digeser.
 
-   right Status Bayar = lebar kolom aksi (min-width 205px di atas; 186px
+   right Status Bayar = lebar kolom aksi (min-width 130px di atas; 122px
    di riwayat sempit). Diukur dari lebar RIWAYAT-nya: di jendela terbagi
    dua & tablet kolom aksi tetap terlihat. Di ponsel tidak -- kolom yang
    menempel memakan hampir seluruh lebar tabel. */
@@ -1571,7 +1592,7 @@ table.fund-lines select {
   .docnum-table th.dn-col-bayar,
   .docnum-table td.dn-col-bayar {
     position: sticky;
-    right: 205px;
+    right: 130px;
     box-shadow: inset 1px 0 0 var(--n-200), -10px 0 10px -10px rgba(15, 23, 42, 0.22);
   }
   .docnum-table td.dn-col-bayar {
@@ -1592,11 +1613,11 @@ table.fund-lines select {
     box-shadow: none;
   }
 }
-/* Kolom aksi 186px di riwayat menengah: Status Bayar menempel tepat di kirinya. */
+/* Kolom aksi 122px di riwayat menengah: Status Bayar menempel tepat di kirinya. */
 @container dn-riwayat (min-width: 861px) and (max-width: 1100px) {
   .docnum-table th.dn-col-bayar,
   .docnum-table td.dn-col-bayar {
-    right: 186px;
+    right: 122px;
   }
 }
 
@@ -2036,6 +2057,29 @@ table.fund-lines select {
   pointer-events: none;
 }
 @media (max-width: 575.98px) {
+  /* Pop-up Ubah Isian layar penuh di ponsel (modal-fullscreen-sm-down):
+     batas lebar layar lebar di atas (100% - margin) mengalahkan max-width
+     none milik Bootstrap -- dulu ada celah ±16px di kanan, halaman di
+     belakangnya (tiket Nomor Berikutnya) mengintip. */
+  .dn-edit-dialog {
+    max-width: none;
+  }
+  /* Cari baris Name Plate (Ctrl+F) selebar baris; Upload Excel & ? turun
+     ke baris berikutnya, rata kanan. Dulu ketiganya sebaris: kotak cari
+     menciut ±140px dan ketikannya tertutup hitungan "2 of 10" + tombol ×.
+     Kotaknya berawalan .np-cari supaya menang atas lebar 300px yang
+     ditulis lebih bawah. */
+  .np-bar-aksi {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .np-cari {
+    flex: 1 1 100%;
+  }
+  .np-cari .np-cari-in {
+    width: 100%;
+  }
   /* Tanggal dasar & pemicu rentang masing-masing selebar baris --
      berdampingan, teks rentangnya terpotong. Berawalan .docnum-history-aksi
      supaya menang atas aturan dasarnya yang ditulis lebih bawah. */
@@ -4598,6 +4642,11 @@ button.dn-bayar--lunas:hover {
   .np-c-isi.np-a-box {
     width: 72px;
   }
+  /* Side & B/R berisi berat atas + bawah ("17.57+17.57"): lebih lebar dari BOX */
+  .np-c-isi.np-a-side,
+  .np-c-isi.np-a-br {
+    width: 128px;
+  }
   .np-c-hit {
     width: 76px;
   }
@@ -4611,6 +4660,10 @@ button.dn-bayar--lunas:hover {
 @container np-tabel (min-width: 1280px) {
   .np-c-isi.np-a-tread {
     width: 220px;
+  }
+  .np-c-isi.np-a-side,
+  .np-c-isi.np-a-br {
+    width: 150px;
   }
 }
 .np-in {
@@ -4970,26 +5023,25 @@ button.dn-bayar--lunas:hover {
   border-collapse: collapse;
   font-size: 11px;
 }
+/* Satu kolom plate = label | : | nilai (npKolomPlatHtml): titik dua
+   segaris; garis tegak hanya di tepi kolomnya -- seperti cetakan A3. */
 .np-contoh-plat td {
-  padding: 5px 8px;
-  border: 1px solid #000;
+  padding: 5px 0;
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
   white-space: nowrap;
 }
-.np-contoh-tag {
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  min-width: 84px;
-  padding: 0 8px;
-  border: 1px solid #000;
-  font-size: 11px;
+.np-contoh-plat td.np-lbl {
+  padding-left: 8px;
+  border-left: 1px solid #000;
 }
-.np-contoh-tag small {
-  color: #555;
-  font-size: 9px;
+.np-contoh-plat td.np-tt {
+  padding: 5px 6px;
+  text-align: center;
+}
+.np-contoh-plat td.np-nilai {
+  padding-right: 12px;
+  border-right: 1px solid #000;
 }
 .np-contoh-ket {
   margin: 10px 0 0;
@@ -5801,3 +5853,129 @@ html[data-halaman="nameplate"] .fab-top {
   color: var(--ts-success);
 }
 
+
+/* ==================================================================
+   TAMPILAN KOSONG SETINGGI LAYAR (Des 2026)
+
+   Riwayat yang masih kosong (tab Surat tanpa nomor, saringan tanpa
+   hasil, "Memuat…") dulu membuat kartu Nomor Dokumen berhenti di tengah
+   layar -- di bawahnya latar halaman kosong, kartunya tampak menggantung.
+   Kini kartunya MEMANJANG mengisi sisa tinggi layar (rantai flex dari
+   #viewDocNum sampai #docNumHistory), keterangan kosongnya di tengah
+   ruang itu, dan paginasi (kaki kartu) menempel di dasarnya. Halaman yang
+   isinya panjang tidak berubah: yang memanjang hanya SISA ruangnya.
+
+   .docnum-panels hanya menjadi flex kolom di mode RIWAYAT. Di mode Ajukan
+   ia tetap grid form | rel 300px (peta-laut.css): flex kolom di sana
+   menumpuk tiket Nomor Berikutnya di bawah form, dan align-items: start
+   milik grid itu menciutkan form selebar isinya -- form Surat Jalan
+   sampai selebar 0 (judul patah per kata, kotak isian sempit). Begitu
+   juga riwayatnya: aturan display di sini hanya untuk mode Riwayat --
+   tanpa .dn-lihat-riwayat ia mengalahkan display: none riwayat di mode
+   Ajukan (peta-laut.css) dan daftar riwayat ikut tampil di bawah form. */
+#viewDocNum > .page-docnum-body {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+#viewDocNum .docnum-shell {
+  flex: 1 0 auto;
+  grid-template-rows: auto 1fr;
+}
+#viewDocNum.dn-lihat-riwayat .docnum-panels {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch; /* riwayat selebar kartu, bukan selebar isinya */
+}
+#viewDocNum.dn-lihat-riwayat .docnum-panels > .docnum-history {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+#viewDocNum.dn-lihat-riwayat #docNumHistory {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+#viewDocNum #docNumHistory > .docnum-empty {
+  flex: 1 0 auto;
+  display: grid;
+  place-content: center;
+  min-height: 220px;
+  padding: var(--sp-6) var(--sp-4);
+  text-align: center;
+  font-size: 0.92rem;
+}
+
+/* CARI BARIS NAME PLATE (Ctrl+F, name-plate-view.js): kotak di kepala
+   panel, jumlah "3 dari 14" di dalamnya; baris yang tidak cocok
+   disembunyikan (atribut hidden). */
+.np-cari {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.np-cari > .bi-search {
+  position: absolute;
+  left: 10px;
+  color: var(--text-muted);
+  pointer-events: none;
+}
+/* Selebar kotak cari riwayat No. Dokumen (.dn-cari). Kosong: kanan cukup
+   untuk tombol × -- placeholder "Cari baris… (Ctrl+F)" utuh, dulu
+   terpotong "(C" karena kanannya selalu dipesan 74px untuk hitungan.
+   Berisi: kanan memuat hitungan "2 dari 18" + tombol ×, ketikan tidak
+   menabrak keduanya. Tombol × bawaan type="search" disembunyikan (dulu
+   ia muncul di TENGAH, di kiri hitungan) -- diganti .search-clear yang
+   sama dengan kotak cari lain (search-clear.js). */
+.np-cari-in {
+  width: 300px;
+  max-width: 100%;
+  height: 32px;
+  padding: 0 32px 0 30px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--t-sm);
+}
+.np-cari-in:focus {
+  outline: none;
+  border-color: var(--p-500);
+  box-shadow: var(--sh-focus);
+}
+.np-cari-in:not(:placeholder-shown) {
+  padding-right: 108px;
+}
+.np-cari-in::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+.np-cari .search-clear[data-cari-hapus] {
+  right: 4px;
+}
+.np-cari .search-clear i {
+  position: static;
+  font-size: inherit;
+}
+.np-cari-jumlah {
+  position: absolute;
+  right: 34px;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.np-tabel tbody tr[hidden] {
+  display: none !important; /* kartu layar sempit menata barisnya sebagai grid */
+}
+.np-cari-kosong {
+  margin: 0;
+  padding: 18px 16px;
+  color: var(--text-muted);
+  text-align: center;
+}

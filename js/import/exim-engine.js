@@ -493,8 +493,9 @@ function splitMoldDescription(v){
   const m=s.match(/^(TYRE\s+MOLD(?:\s+FULL\s+SET|\s+TREAD\s+ONLY)?)\s+(.+)$/);
   if(!m) return {description:v,type:'',mold:''};
   let type=m[2],mold='';
-  // "PS72 225/50R17 S08" -> type "PS72 225/50R17", mold "S08" (CEISA TIPE never carries the mold number)
-  const typeMatch=type.match(/^(.*?\d{3}\/\d{2}[A-Z]*\d{2})(?:\s+([A-Z]?\d{1,3}[A-Z]?))?$/);
+  // "PS72 225/50R17 S08" -> type "PS72 225/50R17", mold "S08" (CEISA TIPE never carries the mold number).
+  // A load index / speed symbol after the size stays in the type: "HA52 195/65R15 95V S07" -> "HA52 195/65R15 95V" + "S07".
+  const typeMatch=type.match(/^(.*?\d{3}\/\d{2}[A-Z]*\d{2}[A-Z]?(?:\s+\d{2,3}[A-Z]{1,2})?(?:\s+XL)?)(?:\s+([A-Z]?\d{1,3}[A-Z]?))?$/);
   if(typeMatch){type=typeMatch[1];mold=typeMatch[2]||'';}
   return {description:m[1],type,mold};
 }
@@ -784,7 +785,16 @@ function excelGrid(wb,name){
     if(ws['!rows']&&ws['!rows'][r]&&ws['!rows'][r].hidden) grid.hiddenRows[r-rg.s.r]=true;
   }
   grid.merges=(ws['!merges']||[]).map(m=>({r0:m.s.r-rg.s.r,c0:m.s.c-rg.s.c,r1:m.e.r-rg.s.r,c1:m.e.c-rg.s.c}));
+  // Columns of the sheet's PRINT AREA, relative to the grid. What lies beside it is the preparer's (price helpers, the end buyer, a note
+  // on another country's HS code); it is still read -- per-carton tables live there -- but it never speaks for the whole document.
+  const pa=printAreaCols(wb,name); if(pa) grid.printCols={c0:pa.c0-rg.s.c,c1:pa.c1-rg.s.c};
   return grid;
+}
+function printAreaCols(wb,name){
+  const i=(wb.SheetNames||[]).indexOf(name);
+  const nm=((wb.Workbook&&wb.Workbook.Names)||[]).find(x=>x&&x.Name==='_xlnm.Print_Area'&&x.Sheet===i);
+  const m=nm&&/\$?([A-Z]{1,3})\$?\d+:\$?([A-Z]{1,3})\$?\d+/.exec(String(nm.Ref||'').split(',')[0]);
+  return m?{c0:XLSX.utils.decode_col(m[1]),c1:XLSX.utils.decode_col(m[2])}:null;
 }
 // Rows r0..r1-1 of a grid as a grid of its own (a sheet that carries both the invoice and the packing list is split at the titles).
 function sliceGrid(g,r0,r1){
@@ -844,11 +854,22 @@ function stackedList(rows,pos,maxRight){
   }
   return false;
 }
+// A row of labels with their values under them ("Port of Loading | Port of Discharge" over "INCHEON | JAKARTA") in an Excel sheet: another
+// label in the same row, nothing right next to this label, a value right under it. The first text further right belongs to another block
+// ("Other references" -- the account holder of the bank, read once as the Port of Discharge), so the value under the label comes first.
+function labelRowBelow(rows,pos){
+  if(pos.inline||rows.geo) return false;
+  const row=rows[pos.row]||[];
+  if(!isBlank(row[pos.col+1])) return false;
+  const below=(rows[pos.row+1]||[])[pos.col];
+  if(isBlank(below)||isKnownLabel(cellString(below))) return false;
+  return row.some((v,c)=>c!==pos.col&&typeof v==='string'&&isKnownLabel(cellString(v)));
+}
 function valueNear(rows,pos,{order,gap=2,maxRight=6,accept=null,firstLine=false}={}){
-  order=order||(/:\s*$/.test(pos.text)||(!pos.inline&&stackedList(rows,pos,maxRight))?['inline','right','below']:['inline','below','right']);
+  order=order||(labelRowBelow(rows,pos)?['inline','below','right']:/:\s*$/.test(pos.text)||(!pos.inline&&stackedList(rows,pos,maxRight))?['inline','right','below']:['inline','below','right']);
   for(const how of order){
-    let raw=null;
-    if(how==='inline'){ if(pos.inline) raw=pos.inline; }
+    let raw=null, at=null;                                   // at: the cell of the value (row, col) -- see voyageBelow
+    if(how==='inline'){ if(pos.inline){ raw=pos.inline; at={row:pos.row,col:pos.col}; } }
     else if(how==='below'){
       const L=rows.geo&&rows.geo[pos.row]&&rows.geo[pos.row][pos.col];
       for(let r=pos.row+1;r<rows.length&&r<=pos.row+1+gap;r++){
@@ -858,14 +879,14 @@ function valueNear(rows,pos,{order,gap=2,maxRight=6,accept=null,firstLine=false}
           rows[r].forEach((v,c)=>{
             if(isBlank(v)) return; const G=rows.geo[r]&&rows.geo[r][c]; if(!G) return;
             const ov=Math.min(L.x1,G.x1)-Math.max(L.x0,G.x0), wd=Math.max(L.x1-L.x0,G.x1-G.x0);
-            if(ov>0||Math.abs((L.x0+L.x1)/2-(G.x0+G.x1)/2)<=wd*0.6){ const sc=ov-Math.abs(G.x0-L.x0)*0.001; if(!best||sc>best.sc) best={sc,v}; }
+            if(ov>0||Math.abs((L.x0+L.x1)/2-(G.x0+G.x1)/2)<=wd*0.6){ const sc=ov-Math.abs(G.x0-L.x0)*0.001; if(!best||sc>best.sc) best={sc,v,c}; }
           });
-          if(best){raw=best.v;break;}
-        }else{ const v=rows[r][pos.col]; if(!isBlank(v)){raw=v;break;} }
+          if(best){raw=best.v;at={row:r,col:best.c};break;}
+        }else{ const v=rows[r][pos.col]; if(!isBlank(v)){raw=v;at={row:r,col:pos.col};break;} }
       }
     }else{
       const row=rows[pos.row];
-      for(let c=pos.col+1;c<row.length&&c<=pos.col+maxRight;c++){ if(!isBlank(row[c])){raw=row[c];break;} }
+      for(let c=pos.col+1;c<row.length&&c<=pos.col+maxRight;c++){ if(!isBlank(row[c])){raw=row[c];at={row:pos.row,col:c};break;} }
     }
     if(raw===null) continue;
     const text=firstLine&&typeof raw==='string'?firstLineOf(raw):cellString(raw);
@@ -873,9 +894,29 @@ function valueNear(rows,pos,{order,gap=2,maxRight=6,accept=null,firstLine=false}
     const il=typeof raw==='string'&&text.match(/^([^:：]{1,40}?)\s*[:：]\s*\S/);       // "Date : September 16, 2026" is a field of its own, not the value of the label next to it
     if(il&&how!=='inline'&&isKnownLabel(il[1])&&!(accept&&accept(text))) continue;
     if(accept&&!accept(text)) continue;
-    return {text,how,raw};
+    return {text,how,raw,at};
   }
   return null;
+}
+// The voyage of a vessel printed on the line under its name ("HAPPY LUCKY" / "2646N"): a PDF turns the two lines of one cell into two
+// rows, and the value under "Vessel/Flight" is then only the name. Only a voyage-like token right under the value is taken (not a date).
+const VOYAGE_TOKEN_RE=/^(?:V(?:OY(?:AGE)?)?\.?\s*(?:NO\.?)?\s*)?\d{2,5}[A-Z]{0,2}$/i;
+function voyageBelow(grids){
+  for(const g of grids){
+    const rows=g.rows, v=readByAliases(rows,FIELD_ALIASES.vessel);
+    if(!v||!v.at||v.how==='inline') continue;
+    const r=v.at.row+1; if(r>=rows.length) return '';
+    const L=rows.geo&&rows.geo[v.at.row]&&rows.geo[v.at.row][v.at.col];
+    let found='';
+    rows[r].forEach((x,c)=>{
+      if(found||isBlank(x)) return;
+      if(L){ const G=rows.geo[r]&&rows.geo[r][c]; if(!G||(Math.min(L.x1,G.x1)-Math.max(L.x0,G.x0)<=0&&Math.abs(G.x0-L.x0)>8)) return; }
+      else if(c!==v.at.col) return;
+      const tok=cellString(x).trim(); if(VOYAGE_TOKEN_RE.test(tok)) found=tok;
+    });
+    return found;
+  }
+  return '';
 }
 // First label of `aliases` (in the order given) that has a value; the value read as above.
 function readByAliases(rows,aliases,opts){
@@ -1261,7 +1302,8 @@ function readRowValues(g,r,heads){
         // a three-letter code is a currency only when it is one (USD, EUR): SET, PCS, KGS beside a quantity are units
         if(/^(?:US\$|[$€£¥₩])$/.test(u)||CURRENCY_CODES.includes(u)) e.cur=u; else if(/^[A-Z][A-Z./]{0,9}$/.test(u)) e.unit=u;
       }
-      if(NUM_ROLES.has(h.role)||!texts.length) texts.push(cellString(v));      // a text header owns the first cell of its span only
+      if(NUM_ROLES.has(h.role)||!texts.length) texts.push(cellString(v));      // a text header owns the first cell of its span only...
+      else if(c<=h.c1&&typeof v==='string'&&numCell(v)===null) texts.push(cellString(v));   // ...plus every text cell under its own merged width: "Goods Description" over C:E holds size & pattern in C and the mold no. in D
     }
     e.text=texts.join(' ').trim();
     if(NUM_ROLES.has(h.role)&&e.num!==null&&typeof cells.find(x=>numCell(x.v)===e.num)?.v==='string'){
@@ -1795,7 +1837,7 @@ const HS_NOTE_RE=/\bH\.?S\.?[\s-]*(?:CODE|NO\.?|NUMBER|#)?\s*[:：=]?\s*(\d{4}(?
 const HS_CODE_IN_NOTE=/(\d{4}(?:[.\s-]?\d{2}){1,3})\s*(?:[(（]\s*([^()（）]+?)\s*[)）])?/g;
 function findHsNotes(grids){
   const out=[];
-  for(const g of grids) g.rows.forEach(row=>row.forEach(v=>{
+  for(const g of grids) g.rows.forEach(row=>row.forEach((v,c)=>{
     if(typeof v!=='string') return;
     const txt=v.replace(/\s+/g,' ').trim();
     const m=txt.match(HS_NOTE_RE); if(!m) return;
@@ -1812,7 +1854,9 @@ function findHsNotes(grids){
       found[0].kws=pre.split(/\s*(?:,|&|\/|\bAND\b)\s*/i).map(k=>k.trim()).filter(k=>k.length>=3);
     for(const f of found){
       const key=f.kws.map(norm).join('|');
-      if(!out.some(o=>o.digits===f.digits&&o.kws.map(norm).join('|')===key)) out.push({code:f.code,digits:f.digits,kws:f.kws,kw:f.kws[0]||'',text:txt});
+      // printed: inside the print area (or none is set); lone: the only tariff number in the text ("... 8480.79 / KOREA EXPORT : 8480.71" is not)
+      const printed=!g.printCols||(c>=g.printCols.c0&&c<=g.printCols.c1), lone=(txt.match(/\b\d{4}[.\s-]?\d{2}\b/g)||[]).length===1;
+      if(!out.some(o=>o.digits===f.digits&&o.kws.map(norm).join('|')===key)) out.push({code:f.code,digits:f.digits,kws:f.kws,kw:f.kws[0]||'',text:txt,printed,lone});
     }
   }));
   return out;
@@ -1831,9 +1875,20 @@ function applyHsNotes(items,notes,warn){
   }
   const rest=items.filter(x=>!cleanText(x.hs)), plain=notes.filter(x=>!(x.kws&&x.kws.length));
   const distinct=[...new Set(plain.map(x=>x.digits))];
+  const only=[...new Set(notes.map(x=>x.digits))], sure=notes.filter(x=>x.printed!==false&&x.lone!==false);
+  let said=false;
   if(rest.length&&distinct.length===1){ const n=plain[0]; rest.forEach(it=>{it.hs=n.code;it.hs_source='NOTE';applied++;}); }
+  else if(rest.length&&!applied&&only.length===1&&sure.length){
+    said=true;
+    // The ONLY HS code of the CIPL names goods that no item spells out ("8480.71 (Tire Mold)" while the items are written as size, pattern
+    // and mold no.): it is the code of the document, so every item takes it -- said in a warning, in case the CIPL holds other goods too.
+    // Only from a printed note that states that one code alone: a working note beside the print area, or one that compares two tariff
+    // numbers ("Vietnam import: 8480.79 / Korea export: 8480.71"), is not the document's code.
+    const n=sure[0]; rest.forEach(it=>{it.hs=n.code;it.hs_source='NOTE';applied++;});
+    warn(`HS Code ${n.code}${n.kw?` (${n.kw})`:''} adalah satu-satunya HS Code di CIPL; dipasangkan ke semua ${rest.length} item walau uraiannya tidak menyebut "${n.kw||n.code}". Periksa bila CIPL memuat barang lain.`);
+  }
   else if(rest.length&&(distinct.length>1||(!plain.length&&notes.length))) warn(`Ada ${notes.length} catatan HS Code di CIPL tetapi tidak bisa dipasangkan ke ${rest.length} item; HS Code item itu dibiarkan kosong.`);
-  if(applied) warn(`HS Code ${[...new Set(items.filter(x=>x.hs_source==='NOTE').map(x=>x.hs))].join(', ')} diambil dari catatan di CIPL (bukan dari kolom tabel) dan dipasangkan ke ${applied} item.`);
+  if(applied&&!said) warn(`HS Code ${[...new Set(items.filter(x=>x.hs_source==='NOTE').map(x=>x.hs))].join(', ')} diambil dari catatan di CIPL (bukan dari kolom tabel) dan dipasangkan ke ${applied} item.`);
 }
 /* ---- engine: e2e_assemble.js ---- */
 /* ---------- carton weights (KHV master CIPL) ---------- */
@@ -1966,6 +2021,8 @@ const PLACEHOLDER_RE=/^(?:0|0+:0+(?::0+)?|-+|—+|–+|N\/?A|NIL|NONE|NULL|TBA|T
 function notStated(v){const txt=cleanText(v); return PLACEHOLDER_RE.test(txt)?'':txt;}
 // A BL / AWB number: letters and digits (spaces, dashes and slashes allowed), at least three digits, never a date or a label.
 const BL_NUMBER_RE=/^(?=(?:[^0-9]*[0-9]){3})[A-Z0-9][A-Z0-9 \-\/]{4,34}$/i;
+// Legal-entity words: a text carrying one names a company, not a port or a place
+const COMPANY_NAME_RE=/(?:^|[\s,.(])(?:PT|CV|TBK|CO\.?,?\s*LTD|LTD|LIMITED|INC|CORP(?:ORATION)?|COMPANY|GMBH|LLC|PLC)(?=$|[\s,.)])/i;
 function buildCiplIn({ci,pl,label,sheetNames,wb,wbs,missingSide,extraGrids}){
   const warnings=[], warn=m=>{ if(!warnings.includes(m)) warnings.push(m); };
   const c={invoice_no:'',invoice_date:'',packing_no:'',packing_date:'',packing_source:'',po_no:'',po_date:'',seller:'',exporter:'',buyer:'',port_loading:'',port_destination:'',final_destination:'',vessel:'',incoterm:'',country_origin:'',currency:'',total_amount:null,total_net:null,total_gross:null,packages:null,package_unit:'',etd:'',master_bl:'',house_bl:'',bl_no:'',muatan:'',items:[],po_list:[],warnings,sourceFormat:label};
@@ -2007,11 +2064,14 @@ function buildCiplIn({ci,pl,label,sheetNames,wb,wbs,missingSide,extraGrids}){
   if(po){c.po_no=po[0].no;c.po_date=po[0].date;c.po_list=po;}
   // route, vessel, terms
   const stated=(field,raw)=>{ const val=notStated(raw); if(raw&&!val) (c.placeholders=c.placeholders||{})[field]=cleanText(raw); return val; };
-  c.port_loading=stated('port_loading',text(FIELD_ALIASES.loading));
-  c.port_destination=stated('port_destination',text(FIELD_ALIASES.discharge));
-  c.final_destination=stated('final_destination',text(FIELD_ALIASES.final));
+  // A port or a destination is a place: a company name under "FINAL DESTINATION" (the party block of an import CIPL) is not one
+  const place={accept:t=>!COMPANY_NAME_RE.test(t)};
+  c.port_loading=stated('port_loading',text(FIELD_ALIASES.loading,place));
+  c.port_destination=stated('port_destination',text(FIELD_ALIASES.discharge,place));
+  c.final_destination=stated('final_destination',text(FIELD_ALIASES.final,place));
   if(!norm(c.port_destination)) c.port_destination=c.final_destination;
   c.vessel=stated('vessel',text(FIELD_ALIASES.vessel));
+  if(norm(c.vessel)&&!/\d/.test(c.vessel)){ const voy=voyageBelow(grids); if(voy) c.vessel=`${cleanText(c.vessel)} ${voy}`; }
   c.incoterm=readIncoterm(grids);
   c.country_origin=stated('country_origin',readOrigin(grids));
   // departure date, BL / AWB and FCL / LCL: not in every CIPL, and not compared with the draft by themselves; Shipment Schedule fills its

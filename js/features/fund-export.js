@@ -670,14 +670,9 @@ function fexGwJudul(baris) {
    dengan Rincian bawaan) -- "CIF", "FOB"; kiriman berlainan -> "CIF /
    FOB"; tanpa keduanya -> kosong. */
 function fexGwSyarat(p) {
-  // Incoterms di form pengajuan lebih dulu -- jaga-jaga jadwalnya belum berincoterm / tidak ditemukan
-  const isian = String((p && p.incoterm) || "").trim().toUpperCase();
-  if (isian) return isian;
-  if (typeof fundJadwalDariAwb !== "function") return "";
-  const daftar = fundJadwalDariAwb(p && p.blAwb)
-    .map(({ s }) => String((s && s.incoterm) || "").trim().toUpperCase())
-    .filter(Boolean);
-  return [...new Set(daftar)].join(" / ");
+  // Incoterms di form pengajuan lebih dulu, lalu jadwal BL/AWB-nya (fundIncotermPengajuan, fund-rincian.js)
+  if (typeof fundIncotermPengajuan === "function") return fundIncotermPengajuan(p).nilai;
+  return String((p && p.incoterm) || "").trim().toUpperCase();
 }
 
 /* Dokumen tagihan satu pengajuan, urut seperti di form (dokumen utama

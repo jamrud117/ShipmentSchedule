@@ -35,11 +35,28 @@ function bukaEditorBarangDp(idx) {
   dpbbModal.show();
 }
 
+/* Pilihan Dibayar / Dibebaskan bawaan barang ini = fasilitas barangnya
+   (SKB BM / Masterlist / PPN / PPh -> Dibebaskan). */
+function dpbbFasilitasBawaan(it) {
+  const bebas = fasilitasPungutanSkb(it);
+  const hasil = {};
+  Object.keys(FASILITAS_PUNGUTAN_KUNCI).forEach((j) => (hasil[FASILITAS_PUNGUTAN_KUNCI[j]] = bebas[j] ? "DIBEBASKAN" : "DIBAYAR"));
+  return hasil;
+}
+
 function dpbbMuat(idx) {
   dpbbIdx = idx;
   // Isian kosong tampil dengan nilai bawaannya (PIB: METODE 1, T; PEB: 1, 3209 -- dpBarangEfektif)
   dpbbIsi = dpBarangEfektif(draftItems[idx].dataPabean, activeMode);
-  dpbbAwal = JSON.stringify(dpbbIsi);
+  // Fasilitas pungutan yang belum dipilih sendiri tampil menurut fasilitas barangnya
+  if (activeMode !== "export") {
+    const bawaan = dpbbFasilitasBawaan(draftItems[idx]);
+    Object.keys(bawaan).forEach((k) => {
+      if (!dpAda(dpbbIsi[k])) dpbbIsi[k] = bawaan[k];
+    });
+  }
+  // Patokan "belum diubah" dalam bentuk yang sama dengan pembandingnya (dpbbBerubah): urutan kunci rapikanDataPabeanBarang
+  dpbbAwal = JSON.stringify(rapikanDataPabeanBarang(dpbbIsi));
   dpbbTanyaTutup = false;
   dpbbRender();
 }
@@ -51,6 +68,11 @@ function dpbbSimpan() {
   if (!dpbbBerubah()) return;
   // Yang disimpan hanya isian yang berbeda dari nilai bawaan barang
   const d = dpBarangTanpaBawaan(dpbbIsi, activeMode);
+  // Fasilitas pungutan yang sama dengan fasilitas barangnya tidak disimpan (ikut berubah bila SKB-nya diubah)
+  const bawaanFas = dpbbFasilitasBawaan(it);
+  Object.keys(bawaanFas).forEach((k) => {
+    if (d[k] === bawaanFas[k]) delete d[k];
+  });
   // Tarif BM yang diganti di sini = isian sendiri (tarif-hs.js), sama dengan kolom Tarif BM di Daftar Barang
   if (String(d.tarifBm) !== String(rapikanDataPabeanBarang(it.dataPabean).tarifBm)) delete it._tarifOtomatis;
   if (Object.keys(d).length) it.dataPabean = d;
@@ -107,22 +129,44 @@ function dpbbPungutan() {
   return { seri: n.pungutan ? n.pungutan.seri[dpbbIdx] : null, tarifJadwal: jadwal.tarif == null ? TARIF_BM_BAWAAN : jadwal.tarif };
 }
 
+/* Kolom Fasilitas: pilihan DIBAYAR / DIBEBASKAN per pungutan (Paid /
+   Exempted) -- bawaannya fasilitas barang di Daftar Barang; diganti
+   untuk SKEP yang membebaskan pungutan itu (mis. SKEP BM jadi 0) tanpa
+   entri SKB. Keterangan di bawahnya: dasar fasilitasnya. */
+function dpbbKotakFasilitas(j, ket) {
+  const k = FASILITAS_PUNGUTAN_KUNCI[j];
+  const v = String(dpbbIsi[k] || "DIBAYAR").toUpperCase();
+  const opsi = [["DIBAYAR", tt("Dibayar", "Paid")], ["DIBEBASKAN", tt("Dibebaskan", "Exempted")]];
+  return `<select class="form-select dpbb-fas-pilih${v === "DIBEBASKAN" ? " is-bebas" : ""}" id="dpbb-${k}" data-dpbb="${k}" data-dpbb-fas="${j}" aria-label="${dpbEsc(tt(`Fasilitas ${j}`, `${j} Facility`))}">${opsi
+    .map(([x, label]) => `<option value="${x}"${x === v ? " selected" : ""}>${dpbEsc(label)}</option>`)
+    .join("")}</select>${ket ? `<div class="dpbb-fas-ket">${dpbEsc(ket)}</div>` : ""}`;
+}
+
+// Isi sel Fasilitas satu pungutan barang yang sedang dibuka: pilihan + dasar fasilitasnya
+function dpbbFasilitasSelHtml(jenis) {
+  const it = draftItems[dpbbIdx];
+  const coo = barangPakaiCoo(it);
+  const dariSkb = fasilitasPungutanSkb(it);
+  const sk = (it.skb || []).filter((x) => x && FASILITAS_PUNGUTAN[x.jenis] === jenis);
+  const dasar = sk.map((x) => [dpbNamaFasilitas(x), String(x.nomor || "").trim()].filter(Boolean).join(" ")).join("; ");
+  const pilih = String(dpbbIsi[FASILITAS_PUNGUTAN_KUNCI[jenis]] || "").toUpperCase();
+  const ket = [];
+  // COO: tarif preferensi BM 0% (barangPakaiCoo, core/customs.js)
+  if (jenis === "BM" && coo) {
+    const nomor = (it.skb || []).filter((x) => x && x.jenis === "E-COO").map((x) => String(x.nomor || "").trim()).filter(Boolean).join("; ");
+    ket.push(`${tt("Tarif preferensi", "Preferential rate")} 0% · COO${nomor ? ` ${nomor}` : ""}`);
+  }
+  if (dasar) ket.push(dasar);
+  if (pilih === "DIBEBASKAN" && !dariSkb[jenis]) ket.push(tt("SKEP / pembebasan tanpa entri SKB", "SKEP / exemption without an SKB entry"));
+  if (pilih === "DIBAYAR" && dariSkb[jenis]) ket.push(tt("Dibayar walau ada fasilitasnya", "Paid despite its facility"));
+  return dpbbKotakFasilitas(jenis, ket.join(" · "));
+}
+
 function dpbbBarisTarifHtml() {
   const { seri, tarifJadwal } = dpbbPungutan();
   const it = draftItems[dpbbIdx];
   const coo = barangPakaiCoo(it);
-  const fasilitas = (jenis) => {
-    const sk = (it.skb || []).filter((x) => x && FASILITAS_PUNGUTAN[x.jenis] === jenis);
-    const bebas = sk.length
-      ? `${tt("Dibebaskan", "Exempted")} 100% · ${sk.map((x) => [dpbNamaFasilitas(x), String(x.nomor || "").trim()].filter(Boolean).join(" ")).join("; ")}`
-      : "";
-    // COO: tarif preferensi BM 0% (barangPakaiCoo, core/customs.js)
-    if (jenis === "BM" && coo) {
-      const nomor = (it.skb || []).filter((x) => x && x.jenis === "E-COO").map((x) => String(x.nomor || "").trim()).filter(Boolean).join("; ");
-      return [`${tt("Tarif preferensi", "Preferential rate")} 0% · COO${nomor ? ` ${nomor}` : ""}`, bebas].filter(Boolean).join("; ");
-    }
-    return bebas || "—";
-  };
+  const fasilitas = dpbbFasilitasSelHtml;
   const rp = (x) => formatNumberValue(Math.round(x || 0)) || "0";
   const baris = [
     ["BM", coo ? dpbbTarifCoo() : dpbbIsianTarif("tarifBm", tt(`${formatNumberValue(tarifJadwal) || "0"} (bawaan)`, `${formatNumberValue(tarifJadwal) || "0"} (default)`)), seri ? seri.bm : 0, seri && seri.bebas.BM],
@@ -131,7 +175,7 @@ function dpbbBarisTarifHtml() {
   ];
   return `<div class="dpb-tabel-gulir"><table class="dpb-tabel dpbb-tarif"><thead><tr><th scope="col">${tt("Pungutan", "Levy")}</th><th scope="col">${tt("Tarif (%)", "Rate (%)")}</th>
     <th scope="col">${tt("Fasilitas", "Facility")}</th><th scope="col" class="dpb-angka">${tt("Dibayar (Rp)", "Paid (IDR)")}</th><th scope="col" class="dpb-angka">${tt("Dibebaskan (Rp)", "Exempted (IDR)")}</th></tr></thead>
-    <tbody>${baris.map(([j, tarif, nilai, bebas]) => `<tr><th scope="row">${j}</th><td>${tarif}</td><td class="dpbb-fas">${dpbEsc(fasilitas(j))}</td>
+    <tbody>${baris.map(([j, tarif, nilai, bebas]) => `<tr><th scope="row">${j}</th><td>${tarif}</td><td class="dpbb-fas">${fasilitas(j)}</td>
       <td class="dpb-angka" id="dpbb-${j}-0">${bebas ? "0" : rp(nilai)}</td><td class="dpb-angka" id="dpbb-${j}-4">${bebas ? rp(nilai) : "0"}</td></tr>`).join("")}</tbody></table></div>`;
 }
 function dpbbIsianTarif(k, placeholder) {
@@ -198,8 +242,8 @@ function dpbbRender() {
       + dpbbIsian("metodeNilai", "s6") + dpbbIsian("bedaHargaLevel"))
       + dpbBagian(tt("Tarif & Fasilitas", "Rates & Facilities"), dpbbBarisTarifHtml(), {
         mentah: true,
-        catatan: tt("Tarif kosong = Tarif (%) jadwal untuk BM, 2,5% untuk PPh. Fasilitasnya mengikuti fasilitas barang di Daftar Barang; barang yang memakai COO bertarif BM 0%.",
-          "An empty rate uses the schedule's Rate (%) for BM and 2.5% for PPh. Facilities follow the item's facilities on the Item List; an item that uses a COO has a 0% BM rate."),
+        catatan: tt("Tarif kosong = Tarif (%) jadwal untuk BM, 2,5% untuk PPh. Fasilitas Dibayar / Dibebaskan bawaannya mengikuti fasilitas barang di Daftar Barang (SKB BM, Masterlist, PPN, PPh); pilih Dibebaskan bila ada SKEP yang membebaskan pungutan itu (mis. SKEP BM jadi 0). Barang yang memakai COO bertarif BM 0%.",
+          "An empty rate uses the schedule's Rate (%) for BM and 2.5% for PPh. The Paid / Exempted facility defaults to the item's facilities on the Item List (BM SKB, Masterlist, VAT, Income Tax); choose Exempted when an SKEP exempts that levy (e.g. an SKEP setting BM to 0). An item that uses a COO has a 0% BM rate."),
       })
       + dpbBagian(tt("Voluntary Declaration", "Voluntary Declaration"), dpbbIsian("jenisVd", "s6") + dpbbIsian("nilaiVd") + dpbbIsian("jatuhTempo"));
   } else {
@@ -231,6 +275,17 @@ if (dpbbModalEl) {
       dpbbKaki();
     }
     if (el.dataset.dpbb === "tarifBm" || el.dataset.dpbb === "tarifPph") dpbbSegarkanHitung();
+    // Dibayar / Dibebaskan: angka pindah kolom; keterangan fasilitasnya ditulis ulang
+    if (el.dataset.dpbbFas) {
+      dpbbIsi[el.dataset.dpbb] = el.value;
+      dpbbSegarkanHitung();
+      const sel = el.closest("td");
+      if (sel) {
+        sel.innerHTML = dpbbFasilitasSelHtml(el.dataset.dpbbFas);
+        const baru = sel.querySelector("select");
+        if (baru) baru.focus();
+      }
+    }
   });
   isi.addEventListener("change", (e) => {
     if (e.target.dataset.dpbb && e.target.dataset.dpbPilihan) dpbRapikanPilihan(e.target);

@@ -634,6 +634,10 @@ function renderFormPage(id) {
     $("#fForwarder").value = s.forwarder || "";
     $("#fForwarderPic").value = s.forwarderPic || "";
     $("#fTransport").value = s.transport || "laut";
+    // Moda otomatis dari Vessel / Flight (moda-otomatis.js): pilihan tangan form sebelumnya dilepas
+    if (typeof modaOtomatisMulai === "function") modaOtomatisMulai();
+    // Negara Asal barang ikut negara tab Dokumen (item-table.js): mulai dari jadwal ini
+    if (typeof negaraDokumenMulai === "function") negaraDokumenMulai();
     $("#fVessel").value = s.vessel || "";
     $("#fVoyage").value = s.voyage || "";
     $("#fContainer").value = s.container || "";
@@ -726,6 +730,8 @@ function renderFormPage(id) {
     ].forEach((fid) => ($("#" + fid).value = ""));
     $("#fMuatan").value = "";
     $("#fTransport").value = "laut";
+    if (typeof modaOtomatisMulai === "function") modaOtomatisMulai();
+    if (typeof negaraDokumenMulai === "function") negaraDokumenMulai();
     $("#fStatus").value = "process";
     $("#fIncoterm").value = "FOB";
     $("#fRouteType").value = "direct";

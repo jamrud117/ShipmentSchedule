@@ -369,12 +369,28 @@
   align-items: stretch;
   gap: 8px;
 }
-.barang-aksi .btn-quiet {
+/* Tombol yang LANGSUNG anak .barang-aksi (COO dari PDF) diregangkan
+   align-items: stretch -- tingginya harus auto. height: 100% di sana
+   justru membatalkan peregangan (persen dari induk bertinggi tak pasti =
+   setinggi isinya): tombol COO dari PDF dulu lebih pendek dari tombol
+   lain dan menempel di atas. Tombol di dalam pembungkus (.dropdown
+   Samakan ke Bawah) mengikuti tinggi pembungkusnya yang diregangkan. */
+.barang-aksi > .btn-quiet {
+  height: auto;
+  min-height: var(--ctl-h);
+}
+.barang-aksi > .dropdown > .btn-quiet {
   height: 100%;
 }
 @media (max-width: 575.98px) {
   .barang-aksi > :not([hidden]) {
     flex: 1 1 0;
+  }
+  /* Pengalih Kartu / Tabel selebar dua ikon (overflow: hidden-nya membuat
+     min-width auto = 0): dulu diperas ±38px di form Export -- hanya ikon
+     Kartu yang terlihat, Tabel terpotong & tak bisa dipilih. */
+  .barang-aksi > .barang-tampilan {
+    flex: 0 0 104px;
   }
   .barang-aksi .btn-quiet,
   .barang-aksi .btn {
@@ -1212,6 +1228,25 @@ table.item-table input.hs-otomatis {
 .saran-awb-opsi .bi-check2 {
   flex: none;
   color: var(--tp-700);
+}
+/* SARAN JADWAL TERKAIT (js/features/saran-jadwal.js): wadah & baris yang
+   sama dengan saran BL/AWB; nama Buyer di baris bawah ikut ditebalkan
+   bagian yang cocok, jadwal tanpa No. Invoice bertulisan redup. */
+.saran-jadwal .saran-awb-ket mark {
+  padding: 0;
+  background: transparent;
+  color: var(--tp-700);
+  font-weight: 700;
+}
+.saran-jadwal-tanpa {
+  font-family: var(--font-body);
+  font-style: italic;
+  color: var(--muted);
+}
+.saran-jadwal-kosong {
+  padding: 10px;
+  color: var(--muted);
+  font-size: var(--t-sm);
 }
 
 /* Kolom Kemasan per barang: Jumlah+Jenis (Import) / dimensi (Export) */
@@ -3224,6 +3259,24 @@ table.item-table input.tarif-coo {
 .dpbb-fas {
   color: var(--n-700);
   font-size: 12px;
+}
+/* Pilihan Dibayar / Dibebaskan per pungutan (data-pabean-barang.js) */
+.dpbb-fas .dpbb-fas-pilih {
+  min-width: 132px;
+  max-width: 180px;
+}
+.dpbb-fas .dpbb-fas-pilih.is-bebas {
+  border-color: var(--p-300);
+  background-color: var(--p-50);
+  color: var(--p-700);
+  font-weight: 600;
+}
+.dpbb-fas-ket {
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--n-500);
+  white-space: normal;
 }
 .dpbb-fasilitas {
   display: grid;

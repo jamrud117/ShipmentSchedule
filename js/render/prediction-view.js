@@ -342,10 +342,6 @@ function deliveryKartuHtml(s, dSiap) {
     keterangan: `<span class="pred-strip">${sumber}${butirKeteranganHtml(confidenceChipHtml(d.confidence, "", rentang), "date-butir--keyakinan")}</span>`,
   };
 }
-/* Butir keterangan Estimated Delivery saja (tanpa lencana judul). */
-function predictionStripHtml(s) {
-  return deliveryKartuHtml(s).keterangan;
-}
 /* ------------------------------------------------------------------
    BAGIAN PENUH DI PANEL DETAIL
 ------------------------------------------------------------------ */

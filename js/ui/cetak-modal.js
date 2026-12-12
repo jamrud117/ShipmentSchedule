@@ -72,6 +72,8 @@ const CETAK_TINGGI_KERTAS = 1123; // A4 297 mm
 const CETAK_KERTAS = {
   a4: [CETAK_LEBAR_KERTAS, CETAK_TINGGI_KERTAS],
   "a4-mendatar": [CETAK_TINGGI_KERTAS, CETAK_LEBAR_KERTAS],
+  // A3 tegak 297 x 420 mm (name plate): lebarnya = tinggi A4
+  a3: [CETAK_TINGGI_KERTAS, 1587],
 };
 const cetakUkuranKertas = (sesi) => CETAK_KERTAS[(sesi && sesi.kertas) || "a4"] || CETAK_KERTAS.a4;
 const CETAK_KUNCI_TUTUP = "cetak-tutup-otomatis";

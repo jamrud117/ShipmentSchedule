@@ -183,7 +183,7 @@ function formatRupiahKetik(mentah) {
    bukan dari posisi karakter yang bergeser tiap kali koma bertambah. */
 function formatKotakRupiah(el) {
   const sebelum = el.value;
-  const rumus = /^\s*=/.test(sebelum);
+  const rumus = adalahRumus(sebelum); // "=1+1" maupun "1+1"
   const berarti = rumus ? /[^,]/ : /[\d.]/;
   const kiri = [...sebelum.slice(0, el.selectionStart || 0)].filter((c) => berarti.test(c)).length;
   const sesudah = rumus ? formatRumusKetik(sebelum) : formatRupiahKetik(sebelum);
@@ -1897,12 +1897,19 @@ if (fundLinesBodyEl) {
     e.preventDefault();
 
     const idx = Number(tr.dataset.fl);
+    const sisip = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey;
     if (f === "amount" && adalahRumus(e.target.value)) {
       const baris = fundLines[idx];
       const ok = terapkanRumusKotak(e.target, kotakPersen(baris, f));
       baris.amount = nilaiKotakDana(e.target.value, kotakPersen(baris, f));
       perbaruiHitunganRincian();
-      if (!ok) return;
+      /* Enter PERTAMA hanya menghitung (hasilnya tersorot, kursor tetap);
+         Enter kedua baru turun / menambah baris. Ctrl+Enter tetap
+         menghitung lalu menyisipkan sekaligus. Rumus salah: tertahan. */
+      if (!ok || !sisip) {
+        if (ok) e.target.select();
+        return;
+      }
     }
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey) {
       const dok = fundKelompokBaris(fundLines[idx]);

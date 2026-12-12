@@ -134,6 +134,30 @@ function fundSatuNilai(cocok, ambil) {
   return nilai.size === 1 ? [...nilai][0] : "";
 }
 
+/* INCOTERM PENGAJUAN DANA: isian Incoterms pengajuan, atau -- pengajuan
+   yang terbit sebelum isian itu terisi otomatis -- incoterm jadwal yang
+   BL/AWB-nya (Master / House) cocok dengan BL/AWB pengajuan
+   (fundJadwalDariAwb), dihitung saat dibaca: tidak perlu membuka & mengetik
+   ulang BL/AWB tiap pengajuan. Kiriman berlainan -> "CIF / FOB".
+   Hasil { nilai, dariJadwal }. */
+function fundIncotermPengajuan(p) {
+  const isian = String((p && p.incoterm) || "").trim().toUpperCase();
+  if (isian) return { nilai: isian, dariJadwal: false };
+  const daftar = [...new Set(fundJadwalDariAwb(p && p.blAwb).map(({ s }) => String((s && s.incoterm) || "").trim().toUpperCase()).filter(Boolean))];
+  return { nilai: daftar.join(" / "), dariJadwal: daftar.length > 0 };
+}
+
+/* Pengajuan lama dibuka untuk diubah: Incoterms yang masih kosong diisi
+   dari jadwal BL/AWB-nya (HANYA isian ini -- vendor, rincian dst. tidak
+   disentuh), jadi tersimpan bersama perubahan berikutnya. */
+function fundLengkapiIncoterm(panel) {
+  if (!panel) return false;
+  const el = panel.querySelector('[data-dn="incoterm"]');
+  const awb = panel.querySelector('[data-dn="blAwb"]');
+  if (!el || !awb || String(el.value || "").trim()) return false;
+  return fundIsiOtomatisAwb(el, fundSatuNilai(fundJadwalDariAwb(awb.value), ({ s }) => String(s.incoterm || "").trim().toUpperCase()));
+}
+
 function fundTransaksiDariAwb(blAwb) {
   return fundSatuNilai(fundJadwalDariAwb(blAwb), ({ s, buku }) => `${s.transport === "udara" ? "Air" : "Sea"} ${buku === "export" ? "Export" : "Import"}`);
 }

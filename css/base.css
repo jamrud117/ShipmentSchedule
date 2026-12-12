@@ -68,14 +68,26 @@ body {
   /* Latar polos. */
 }
 
-/* "Sticky footer" klasik: halaman yang sedang aktif tumbuh mengisi */
+/* "Sticky footer" klasik: halaman yang sedang aktif tumbuh mengisi --
+   SEMUA halaman (Des 2026: Masterlist, HS Code, Akun, Cek Dokumen &
+   Name Plate ikut). Halaman yang isinya pendek / kosong tidak lagi
+   berhenti di tengah layar dengan kaki halaman ikut naik: badannya
+   (<main>) memanjang sampai kaki halaman di dasar layar. */
 #viewList,
 #viewForm,
 #viewDocNum,
-#viewOverview {
+#viewOverview,
+#viewMasterlist,
+#viewHsCode,
+#viewAccounts,
+#viewChecker,
+#viewNamePlate {
   flex: 1;
   display: flex;
   flex-direction: column;
+}
+:is(#viewMasterlist, #viewHsCode, #viewAccounts, #viewChecker, #viewNamePlate) > main {
+  flex: 1 0 auto;
 }
 
 /* Pola label struktur */

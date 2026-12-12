@@ -407,6 +407,7 @@ function resolvePortEntry(raw) {
   const s = String(raw || "").trim();
   if (!s) return null;
   if (PORT_RESOLVE_CACHE.has(s)) return PORT_RESOLVE_CACHE.get(s);
+  PORT_SALAH_KETIK.delete(s);
   const hasil = cariPortEntry(s);
   PORT_RESOLVE_CACHE.set(s, hasil);
   return hasil;
@@ -454,7 +455,50 @@ function cariPortEntry(s) {
     if (e) return e;
   }
   // Di luar daftar ini: seluruh pelabuhan & bandara dunia (core/data-dunia.js), bila sudah dimuat
-  return (typeof cariEntriDunia === "function" && cariEntriDunia(s)) || "";
+  return (typeof cariEntriDunia === "function" && cariEntriDunia(s)) || cariPortSalahKetik(s) || "";
+}
+
+/* SALAH KETIK SATU HURUF pada nama pelabuhan / bandara daftar kurasi:
+   "INCEHON, SOUTH KOREA" (CIPL Dynamic Design Korea) = Incheon, "SHANGAI" =
+   Shanghai. Hanya kata >= 6 huruf, berjarak SATU suntingan (ganti, sisip,
+   hapus, atau tukar dua huruf bersebelahan) dari SATU nama / alias -- dua
+   kandidat berbeda = tidak ditebak. Dicoba paling akhir, sesudah data dunia,
+   supaya nama pelabuhan lain yang memang ada tidak "dibetulkan". Kata itu
+   diganti nama yang dikenal lalu dicari ulang seperti biasa: moda & entri
+   yang dipilih sama dengan bila diketik benar. */
+const PORT_ALIAS_SEKATA = [...new Set(PORT_ALIASES.map((x) => x.alias).filter((a) => /^[a-z]{6,}$/.test(a)))];
+// Teks asli -> { salah, betul } untuk teks yang dikenali lewat pembetulan ejaan (dibaca portSalahKetik)
+const PORT_SALAH_KETIK = new Map();
+function bedaSatuHuruf(a, b) {
+  if (a === b || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) {
+    if (a.slice(i + 1) === b.slice(i + 1)) return true;
+    return i + 1 < a.length && a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
+  }
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+function cariPortSalahKetik(s) {
+  const kata = [...new Set(String(s).toLowerCase().split(/[^a-z]+/).filter((k) => k.length >= 6))];
+  for (const k of kata) {
+    if (PORT_ALIAS_SEKATA.includes(k)) continue;
+    const calon = PORT_ALIAS_SEKATA.filter((a) => bedaSatuHuruf(k, a));
+    if (calon.length !== 1) continue;
+    const betul = String(s).replace(new RegExp(`(^|[^a-z])${k}(?=$|[^a-z])`, "i"), `$1${calon[0]}`);
+    const e = betul !== s ? cariPortEntry(betul) : null;
+    if (e) {
+      PORT_SALAH_KETIK.set(s, { salah: k.toUpperCase(), betul: calon[0].toUpperCase() });
+      return e;
+    }
+  }
+  return null;
+}
+/* Ejaan yang dibetulkan saat teks ini dikenali -- { salah: "INCEHON", betul:
+   "INCHEON" } -- atau null bila dikenali apa adanya / tidak dikenali. */
+function portSalahKetik(raw) {
+  const s = String(raw || "").trim();
+  return s && resolvePortEntry(s) ? PORT_SALAH_KETIK.get(s) || null : null;
 }
 
 // Teks bebas -> kode pendek gaya IATA ("CGK"). Kosong kalau tak dikenali.

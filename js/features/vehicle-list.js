@@ -65,7 +65,7 @@ function kendaraanTambahKotak(nilai, sopir) {
     <input type="text" class="form-control" data-veh-extra
            autocomplete="off"
            value="${escapeAttr(nilai || "")}"
-           placeholder="${escapeAttr(t("ph.nomor.polisi.kendaraan"))}">
+           placeholder="${escapeAttr(t("ph.nomor.polisi"))}">
     <input type="text" class="form-control" data-veh-sopir
            autocomplete="off" list="dnTtdList"
            value="${escapeAttr(sopir || "")}"

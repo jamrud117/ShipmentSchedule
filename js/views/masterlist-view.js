@@ -2686,8 +2686,11 @@ function mstUbahDokumen() {
     fields: [
       { key: "nama", label: tt("Nama", "Name"), value: mstDok.name || "" },
       { key: "sk", label: tt("No. SK", "Decree No."), value: mstDok.sk_no || "" },
-      { key: "tglSk", label: tt("Tanggal SK", "Decree date"), type: "date", value: mstDok.sk_date || "", lebar: "setengah" },
-      { key: "berlaku", label: tt("Berlaku sampai", "Valid until"), type: "date", value: mstDok.valid_until || "", lebar: "setengah" },
+      /* Dua tanggal BERDEKATAN: kotak tanggal selebar isinya (date-input.css),
+         jadi di dua lajur setengah yang kedua tertinggal jauh di tengah
+         kotak. Sepertiga-sepertiga -- keduanya rapat di kiri. */
+      { key: "tglSk", label: tt("Tanggal SK", "Decree date"), type: "date", value: mstDok.sk_date || "", lebar: "sepertiga" },
+      { key: "berlaku", label: tt("Berlaku sampai", "Valid until"), type: "date", value: mstDok.valid_until || "", lebar: "sepertiga" },
       { key: "catatan", label: tt("Catatan (opsional)", "Notes (optional)"), type: "textarea", value: mstDok.notes || "" },
     ],
     onSubmit: (v) => {

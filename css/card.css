@@ -675,15 +675,6 @@
 .date-ket-ringkas {
   display: none;
 }
-/* Ringkas, panel ponsel: Estimated Delivery hanya setengah panel (kisi
-   2x2), jadi label tingkat keyakinan ("Sedang") disembunyikan -- meteran,
-   persen & tooltip tetap menunjukkannya. Di Nyaman Estimated Delivery
-   selebar panel: labelnya tetap tampil. */
-@container perjalanan (max-width: 559.98px) {
-  html[data-kepadatan="ringkas"] .date-caption .pred-conf-label {
-    display: none;
-  }
-}
 /* Panel < 700px: "ETD + 10 hari" jadi "+10 hari" (judulnya sudah "ETA
    [Auto]", tooltip menulis hitungannya utuh) supaya tetap sebaris dengan
    hari di kolom ETA yang menyempit. */
@@ -703,44 +694,6 @@
     display: none;
   }
 }
-/* Nama barang di baris tanggal (barangRingkasHtml, render/cards.js):
-   hanya tampil di tampilan Ringkas -- letak & kolomnya di css/desain.css
-   (KEPADATAN DAFTAR). Di Nyaman namanya sudah ada di rincian kartu. Label
-   & jaraknya meniru label tanggal di sebelahnya. */
-.date-barang {
-  display: none;
-  min-width: 0;
-}
-.date-barang-label {
-  font-size: var(--t-xs);
-  line-height: 1.2rem;
-  margin-bottom: 3px;
-  color: var(--n-500);
-  white-space: nowrap;
-}
-.date-barang-isi {
-  font-size: 0.92rem;
-  font-weight: 600;
-  line-height: 1.35;
-  color: var(--ink);
-}
-/* Satu barang paling banyak dua baris; selebihnya di tooltip blok */
-.date-barang-isi > div {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  overflow: hidden;
-  overflow-wrap: anywhere;
-}
-.date-barang-isi > div + div {
-  margin-top: 3px;
-}
-.date-barang-isi > .date-barang-lagi {
-  font-size: var(--t-xs);
-  font-weight: 500;
-  color: var(--n-500);
-}
-
 /* ================= COLLAPSED CARD (arrived) ================= */
 .ship-card--collapsed {
   padding: 14px 20px;

@@ -16,7 +16,13 @@ function saatSenggang(fn, batas) {
 }
 
 function muatModulTundaLatar() {
-  const mulai = () => muatModulTunda().catch((e) => console.error("Modul tunda gagal dimuat:", e));
+  /* Sesudah modulnya siap: riwayat Nomor Dokumen tab terakhir ikut
+     dihangatkan (dnHangatkanSimpanan, docnum-view.js) -- hanya bila sudah
+     masuk; di layar masuk tidak ada sesi untuk membacanya. */
+  const hangatkan = () => {
+    if (typeof dnHangatkanSimpanan === "function" && typeof authState !== "undefined" && authState && authState.user) dnHangatkanSimpanan();
+  };
+  const mulai = () => muatModulTunda().then(hangatkan, (e) => console.error("Modul tunda gagal dimuat:", e));
   if (typeof requestIdleCallback === "function") requestIdleCallback(mulai, { timeout: 2000 });
   else setTimeout(mulai, 300);
 }

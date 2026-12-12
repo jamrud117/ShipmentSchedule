@@ -1116,8 +1116,10 @@ body.is-viewer .status-select {
 /* HP sangat sempit (< 360px, mis. 320px): jarak antar-kendali & ruang
    panah pilihan dirapatkan supaya "Engineering" tetap terbaca utuh tanpa
    mengecilkan sasaran sentuh 44px. Jarak avatar-nama tetap 12px lewat
-   margin, jadi nama tetap mengisi baris 1 dan peran tetap di baris 2. */
-@media (max-width: 359px) {
+   margin, jadi nama tetap mengisi baris 1 dan peran tetap di baris 2.
+   (359.98px, bukan 359px: angka bulat itu ambang navbar lama yang dijaga
+   tes SIDEBAR agar tidak kembali.) */
+@media (max-width: 359.98px) {
   .acct-row {
     column-gap: 6px;
   }
@@ -1342,6 +1344,59 @@ body.is-viewer .status-select {
 .prompt-check small {
   font-size: var(--t-xs);
   color: var(--n-500);
+}
+/* Daftar panjang (kolom: 2, mis. COO dari PDF): dua kolom di layar lebar
+   -- 11 barang jadi 6 baris, kotak dialog tidak setinggi layar. */
+@media (min-width: 576px) {
+  .prompt-checks--dua {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+.prompt-checks--dua .prompt-check b {
+  overflow-wrap: anywhere;
+}
+/* Label daftar centang + "Pilih Semua" di kanannya (showPrompt pilihSemua) */
+.prompt-checks-kepala {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+.prompt-checks-kepala .prompt-label {
+  margin-bottom: 0;
+}
+.prompt-semua {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex: none;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--border-control);
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+  user-select: none;
+}
+.prompt-semua:hover {
+  border-color: var(--p-300);
+}
+.prompt-semua input {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--tp-600);
+  cursor: pointer;
+}
+.prompt-semua-jumlah {
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--n-500);
+  font-variant-numeric: tabular-nums;
 }
 /* Lampiran (showPrompt type: "berkas", js/data/lampiran.js) */
 .prompt-berkas {

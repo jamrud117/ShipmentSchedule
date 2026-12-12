@@ -1124,8 +1124,8 @@
                 type="text"
                 id="mstSearch"
                 autocomplete="off"
-                placeholder="Cari barang, merek, seri, nomor aju…"
-                data-en-ph="Search item, brand, serial, aju number…"
+                placeholder="Cari barang, merek, No. Aju…"
+                data-en-ph="Search item, brand, Aju No.…"
                 aria-label="Cari di daftar masterlist"
                 data-en-aria="Search the masterlist"
               />
@@ -1687,18 +1687,6 @@
             </div>
 
             <div class="controlbar-tail">
-              <!-- Kepadatan kartu: Nyaman (semua rincian) / Ringkas (perjalanan,
-                   tanggal & progres dokumen saja). Pilihan diingat per peramban
-                   (js/ui/kepadatan.js); hanya tampilan, data tak berubah. -->
-              <button
-                type="button"
-                class="btn-kepadatan"
-                id="btnKepadatan"
-                aria-pressed="false"
-                title="Ringkas: sembunyikan rincian dan catatan di kartu supaya lebih banyak jadwal terlihat"
-                data-en-title="Compact: hide details and notes on the cards so more schedules fit on screen">
-                <i class="bi bi-distribute-vertical" aria-hidden="true"></i><span data-en="Compact">Ringkas</span>
-              </button>
               <div class="dropdown">
                 <button
                   type="button"
@@ -1811,18 +1799,16 @@
               <h1 class="board-title" data-en="Document Numbers">Nomor Dokumen</h1>
             </div>
             <!-- Desain Peta Laut: Ajukan (form + rel penerbitan) / Riwayat
-                 (seluruh nomor terbit), dan Pengaturan Nomor (Atur Nomor
-                 Urut & aturan Doc No / No. Invoice) dilipat di balik
-                 tombolnya. js/views/docnum-view.js, dnAturTampilan. -->
+                 (seluruh nomor terbit). Pengaturan Nomor (Atur Nomor Urut &
+                 aturan Doc No / No. Invoice) dilipat di balik tombol gerigi
+                 di tiket Nomor Berikutnya. js/views/docnum-view.js,
+                 dnAturTampilan. -->
             <div class="dn-kepala-alat">
               <div class="dn-tampilan" role="group" aria-label="Tampilan" data-en-aria="View">
                 <button type="button" class="active" data-dn-tampilan="ajukan" aria-pressed="true" data-en="Request">Ajukan</button>
                 <button type="button" data-dn-tampilan="riwayat" aria-pressed="false" data-en="History"
                         data-pintasan="Kontrol+H" data-pintasan-ket="tekan lagi: Ajukan" data-pintasan-ket-en="press again: Request">Riwayat</button>
               </div>
-              <button type="button" class="btn-quiet dn-pengaturan-tombol" id="btnDnPengaturan" aria-expanded="false" aria-controls="dnPengaturan">
-                <i class="bi bi-gear" aria-hidden="true"></i><span data-en="Number Settings">Pengaturan Nomor</span>
-              </button>
             </div>
           </div>
         </div>
@@ -2096,20 +2082,32 @@
                     data-i18n="f.jadwal.export.ditautkan"
                      for="dnInvoiceShipmentSearch">Jadwal Export Ditautkan</label
                   >
-                  <!-- Kotak ketik + datalist, bukan dropdown biasa:
+                  <!-- Kotak ketik + daftar saran, bukan dropdown biasa:
                        daftar jadwal tumbuh terus, dan menggulir mencari
                        satu nomor di antara ratusan lebih lambat daripada
-                       mengetik tiga huruf. Id jadwalnya disimpan di kotak
-                       tersembunyi di bawah — yang terlihat hanya labelnya. -->
-                  <input
-                    type="text"
-                    class="form-control"
-                    id="dnInvoiceShipmentSearch"
-                    list="dnShipmentList"
-                    autocomplete="off"
-                    placeholder="Ketik no. invoice atau nama buyer…"
-                    data-i18n-ph="ph.ketik.no.invoice.atau.nama.buyer"
-                  />
+                       mengetik tiga huruf. Difokus = 5 jadwal Export
+                       terbaru (terbaru paling atas), diketik = 5 terbaru
+                       yang cocok -- js/features/saran-jadwal.js, gaya saran
+                       BL/AWB. Id jadwalnya disimpan di kotak tersembunyi
+                       di bawah — yang terlihat hanya labelnya. -->
+                  <div class="saran-awb saran-jadwal">
+                    <input
+                      type="text"
+                      class="form-control"
+                      id="dnInvoiceShipmentSearch"
+                      autocomplete="off"
+                      spellcheck="false"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded="false"
+                      aria-controls="dnInvoiceShipmentSaran"
+                      placeholder="Ketik no. invoice atau nama buyer…"
+                      data-i18n-ph="ph.ketik.no.invoice.atau.nama.buyer"
+                    />
+                    <div class="saran-awb-daftar d-none" id="dnInvoiceShipmentSaran" role="listbox"
+                      aria-label="Jadwal Export terbaru"
+                      data-en-aria="Latest Export schedules"></div>
+                  </div>
                   <input
                     type="hidden"
                     data-dn="shipmentId"
@@ -2197,8 +2195,8 @@
                     class="form-control"
                     data-dn="portLoading"
                     value="JAKARTA, INDONESIA"
-                    placeholder="Kota, negara pelabuhan muat"
-                    data-i18n-ph="ph.kota.negara.pelabuhan.muat"
+                    placeholder="Kota, negara"
+                    data-i18n-ph="ph.kota.negara"
                   />
                 </div>
                 <div>
@@ -2207,8 +2205,8 @@
                     type="text"
                     class="form-control"
                     data-dn="finalDestination"
-                    placeholder="Kota, negara tujuan akhir"
-                    data-i18n-ph="ph.kota.negara.tujuan.akhir"
+                    placeholder="Kota, negara"
+                    data-i18n-ph="ph.kota.negara"
                   />
                 </div>
                 <div class="s6 fl-bertanggal">
@@ -2268,8 +2266,10 @@
                     type="text"
                     class="form-control"
                     data-dn="oceanFreight"
-                    placeholder="Kosongkan bila diisi forwarder"
-                    data-i18n-ph="ph.kosongkan.bila.diisi.forwarder"
+                    placeholder="Opsional"
+                    data-i18n-ph="ph.opsional"
+                    title="Kosongkan bila diisi forwarder"
+                    data-i18n-title="ti.kosongkan.bila.diisi.forwarder"
                   />
                 </div>
                 <div class="s6">
@@ -2383,15 +2383,25 @@
                     >
                     <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p"><span data-en="Linking a schedule makes the">Menautkan jadwal membuat</span> <b>No. Invoice</b> &amp; <b data-i18n="u.daftar.barang">daftar barang</b> <span data-en="appear on the printed delivery note.">ikut tercetak di surat jalan.</span></span></span></span>
                   </div>
-                  <input
-                    type="text"
-                    class="form-control"
-                    id="dnShipmentSearch"
-                    list="dnShipmentList"
-                    autocomplete="off"
-                    placeholder="Ketik no. invoice atau nama buyer…"
-                    data-i18n-ph="ph.ketik.no.invoice.atau.nama.buyer"
-                  />
+                  <!-- Daftar saran 5 jadwal Export terbaru (saran-jadwal.js) -->
+                  <div class="saran-awb saran-jadwal">
+                    <input
+                      type="text"
+                      class="form-control"
+                      id="dnShipmentSearch"
+                      autocomplete="off"
+                      spellcheck="false"
+                      role="combobox"
+                      aria-autocomplete="list"
+                      aria-expanded="false"
+                      aria-controls="dnShipmentSaran"
+                      placeholder="Ketik no. invoice atau nama buyer…"
+                      data-i18n-ph="ph.ketik.no.invoice.atau.nama.buyer"
+                    />
+                    <div class="saran-awb-daftar d-none" id="dnShipmentSaran" role="listbox"
+                      aria-label="Jadwal Export terbaru"
+                      data-en-aria="Latest Export schedules"></div>
+                  </div>
                   <input
                     type="hidden"
                     data-dn="shipmentId"
@@ -2450,8 +2460,8 @@
                         id="dn-do-vehicle"
                         data-dn="vehicle"
                         autocomplete="off"
-                        placeholder="Nomor polisi kendaraan"
-                        data-i18n-ph="ph.nomor.polisi.kendaraan"
+                        placeholder="No. polisi"
+                        data-i18n-ph="ph.nomor.polisi"
                       />
                       <input
                         type="text"
@@ -2758,15 +2768,17 @@
                     <!-- NAMA BANK & NO. RESI: hanya untuk vendor berekening (JNE)
                          -- tampil & aktif lewat dnSelaraskanRekening; vendor lain
                          tidak menyimpannya. Nama Bank bawaannya BWS (Bank Woori
-                         Saudara). Keduanya ikut ke cetakan (Bank No. / Tracking
-                         No.), Detail & kode Groupware. -->
+                         Saudara). Keduanya ke Detail & kode Groupware; No. Resi
+                         tidak dicetak, tetapi menjadi penjaga bayar-ganda vendor
+                         ini (resi yang sudah diajukan ditandai, dnTandaiTagihanGanda). -->
                     <div class="dn-bank" data-dn-rekening hidden>
                       <label class="form-label" for="dn-fund-bankName" data-en="Bank Name">Nama Bank</label>
                       <input id="dn-fund-bankName" type="text" class="form-control" data-dn="bankName" value="BWS" autocomplete="off" disabled />
                     </div>
                     <div class="dn-resi" data-dn-rekening hidden>
                       <label class="form-label" for="dn-fund-trackingNo" data-en="Tracking Number">No. Resi</label>
-                      <input id="dn-fund-trackingNo" type="text" class="form-control" data-dn="trackingNo" placeholder="mis. 0123 4567 8901" data-en-ph="e.g. 0123 4567 8901" autocomplete="off" spellcheck="false" disabled />
+                      <input id="dn-fund-trackingNo" type="text" class="form-control" data-dn="trackingNo" placeholder="mis. 0123 4567 8901" data-en-ph="e.g. 0123 4567 8901" autocomplete="off" spellcheck="false" aria-describedby="dn-fund-trackingNo-ganda" disabled />
+                      <div class="form-text-note dn-ganda-ket" id="dn-fund-trackingNo-ganda" role="status" hidden></div>
                     </div>
                     <div class="dn-tagihan-customer">
                       <label class="form-label" data-i18n="f.customer"
@@ -3254,7 +3266,7 @@
                   <div class="s12 fgrid po-rapat po-rapat--pr">
                     <div>
                       <label class="form-label" data-en="Purchase No." for="dn-po-prNo">No. Pembelian</label>
-                      <input id="dn-po-prNo" type="text" class="form-control" data-dn="prNo" placeholder="DDI-MPD-301026-39" autocomplete="off" spellcheck="false" />
+                      <input id="dn-po-prNo" type="text" class="form-control" data-dn="prNo" placeholder="DDI-MPD-…" autocomplete="off" spellcheck="false" />
                     </div>
                     <div class="po-r2">
                       <label class="form-label" data-en="Product Name" for="dn-po-prProduk">Nama Produk</label>
@@ -3743,14 +3755,20 @@ Kode Pos: 45193</textarea>
                 </div>
               </div>
 
+              <!-- Terbitkan, Kosongkan Form, lalu Pengaturan Nomor (ikon gerigi,
+                   PALING KANAN). Tiketnya menempel, jadi gerigi tetap terjangkau
+                   walau halaman digulir (dnAturPengaturan). Di bilah ponsel kata
+                   "Nomor" pada tombol Terbitkan disembunyikan (.dn-terbit-sebut). -->
               <div class="docnum-actions">
                 <span class="docnum-hint" id="docNumHint"></span>
                 <button type="button" class="btn btn-form-cancel" id="btnDocNumReset" data-en="Clear Form">
                   Kosongkan Form
                 </button>
-                <button type="button" class="btn btn-teal" id="btnDocNumSubmit" data-pintasan="Mod+S" data-en="<i class=&quot;bi bi-hash&quot;></i> Issue Number">
-                  <i class="bi bi-hash"></i> Terbitkan Nomor
+                <button type="button" class="btn btn-teal" id="btnDocNumSubmit" data-pintasan="Mod+S" data-en="<i class=&quot;bi bi-hash&quot;></i> <span>Issue<span class=&quot;dn-terbit-sebut&quot;> Number</span></span>">
+                  <i class="bi bi-hash"></i> <span>Terbitkan<span class="dn-terbit-sebut"> Nomor</span></span>
                 </button>
+                <button type="button" class="dn-pengaturan-tombol" id="btnDnPengaturan" aria-expanded="false" aria-controls="dnPengaturan"
+                  title="Pengaturan Nomor" data-en-title="Number Settings" aria-label="Pengaturan Nomor" data-en-aria="Number Settings"><i class="bi bi-gear" aria-hidden="true"></i></button>
               </div>
               </div>
               <section class="dn-terakhir" aria-labelledby="dnTerakhirJudul">
@@ -4029,6 +4047,16 @@ Kode Pos: 45193</textarea>
               <!-- Upload Excel (khusus EXIM, name-plate-view.js) & tombol ?
                    pembuka "Cara kerja" -- pengganti kalimat petunjuk panjang. -->
               <div class="np-bar-aksi">
+                <!-- Cari baris (Ctrl+F): hanya baris yang cocok yang tampil (name-plate-view.js) -->
+                <div class="np-cari" role="search">
+                  <i class="bi bi-search" aria-hidden="true"></i>
+                  <input type="search" id="npCari" class="np-cari-in" autocomplete="off" spellcheck="false"
+                         placeholder="Cari baris… (Ctrl+F)" data-en-ph="Search rows… (Ctrl+F)"
+                         aria-label="Cari baris berat per box" data-en-aria="Search weight-per-box rows" />
+                  <!-- Hitungan "2 dari 18" lalu tombol × (search-clear.js) di ujung kanan kotak -->
+                  <span class="np-cari-jumlah" id="npCariJumlah" aria-live="polite"></span>
+                  <button type="button" class="search-clear" data-cari-hapus title="Kosongkan Pencarian" data-en-title="Clear search" aria-label="Kosongkan pencarian" data-en-aria="Clear search"><i class="bi bi-x-lg"></i></button>
+                </div>
                 <button type="button" class="btn btn-form-cancel btn-sm np-unggah" id="btnNpUnggah"
                         title="Isi tabel dari buku kerja CIPL Kumho / tabel berat produksi (.xlsx)"
                         data-en-title="Fill the table from the Kumho CIPL workbook / production weight table (.xlsx)">
@@ -4939,16 +4967,22 @@ Kode Pos: 45193</textarea>
                     <i class="bi bi-table" aria-hidden="true"></i><span data-en="Table">Tabel</span>
                   </button>
                 </div>
-                <!-- Samakan isian baris 1 ke semua baris, kolom mana pun
+                <!-- Samakan isian sebuah baris (baris kotak yang terakhir difokus,
+                     bawaan baris 1) ke baris-baris DI BAWAHNYA, kolom mana pun
                      (item-samakan.js: isinya dirakit saat dibuka) -->
                 <div class="dropdown" id="samakanMenu" hidden>
                   <button type="button" class="btn-quiet" id="btnSamakanMenu" data-bs-toggle="dropdown" aria-expanded="false"
-                    data-pintasan="Mod+D" data-pintasan-ket="di kotak baris 1" data-pintasan-ket-en="in a row 1 field"
-                    data-en="<i class=&quot;bi bi-arrow-down-square&quot;></i> Copy row 1">
-                    <i class="bi bi-arrow-down-square"></i> Samakan baris 1
+                    data-pintasan="Mod+D" data-pintasan-ket="di kotak baris sumber" data-pintasan-ket-en="in a field of the source row"
+                    data-en="<i class=&quot;bi bi-arrow-down-square&quot;></i> Copy Down">
+                    <i class="bi bi-arrow-down-square"></i> Samakan ke Bawah
                   </button>
                   <ul class="dropdown-menu dropdown-menu-end samakan-menu" id="samakanMenuIsi"></ul>
                 </div>
+                <!-- COO dari PDF: nomor & tanggal e-COO / Form COO dipasang ke barang yang dipilih (features/coo-pdf.js) -->
+                <button type="button" class="btn-quiet" id="btnCooPdf" title="Baca nomor &amp; tanggal COO dari PDF, lalu pilih barang yang memakainya" data-en-title="Read the COO number &amp; date from a PDF, then pick the items that use it" data-en="&lt;i class=&quot;bi bi-file-earmark-pdf&quot;&gt;&lt;/i&gt; COO PDF">
+                  <i class="bi bi-file-earmark-pdf"></i> COO PDF
+                </button>
+                <input type="file" id="inpCooPdf" accept="application/pdf,.pdf" multiple hidden />
                 <button type="button" class="btn btn-teal btn-sm" id="btnAddItem" data-pintasan="Enter" data-pintasan-ket="di baris terakhir" data-pintasan-ket-en="on the last row" data-en="<i class=&quot;bi bi-plus-lg&quot;></i> Add Item">
                   <i class="bi bi-plus-lg"></i> Tambah Barang
                 </button>
@@ -6165,7 +6199,6 @@ Kode Pos: 45193</textarea>
     <!-- ========================================= -->
     <!-- CONFIG -->
     <!-- ========================================= -->
-    <datalist id="dnShipmentList"></datalist>
     <datalist id="unlocodeList"></datalist>
     <!-- Saran pelabuhan untuk TERMINAL TRANSIT.
 
@@ -6273,12 +6306,12 @@ Kode Pos: 45193</textarea>
     <script src="js/ui/date-input.js"></script>
     <script src="js/ui/fokus.js"></script>
     <script src="js/ui/feedback.js"></script>
+    <script src="js/ui/navigasi-panah.js"></script>
     <script src="js/ui/cetak-modal.js"></script>
     <script src="js/ui/pilihan-tambah.js"></script>
     <script src="js/ui/tooltip.js"></script>
     <script src="js/ui/cara-kerja.js"></script>
     <script src="js/ui/sidebar.js"></script>
-    <script src="js/ui/kepadatan.js"></script>
     <script src="js/ui/search-clear.js"></script>
     <script src="js/ui/board.js"></script>
 

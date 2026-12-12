@@ -69,7 +69,6 @@ const cdvKeadaan = {
 const cdvAktif = () => !!CDV_TAB[cdvKeadaan.tab];
 const cdvCipl = () => (typeof cekKeadaan !== "undefined" ? cekKeadaan.cipl : null);
 const cdvAda = (slot) => (slot === "cipl" ? !!cdvCipl() : !!cdvKeadaan.dok[slot]);
-const cdvAdaBerkas = (slot) => (slot === "cipl" ? typeof cekKeadaan !== "undefined" && cekKeadaan.berkasCipl.length > 0 : !!cdvKeadaan.berkas[slot]);
 const cdvMembaca = (slot) => (slot === "cipl" ? typeof cekKeadaan !== "undefined" && cekKeadaan.membaca && cekKeadaan.berkasCipl.length > 0 : cdvKeadaan.membaca[slot]);
 const cdvAngkutAwb = () => !!(cdvKeadaan.dok.angkut && cdvKeadaan.dok.angkut.jenis === "AWB");
 
@@ -349,7 +348,9 @@ function cdvSiap(tab) {
 function cdvHitung(tab) {
   if (!cdvSiap(tab)) return null;
   const k = cdvKeadaan;
-  const ctx = { cipl: cdvCipl(), ciplDetail: cdvDetailCipl(), angkut: k.dok.angkut, manifest: k.dok.manifest, coo: k.dok.coo, polis: k.dok.polis, koreksi: k.koreksi[tab] };
+  // Jadwal terkait (tab PIB/PEB): HS barangnya jadi acuan bila CIPL tidak mencantumkan HS
+  const jadwal = typeof cekJadwal === "function" ? cekJadwal() : null;
+  const ctx = { cipl: cdvCipl(), ciplDetail: cdvDetailCipl(), angkut: k.dok.angkut, manifest: k.dok.manifest, coo: k.dok.coo, polis: k.dok.polis, koreksi: k.koreksi[tab], jadwal };
   try {
     return cdvFungsiCek(tab)(ctx);
   } catch (e) {

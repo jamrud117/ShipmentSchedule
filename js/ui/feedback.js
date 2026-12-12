@@ -295,7 +295,11 @@ if ($("#confirmCancelBtn")) {
    type: "select" (dengan options), "password", "textarea" (teks panjang
    -- Enter di dalamnya membuat baris baru, bukan menyimpan), "checks"
    (beberapa kotak centang dari options; nilainya daftar value yang
-   dicentang), "berkas" (lampiran, js/data/lampiran.js -- nilainya dari
+   dicentang; `pilihSemua: true` menambah kotak "Pilih Semua" di kanan
+   labelnya -- tiga keadaan: tercentang bila semua, setengah bila
+   sebagian, kosong bila tidak satu pun, plus hitungan "3/11"; `kolom: 2`
+   menjajarkan kotaknya dua kolom di layar lebar supaya daftar panjang
+   tidak membuat kotak dialog setinggi layar), "berkas" (lampiran, js/data/lampiran.js -- nilainya dari
    `pengelola`, tulisan tombolnya `tombol`), atau jenis <input> lain
    ("date", ...). Bawaannya
    "text". Angka TIDAK memakai
@@ -313,6 +317,32 @@ if ($("#confirmCancelBtn")) {
    (mis. "Batalkan tahap" di kotak tahap dokumen). Menekannya menutup
    kotak ini lalu memanggil onClick.
 ------------------------------------------------------------------ */
+/* PILIH SEMUA (showPrompt type "checks" + pilihSemua). Kotak "Pilih
+   Semua" tercentang bila SEMUA dicentang, setengah (indeterminate) bila
+   sebagian, kosong bila tidak satu pun; hitungannya "3/11". Mengekliknya
+   saat setengah / kosong mencentang semua, saat tercentang melepas semua
+   -- perilaku bawaan kotak centang tiga keadaan. */
+function promptPasangPilihSemua(grup, semua, jumlah) {
+  if (!grup || !semua) return;
+  const kotak = () => [...grup.querySelectorAll('input[type="checkbox"]:not([data-pilih-semua])')];
+  const segarkan = () => {
+    const daftar = kotak();
+    const n = daftar.filter((c) => c.checked).length;
+    semua.checked = daftar.length > 0 && n === daftar.length;
+    semua.indeterminate = n > 0 && n < daftar.length;
+    semua.disabled = !daftar.length;
+    if (jumlah) jumlah.textContent = `${n}/${daftar.length}`;
+  };
+  semua.addEventListener("change", () => {
+    kotak().forEach((c) => {
+      c.checked = semua.checked;
+    });
+    segarkan();
+  });
+  grup.addEventListener("change", segarkan);
+  segarkan();
+}
+
 const promptModalEl = $("#promptModal");
 const promptModal = promptModalEl ? new bootstrap.Modal(promptModalEl) : null;
 let promptSubmit = null;
@@ -341,13 +371,17 @@ function showPrompt(opsi) {
       (f) => `
       <div class="prompt-field${LEBAR_ISIAN[f.lebar] || ""}">
       ${
-        berkelompok(f)
+        f.type === "checks" && f.pilihSemua
+          ? `<div class="prompt-checks-kepala"><span class="prompt-label" id="prompt_${f.key}_label">${escapeHtml(f.label)}</span>
+              <label class="prompt-semua"><input type="checkbox" data-pilih-semua="${escapeAttr(f.key)}" aria-describedby="prompt_${f.key}_jumlah">
+              <span>${escapeHtml(tt("Pilih semua", "Select all"))}</span><small class="prompt-semua-jumlah" id="prompt_${f.key}_jumlah"></small></label></div>`
+          : berkelompok(f)
           ? `<span class="prompt-label" id="prompt_${f.key}_label">${escapeHtml(f.label)}</span>`
           : `<label class="prompt-label" for="prompt_${f.key}">${escapeHtml(f.label)}</label>`
       }
       ${
         f.type === "checks"
-          ? `<div class="prompt-checks" id="prompt_${f.key}" role="group" aria-labelledby="prompt_${f.key}_label">${(f.options || [])
+          ? `<div class="prompt-checks${f.kolom === 2 ? " prompt-checks--dua" : ""}" id="prompt_${f.key}" role="group" aria-labelledby="prompt_${f.key}_label">${(f.options || [])
               .map(
                 (o) => `<label class="prompt-check"><input type="checkbox" value="${escapeAttr(o.value)}"${(f.value || []).indexOf(o.value) >= 0 ? " checked" : ""}>
                   <span><b>${escapeHtml(o.label)}</b>${o.hint ? `<small>${escapeHtml(o.hint)}</small>` : ""}</span></label>`,
@@ -384,6 +418,10 @@ function showPrompt(opsi) {
   // Lampiran: pengelolanya memasang daftar & pemilih berkasnya sendiri
   fields.forEach((f) => {
     if (f.type === "berkas" && f.pengelola) f.pengelola.pasang($("#prompt_" + f.key));
+  });
+  // "Pilih Semua" kotak centang berkelompok
+  fields.forEach((f) => {
+    if (f.type === "checks" && f.pilihSemua) promptPasangPilihSemua($("#prompt_" + f.key), $(`[data-pilih-semua="${f.key}"]`), $(`#prompt_${f.key}_jumlah`));
   });
 
   const kiri = $("#promptAksiKiri");
@@ -423,7 +461,7 @@ function showPrompt(opsi) {
 
   const bacaIsian = (f) => {
     const el = $("#prompt_" + f.key);
-    if (f.type === "checks") return el ? [...el.querySelectorAll("input:checked")].map((c) => c.value) : [];
+    if (f.type === "checks") return el ? [...el.querySelectorAll("input:checked:not([data-pilih-semua])")].map((c) => c.value) : [];
     if (f.type === "berkas") return f.pengelola ? f.pengelola.nilai() : { lama: [], baru: [], dilepas: [] };
     return el ? el.value : "";
   };

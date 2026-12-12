@@ -30,7 +30,6 @@
 const DK_BULAN = { JAN: 1, FEB: 2, MAR: 3, APR: 4, MAY: 5, MEI: 5, JUN: 6, JUL: 7, AUG: 8, AGU: 8, AGT: 8, AGS: 8, SEP: 9, OCT: 10, OKT: 10, NOV: 11, DEC: 12, DES: 12 };
 const DK_RE_BULAN = "(JAN(?:UARY|UARI)?|FEB(?:RUARY|RUARI)?|MAR(?:CH|ET)?|APR(?:IL)?|MAY|MEI|JUNE?|JUNI|JULY?|JULI|AUG(?:UST)?|AGU(?:STUS)?|AGT|AGS|SEP(?:T|TEMBER)?|OCT(?:OBER)?|OKT(?:OBER)?|NOV(?:EMBER)?|DEC(?:EMBER)?|DES(?:EMBER)?)";
 const DK_INCOTERM = /^(EXW|FCA|CPT|CIP|DAP|DPU|DDP|FAS|FOB|CFR|CNF|C&F|CIF|DAT|DDU)$/;
-const DK_MATA_UANG = /^(USD|KRW|IDR|EUR|JPY|CNY|RMB|SGD|HKD|TWD|THB|MYR|VND|AUD|GBP|CHF|INR|PHP)$/;
 
 /* Kemasan -> bentuk baku (kode CEISA bila ada) */
 const DK_KEMASAN = [
@@ -146,7 +145,8 @@ function dkTempat(teks, moda) {
   const cari = (x) => (typeof resolvePortEntryMode === "function" ? resolvePortEntryMode(x, moda) : null) || (typeof resolvePortEntry === "function" ? resolvePortEntry(x) : null);
   const e = (kodeDepan && cari(kodeDepan[1])) || cari(s) || cari(s.replace(/\./g, ","));
   if (!e) return null;
-  return { teks: s, kode: e.unlocode || "", nama: e.name || s, negara: e.country || "", metro: e.metro || e.unlocode || "" };
+  const ejaan = !kodeDepan && typeof portSalahKetik === "function" ? portSalahKetik(s) : null;
+  return Object.assign({ teks: s, kode: e.unlocode || "", nama: e.name || s, negara: e.country || "", metro: e.metro || e.unlocode || "" }, ejaan ? { salahKetik: ejaan } : {});
 }
 const dkMirip = (s) => /^[A-Z][A-Z .'()\-]{1,40}(?:[,.]\s*[A-Z][A-Z .'()\-]{1,30})?$/i.test(dkTeks(s)) && dkTeks(s).split(/\s+/).length <= 6;
 
@@ -294,6 +294,8 @@ function dkJenis(teks) {
   if (/PEMBERITAHUAN\s+IMPOR\s+BARANG/i.test(teksDok)) return "PIB";
   if (/\b(INWARD|OUTWARD)\s+MANIFE(S|ST)\b/i.test(teksDok) || /MANIFES\s+BC\s*1\.1/i.test(teksDok)) return "MANIFEST";
   if (/CERTIFICATE\s+OF\s+ORIGIN/i.test(teksDok) && /(Goods\s+consigned\s+from|Goods\s+consigned\s+to|\bFORM\s+[A-Z]{1,4}\b|Origin\s+criteri)/i.test(teksDok)) return "COO";
+  // e-COO INSW: "Electronic Certi fi cate Of Origin (e-COO)" -- judulnya bisa terpecah ligatur "fi"
+  if (dkEcooJenis(teksDok)) return "COO";
   if (/(Marine\s+Cargo|Amount\s+Insured|Nilai\s+Pertanggungan|CERTIFICATE\s+OF\s+INSURANCE|Name\(s\)\s+of\s+Assured|INSURANCE\s+POLICY|Polis\s+Asuransi)/i.test(teksDok)) return "ASURANSI";
   const awal = teksDok.split("\n").slice(0, 4).join(" ");
   const mawb = DK_RE_MAWB.exec(awal);
@@ -332,27 +334,48 @@ function dkBlok(sel, opsi) {
 const DK_RE_KONTAK = /^\**\s*(ATTN|ATTENTION|TEL|T\s*E\s*L|TELP|PHONE|FAX|E\s*-?\s*MAIL|EMAIL|TAX\s*ID|NPWP|VAT|PIC|CONTACT|MOBILE|HP|CP)\b/i;
 const DK_RE_ALAMAT = /\d|\b(RO|GIL|GU|DONG|RD|ROAD|STREET|ST|JALAN|JL|JLN|NO|BLOK|BLOCK|LOT|FLOOR|FL|BUILDING|BLDG|WARD|DISTRICT|KEC|KAB|KEL|DESA|PROVINSI|PROV|CITY|PARK|ZONE|INDUSTRIAL|AVENUE|AVE|LANE|TOWER|SUITE|KAWASAN|KOTA|PROVINCE|REPUBLIC)\b/i;
 
-/* Baris-baris satu kotak pihak -> { nama, alamat, kontak, taxId, sama, order } */
-function dkPihak(baris) {
-  const lines = (baris || []).map((x) => dkTeks(typeof x === "string" ? x : x.teks)).filter(Boolean);
+/* Baris-baris satu kotak pihak -> { nama, alamat, kontak, taxId, sama, order }.
+   `kanan` (opsional): ujung kanan kotaknya di halaman PDF, bila baris berupa
+   sel yang membawa letak (x0, x1). */
+function dkPihak(baris, kanan) {
+  const masuk = (baris || []).map((x) => ({ t: dkTeks(typeof x === "string" ? x : x.teks), x0: x && typeof x === "object" ? x.x0 : null, x1: x && typeof x === "object" ? x.x1 : null })).filter((x) => x.t);
+  const lines = masuk.map((x) => x.t);
   if (!lines.length) return null;
   const nama = [];
   const alamat = [];
   const kontak = [];
-  lines.forEach((l) => {
+  /* PATAH BARIS LUNAK: alamat yang dipatahkan karena kotaknya penuh, bukan
+     oleh penulisnya, disambung dengan spasi, bukan koma -- "PROVINSI JAWA" +
+     "BARAT,45193" = "PROVINSI JAWA BARAT,45193", bukan "JAWA, BARAT". Tandanya:
+     kata pertama baris berikutnya tidak akan muat di sisa baris ini sebelum
+     ujung kanan kotak (lebar huruf diukur dari baris itu sendiri). Baris yang
+     berakhir singkatan bertitik ("KEC." + "PABEDILAN") juga lunak. Patah yang
+     masih menyisakan tempat ("29BEON-GIL" | "BUK-GU", kotak AWB lebar) =
+     sengaja dipatahkan penulis = pemisah koma. */
+  const singkatan = /\b(?:KEC|KAB|KEL|DS|JL|JLN|NO|RT|RW|PROV|KOTA)\.$/i;
+  const lunak = (m, berikut) => {
+    if (singkatan.test(m.t)) return true;
+    if (!kanan || m.x0 == null || m.x1 == null || !berikut) return false;
+    const huruf = (m.x1 - m.x0) / Math.max(1, m.t.length);
+    const kata = berikut.split(/\s+/)[0].length;
+    return m.x1 + huruf * (1 + kata) > kanan;
+  };
+  masuk.forEach((m, i) => {
+    const l = m.t;
     const bersih = l.replace(/\s*\*+\s*$/, "").trim();
     if (!bersih) return;
     if (DK_RE_KONTAK.test(bersih)) return kontak.push(bersih.replace(/^\*+\s*/, ""));
     if (!alamat.length && nama.length < 3 && !DK_RE_ALAMAT.test(bersih)) return nama.push(bersih);
     if (!nama.length) return nama.push(bersih);
-    alamat.push(bersih);
+    const berikut = masuk[i + 1] ? masuk[i + 1].t.replace(/\s*\*+\s*$/, "") : "";
+    alamat.push({ t: bersih, lunak: lunak(m, berikut) });
   });
   const semua = lines.join(" ");
   const tax = /TAX\s*ID\s*[:.]?\s*([\d.\-\s]{8,30}\d)/i.exec(semua) || /NPWP\s*[:.]?\s*([\d.\-\s]{8,30}\d)/i.exec(semua);
   const namaTeks = nama.join(" ");
   return {
     nama: namaTeks,
-    alamat: alamat.join(", ").replace(/,\s*,/g, ","),
+    alamat: alamat.reduce((acc, a, i) => (i ? acc + (alamat[i - 1].lunak || /,$/.test(alamat[i - 1].t) ? " " : ", ") + a.t : a.t), "").replace(/,\s*,/g, ","),
     kontak: kontak.join(" · "),
     taxId: tax ? tax[1].replace(/\D/g, "") : "",
     sama: /SAME\s+AS\s+(?:THE\s+)?CONSIGNEE/i.test(semua),
@@ -408,8 +431,10 @@ function dkAwb(doc) {
   const blok = dkBlok(kiri);
   const x0 = blok.length ? blok[0].x0 : 0;
   const blokPihak = blok.filter((b) => Math.abs(b.x0 - x0) <= 16);
-  if (blokPihak[0]) f.shipper = F("Shipper")(dkPihak(blokPihak[0].sel), blokPihak[0].sel.map((c) => c.teks).join("\n"));
-  if (blokPihak[1]) f.consignee = F("Consignee")(dkPihak(blokPihak[1].sel), blokPihak[1].sel.map((c) => c.teks).join("\n"));
+  // Kotak shipper & consignee AWB IATA = separuh kiri halaman (sedikit ruang tepi sebelum garisnya)
+  const kananKotak = W * 0.5 - 4;
+  if (blokPihak[0]) f.shipper = F("Shipper")(dkPihak(blokPihak[0].sel, kananKotak), blokPihak[0].sel.map((c) => c.teks).join("\n"));
+  if (blokPihak[1]) f.consignee = F("Consignee")(dkPihak(blokPihak[1].sel, kananKotak), blokPihak[1].sel.map((c) => c.teks).join("\n"));
   // Kontak consignee bertanda * di kotak lain (accounting information)
   const bintang = sel.filter((c) => /^\*[^*]/.test(c.teks) && c.y < (blokPihak[1] ? blokPihak[1].yBawah + 30 : H));
   if (f.consignee && bintang.length) {
@@ -439,12 +464,24 @@ function dkAwb(doc) {
     const e = dkTempat(mawb.bandara, "udara");
     if (e) f.asal = F("Airport of Departure")(e, mawb.bandara);
   }
-  const rute = /^([A-Z]{3})\s+([A-Z0-9]{2})\b/.exec((sel.find((c) => /^[A-Z]{3}\s+[A-Z0-9]{2}(\s|$)/.test(c.teks) && c.y < H * 0.7 && c.y > H * 0.5) || {}).teks || "");
+  let rute = /^([A-Z]{3})\s+([A-Z0-9]{2})\b/.exec((sel.find((c) => /^[A-Z]{3}\s+[A-Z0-9]{2}(\s|$)/.test(c.teks) && c.y < H * 0.7 && c.y > H * 0.5) || {}).teks || "");
+  if (!rute) {
+    // "CGK" & "GA" sebagai dua sel bersebelahan ("to" & "by first carrier")
+    const kode = sel.find((c) => /^[A-Z]{3}$/.test(c.teks) && !/^(USD|EUR|JPY|KRW|IDR|SGD|CNY|NVD|NIL)$/.test(c.teks) && c.y < H * 0.7 && c.y > H * 0.5 && c.x0 < W * 0.3 && sel.some((d) => /^[A-Z0-9]{2}$/.test(d.teks) && Math.abs(d.y - c.y) < 2.5 && d.x0 > c.x1 && d.x0 - c.x1 < 60));
+    if (kode) {
+      const oleh = sel.filter((d) => /^[A-Z0-9]{2}$/.test(d.teks) && Math.abs(d.y - kode.y) < 2.5 && d.x0 > kode.x1).sort((a, b) => a.x0 - b.x0)[0];
+      rute = [`${kode.teks} ${oleh.teks}`, kode.teks, oleh.teks];
+    }
+  }
   if (rute) {
     f.rute = F("Routing")(`${rute[1]} ${rute[2]}`);
+    const e = dkTempat(rute[1], "udara");
     if (!f.tujuan) {
-      const e = dkTempat(rute[1], "udara");
       if (e) f.tujuan = F("Airport of Destination")(e, rute[1]);
+    } else if (e && e.kode && e.kode !== f.tujuan.v.kode && e.negara === f.tujuan.v.negara && (e.metro === f.tujuan.v.metro || e.metro === f.tujuan.v.kode || f.tujuan.v.metro === e.kode || f.tujuan.v.kode.slice(2) !== e.kode.slice(2))) {
+      /* "JAKARTA, INDONESIA" = kota (IDJKT, yang juga pelabuhan laut);
+         kode bandara di Routing ("to CGK by GA") yang tepat untuk AWB. */
+      f.tujuan = { v: Object.assign({}, e, { teks: f.tujuan.v.teks }), s: f.tujuan.s, r: f.tujuan.r };
     }
   }
   const terbang = new RegExp(`\\b([A-Z]{2}|[A-Z]\\d|\\d[A-Z])\\s?(\\d{1,4}[A-Z]?)\\s*\\/?\\s*(\\d{1,2}[.\\-\\s]?${DK_RE_BULAN}[.\\-\\s]?\\d{2,4})`, "i").exec(teksDok);
@@ -463,12 +500,16 @@ function dkAwb(doc) {
   // 4. Baris tarif: koli, berat kotor, satuan, kelas, berat dikenakan
   let yTarif = null;
   for (const l of hal.lines) {
-    const m = /^\s*(\d{1,5})\s+(\d[\d,]*(?:\.\d+)?)\s*(K|KG|KGS|L|LB|LBS)\b(?:\s+([A-Z]))?(?:\s+(\d[\d,]*(?:\.\d+)?))?/.exec(l.text);
-    if (m) {
+    /* Draft AWB: kolom Gross Weight kosong -- barisnya "3 K Q AS AGREED ...".
+       Koli & uraian barang tetap terbaca; berat kotornya saja yang tidak. */
+    const m = /^\s*(\d{1,5})\s+(?:(\d[\d,]*(?:\.\d+)?)\s*)?(K|KG|KGS|L|LB|LBS)\b(?:\s+([A-Z]))?(?:\s+(\d[\d,]*(?:\.\d+)?))?/.exec(l.text);
+    if (m && l.y < H * 0.62 && l.y > H * 0.15) {
       yTarif = l.y;
       f.koli = F("No. of Pieces")(Number(m[1]), m[1]);
-      const kg = /^L/.test(m[3]) ? Math.round(dkAngka(m[2]) * 0.45359237 * 1000) / 1000 : dkAngka(m[2]);
-      f.bruto = F("Gross Weight")(kg, `${m[2]} ${m[3]}`);
+      if (m[2]) {
+        const kg = /^L/.test(m[3]) ? Math.round(dkAngka(m[2]) * 0.45359237 * 1000) / 1000 : dkAngka(m[2]);
+        f.bruto = F("Gross Weight")(kg, `${m[2]} ${m[3]}`);
+      }
       if (m[5]) f.beratKena = F("Chargeable Weight")(dkAngka(m[5]), m[5]);
       break;
     }
@@ -829,15 +870,30 @@ function dkManifest(doc) {
   if (isiKepala("Kelompok")) f.kelompok = F("Kelompok")(isiKepala("Kelompok"));
   if (isiKepala("No. Pengajuan")) f.aju = F("No. Pengajuan")(isiKepala("No. Pengajuan").replace(/\s.*$/, ""));
   if (isiKepala("No. BC 1.1")) f.bc11 = F("No. BC 1.1")(isiKepala("No. BC 1.1"));
+  // "No. BC 1.1 : 012345 Tgl. : 10-12-2026" -- tanggal BC 1.1 di label "Tgl." sebarisnya
+  const tglBc11 = dkTanggal(isiKepala("Tgl."));
+  if (tglBc11) f.tglBc11 = F("Tgl. BC 1.1")(tglBc11.iso, isiKepala("Tgl."));
   if (isiKepala("Nama Sarana Pengangkut")) f.sarana = F("Nama Sarana Pengangkut")(isiKepala("Nama Sarana Pengangkut"));
   if (isiKepala("No. Voy/Flight")) f.voyage = F("No. Voy/Flight")(isiKepala("No. Voy/Flight"));
   const tiba = dkTanggal(isiKepala("Tanggal Tiba/Berangkat"));
   if (tiba) f.tanggalTiba = F("Tanggal Tiba/Berangkat")(tiba.iso, isiKepala("Tanggal Tiba/Berangkat"));
+  const jam = /\b(\d{1,2}):(\d{2})(?::\d{2})?\b/.exec(isiKepala("Tanggal Tiba/Berangkat"));
+  if (jam) f.jamTiba = F("Tanggal Tiba/Berangkat")(`${jam[1].padStart(2, "0")}:${jam[2]}`, isiKepala("Tanggal Tiba/Berangkat"));
   const tglMasterKepala = dkTanggal(isiKepala("Tgl. Master B/L"));
   if (isiKepala("No. Master B/L")) f.masterKepala = F("No. Master B/L")(isiKepala("No. Master B/L"));
   if (tglMasterKepala) f.tglMasterKepala = F("Tgl. Master B/L")(tglMasterKepala.iso, isiKepala("Tgl. Master B/L"));
   const agen = hal.sel.find((c) => / \/ \d{15,16}\b/.test(c.teks) && c.y > (hal.lines[iKepala] || { y: 0 }).y);
-  if (agen) f.pengangkut = F("Pengangkut / PPJK")(dkTeks(agen.teks.split("/")[0]), agen.teks);
+  if (agen) {
+    f.pengangkut = F("Pengangkut / PPJK")(dkTeks(agen.teks.split("/")[0]), agen.teks);
+    // "WIDE LOGISTICS / 0025045345043000" lalu alamatnya di baris bawah, sejajar
+    const npwp = /\/\s*(\d{15,16})\b/.exec(agen.teks);
+    if (npwp) f.npwpPengangkut = F("Pengangkut / PPJK")(npwp[1], agen.teks);
+    const alamat = hal.sel
+      .filter((c) => c.y < agen.y - 1 && agen.y - c.y < 30 && Math.abs(c.x0 - agen.x0) < 6)
+      .sort((a, b) => b.y - a.y)
+      .map((c) => dkTeks(c.teks).replace(/\s*\/\s*$/, ""));
+    if (alamat.length) f.alamatPengangkut = F("Pengangkut / PPJK")(alamat.join(", "), alamat.join("\n"));
+  }
 
   // Tabel: kolom dari kepalanya
   const KOLOM = [
@@ -1166,6 +1222,221 @@ function dkCoo(doc) {
   return { jenis: "COO", nama: doc.nama, halaman: doc.halaman.length, f };
 }
 
+/* ---------------- e-COO (INSW) ----------------
+   "Electronic Certificate Of Origin (e-COO)" yang dicetak INSW dari data
+   lembaga penerbit (mis. AKFTA dari Korea): bentuknya bukan Form D/AK
+   berkotak, melainkan pasangan "Label : nilai" lalu satu tabel barang
+   (Item No., Marks, Description, Quantity Code, Quantity, HS Number,
+   Origin Criterion, Gross weight, ...). Isiannya dipetakan ke nama isian
+   COO yang sama (dkCoo) supaya aturan cek COO tetap berlaku.
+   Uraian barang di PDF dipotong per lebar kolom, bahkan di tengah kata
+   ("TIRE MOLDP" / "W95_ 205/55R16T"): disambung dengan spasi, dan
+   pencocokan barangnya memang tidak peka spasi (cdCariBarang). */
+const DK_ECOO_FTA = { AKFTA: "AK", ATIGA: "D", ACFTA: "E", AIFTA: "AI", AANZFTA: "AANZ", IJEPA: "IJEPA", "IA-CEPA": "IA-CEPA", IKCEPA: "IK-CEPA", "IK-CEPA": "IK-CEPA", RCEP: "RCEP", AJCEP: "AJ", "IP-PTA": "IP", IPPTA: "IP" };
+function dkEcooJenis(teks) {
+  return /\(\s*e\s*-?\s*COO\s*\)/i.test(teks) && /No\.?\s*CO\s*:/i.test(teks) && /Date\s+of\s+CO\s*:/i.test(teks);
+}
+function dkEcoo(doc) {
+  const hal = doc.halaman[0];
+  const f = {};
+  const F = (kotak) => dkF("e-COO", 1, kotak);
+  const sel = hal.sel;
+  const titikDua = (c) => /^:$/.test(c.teks);
+  /* Nilai satu label: sel di kanannya pada baris yang sama (setelah ":"),
+     lalu baris-baris di bawahnya yang sejajar dengan nilai itu -- sampai
+     label berikutnya di kolom label yang sama. */
+  const nilai = (reLabel) => {
+    const l = sel.find((c) => reLabel.test(c.teks));
+    if (!l) return null;
+    // Label kolom kanan di baris yang sama ("Port of Discharge" di samping "Address of Exporter") menutup nilai kiri
+    // (":" bisa menyatu dengan nilainya jadi satu sel ": -")
+    const labelKanan = (c) => /^[A-Z][a-z]+(?:\s+[a-z]+)*(?:\s+[A-Z][a-z]+)*$/.test(c.teks) && sel.some((u) => /^:/.test(u.teks) && Math.abs(u.y - c.y) < 2.5 && u.x0 > c.x1 - 1 && u.x0 - c.x1 < 70);
+    const sebaris = sel.filter((c) => c !== l && Math.abs(c.y - l.y) < 2.5 && c.x0 > l.x1 && !titikDua(c)).sort((a, b) => a.x0 - b.x0);
+    const batas = sebaris.findIndex(labelKanan);
+    const isi = (batas >= 0 ? sebaris.slice(0, batas) : sebaris).map((c) => ({ c, t: c.teks.replace(/^:\s*/, "") })).filter((x) => x.t);
+    if (!isi.length) {
+      // "Category :" dengan nilainya di baris bawah ("IRA (Issue Retroactively)")
+      if (!/:\s*$/.test(l.teks)) return null;
+      const bawah1 = sel.filter((c) => c.y < l.y - 2 && l.y - c.y < 16 && Math.abs(c.x0 - l.x0) < 6).sort((a, b) => b.y - a.y)[0];
+      return bawah1 ? dkTeks(bawah1.teks) : null;
+    }
+    const x0 = isi[0].c.x0;
+    const xKanan = batas >= 0 ? sebaris[batas].x0 - 2 : Infinity;
+    const baris = [isi.map((x) => x.t).join(" ")];
+    // Baris lanjutan: tepat di bawahnya (jarak baris wajar), sejajar nilai, bukan label lain
+    let yAkhir = l.y;
+    const bawah = sel
+      .filter((c) => c.y < l.y - 2 && c.x0 >= x0 - 3 && c.x0 < xKanan && c.x1 <= xKanan + 4)
+      .sort((a, b) => b.y - a.y || a.x0 - b.x0);
+    for (const c of bawah) {
+      if (Math.abs(c.y - yAkhir) < 2.5 && baris.length > 1) {
+        baris[baris.length - 1] += " " + c.teks;
+        continue;
+      }
+      if (yAkhir - c.y > 15) break;
+      if (labelKanan(c) || sel.some((u) => Math.abs(u.y - c.y) < 2.5 && u.x0 < x0 - 3 && u.x1 > l.x0 - 3)) break;
+      baris.push(c.teks);
+      yAkhir = c.y;
+    }
+    // "29beon-" + "gil" -> "29beon-gil"
+    return baris.reduce((a, b) => (/-$/.test(a) ? a + b : a + " " + b)).replace(/\s+/g, " ").trim();
+  };
+  const tanpaStrip = (v) => (v && v.trim() !== "-" ? v.trim() : "");
+  const nomor = tanpaStrip(nilai(/^No\.?\s*CO$/i));
+  const tglCo = dkTanggal(nilai(/^Date\s+of\s+CO$/i));
+  const fta = tanpaStrip(nilai(/^FTA$/i)).toUpperCase();
+  f.form = F("FTA")(`E-COO${fta ? ` · FORM ${DK_ECOO_FTA[fta.replace(/\s+/g, "")] || fta}` : ""}`);
+  if (fta) f.perjanjian = F("FTA")(fta);
+  if (nomor) f.referensi = F("No. CO")(nomor);
+  if (tglCo) f.tanggal = F("Date of CO")(tglCo.iso, tglCo.mentah);
+  const terbit = tanpaStrip(nilai(/^Issuing\s+Country$/i));
+  if (terbit) f.diterbitkan = F("Issuing Country")(terbit);
+  const pihak = (reNama, reAlamat, kotak) => {
+    const nama = tanpaStrip(nilai(reNama));
+    const alamat = tanpaStrip(nilai(reAlamat));
+    if (!nama && !alamat) return null;
+    return F(kotak)(Object.assign(dkPihak([nama].concat(alamat ? [alamat] : [])), { nama, alamat }), [nama, alamat].filter(Boolean).join("\n"));
+  };
+  const ek = pihak(/^Name\s+of\s+Exporter$/i, /^Address\s+of\s+Exporter$/i, "Exporter");
+  if (ek) f.eksportir = ek;
+  const im = pihak(/^Name\s+of\s+Importer$/i, /^Address\s+of\s+Importer$/i, "Importer");
+  if (im) f.consignee = im;
+  const tempat = (re, kunci, kotak) => {
+    const v = tanpaStrip(nilai(re));
+    if (!v) return;
+    // "IDJKT - JAKARTA, JAVA": kode UN/LOCODE di depan
+    const kode = /^([A-Z]{5})\s*-\s*/.exec(v);
+    const dikenal = (kode && dkTempat(kode[1], "laut")) || dkTempat(v.replace(/^[A-Z]{5}\s*-\s*/, ""), "laut") || { teks: v, kode: kode ? kode[1] : "", nama: v };
+    f[kunci] = F(kotak)(Object.assign({}, dikenal, { teks: v }), v);
+  };
+  tempat(/^Port\s+of\s+Loading$/i, "pol", "Port of Loading");
+  tempat(/^Port\s+of\s+Discharge$/i, "pod", "Port of Discharge");
+  const negara = (re) => {
+    const v = tanpaStrip(nilai(re));
+    const m = /^([A-Z]{2})\s*-\s*(.+)$/.exec(v);
+    return m ? { kode: m[1], nama: m[2].trim(), teks: v } : v ? { kode: "", nama: v, teks: v } : null;
+  };
+  const asal = negara(/^Origin\s+Country$/i);
+  if (asal) f.negaraAsal = F("Origin Country")(asal.kode || asal.nama, asal.teks);
+  const tujuan = negara(/^Destination\s+Country$/i);
+  if (tujuan) f.negaraTujuan = F("Destination Country")(tujuan.kode || tujuan.nama, tujuan.teks);
+  const brgkt = dkTanggal(nilai(/^Date\s+of\s+Departure$/i));
+  if (brgkt) f.berangkat = F("Date of Departure")(brgkt.iso, brgkt.mentah);
+  const kapal = tanpaStrip(nilai(/^Vessel\s+Name$/i));
+  if (kapal) f.kapal = F("Vessel Name")(dkKapal(kapal) || { nama: kapal, voyage: "", teks: kapal }, kapal);
+  // Tagihan pihak ketiga: "Invoice Party" & "Invoice Country" terisi
+  const pihakTagih = tanpaStrip(nilai(/^Invoice\s+Party$/i));
+  const negaraTagih = tanpaStrip(nilai(/^Invoice\s+Country$/i));
+  const kategori = tanpaStrip(nilai(/^Category\s*:?$/i));
+  const centang = [];
+  if (pihakTagih) centang.push("Third Country Invoicing");
+  if (/\bIRA\b|Retroactiv/i.test(kategori)) centang.push("Issued Retroactively");
+  f.kotak13 = F("Invoice Party / Category")(centang, [pihakTagih && `Invoice Party : ${pihakTagih}${negaraTagih ? ` (${negaraTagih})` : ""}`, kategori && `Category : ${kategori}`].filter(Boolean).join(" · ") || "-");
+  if (pihakTagih) f.pihakKetiga = F("Invoice Party")(dkPihak([pihakTagih]), pihakTagih);
+  // Invoice & tanggalnya di Remarks: "DD-HK26120801(2026-12-08)"
+  const remarks = (/Remarks\s*:\s*([^\n]+)/i.exec(doc.teks) || [])[1] || "";
+  const invRem = [...remarks.matchAll(/([A-Z0-9][A-Z0-9/.-]{3,})\s*\(\s*([0-9]{4}-[0-9]{2}-[0-9]{2}|[0-9]{2}[/.-][0-9]{2}[/.-][0-9]{4})\s*\)/gi)].map((m) => ({ no: m[1], tgl: (dkTanggal(m[2]) || {}).iso || "" }));
+
+  /* Tabel barang: kolom dari kepalanya (kata pertama tiap judul kolom) */
+  const kepala = (re, setelah) => sel.filter((c) => re.test(c.teks) && (!setelah || c.x0 > setelah.x0 + 5)).sort((a, b) => a.x0 - b.x0)[0];
+  const kItem = kepala(/^Item$/i);
+  const kDesk = kepala(/^Description$/i);
+  const kQtyKode = kepala(/^Quantity$/i);
+  const kQty = kQtyKode && kepala(/^Quantity$/i, kQtyKode);
+  const kHs = kepala(/^HS$/i) || kepala(/^HS\s+Number$/i);
+  const kKrit = kepala(/^Origin$/i);
+  const kBerat = kepala(/^Gross$/i) || kepala(/^weight$/i);
+  const kSatuan = kepala(/^Weight\s+Code$/i);
+  const kFob = kepala(/^FOB$/i);
+  const barang = [];
+  let totalKemas = null;
+  if (kItem && kDesk && kQtyKode && kHs) {
+    const kolom = [
+      ["no", kItem.x0 - 6],
+      ["merek", kItem.x1 + 4],
+      ["uraian", kDesk.x0 - 10],
+      ["kodeQty", kQtyKode.x0 - 4],
+      ["qty", kQty ? kQty.x0 - 4 : kQtyKode.x1 + 6],
+      ["hs", kHs.x0 - 14],
+      ["kriteria", kKrit ? kKrit.x0 - 8 : kHs.x1 + 10],
+      ["berat", kBerat ? kBerat.x0 - 8 : Infinity],
+      ["satuanBerat", kSatuan ? kSatuan.x0 - 4 : Infinity],
+      ["fob", kFob ? kFob.x0 - 30 : Infinity],
+    ].sort((a, b) => a[1] - b[1]);
+    const kolomDari = (c) => {
+      let k = null;
+      kolom.forEach(([n, x]) => {
+        if (c.x0 >= x) k = n;
+      });
+      return k;
+    };
+    const yKepala = Math.min(...sel.filter((c) => c.y <= kItem.y + 30 && c.y >= kItem.y - 60 && c.x0 > kItem.x0 - 10 && (c === kItem || /^(No\.|Numbers|Code|Number|Criterion|Quantity|Measurement|Value|Date|Currency)$/i.test(c.teks))).map((c) => c.y));
+    const bawah = sel.find((c) => /^Remarks\s*:/i.test(c.teks));
+    const isi = sel.filter((c) => c.y < yKepala - 3 && (!bawah || c.y > bawah.y + 2));
+    const awal = isi.filter((c) => kolomDari(c) === "no" && /^\d{1,3}$/.test(c.teks)).sort((a, b) => b.y - a.y);
+    awal.forEach((a, i) => {
+      const yBawah = i + 1 < awal.length ? awal[i + 1].y + 2 : bawah ? bawah.y + 2 : -Infinity;
+      const milik = isi.filter((c) => c !== a && c.y <= a.y + 2 && c.y > yBawah).sort((x, y) => y.y - x.y || x.x0 - y.x0);
+      const per = {};
+      milik.forEach((c) => {
+        const k = kolomDari(c);
+        if (k) (per[k] = per[k] || []).push(c.teks);
+      });
+      let uraian = dkTeks((per.uraian || []).join(" "));
+      // "1(BX)" di depan = jumlah & jenis kemasan; "2 SET" di belakang = jumlah barang
+      const kemas = /^(\d[\d,.]*)\s*\(\s*([A-Z]{2,3})\s*\)\s*/.exec(uraian);
+      if (kemas) {
+        uraian = uraian.slice(kemas[0].length);
+        const jenis = dkJenisKemasan(kemas[2]) || { kode: kemas[2], nama: kemas[2] };
+        const jml = dkAngka(kemas[1]);
+        totalKemas = { jumlah: (totalKemas ? totalKemas.jumlah : 0) + (jml || 0), kode: jenis.kode, nama: jenis.nama, mentah: kemas[0].trim() };
+      }
+      const kodeQty = (per.kodeQty || []).filter((x) => x !== "-");
+      const qtyKol = (per.qty || []).filter((x) => x !== "-").map(dkAngka).filter((x) => x != null);
+      const ekor = new RegExp(`(\\d[\\d,.]*)\\s*${kodeQty[0] ? kodeQty[0].replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "[A-Z]{2,4}"}\\s*$`, "i").exec(uraian);
+      if (ekor && (!qtyKol.length || dkAngka(ekor[1]) === qtyKol[0])) uraian = uraian.slice(0, ekor.index).trim();
+      const hs = ((per.hs || []).join(" ").match(/\d{4,10}/) || [""])[0];
+      const berat = dkAngka((per.berat || [])[0]);
+      const satuanBerat = (per.satuanBerat || [])[0] || "";
+      barang.push({
+        no: Number(a.teks),
+        hal: a.hal || 1,
+        merek: dkTeks((per.merek || []).join(" ")).replace(/^NONE$/i, ""),
+        uraian,
+        hs,
+        jumlah: qtyKol.length ? qtyKol[0] : ekor ? dkAngka(ekor[1]) : null,
+        satuan: kodeQty[0] || (ekor ? (/[A-Z]{2,4}\s*$/i.exec(ekor[0]) || [""])[0].trim() : ""),
+        kemasan: kemas ? { jumlah: dkAngka(kemas[1]), kode: (dkJenisKemasan(kemas[2]) || { kode: kemas[2] }).kode, nama: (dkJenisKemasan(kemas[2]) || { nama: kemas[2] }).nama } : null,
+        kriteria: dkTeks((per.kriteria || []).join(" ")).replace(/["“”]/g, ""),
+        bruto: berat != null && /^K/i.test(satuanBerat || "KG") ? berat : null,
+        fob: null,
+        invoice: invRem.length === 1 ? invRem[0].no : invRem.map((x) => x.no).join(", "),
+        tglInvoice: invRem.length === 1 ? invRem[0].tgl : "",
+      });
+    });
+  }
+  if (barang.length) f.barang = F("Items")(barang, `${barang.length}`);
+  if (totalKemas) f.kemasan = F("Quantity (Package)")(totalKemas, totalKemas.mentah);
+  return { jenis: "COO", ecoo: true, nama: doc.nama, halaman: doc.halaman.length, f };
+}
+
+/* Isian e-COO untuk dipasang ke barang jadwal (tab Daftar Barang):
+   nomor, tanggal, FTA & barangnya. Berkas PDF -> objek, atau null. */
+async function dkBacaEcoo(file) {
+  const doc = await dkBacaPdf(file);
+  const r = dkEcooJenis(doc.teks) ? dkEcoo(doc) : dkJenis(doc.teks) === "COO" ? dkCoo(doc) : null;
+  if (!r) return null;
+  const v = (k) => (r.f[k] ? r.f[k].v : "");
+  return {
+    nomor: v("referensi"),
+    tanggal: v("tanggal") || v("berangkat") || "",
+    fta: v("perjanjian") || "",
+    form: v("form") || "",
+    barang: (v("barang") || []).map((b) => ({ no: b.no, uraian: b.uraian, hs: b.hs, jumlah: b.jumlah != null ? b.jumlah : b.kemasan && b.kemasan.jumlah, satuan: b.satuan || "", invoice: b.invoice || "" })),
+    ecoo: !!r.ecoo,
+  };
+}
+
 /* ---------------- ASURANSI ---------------- */
 function dkAsuransi(doc) {
   const hal = doc.halaman[0];
@@ -1258,7 +1529,7 @@ function dkUrai(doc, jenis) {
   if (j === "AWB") return dkAwb(doc);
   if (j === "BL") return dkBl(doc);
   if (j === "MANIFEST") return dkManifest(doc);
-  if (j === "COO") return dkCoo(doc);
+  if (j === "COO") return dkEcooJenis(doc.teks) ? dkEcoo(doc) : dkCoo(doc);
   if (j === "ASURANSI") return dkAsuransi(doc);
   return null;
 }
@@ -1274,12 +1545,39 @@ const DK_CIPL_LABEL = {
   consignee: /^(?:\d+[.)]\s*)?(consignee|consignee\s*\/\s*buyer|buyer|importer|sold\s+to|messrs)\b/i,
   notify: /^(?:\d+[.)]\s*)?notify/i,
 };
+/* Label yang LEBIH TEPAT untuk satu peran menang atas label yang sekadar
+   cocok: "Consignee" atas "BUYER : HANKOOK ..." (catatan di sisi lembar,
+   ditemukan lebih dulu karena barisnya lebih atas). Angka kecil = lebih tepat. */
+const DK_CIPL_LABEL_UTAMA = {
+  shipper: /^(?:\d+[.)]\s*)?shipper\b/i,
+  penjual: /^(?:\d+[.)]\s*)?seller\b/i,
+  consignee: /^(?:\d+[.)]\s*)?consignee\b/i,
+  notify: /^(?:\d+[.)]\s*)?notify/i,
+};
+// Baris yang sendiri berupa judul kotak lain ("FINAL DESTINATION", "Port of Loading"): bukan isi kotak di atasnya
+const DK_CIPL_JUDUL_LAIN = /^(?:final\s+destination|port\s+of\s+[a-z]+|vessel(?:\s*\/\s*flight)?|flight|departure\s+date|other\s+references?|terms\s+of\s+.+|marks?\b.*|invoice\s+no\.?.*|remarks?)\s*:?$/i;
+
+/* Hanya AREA CETAK lembar Excel (_xlnm.Print_Area, printCols dari mesin EXIM).
+   Di luarnya catatan kerja penyusun CIPL -- tabel bantu harga, kurs,
+   "BUYER : ..." pelanggan akhir -- yang tidak tercetak & bukan isi dokumen. */
+function dkGridCetak(wb, nama) {
+  const g = EximEngine.excelGrid(wb, nama);
+  const a = g.printCols;
+  if (a) g.rows = g.rows.map((row) => row.map((v, k) => (k < a.c0 || k > a.c1 ? "" : v)));
+  return g;
+}
 function dkCiplDetail(sumber) {
   const grids = [];
   (sumber || []).forEach((s) => {
     try {
-      if (s.wb && typeof EximEngine !== "undefined") (s.wb.SheetNames || []).forEach((n) => grids.push(Object.assign(EximEngine.excelGrid(s.wb, n), { asal: s.name || "" })));
-      else if (s.pages && typeof EximEngine !== "undefined" && EximEngine.pdfCiplGrids) EximEngine.pdfCiplGrids(s.pages).forEach((g) => grids.push(Object.assign(g, { asal: s.name || "" })));
+      if (s.wb && typeof EximEngine !== "undefined") (s.wb.SheetNames || []).forEach((n) => grids.push(Object.assign(dkGridCetak(s.wb, n), { asal: s.name || "" })));
+      else if (s.pages && typeof EximEngine !== "undefined" && EximEngine.pdfCiplGrids) {
+        /* pdfCiplGrids mengembalikan { ci, pl, missingSide } (bukan daftar):
+           dulu .forEach-nya melempar galat, jadi CIPL PDF tidak pernah punya
+           alamat pihak, notify, merek kemasan, maupun dimensi di cek B/L. */
+        const g = EximEngine.pdfCiplGrids(s.pages) || {};
+        [...new Set([g.ci, g.pl].filter(Boolean))].forEach((x) => grids.push(Object.assign(x, { asal: s.name || "" })));
+      }
     } catch (e) {
       console.warn("dkCiplDetail:", e);
     }
@@ -1294,7 +1592,8 @@ function dkCiplDetail(sumber) {
         const s = teksSel(v);
         if (!s || s.length > 60) return;
         const kunci = Object.keys(DK_CIPL_LABEL).find((k) => DK_CIPL_LABEL[k].test(s));
-        if (!kunci || hasil.pihak[kunci]) return;
+        // Sudah terisi dari label yang lebih tepat ("Consignee"), atau label ini sama-sama hanya "cocok": yang pertama tetap
+        if (!kunci || (hasil.pihak[kunci] && (hasil.pihak[kunci].labelTepat || !DK_CIPL_LABEL_UTAMA[kunci].test(s)))) return;
         // "Consignee: PT ABC" dalam satu sel, atau nilai di sel bawahnya
         const sebaris = /^[^:]{2,40}:\s*(\S.*)$/.exec(s);
         const baris = [];
@@ -1306,10 +1605,12 @@ function dkCiplDetail(sumber) {
             continue;
           }
           if (Object.values(DK_CIPL_LABEL).some((re) => re.test(isi)) || (LABEL_LAIN.test(isi) && baris.length) || /^\*\s*[A-Z ]+:/.test(isi)) break;
+          // Kotak kosong ("Notify (if other than consignee)" tanpa isi): judul kotak berikutnya bukan isinya
+          if (!baris.length && DK_CIPL_JUDUL_LAIN.test(isi)) break;
           isi.split(/\n/).forEach((x) => baris.push(x.trim()));
           if (baris.length >= 8) break;
         }
-        if (baris.length) hasil.pihak[kunci] = Object.assign(dkPihak(baris), { asal: g.asal, lembar: g.name || "" });
+        if (baris.length) hasil.pihak[kunci] = Object.assign(dkPihak(baris), { asal: g.asal, lembar: g.name || "", labelTepat: DK_CIPL_LABEL_UTAMA[kunci].test(s) });
       });
     });
     // Merek kemasan: sheet "shipping mark", atau kolom di bawah "Marks"
@@ -1320,9 +1621,67 @@ function dkCiplDetail(sumber) {
       }));
       hasil.marksAsal = `${g.asal} · ${g.name}`;
     }
+    /* Merek kemasan di bawah label "SHIPPING MARK(S)" (CIPL PDF buatan
+       aplikasi & yang serupa): baris-baris di bawahnya sampai baris kosong
+       atau blok tanda tangan. PDF: hanya teks yang segaris (x) dengan
+       labelnya; Excel: kolom di sekitar labelnya. */
+    if (!hasil.marks.length) {
+      rows.some((row, r) => row.some((v, c) => {
+        if (!/^SHIPPING\s+MARKS?\s*:?$/i.test(teksSel(v))) return false;
+        const L = rows.geo && rows.geo[r] && rows.geo[r][c];
+        const dekat = (i, k) => {
+          if (L) {
+            const G = rows.geo[i] && rows.geo[i][k];
+            return !!G && G.x0 < L.x1 + 160 && G.x1 > L.x0 - 160;
+          }
+          return Math.abs(k - c) <= 2;
+        };
+        const baris = [];
+        for (let i = r + 1; i < Math.min(rows.length, r + 9); i++) {
+          const isi = (rows[i] || []).map((x, k) => (dekat(i, k) ? teksSel(x) : "")).filter(Boolean);
+          if (!isi.length) {
+            if (baris.length) break;
+            continue;
+          }
+          const gabung = isi.join(" ");
+          if (/^(authori[sz]ed|signed\b|signature|for\s+and\s+on\s+behalf|stamp)/i.test(gabung)) break;
+          gabung.split(/\n/).forEach((x) => x.trim() && baris.push(x.trim()));
+        }
+        if (!baris.length) return false;
+        hasil.marks = baris;
+        hasil.marksAsal = `${g.asal} · ${g.name || ""}`;
+        return true;
+      }));
+    }
+    /* Excel: merek kemasan di kolom "Marks & No." pada baris TOTAL -- satu
+       sel bertumpuk ("Dynamic Design / KUMHO TIRE (VIETNAM) / DDI - ...").
+       Nomor karton per barang ("C# : 14-1") bukan merek kemasan. */
+    if (!hasil.marks.length && !rows.geo) {
+      rows.some((row, r) => row.some((v, c) => {
+        if (!/^MARKS?\s*(?:&|AND)\s*(?:NO|NOS|NUMBERS?)\b/i.test(teksSel(v))) return false;
+        for (let i = r + 1; i < Math.min(rows.length, r + 120); i++) {
+          const isi = teksSel((rows[i] || [])[c]);
+          if (!isi || !/\n/.test(isi) || /^C\s*#|^C\/NO|^NO\.?\s*\d/i.test(isi)) continue;
+          hasil.marks = isi.split(/\n/).map((x) => x.trim()).filter(Boolean);
+          hasil.marksAsal = `${g.asal} · ${g.name || ""}`;
+          return true;
+        }
+        return false;
+      }));
+    }
     rows.forEach((row) => row.forEach((v) => {
       const s = teksSel(v);
       if (!s) return;
+      /* Volume TERCETAK ("MEASUREMENT : 6.304 M³", "11.032 CBM"): itulah yang
+         dinyatakan CIPL -- dipakai sebelum hitungan dari dimensinya. */
+      const ukur = /^(?:(?:TOTAL\s+)?(?:MEASUREMENT|MEAS\.?|VOLUME|CBM)\s*:?\s*)?(\d+(?:[.,]\d+)?)\s*(?:M3|M³|CBM)(?![A-Z0-9])/i.exec(s);
+      if (ukur && hasil.volumeTercetak == null) {
+        const n = Number(ukur[1].replace(",", "."));
+        if (n > 0 && n < 10000) {
+          hasil.volumeTercetak = n;
+          hasil.volumeTeks = s;
+        }
+      }
       const dim = /(?:DIMENSION|SIZE|DIM)\s*:?\s*(\d+(?:\.\d+)?)\s*[*xX×]\s*(\d+(?:\.\d+)?)\s*[*xX×]\s*(\d+(?:\.\d+)?)\s*\(?\s*(MM|CM|M)?\s*\)?\s*[*xX×/]?\s*(\d+)?\s*([A-Z]{2,})?/i.exec(s);
       if (dim) hasil.dimensi.push({ p: Number(dim[1]), l: Number(dim[2]), t: Number(dim[3]), satuan: (dim[4] || "CM").toUpperCase(), n: dim[5] ? Number(dim[5]) : 1, asal: `${g.asal} · ${g.name || ""}`, teks: s });
       const tot = /^TOTAL\s*:?\s*(\d+)\s*([A-Z]+)(?:\s+(WOODEN|PLYWOOD|PLASTIC|STEEL|PAPER))?/i.exec(s);

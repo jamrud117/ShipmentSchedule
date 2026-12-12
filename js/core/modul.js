@@ -36,6 +36,11 @@ const MODUL_TUNDA = [
   "js/import/dok-angkut.js",
   "js/import/ocr.js",
   "js/import/dispatch.js",
+  // COO dari PDF di tab Daftar Barang (memakai pembaca dok-angkut.js di atas)
+  "js/features/coo-pdf.js",
+  // Form jadwal saja (halaman form menunggu modul tunda): tempel banyak baris Excel & moda otomatis
+  "js/features/item-tempel.js",
+  "js/features/moda-otomatis.js",
   "js/features/surat-jalan-lokal-print.js",
   "js/features/surat-jalan-print.js",
   "js/features/fund-docno.js",
@@ -55,6 +60,8 @@ const MODUL_TUNDA = [
   "js/features/ttd-bawaan.js",
   "js/features/docnum-detail.js",
   "js/features/po-form.js",
+  // Salin Groupware PO (menu Aksi riwayat PO & PR)
+  "js/features/po-groupware.js",
   "js/features/pemohon-akun.js",
   "js/views/name-plate-view.js",
   "js/features/invoice-pihak.js",
@@ -69,6 +76,8 @@ const MODUL_TUNDA = [
   "js/features/fund-vendor.js",
   "js/features/fund-rincian.js",
   "js/features/fund-saran-awb.js",
+  // Saran 5 jadwal Export terbaru di kotak Jadwal Terkait (Invoice & Surat Jalan)
+  "js/features/saran-jadwal.js",
   "js/features/fund-invoice-summary.js",
   "js/features/fund-export.js",
   "js/features/fund-groupware-gambar.js",

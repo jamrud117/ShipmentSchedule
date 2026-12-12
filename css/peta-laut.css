@@ -363,15 +363,24 @@ body::-webkit-scrollbar,
     bottom: calc(148px + env(safe-area-inset-bottom, 0px));
   }
 }
-/* Ponsel: juga di atas tombol Tambah yang mengambang (Jadwal) dan tiket
-   Nomor Berikutnya (Nomor Dokumen) */
+/* Ponsel: juga di atas tombol Tambah yang mengambang (Jadwal) */
 @media (max-width: 767.98px) {
   html[data-halaman="schedule"] body.punya-kerangka .fab-top {
     bottom: calc(136px + env(safe-area-inset-bottom, 0px));
   }
+}
+/* Ponsel & tablet: di atas tiket Nomor Berikutnya yang menempel (Nomor Dokumen) */
+@media (max-width: 991.98px) {
   html[data-halaman="docnum"] body.punya-kerangka .fab-top {
     bottom: calc(184px + env(safe-area-inset-bottom, 0px));
   }
+}
+/* Form jadwal (semua lebar): bilah Batal / Simpan Jadwal menempel di dasar
+   layar selama halaman digulir -- tombol ke atas duduk 12px di atasnya.
+   Dulu ia menutupi ujung kanan "Simpan Jadwal" (tinggi bilahnya diukur
+   app-init.js: --lengket-form-bawah, sampai dasar layar). */
+html[data-halaman="form"] body .fab-top {
+  bottom: calc(var(--lengket-form-bawah, 72px) + 12px);
 }
 
 /* ==================================================================
@@ -769,11 +778,9 @@ a:hover {
 .pl-tersembunyi {
   display: none !important;
 }
-/* Diganti tab status & papan: ringkasan angka, judul daftar lama,
-   tombol Ringkas (kepadatan.js) */
+/* Diganti tab status & papan: ringkasan angka, judul daftar lama */
 #viewList .stats-bar,
-#viewList .list-head .list-title,
-#btnKepadatan {
+#viewList .list-head .list-title {
   display: none !important;
 }
 
@@ -1148,6 +1155,13 @@ a:hover {
   margin-top: 0;
 }
 .papan-baris.is-buka .pr-nama-wadah {
+  display: none;
+}
+/* Tanda pendek (Telat dari Kebutuhan, PI / LS Belum Ada) ikut sembunyi
+   selama baris dibuka: kalimat lengkapnya -- dengan sebab HS di
+   tooltip -- sudah ada di kepala rincian (cardAlertsHtml). Dulu badge
+   "PI Missing" tampil DUA KALI begitu baris dibuka. */
+.papan-baris.is-buka .pr-tandaan {
   display: none;
 }
 .pr-nama {
@@ -2113,19 +2127,6 @@ body.is-viewer .status-select.status-arrived {
 #viewDocNum.dn-hanya-riwayat .dn-tampilan {
   display: none;
 }
-.dn-pengaturan-tombol {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 38px;
-  padding: 0 14px;
-  font-weight: 600;
-}
-#viewDocNum.dn-buka-pengaturan .dn-pengaturan-tombol {
-  background: var(--pl-navy);
-  border-color: var(--pl-navy);
-  color: #fff;
-}
 #viewDocNum .page-docnum-body {
   padding-top: 10px;
 }
@@ -2233,7 +2234,7 @@ body.is-viewer .status-select.status-arrived {
 /* Tiket nomor berikutnya: lembar navy -- satu-satunya bidang gelap di
    halaman, karena di sinilah nomor itu lahir */
 .dn-tiket {
-  padding: 18px 18px 16px;
+  padding: 20px 20px 18px;
   border-radius: var(--pl-r-lembar);
   background: #0b1d33;
   color: #fff;
@@ -2248,7 +2249,7 @@ body.is-viewer .status-select.status-arrived {
    docnum-view.js). Baru bila sampai ukuran terkecil masih tak muat ia
    boleh pindah baris, di <wbr> sesudah "/" & "-" (.dn-nomor-bungkus). */
 .dn-tiket-nomor {
-  margin: 4px 0 14px;
+  margin: 6px 0 18px;
   font-size: 1.375rem;
   font-weight: 750;
   font-stretch: 92%;
@@ -2261,18 +2262,60 @@ body.is-viewer .status-select.status-arrived {
   white-space: normal;
   overflow-wrap: break-word;
 }
+/* Tombol tiket: Terbitkan selebar tiket, di bawahnya Kosongkan Form &
+   gerigi Pengaturan Nomor sebaris (gerigi paling kanan). Urutannya lewat
+   `order`, jadi di tiket mendatar (tablet / ponsel) susunan yang sama
+   menjadi satu baris: Terbitkan | Kosongkan | gerigi. */
 .dn-tiket .docnum-actions {
   display: flex;
-  flex-direction: column-reverse;
+  flex-wrap: wrap;
   align-items: stretch;
-  gap: 8px;
+  gap: 10px;
   margin: 0;
   padding: 0;
   border: 0;
 }
 .dn-tiket .docnum-actions .btn {
-  width: 100%;
   height: 42px;
+}
+.dn-tiket #btnDocNumSubmit {
+  order: 0;
+  flex: 1 0 100%;
+}
+.dn-tiket #btnDocNumReset {
+  order: 1;
+  flex: 1 1 auto;
+}
+/* Pengaturan Nomor: ikon gerigi, rupa sama dengan Kosongkan Form */
+.dn-pengaturan-tombol {
+  order: 2;
+  flex: 0 0 42px;
+  display: inline-grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--pl-r-kontrol, 10px);
+  background: transparent;
+  color: #fff;
+  font-size: 17px;
+  line-height: 1;
+  cursor: pointer;
+}
+.dn-pengaturan-tombol:hover {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.5);
+}
+.dn-pengaturan-tombol:focus-visible {
+  outline: 2px solid #7fb4ff;
+  outline-offset: 2px;
+}
+/* Pengaturannya sedang terbuka: tombol menyala (putih, ikon navy) */
+#viewDocNum.dn-buka-pengaturan .dn-pengaturan-tombol {
+  background: #f8fafc;
+  border-color: #f8fafc;
+  color: #0b1d33;
 }
 .dn-tiket #btnDocNumSubmit {
   background: #f8fafc;
@@ -2298,6 +2341,7 @@ body.is-viewer .status-select.status-arrived {
 }
 .dn-tiket .docnum-hint {
   order: -1;
+  flex: 1 0 100%;
   font-size: 12px;
   color: rgba(255, 255, 255, 0.82);
 }
@@ -2445,7 +2489,7 @@ body.is-viewer .status-select.status-arrived {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: center;
-    column-gap: 16px;
+    column-gap: 20px;
   }
   .dn-tiket-label,
   .dn-tiket-nomor {
@@ -2454,13 +2498,17 @@ body.is-viewer .status-select.status-arrived {
   .dn-tiket-nomor {
     margin-bottom: 0;
   }
+  /* Satu baris: (keterangan) Terbitkan | Kosongkan | gerigi */
   .dn-tiket .docnum-actions {
     grid-column: 2;
     grid-row: 1 / span 2;
-    flex-direction: row-reverse;
+    flex-wrap: nowrap;
+    align-items: center;
   }
-  .dn-tiket .docnum-actions .btn {
-    width: auto;
+  .dn-tiket .docnum-hint,
+  .dn-tiket #btnDocNumSubmit,
+  .dn-tiket #btnDocNumReset {
+    flex: 0 0 auto;
   }
   .dn-tiket .docnum-result {
     grid-column: 1 / -1;
@@ -2468,20 +2516,35 @@ body.is-viewer .status-select.status-arrived {
   }
 }
 
-/* Ponsel: nomor & tombol Terbitkan menempel di atas menu bawah */
-@media (max-width: 767.98px) {
+/* Ponsel & tablet (< 992px, bersama menu bawah), selama tiketnya mendatar
+   (kartu <= 900px): tiket MENEMPEL di atas menu bawah -- nomor, Terbitkan
+   & gerigi Pengaturan Nomor selalu terjangkau walau form panjang digulir.
+   Dulu hanya di ponsel; di tablet tiketnya diam di bawah form Pengajuan
+   Dana yang panjang. Kartu yang masih lebar (940-991px) tetap dua lajur
+   dengan rel yang menempel di samping form. */
+@media (max-width: 991.98px) {
   #viewDocNum .page-docnum-body {
     padding-bottom: 150px;
   }
-  body.punya-kerangka #viewDocNum .dn-tiket {
-    position: fixed;
-    left: 10px;
-    right: 10px;
-    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
-    z-index: 1030;
-    padding: 12px 14px;
-    border-radius: 14px;
-    box-shadow: 0 12px 28px -10px rgba(11, 29, 51, 0.55);
+  @container dn-shell (max-width: 900px) {
+    body.punya-kerangka #viewDocNum .dn-tiket {
+      position: fixed;
+      left: 10px;
+      right: 10px;
+      bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+      z-index: 1030;
+      padding: 14px 16px;
+      column-gap: 14px;
+      border-radius: 14px;
+      box-shadow: 0 12px 28px -10px rgba(11, 29, 51, 0.55);
+    }
+  }
+}
+/* Ponsel: bilahnya sempit -- nomor diperkecil, tanpa Kosongkan Form, dan
+   "Terbitkan" saja (kata "Nomor" disembunyikan); gerigi di kanannya */
+@media (max-width: 767.98px) {
+  body.punya-kerangka #viewDocNum .dn-terbit-sebut {
+    display: none;
   }
   body.punya-kerangka #viewDocNum .dn-tiket-nomor {
     font-size: 1.05rem;

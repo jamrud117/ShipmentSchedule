@@ -7,10 +7,13 @@
    bergeser PO | PR di kepalanya (opsi `varian`): satu pengajuan membawa
    dua dokumen, keduanya dicetak dari kotak yang sama.
 
-   KEDUA LEMBAR A4 TEGAK. Margin atas & bawah 25,4 mm ("Normal"), kiri &
-   kanan 12,7 mm ("Narrow") -- bidang cetak selebar 184,6 mm, cukup untuk
-   huruf yang sedikit lebih besar (lebih jelas) tanpa sisi kertas yang
-   lapang kosong. Isinya PENUH selebar & setinggi bidang cetak: bingkainya
+   KEDUA LEMBAR A4 TEGAK. Margin PR seperti cetakan CIPL (12 Des 2026;
+   dulu 25,4 mm atas & bawah "Normal", 12,7 mm kiri & kanan): atas, kiri &
+   kanan 10 mm -- SAMA, bidang cetak selebar 190 mm; bawah 10 mm DI BAWAH
+   kaki formulirnya (CF-702-03 REV: 0 / Classified as Confidential | PT
+   Dynamic Design Indonesia), jadi bingkainya berhenti 20 mm dari tepi
+   bawah kertas (PR_KAKI_BAWAH). PO bermarginnya sendiri (PO_MARGIN, lihat
+   bagian PO di bawah). Isinya PENUH selebar & setinggi bidang cetak: bingkainya
    selalu sampai ke margin bawah -- bagian yang lentur (ruang kosong tabel
    barang PO, kotak Catatan PR) yang memanjang, bukan lembar yang berhenti
    di tengah kertas. Margin kertas (@page) nol supaya kop & kaki bawaan
@@ -20,8 +23,10 @@
    bermargin.
 
    PO -- MENGIKUTI FORM PENGGUNA "Document_Form_Purchase_Order_Eng_Version"
-   (lembar Excel Purchase Order), warna NAVY (PO_NAVY) -- margin 10 mm
-   seperti form itu (0,4"), satu lembar A4 untuk 17 baris barang:
+   (lembar Excel Purchase Order), WARNA = palet cetak CIPL (PO_WARNA). MARGIN meniru PO
+   bertanda tangan pengguna (cetakan Excel margin "Normal", 12 Des 2026):
+   atas 18 mm, kiri & kanan 18 mm, bawah 25 mm -- label "Classified as
+   Confidential" di margin bawah itu, kiri bawah tiap halaman:
      - pita navy: PT. DYNAMIC DESIGN INDONESIA + alamat HQ | Bandung Branch;
      - PURCHASE ORDER (kiri) | DOC NO GROUPWARE (kanan, di tempat tulisan
        "OFFICIAL PROCUREMENT DOCUMENT" form-nya; tebal & agak besar,
@@ -33,19 +38,28 @@
      - Ship-To / Delivery Address (alamat, ATTN & Tel pembeli) | Shipping
        Mode / Port of Loading ("By Sea / Busan, South Korea") | Final
        Destination | Order Remarks;
-     - tabel barang No. | Item Description (tebal) | Spec / Model | Qty |
-       Unit | Unit Price (<mata uang>) | Amount (<mata uang>, tebal) |
-       Others (= Catatan), berselang-seling putih / F8FAFC, PALING SEDIKIT
-       17 baris seperti form-nya -- NOMOR hanya di baris yang berisi
-       barang, baris pengisi kosong sama sekali; lalu TOTAL ORDER AMOUNT
+     - tabel barang No. | Item Description (tebal) | Spec | Qty | Unit |
+       U/Price (<mata uang>) | Amount (<mata uang>, tebal) -- tanpa kolom
+       Others sejak 12 Des 2026 (PO_KOLOM_BARANG), berselang-seling putih /
+       FAFAFA, SEBANYAK
+       BARANGNYA (12 Des 2026: tanpa baris pengisi kosong -- dulu paling
+       sedikit 17 baris seperti form Excel-nya); lalu TOTAL ORDER AMOUNT
        (<mata uang>) dengan jumlah Qty, satuan (bila sama semua) & jumlah
-       Amount bergaris ganda navy;
+       Amount bergaris ganda navy -- sekali saja, tidak berulang di tiap
+       halaman seperti kaki tabel biasa;
      - TERMS & ORDER CONDITIONS (empat syarat form-nya, PO_SYARAT) |
        AUTHORIZED SIGNATURE ("For and on behalf of ...", ruang tanda
        tangan & cap, lalu nama & jabatan di dasar kotak -- tanpa garis
        pemisah di dalamnya dan tanpa baris Date; garis navy tebal di
        dasarnya tetap) -- menempel di margin bawah (ruang di atasnya yang
-       melentur).
+       melentur). PO yang berlanjut ke halaman berikutnya: kotak itu tetap
+       di dasar halaman TERAKHIR (poTataHalaman, diukur di pratinjau).
+   GARIS TEPI navy mengelilingi seluruh isi seperti PO bertanda tangan
+   pengguna (PO_BINGKAI; pita perusahaan menempel di bingkai, isi lain
+   masuk PO_BINGKAI_DALAM mm).
+   Kotak Vendor & Ship-To: ATTN / TEL sebagai label | : | nilai, titik
+   duanya segaris. Kaki tiap halaman (tfoot .halaman): "Classified as
+   Confidential" di kiri bawah (PO_RAHASIA).
    Unit Price, Amount & TOTAL ber-FORMAT AKUNTANSI seperti Excel
    (Accounting): simbol mata uang di tepi kiri sel, angka rata kanan,
    selalu dua desimal ("$ 3,890.00") -- IDR / JPY / KRW tanpa desimal
@@ -58,31 +72,59 @@
    dua kotak seperti PO); NO hanya untuk baris berisi; baris yang
    seluruhnya kosong tidak diberi "-" (sel kosong di baris berisi tetap
    "-", seperti formulir aslinya). Paling sedikit 10 baris supaya bentuk
-   formulirnya tetap.
+   formulirnya tetap. KAKI FORMULIR = KAKI HALAMAN seperti label PO:
+   menempel di dasar SETIAP halaman (cetak: position: fixed, dasarnya
+   PR_KAKI_BAWAH mm dari tepi kertas; pratinjau layar: di kaki tabel
+   .halaman); "※ Total Harga" hanya sekali, sesudah barang terakhir.
 ================================================================== */
 
-/* Margin kertas (mm). PR: atas & bawah "Normal", kiri & kanan "Narrow" --
-   lihat kepala berkas. PO: 10 mm keliling, seperti form Excel-nya (0,4"). */
-const PO_MARGIN = { po: { tegak: 10, sisi: 10 }, pr: { tegak: 25.4, sisi: 12.7 } };
+/* Margin kertas (mm). PR: seperti CIPL (padding .tt-hal 10 mm,
+   cipl-tata.js) -- atas, kiri & kanan 10 (sama); bawah 20 = 10 (margin
+   CIPL, di bawah kakinya) + kaki formulir dua baris (8,5 pt x 1,3 =
+   ±7,8 mm) + ±2 mm jarak ke bingkai. Tinggi yang dilepas margin diambil
+   kotak Catatan (lentur) -- lihat kepala berkas. PO: seperti PO bertanda tangan pengguna (cetakan
+   Excel bermargin "Normal"): atas 18, kiri-kanan 18, bawah 25 -- label
+   klasifikasi di margin bawahnya, dasar teksnya 11 mm dari tepi kertas. */
+const PO_MARGIN = { po: { atas: 18, bawah: 25, sisi: 18 }, pr: { atas: 10, bawah: 20, sisi: 10 } };
+// mm, dasar kaki formulir PR dari tepi bawah kertas (= margin cetakan CIPL)
+const PR_KAKI_BAWAH = 10;
+const PO_RAHASIA_BAWAH = 11; // mm, dasar label "Classified as Confidential" dari tepi bawah kertas
+// Garis tepi PO (mm): tebal bingkai (#222 & ±2 px seperti bingkai CIPL) & jarak isinya dari bingkai (pita perusahaan menempel di bingkai)
+const PO_BINGKAI = 0.5;
+const PO_BINGKAI_DALAM = 3;
 const PR_MIN_BARIS = 10;
-const PO_MIN_BARIS = 17; // baris barang bernomor di form PO
 /* Lebar kolom PO = lebar kolom A-H form Excel-nya (6, 26, 15, 9, 8, 14,
    16, 13): No. | Item Description | Spec / Model | Qty | Unit | Unit Price |
    Amount | Others. Kotak-kotak di atas & bawah tabel berbagi garis kolom
    yang sama (A:D | E:H, A:B | C:D | E:F | G:H, A:D | E | F:H). */
 const PO_KOLOM = [6, 26, 15, 9, 8, 14, 16, 13];
+/* Tabel BARANG tanpa kolom Others (12 Des 2026): No. | Item Description |
+   Spec | Qty | Unit | U/Price | Amount -- lebar Others dibagi ke Unit,
+   U/Price & Amount; garis A:B (32) & A:D (56) tetap segaris dengan
+   kotak-kotak di atasnya (yang tetap memakai PO_KOLOM). */
+const PO_KOLOM_BARANG = [6, 26, 15, 9, 9, 20, 22];
 // Pemasok paling lebar: nama supplier luar negeri panjang ("Qingdao Jiasong Machinery Technology")
 const PR_KOLOM_MM = [9, 27, 22, 14, 18, 19, 36, 14.2];
 const PO_BULAN_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const PO_TANPA_SEN = new Set(["IDR", "JPY", "KRW"]);
-// Warna form PO: NAVY (pita, kepala bagian & tabel, judul, TOTAL); sisanya abu-abu netral form-nya
-const PO_NAVY = "#1F3864";
+/* WARNA = PALET CETAK CIPL (DD_WARNA, cipl-print.js -- permintaan pengguna,
+   12 Des 2026; dulu navy Excel #1F3864 & abu-abu kebiruan): navy (pita,
+   kepala bagian & tabel, judul, garis aksen), teks #222, abu-abu #777,
+   garis #c8c8c8 / #e2e2e2, latar label & zebra #fafafa, TOTAL #eeeeee,
+   bingkai #222. Disalin (bukan dirujuk): modul CIPL dimuat tertunda. */
+const PO_WARNA = {
+  navy: "#1F2A44", teks: "#222222", abu: "#777777", subNavy: "#C9D0E0",
+  garis: "#C8C8C8", garisBarang: "#E2E2E2", latar: "#FAFAFA", total: "#EEEEEE", bingkai: "#222222",
+};
+const PO_NAVY = PO_WARNA.navy;
 // Kepala form PO -- teks persis form Excel-nya
 const PO_KOP = {
   nama: "PT. DYNAMIC DESIGN INDONESIA",
   alamat: "HQ: Jl. Mayjend Sutoyo No. 1, Pabedilan Kulon, Pabedilan, Kab. Cirebon, Jawa Barat 45193  |  Bandung Branch: Jl. BKR No. 27, Pasirluyu, Regol, Bandung",
   ttd: "For and on behalf of PT. Dynamic Design Indonesia",
 };
+// Kiri bawah tiap halaman PO cetak (PR sudah membawanya di kaki formulirnya sendiri, CF-702-03 -- PR_KAKI_BAWAH)
+const PO_RAHASIA = "Classified as Confidential";
 const PO_SYARAT = [
   "Please quote this PO Number on all invoices, packing lists, and shipping documents.",
   "Delivery must be made in accordance with the agreed Incoterms and schedule.",
@@ -160,8 +202,19 @@ function buildPoHtml(row) {
   const baris = (v) => poCetakBaris(v);
   // Format akuntansi; harga kosong / Amount tanpa qty & harga = sel kosong (rumus IF form-nya)
   const uang = (n, adaNilai) => (adaNilai ? poAkuntansiHtml(n, mata) : "");
-  // Vendor & Ship-To: baris demi baris, yang kosong tidak dicetak
-  const susun = (daftar) => daftar.filter((x) => ada(x[1])).map(([label, v]) => `<div>${label ? `${label}: ` : ""}${baris(v)}</div>`).join("");
+  /* Vendor & Ship-To: baris demi baris, yang kosong tidak dicetak. Baris
+     tanpa label (nama, alamat) apa adanya; baris berlabel (ATTN, TEL) satu
+     tabel label | : | nilai -- titik duanya SEGARIS, nilai panjang terlipat
+     sejajar awal nilainya (permintaan pengguna, 12 Des 2026). */
+  const susun = (daftar) => {
+    const isi = daftar.filter((x) => ada(x[1]));
+    const polos = isi.filter(([label]) => !label).map(([, v]) => `<div>${baris(v)}</div>`).join("");
+    const berlabel = isi.filter(([label]) => label);
+    const tabel = berlabel.length
+      ? `<table class="po-lb">${berlabel.map(([label, v]) => `<tr><th>${label}</th><td class="po-lb-tt">:</td><td class="po-lb-isi">${baris(v)}</td></tr>`).join("")}</table>`
+      : "";
+    return polos + tabel;
+  };
   const vendor = susun([["", p.poPenjualNama], ["", p.poPenjualAlamat], ["ATTN", p.poPenjualAttn], ["TEL", p.poPenjualTel]]);
   const kirimKe = susun([["", p.poPembeliAlamat], ["ATTN", p.poPembeliAttn], ["Tel", p.poPembeliTel]]);
   const info = [
@@ -182,18 +235,25 @@ function buildPoHtml(row) {
           <td class="po-c">${teks(String(b.satuan || "").toUpperCase())}</td>
           <td class="po-akt">${uang(poAngka(b.harga), b.harga !== "")}</td>
           <td class="po-akt po-tebal">${uang(jumlah, b.harga !== "" && qty !== 0)}</td>
-          <td class="po-c">${teks(b.catatan)}</td>
         </tr>`;
   });
-  // Paling sedikit 17 baris seperti form-nya; nomor hanya di baris yang berisi barang
-  for (let i = barang.length; i < PO_MIN_BARIS; i++) isi.push(`<tr class="po-kosong">${"<td></td>".repeat(PO_KOLOM.length)}</tr>`);
+  // Sebanyak barangnya; PO tanpa barang tetap satu baris kosong (tabel tidak tanpa badan)
+  if (!isi.length) isi.push(`<tr class="po-kosong">${"<td></td>".repeat(PO_KOLOM_BARANG.length)}</tr>`);
   const qtyTotal = barang.reduce((s, b) => s + poAngka(b.qty), 0);
   const satuan = [...new Set(barang.map((b) => String(b.satuan || "").trim().toUpperCase()).filter(Boolean))];
   const satuanTotal = satuan.length === 1 && barang.every((b) => String(b.satuan || "").trim()) ? satuan[0] : "";
   // Doc No Groupware (DST-YYMM-SEQ); belum diisi -> bawaan DST-YYMM-0000 bulan Tanggal PO
   const docNo = typeof poDocNoCetak === "function" ? poDocNoCetak(p, row.doc_date) : p.docNo;
+  /* Label klasifikasi KIRI BAWAH SETIAP HALAMAN seperti kaki halaman:
+     saat dicetak elemen position: fixed (.po-rahasia-cetak) -- peramban
+     mengulangnya di tiap halaman pada letak yang sama, termasuk halaman
+     terakhir yang isinya tidak sampai bawah (kaki tabel .halaman di
+     halaman terakhir menempel tepat di bawah isinya, bukan di dasar
+     kertas). Di pratinjau layar labelnya di kaki tabel (.po-rahasia-layar)
+     -- di sana `fixed` akan melayang di bingkai pratinjau yang digulir. */
   return `
-  <table class="halaman"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>
+  <div class="po-rahasia po-rahasia-cetak" aria-hidden="true">${teks(PO_RAHASIA)}</div>
+  <table class="halaman"><thead><tr><td></td></tr></thead><tfoot><tr><td><div class="po-rahasia po-rahasia-layar">${teks(PO_RAHASIA)}</div></td></tr></tfoot><tbody><tr><td>
   <div class="lembar po">
     <div class="po-pita">
       <div class="po-pita-nama">${teks(PO_KOP.nama)}</div>
@@ -212,19 +272,19 @@ function buildPoHtml(row) {
     </table>
     <table class="po-kirim">
       ${poColgroup([poKolom(0, 1), poKolom(2, 3), poKolom(4, 5), poKolom(6, 7)])}
-      <tr><th class="po-label">Ship-To / Delivery Address</th><th class="po-label">Shipping Mode / Port of Loading</th><th class="po-label">Final Destination</th><th class="po-label">Order Remarks</th></tr>
+      <tr><th class="po-label po-c">Ship-To / Delivery Address</th><th class="po-label po-c">Shipping Mode / Port of Loading</th><th class="po-label po-c">Final Destination</th><th class="po-label po-c">Order Remarks</th></tr>
       <tr>
         <td>${kirimKe || "&nbsp;"}</td>
-        <td>${teks([p.poShipment, p.poPortLoading].filter(ada).map((x) => String(x).trim()).join(" / "))}</td>
-        <td>${baris(p.poFinalDest)}</td>
+        <td class="po-c">${teks([p.poShipment, p.poPortLoading].filter(ada).map((x) => String(x).trim()).join(" / "))}</td>
+        <td class="po-c">${baris(p.poFinalDest)}</td>
         <td>${baris(p.poRemarks)}</td>
       </tr>
     </table>
     <table class="po-barang">
-      ${poColgroup(PO_KOLOM)}
+      ${poColgroup(PO_KOLOM_BARANG)}
       <thead><tr>
-        <th>No.</th><th>Item Description</th><th>Spec / Model</th><th>Qty</th><th>Unit</th>
-        <th>Unit Price (${teks(mata)})</th><th>Amount (${teks(mata)})</th><th>Others</th>
+        <th>No.</th><th>Item Description</th><th>Spec</th><th>Qty</th><th>Unit</th>
+        <th>U/Price (${teks(mata)})</th><th>Amount (${teks(mata)})</th>
       </tr></thead>
       <tbody>
         ${isi.join("\n        ")}
@@ -235,7 +295,6 @@ function buildPoHtml(row) {
         <td class="po-c">${teks(satuanTotal)}</td>
         <td></td>
         <td class="po-akt po-total">${uang(total, true)}</td>
-        <td></td>
       </tr></tfoot>
     </table>
     <div class="po-lentur" aria-hidden="true"></div>
@@ -254,6 +313,34 @@ function buildPoHtml(row) {
     </table>
   </div>
   </td></tr></tbody></table>`;
+}
+
+/* KOTAK SYARAT & TANDA TANGAN DI DASAR HALAMAN TERAKHIR. Satu halaman:
+   cukup ruang lentur (.po-lentur) -- lembar setinggi bidang cetak. PO yang
+   berlanjut: lembar ditinggikan menjadi N bidang cetak, dikurangi cadangan
+   tiap pindah halaman (kepala tabel barang yang diulang + baris tertinggi
+   yang mungkin terdorong ke halaman berikutnya), jadi kotaknya jatuh di
+   dasar halaman ke-N -- paling jauh selebar cadangan itu di atasnya,
+   tidak pernah tumpah ke halaman kosong berikutnya. Diukur di bingkai
+   pratinjau (`siapkan` kotak cetak). */
+function poTataHalaman(dok) {
+  const lembar = dok && dok.querySelector(".lembar.po");
+  const win = dok && dok.defaultView;
+  if (!lembar || !win) return;
+  const bidang = parseFloat(win.getComputedStyle(lembar).minHeight) || 0;
+  if (!bidang) return;
+  lembar.style.minHeight = "0px";
+  const isi = lembar.getBoundingClientRect().height;
+  lembar.style.minHeight = "";
+  if (isi <= bidang + 0.5) return; // satu halaman: ruang lentur sudah menempatkannya
+  const mm = 96 / 25.4;
+  const kepala = (lembar.querySelector(".po-barang thead") || { getBoundingClientRect: () => ({ height: 0 }) }).getBoundingClientRect().height;
+  const baris = Math.max(0, ...[...lembar.querySelectorAll(".po-barang tbody tr")].map((tr) => tr.getBoundingClientRect().height));
+  // + bingkai yang diulang utuh di tiap halaman (garis atas & bawah + jarak dalam bawah)
+  const cadangan = kepala + baris + (2 * PO_BINGKAI + PO_BINGKAI_DALAM + 1) * mm;
+  let n = 2;
+  while (isi + (n - 1) * cadangan > n * bidang && n < 50) n++;
+  lembar.style.minHeight = `${(n * bidang - (n - 1) * cadangan).toFixed(1)}px`;
 }
 
 /* ---------- PR ---------- */
@@ -289,8 +376,17 @@ function buildPrHtml(row) {
     ["Kepala Departemen", p.prKepalaDept],
     ["Penanggung Jawab", p.prPenanggungJawab],
   ];
+  /* Kaki formulir = KAKI HALAMAN seperti label PO (lihat buildPoHtml): saat
+     dicetak .pr-kaki-cetak (position: fixed) diulang peramban di dasar
+     SETIAP halaman pada letak yang sama; di pratinjau layar .pr-kaki-layar
+     di kaki tabel .halaman (fixed akan melayang di pratinjau yang digulir). */
+  const kaki = (kelas) => `<div class="pr-kaki ${kelas}"${kelas === "pr-kaki-cetak" ? ' aria-hidden="true"' : ""}>
+      <div>CF-702-03 REV: 0<br>Classified as Confidential</div>
+      <div class="pr-kaki-pt">PT Dynamic Design Indonesia</div>
+    </div>`;
   return `
-  <table class="halaman"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody><tr><td>
+  ${kaki("pr-kaki-cetak")}
+  <table class="halaman"><thead><tr><td></td></tr></thead><tfoot><tr><td>${kaki("pr-kaki-layar")}</td></tr></tfoot><tbody><tr><td>
   <div class="lembar pr">
     <div class="pr-bingkai">
       <div class="pr-bagian"><table class="pr-kepala">
@@ -328,10 +424,6 @@ function buildPrHtml(row) {
         <div>${poCetakBaris(p.prCatatan)}</div>
       </div>
     </div>
-    <footer class="pr-kaki">
-      <div>CF-702-03 REV: 0<br>Classified as Confidential</div>
-      <div class="pr-kaki-pt">PT Dynamic Design Indonesia</div>
-    </footer>
   </div>
   </td></tr></tbody></table>`;
 }
@@ -339,7 +431,7 @@ function buildPrHtml(row) {
 /* ---------- gaya ---------- */
 
 function poCetakCss(jenis) {
-  const { tegak, sisi } = PO_MARGIN[jenis === "pr" ? "pr" : "po"];
+  const { atas, bawah, sisi } = PO_MARGIN[jenis === "pr" ? "pr" : "po"];
   return `
   @page { size: A4; margin: 0; }
   * { box-sizing: border-box; }
@@ -347,28 +439,43 @@ function poCetakCss(jenis) {
   /* Margin berulang di tiap halaman: kepala & kaki tabel kosong setinggi
      margin atas & bawah, kiri-kanan di sel badannya (lihat kepala berkas). */
   .halaman { width: 100%; border-collapse: collapse; }
-  .halaman > thead > tr > td { height: ${tegak}mm; padding: 0; }
-  .halaman > tfoot > tr > td { height: ${tegak}mm; padding: 0; }
+  .halaman > thead > tr > td { height: ${atas}mm; padding: 0; }
+  .halaman > tfoot > tr > td { height: ${bawah}mm; padding: 0; vertical-align: bottom; }
+  /* "Classified as Confidential" PO: di margin bawah tiap halaman, dasar teksnya ${PO_RAHASIA_BAWAH} mm dari
+     tepi bawah kertas, sejajar tepi kiri bingkainya */
+  .po-rahasia { font-family: Arial, "Liberation Sans", Helvetica, sans-serif; font-size: 7.5pt; line-height: 1.2; color: #333; }
+  .po-rahasia-layar { padding: 0 ${sisi}mm ${PO_RAHASIA_BAWAH}mm; }
+  .po-rahasia-cetak { display: none; }
+  @media print {
+    .po-rahasia-layar { visibility: hidden; }
+    .po-rahasia-cetak { display: block; position: fixed; left: ${sisi}mm; bottom: ${PO_RAHASIA_BAWAH}mm; }
+  }
   .halaman > tbody > tr > td { padding: 0 ${sisi}mm; vertical-align: top; }
-  /* Satu bidang cetak penuh (297 - 2 x margin atas/bawah; 1 mm cadangan pembulatan) */
-  .lembar { display: flex; flex-direction: column; min-height: ${(297 - 2 * tegak - 1).toFixed(1)}mm; }
+  /* Satu bidang cetak penuh (297 - margin atas - margin bawah; 1 mm cadangan pembulatan) */
+  .lembar { display: flex; flex-direction: column; min-height: ${(297 - atas - bawah - 1).toFixed(1)}mm; }
   table { border-collapse: collapse; width: 100%; }
   th, td { padding: 0; }
   .po-c { text-align: center; }
   .po-r { text-align: right; }
 
   /* ===== PO (form Excel pengguna, warna navy) ===== */
-  .po { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 8.6pt; color: #1e293b;
+  .po { font-family: Calibri, Carlito, "Segoe UI", Arial, sans-serif; font-size: 8.6pt; color: ${PO_WARNA.teks};
     -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  /* GARIS TEPI seperti PO bertanda tangan pengguna (12 Des 2026): satu bingkai navy mengelilingi
+     seluruh isi -- pita perusahaan menempel di bingkai, isi lain masuk 3 mm. PO berlanjut: tiap
+     halaman berbingkai utuh (box-decoration-break: clone; poTataHalaman memperhitungkannya). */
+  .lembar.po { border: ${PO_BINGKAI}mm solid ${PO_WARNA.bingkai}; padding: 0 ${PO_BINGKAI_DALAM}mm ${PO_BINGKAI_DALAM}mm;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone; }
   .po table { table-layout: fixed; }
   .po-tebal { font-weight: 700; }
   /* Pita perusahaan */
-  .po-pita { background: ${PO_NAVY}; color: #fff; padding: 2.4mm 3mm 2.2mm; text-align: center; }
+  .po-pita { margin: 0 -${PO_BINGKAI_DALAM}mm; background: ${PO_NAVY}; color: #fff; padding: 2.4mm 3mm 2.2mm; text-align: center; }
   .po-pita-nama { font-size: 13.5pt; font-weight: 700; letter-spacing: .2px; line-height: 1.2; }
-  .po-pita-alamat { margin-top: 1mm; font-size: 7.6pt; color: #e2e8f0; white-space: pre-wrap; }
+  .po-pita-alamat { margin-top: 1mm; font-size: 7.6pt; color: ${PO_WARNA.subNavy}; white-space: pre-wrap; }
   /* PURCHASE ORDER | OFFICIAL PROCUREMENT DOCUMENT, bergaris bawah navy */
+  /* Judul & Doc No sedikit masuk dari tepi (3 mm kiri-kanan) -- tidak menempel di ujung garis navy */
   .po-judul { display: flex; align-items: flex-end; justify-content: space-between; gap: 4mm;
-    margin-top: 2.5mm; padding-bottom: 1.2mm; border-bottom: .6mm solid ${PO_NAVY}; }
+    margin-top: 2.5mm; padding: 0 3mm 1.2mm; border-bottom: .6mm solid ${PO_NAVY}; }
   .po-judul h1 { margin: 0; font-size: 12.8pt; font-weight: 700; color: ${PO_NAVY}; line-height: 1.1; }
   /* Doc No Groupware di tempat "OFFICIAL PROCUREMENT DOCUMENT": tebal, agak besar */
   .po-docno { font-size: 11.5pt; font-weight: 700; color: ${PO_NAVY}; letter-spacing: .3px; line-height: 1.1;
@@ -376,25 +483,36 @@ function poCetakCss(jenis) {
   /* Kepala bagian (navy) & label (abu-abu di atas F0F4F8) */
   .po-bagian { background: ${PO_NAVY}; color: #fff; font-size: 8pt; font-weight: 700; text-align: left; padding: 1.4mm 2mm; letter-spacing: .2px; }
   .po-bagian.po-c { text-align: center; }
-  .po-label { background: #f0f4f8; color: #4a5568; font-size: 7.6pt; font-weight: 700; text-align: left; padding: 1.2mm 2mm;
-    border: .2mm solid #cbd5e1; vertical-align: middle; }
-  .po-nilai { padding: 1.2mm 2mm; border: .2mm solid #cbd5e1; vertical-align: middle; overflow-wrap: anywhere; }
+  .po-label { background: ${PO_WARNA.latar}; color: ${PO_WARNA.abu}; font-size: 7.6pt; font-weight: 700; text-align: left; padding: 1.2mm 2mm;
+    border: .2mm solid ${PO_WARNA.garis}; vertical-align: middle; }
+  .po-label.po-c { text-align: center; }
+  .po-nilai { padding: 1.2mm 2mm; border: .2mm solid ${PO_WARNA.garis}; vertical-align: middle; overflow-wrap: anywhere; }
   /* Vendor | Buyer & Order Information */
   .po-dua { margin-top: 2.5mm; }
-  .po-vendor { padding: 1.6mm 2mm; border: .2mm solid #cbd5e1; vertical-align: top; line-height: 1.35; overflow-wrap: anywhere; }
-  .po-dua tr:last-child > :is(th, td) { border-bottom-color: ${PO_NAVY}; }
+  .po-vendor { padding: 1.6mm 2mm; border: .2mm solid ${PO_WARNA.garis}; vertical-align: top; line-height: 1.35; overflow-wrap: anywhere; }
+  .po-dua > tbody > tr:last-child > :is(th, td) { border-bottom-color: ${PO_NAVY}; }
+  /* Label | : | nilai di kotak Vendor & Ship-To: titik dua segaris, lipatan sejajar */
+  /* (berawalan ".po table.po-lb" -- mengalahkan ".po-kirim td" yang memberi sel kotak tinggi, padding & garis) */
+  .po table.po-lb { width: auto; table-layout: auto; margin-top: .4mm; }
+  .po table.po-lb th, .po table.po-lb td { height: auto; padding: 0; border: 0; background: none; vertical-align: top; text-align: left;
+    font-weight: 400; line-height: inherit; }
+  .po table.po-lb th { white-space: nowrap; }
+  .po table.po-lb td.po-lb-tt { padding: 0 1.2mm; }
+  .po table.po-lb td.po-lb-isi { overflow-wrap: anywhere; }
   /* Ship-To | Shipping Mode / Port | Final Destination | Order Remarks */
   .po-kirim { margin-top: 2.5mm; }
-  .po-kirim td { height: 13mm; padding: 1.4mm 2mm; border: .2mm solid #cbd5e1; border-bottom-color: ${PO_NAVY};
+  .po-kirim td { height: 13mm; padding: 1.4mm 2mm; border: .2mm solid ${PO_WARNA.garis}; border-bottom-color: ${PO_NAVY};
     vertical-align: middle; line-height: 1.3; overflow-wrap: anywhere; }
   /* Tabel barang: kepala navy, baris berselang-seling, TOTAL bergaris ganda navy */
   .po-barang { margin-top: 3mm; }
   .po-barang thead th { background: ${PO_NAVY}; color: #fff; font-size: 8.6pt; font-weight: 700; text-align: center;
     padding: 1.6mm 1mm; border: .3mm solid ${PO_NAVY}; line-height: 1.15; }
-  .po-barang tbody td { height: 6mm; padding: .8mm 1.4mm; border: .2mm solid #cbd5e1; vertical-align: middle; line-height: 1.2; overflow-wrap: anywhere; }
-  .po-barang tbody tr:nth-child(even) td { background: #f8fafc; }
-  .po-barang tfoot td { height: 7.4mm; padding: 1mm 1.4mm; background: #f0f4f8; color: ${PO_NAVY}; font-size: 9pt; font-weight: 700;
-    border-top: .3mm solid ${PO_NAVY}; border-bottom: .9mm double ${PO_NAVY}; border-left: .2mm solid #cbd5e1; border-right: .2mm solid #cbd5e1; vertical-align: middle; }
+  .po-barang tbody td { height: 6mm; padding: .8mm 1.4mm; border: .2mm solid ${PO_WARNA.garisBarang}; vertical-align: middle; line-height: 1.2; overflow-wrap: anywhere; }
+  .po-barang tbody tr:nth-child(even) td { background: ${PO_WARNA.latar}; }
+  /* TOTAL sekali saja di akhir tabel: kaki tabel biasa berulang di dasar tiap halaman */
+  .po-barang tfoot { display: table-row-group; }
+  .po-barang tfoot td { height: 7.4mm; padding: 1mm 1.4mm; background: ${PO_WARNA.total}; color: ${PO_WARNA.teks}; font-size: 9pt; font-weight: 700;
+    border-top: .3mm solid ${PO_NAVY}; border-bottom: .9mm double ${PO_NAVY}; border-left: .2mm solid ${PO_WARNA.garis}; border-right: .2mm solid ${PO_WARNA.garis}; vertical-align: middle; }
   .po-total-label { text-align: left; }
   .po-total { font-size: 9.6pt; }
   /* Format akuntansi: simbol di tepi kiri, angka rata kanan -- desimalnya segaris */
@@ -404,18 +522,18 @@ function poCetakCss(jenis) {
   .po-lentur { flex: 1 1 auto; min-height: 5mm; }
   .po-bawah { break-inside: avoid; }
   .po-sela { border: 0; }
-  .po-syarat { height: 44mm; padding: 1.8mm 2mm; border: .2mm solid #cbd5e1; border-bottom-color: ${PO_NAVY}; vertical-align: top;
-    color: #4a5568; font-size: 7.6pt; line-height: 1.45; }
+  .po-syarat { height: 44mm; padding: 1.8mm 2mm; border: .2mm solid ${PO_WARNA.garis}; border-bottom-color: ${PO_NAVY}; vertical-align: top;
+    color: ${PO_WARNA.abu}; font-size: 7.6pt; line-height: 1.45; }
   .po-syarat ol { margin: 0; padding-left: 4.2mm; }
-  .po-ttd { height: 44mm; padding: 0; border: .2mm solid #cbd5e1; border-bottom-color: ${PO_NAVY}; vertical-align: top; text-align: center; }
+  .po-ttd { height: 44mm; padding: 0; border: .2mm solid ${PO_WARNA.garis}; border-bottom-color: ${PO_NAVY}; vertical-align: top; text-align: center; }
   /* Isi kotak tanda tangan: "For and on behalf of" di atas, ruang tanda tangan & cap melentur,
      nama & jabatan di dasar -- tanpa garis samar di antaranya (garis navy dasar kotak tetap) */
   .po-ttd-isi { display: flex; flex-direction: column; height: 44mm; }
-  .po-ttd-untuk { padding: 1.4mm 2mm; color: #4a5568; font-size: 7.6pt; font-weight: 700; }
+  .po-ttd-untuk { padding: 1.4mm 2mm; color: ${PO_WARNA.abu}; font-size: 7.6pt; font-weight: 700; }
   /* Ruang tanda tangan + cap perusahaan */
   .po-ttd-ruang { flex: 1 1 auto; min-height: 22.5mm; }
   .po-ttd-nama { padding: 0 2mm .3mm; font-size: 9pt; font-weight: 700; }
-  .po-ttd-jabatan { padding: 0 2mm 2.2mm; color: #64748b; font-size: 7.6pt; }
+  .po-ttd-jabatan { padding: 0 2mm 2.2mm; color: ${PO_WARNA.abu}; font-size: 7.6pt; }
 
   /* ===== PR ===== */
   .pr { font-family: Calibri, Carlito, Arial, sans-serif; font-size: 10.5pt; }
@@ -435,6 +553,9 @@ function poCetakCss(jenis) {
   .pr-tabel thead th { text-align: center; font-size: 9pt; line-height: 1.15; padding: 1mm .8mm; }
   .pr-tabel tbody td { height: 9.5mm; padding-top: .8mm; padding-bottom: .8mm; font-size: 9.5pt; line-height: 1.2; overflow-wrap: anywhere; }
   .pr-pemasok { font-size: 8.5pt; }
+  /* ※ Total Harga sekali saja, sesudah barang terakhir -- bukan kaki tabel yang
+     diulang peramban di dasar tiap halaman PR berbarang banyak (sama dengan TOTAL PO) */
+  .pr-tabel tfoot { display: table-row-group; }
   .pr-tabel tfoot th, .pr-tabel tfoot td { height: 7.5mm; }
   .pr-tabel tfoot th { text-align: left; }
   .pr-pernyataan { border-top: .35mm solid #000; padding: 2mm 2.5mm 2.5mm; }
@@ -445,8 +566,17 @@ function poCetakCss(jenis) {
   .pr-bingkai .pr-pemohon th { padding-right: 1.5mm; white-space: nowrap; }
   /* Catatan: bagian yang memanjang sampai margin bawah */
   .pr-catatan { flex: 1 1 auto; min-height: 14mm; border-top: .25mm solid #000; padding: 2mm 2.5mm; }
-  .pr-kaki { display: flex; align-items: flex-end; gap: 10mm; padding-top: 2mm; font-family: Arial, sans-serif; font-size: 8.5pt; line-height: 1.3; }
+  /* Kaki formulir (CF-702-03 REV: 0 / Classified as Confidential | PT Dynamic Design Indonesia) =
+     KAKI HALAMAN seperti label PO: dasarnya ${PR_KAKI_BAWAH} mm dari tepi bawah kertas (margin CIPL) di
+     SETIAP halaman -- cetak: fixed; pratinjau layar: di kaki tabel .halaman (margin bawah PR) */
+  .pr-kaki { display: flex; align-items: flex-end; gap: 10mm; font-family: Arial, sans-serif; font-size: 8.5pt; line-height: 1.3; color: #000; }
   .pr-kaki-pt { flex: 1; text-align: center; padding-right: 30mm; }
+  .pr-kaki-layar { padding: 0 ${sisi}mm ${PR_KAKI_BAWAH}mm; }
+  .pr-kaki-cetak { display: none; }
+  @media print {
+    .pr-kaki-layar { visibility: hidden; }
+    .pr-kaki-cetak { display: flex; position: fixed; left: ${sisi}mm; right: ${sisi}mm; bottom: ${PR_KAKI_BAWAH}mm; }
+  }
   `;
 }
 
@@ -473,7 +603,7 @@ function cetakPoPr(rowId, awal) {
     nomor,
     awal: awal === "pr" ? "pr" : "po",
     varian: [
-      { kunci: "po", label: "PO", jenis: "Purchase Order", judulBerkas: `PO ${nomor}`, muat: async () => poDokumenHtml("po", row) },
+      { kunci: "po", label: "PO", jenis: "Purchase Order", judulBerkas: `PO ${nomor}`, muat: async () => poDokumenHtml("po", row), siapkan: poTataHalaman },
       {
         kunci: "pr",
         label: "PR",

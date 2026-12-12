@@ -1514,6 +1514,8 @@ function mulaiUbahDocNum(id) {
     if (typeof setFundDokumen === "function") setFundDokumen((r.payload && r.payload.dokumen) || []);
     setFundLines((r.payload && r.payload.lines) || []);
     if (typeof setFundTotalManual === "function") setFundTotalManual((r.payload && r.payload.totalManual) || {});
+    // Pengajuan lama tanpa Incoterms: diisi dari jadwal BL/AWB-nya, ikut tersimpan
+    if (typeof fundLengkapiIncoterm === "function") fundLengkapiIncoterm(panel);
   }
   if (typeof setSuratBarang === "function" && r.doc_type === "letter") {
     setSuratBarang((r.payload && r.payload.itemsFungsi) || []);
@@ -1619,10 +1621,19 @@ $("#dnEditModal")?.addEventListener("hidden.bs.modal", dnSelesaiUbah);
    baca lain TIDAK diabaikan: "INV-001" dan "INV001" bisa saja tagihan
    yang berbeda. Vendornya tidak ikut dibandingkan -- nama vendor
    diketik bebas, jadi "PT DSV" dan "DSV" akan lolos sebagai dua
-   tagihan padahal satu. */
+   tagihan padahal satu.
+
+   NO. RESI (trackingNo): vendor berekening (JNE, kirim surat) mengisi No.
+   Invoice dengan nomor rekening yang sama di tiap pengajuan, jadi nomor
+   itu dikecualikan (di bawah) -- yang unik per kiriman adalah resinya.
+   Resi yang sudah diajukan ditahan dengan aturan yang sama; spasi & tanda
+   hubung di dalamnya diabaikan (pengelompokan angka saja). Isiannya hanya
+   aktif untuk vendor berekening, jadi vendor lain tidak terpengaruh.
+   Pemicu database: dn_cegah_resi_ganda (migration-resi-ganda.sql). */
 const DN_NOMOR_TAGIHAN = [
   { field: "invoiceNo", get label() { return tt("Nomor invoice", "Invoice number"); } },
   { field: "billingNo", get label() { return tt("Nomor billing", "Billing number"); } },
+  { field: "trackingNo", get label() { return tt("Nomor resi", "Tracking number"); } },
 ];
 
 /* PENGECUALIAN: VENDOR DI DAFTAR "ATURAN NO. INVOICE". Untuk sebagian vendor
@@ -1646,8 +1657,9 @@ const dnTagihanBolehSama = (payee) => typeof fundInvoiceBolehSama === "function"
    Invoice-nya NOMOR REKENING tujuan bayar. Labelnya jadi "No. Rekening"
    dan isian Nama Bank (bawaan BWS, Bank Woori Saudara -- nilai HTML-nya,
    jadi form yang dikosongkan kembali ke BWS) & No. Resi tampil di
-   sampingnya -- ketiganya ikut ke cetakan (Bank No. / Tracking No.),
-   Detail, dan kode Groupware (Bank Number / Bank Name / Tracking Number).
+   sampingnya. No. Rekening ikut ke cetakan (Bank No.); ketiganya ke
+   Detail dan kode Groupware (Bank Number / Bank Name / Tracking Number).
+   No. Resi juga penjaga bayar-ganda vendor ini (DN_NOMOR_TAGIHAN).
    Vendor lain: keduanya tersembunyi & nonaktif, jadi tidak tersimpan
    (readDocNumForm melewati isian nonaktif). */
 function dnSelaraskanRekening(panel) {
@@ -1675,8 +1687,10 @@ function dnPecahNomorTagihan(nilai) {
     .map((x) => x.trim().replace(/\s+/g, " "))
     .filter(Boolean);
 }
-function dnKunciNomorTagihan(no) {
-  return String(no || "").trim().replace(/\s+/g, " ").toLowerCase();
+function dnKunciNomorTagihan(no, field) {
+  const kunci = String(no || "").trim().replace(/\s+/g, " ").toLowerCase();
+  // No. resi: "0123 4567-8901" = "012345678901" (dn_kunci_resi di database)
+  return field === "trackingNo" ? kunci.replace(/[\s-]+/g, "") : kunci;
 }
 
 /* SEMUA NOMOR TAGIHAN sebuah form / pengajuan untuk satu jenis isian.
@@ -1700,8 +1714,8 @@ function dnNomorTagihan(p, field) {
    dan nama dokumen di pesannya. */
 function dnDokTagihan(form, field, nomor) {
   if (field !== "invoiceNo" || !form) return null;
-  const kunci = dnKunciNomorTagihan(nomor);
-  const sama = (teks) => dnPecahNomorTagihan(teks).some((no) => dnKunciNomorTagihan(no) === kunci);
+  const kunci = dnKunciNomorTagihan(nomor, field);
+  const sama = (teks) => dnPecahNomorTagihan(teks).some((no) => dnKunciNomorTagihan(no, field) === kunci);
   if (sama(form.invoiceNo)) return null;
   return (Array.isArray(form.dokumen) ? form.dokumen : []).find((d) => d && sama(d.nomor)) || null;
 }
@@ -1728,7 +1742,9 @@ async function dnCariTagihanGanda(form, kecualiId) {
   if (!jenis) return null;
   const nomor = dnNomorTagihan(form, jenis.field);
   if (!nomor.length) return null;
-  const pola = (no) => no.replace(/[,()"\\%*_]/g, "_").replace(/\s+/g, "%");
+  const aman = (no) => no.replace(/[,()"\\%*_]/g, "_");
+  // Resi tersimpan bisa berspasi / bertanda hubung di mana saja: tiap hurufnya dipisah wildcard
+  const pola = (no) => (jenis.field === "trackingNo" ? aman(dnKunciNomorTagihan(no, jenis.field)).split("").join("%") : aman(no).replace(/\s+/g, "%"));
   /* No. Invoice dicari juga di invoice / debit note tambahan pengajuan
      lain (payload->>dokumen = teks JSON daftarnya) -- calon saja,
      kecocokan pastinya tetap diputuskan per nomor di bawah. */
@@ -1741,10 +1757,10 @@ async function dnCariTagihanGanda(form, kecualiId) {
     // Yang pertama kali memakai nomornya -- itu yang disebut di pesan.
     .order("created_at", { ascending: true });
   if (error) throw error;
-  const dicari = new Set(nomor.map(dnKunciNomorTagihan));
+  const dicari = new Set(nomor.map((no) => dnKunciNomorTagihan(no, jenis.field)));
   for (const r of data || []) {
     if (kecualiId && r.id === kecualiId) continue;
-    const sama = dnNomorTagihan(r.payload || {}, jenis.field).find((no) => dicari.has(dnKunciNomorTagihan(no)));
+    const sama = dnNomorTagihan(r.payload || {}, jenis.field).find((no) => dicari.has(dnKunciNomorTagihan(no, jenis.field)));
     if (sama) return { jenis, nomor: sama, baris: r, dok: dnDokTagihan(form, jenis.field, sama) };
   }
   return null;
@@ -1829,13 +1845,13 @@ function dnTandaiTagihanGanda(panel, temuan) {
 function dnTagihanGandaLokal(form, rows, kecualiId) {
   const jenis = dnJenisTagihan(form);
   if (!jenis) return null;
-  const dicari = new Set(dnNomorTagihan(form, jenis.field).map(dnKunciNomorTagihan));
+  const dicari = new Set(dnNomorTagihan(form, jenis.field).map((no) => dnKunciNomorTagihan(no, jenis.field)));
   if (!dicari.size) return null;
   // Yang pertama kali memakai nomornya -- itu yang disebut
   const urut = (rows || []).slice().sort((a, b) => String(a.created_at || a.doc_date || "").localeCompare(String(b.created_at || b.doc_date || "")));
   for (const r of urut) {
     if (!r || (kecualiId && r.id === kecualiId)) continue;
-    const sama = dnNomorTagihan(r.payload || {}, jenis.field).find((no) => dicari.has(dnKunciNomorTagihan(no)));
+    const sama = dnNomorTagihan(r.payload || {}, jenis.field).find((no) => dicari.has(dnKunciNomorTagihan(no, jenis.field)));
     if (sama) return { jenis, nomor: sama, baris: r, dok: dnDokTagihan(form, jenis.field, sama) };
   }
   return null;
@@ -1939,6 +1955,8 @@ function dnTolakTagihanGanda(temuan) {
     {
       title: temuan.jenis.field === "billingNo"
         ? tt("Nomor Billing Sudah Diajukan", "Billing Number Already Submitted")
+        : temuan.jenis.field === "trackingNo"
+          ? tt("Nomor Resi Sudah Diajukan", "Tracking Number Already Submitted")
         : temuan.dok && temuan.dok.jenis === "debit"
           ? tt("Nomor Debit Note Sudah Diajukan", "Debit Note Number Already Submitted")
           : tt("Nomor Invoice Sudah Diajukan", "Invoice Number Already Submitted"),
@@ -2328,8 +2346,11 @@ const DN_PEMILIH_JADWAL = [
   { cari: "#dnInvoiceShipmentSearch", id: "#dnInvoiceShipmentPick" }, // CIPL
 ];
 
-/* Label -> id. Dibangun ulang tiap kali daftar jadwal berubah. */
+/* Label -> id, dan sebaliknya (id -> label). Dibangun ulang tiap kali
+   daftar jadwal berubah. Daftar sarannya (5 jadwal terbaru saat kotak
+   difokus / diketik) digambar saran-jadwal.js dari data.export. */
 let dnPetaJadwal = new Map();
+let dnLabelPerId = new Map();
 
 /* Label yang ditulis di daftar saran. Harus UNIK: dua jadwal dengan
    nomor invoice & buyer yang sama akan saling menimpa di peta, dan
@@ -2343,7 +2364,7 @@ function dnLabelJadwal(s) {
 
 function isiPilihanJadwal() {
   const peta = new Map();
-  const opsi = [];
+  const perId = new Map();
   (data.export || []).forEach((s) => {
     let label = dnLabelJadwal(s) || tt("(tanpa nomor)", "(no number)");
     if (peta.has(label)) {
@@ -2355,15 +2376,15 @@ function isiPilihanJadwal() {
        yang salah satunya tidak pernah bisa terpilih. */
     while (peta.has(label)) label += "·";
     peta.set(label, s.id);
-    opsi.push(`<option value="${escapeAttr(label)}"></option>`);
+    perId.set(String(s.id), label);
   });
   dnPetaJadwal = peta;
-
-  const dl = $("#dnShipmentList");
-  if (dl) dl.innerHTML = opsi.join("");
+  dnLabelPerId = perId;
 
   // Kotak yang sudah terisi disegarkan labelnya (nomor invoice bisa berubah).
   DN_PEMILIH_JADWAL.forEach((pas) => dnSegarkanLabelPemilih(pas));
+  // Daftar saran yang sedang terbuka ikut jadwal terbaru (saran-jadwal.js)
+  if (typeof saranJadwalDataBerubah === "function") saranJadwalDataBerubah();
 }
 
 /* Menulis ulang label yang terlihat dari id yang tersimpan. Kotak yang
@@ -2396,13 +2417,17 @@ function dnPasangPemilihJadwal() {
     if (!elCari || !elId || elCari.dataset.dnTerpasang) return;
     elCari.dataset.dnTerpasang = "1";
 
-    const terapkan = () => {
+    const terapkan = (e) => {
       const teks = String(elCari.value || "").trim();
       const idBaru = teks ? dnPetaJadwal.get(teks) || "" : "";
       /* Kotak yang diisi tapi tidak cocok ditandai merah, bukan
          diam-diam dianggap "tidak ditautkan" — salah ketik satu huruf
-         akan mencetak surat jalan tanpa daftar barang. */
-      elCari.classList.toggle("is-invalid", !!teks && !idBaru);
+         akan mencetak surat jalan tanpa daftar barang. SELAGI DIKETIK
+         (kotak berfokus, kejadian input) belum merah: daftar saran di
+         bawahnya sedang menuntun (saran-jadwal.js). Merahnya muncul saat
+         kotak ditinggalkan (change) atau diisi tanpa diketik (draf). */
+      const sedangDiketik = !!e && e.type === "input" && document.activeElement === elCari;
+      elCari.classList.toggle("is-invalid", !!teks && !idBaru && !sedangDiketik);
       if (String(elId.value) === String(idBaru)) return;
       elId.value = idBaru;
       elId.dispatchEvent(new Event("change", { bubbles: true }));
@@ -2872,10 +2897,24 @@ function dnSimpananTaruh(kunci, isi) {
 }
 /* Dipanggil tiap penulisan & kabar realtime. `lunak`: kabar realtime --
    salinan Summary & Report sudah dipasangi baris barunya
-   (fsumTerapkanBaris / lapTerapkanBaris), jadi cukup halaman riwayatnya. */
-function dnSimpananBersih(lunak) {
-  dnSimpanan.clear();
+   (fsumTerapkanBaris / lapTerapkanBaris), jadi cukup halaman riwayatnya.
+
+   ISI LAMA TIDAK DIBUANG -- DITANDAI BASI (Des 2026). Dulu simpanan
+   dikosongkan: di kantor dengan beberapa pengguna, TIAP nomor yang
+   diterbitkan / diubah orang lain (kabar realtime) menghapus seluruh
+   simpanan, jadi hampir tiap pindah tab menunggu database dengan tabel
+   lama diredupkan abu-abu (paling terasa di PC mini kantor). Kini isi
+   lama pindah ke versi baru dengan waktu 0: tab yang dibuka sesudahnya
+   LANGSUNG tergambar dari memori, lalu dibaca ulang diam-diam dan
+   digambar ulang hanya bila memang berubah (renderDocNumHistory).
+   `jenisTerkena` (Set doc_type, kabar realtime): hanya riwayat jenis itu
+   yang basi -- jenis lain tetap dipercaya tanpa dibaca ulang. */
+function dnSimpananBersih(lunak, jenisTerkena) {
   dnSimpananVersi++;
+  for (const [kunci, isi] of dnSimpanan) {
+    isi.versi = dnSimpananVersi;
+    if (!jenisTerkena || jenisTerkena.has(String(kunci).split("|")[1])) isi.waktu = 0;
+  }
   // Tab & sub-tab lain diambil lagi saat senggang sesudah gambar berikutnya
   dnTabLainDiambil = false;
   dnSubTabDiambil.clear();
@@ -3012,6 +3051,24 @@ function dnPrefetchLanjutan(total) {
 }
 // Keadaan riwayat sesudah pindah ke tab jenis lain -- sama dengan showDocNumTab
 const dnKeadaanTabBaru = (tab) => ({ tab, sub: null, cari: "", hal: 1, bayar: "", rentang: ["", ""], dasar: "terbit" });
+
+/* MENGHANGATKAN SIMPANAN SEJAK APLIKASI DIBUKA (Des 2026): halaman
+   pertama riwayat tab Nomor Dokumen yang terakhir dipakai (DOCNUM_TAB_KEY)
+   diambil saat peramban senggang sesudah modul tunda siap -- membuka
+   Nomor Dokumen pertama kali tidak lagi menunggu database ("Memuat…").
+   Satu kueri kecil; tab lain menyusul begitu halamannya dibuka
+   (dnPrefetchLanjutan). Peran tanpa izin halaman ini dilewati. */
+function dnHangatkanSimpanan() {
+  if (typeof bolehBuka === "function" && !bolehBuka("docnum")) return;
+  let tab = "";
+  try {
+    tab = localStorage.getItem(DOCNUM_TAB_KEY) || "";
+  } catch (e) {
+    tab = "";
+  }
+  if (!tab || !dnTabBoleh(tab)) tab = dnTabBawaan();
+  if (tab) dnSaatSenggang(() => dnPrefetch(dnKeadaanTabBaru(tab)));
+}
 
 /* Niat menekan: kursor menyentuh / fokus keyboard / jari menyentuh tab,
    sub-tab, atau tombol halaman -- keadaan tujuannya diambil saat itu. */
@@ -3197,6 +3254,8 @@ function dnGambarRiwayat(box, jenis, data, count, kunciIsi, kunci) {
               : tt(`Tidak ada pengajuan dengan ${dasar} ${escapeHtml(teksRentang)}.`, `No requests with ${dasar} in ${escapeHtml(teksRentang)}.`)
           }</div>`
         : `<div class="docnum-empty">${tt(`Belum ada nomor ${escapeHtml(jenis.label)} yang diterbitkan.`, `No ${escapeHtml(jenis.label)} numbers issued yet.`)}</div>`;
+      // Paginasi tab sebelumnya tidak boleh tertinggal ("Menampilkan 1–1 dari 1" di tab yang kosong)
+      renderDocNumPagination(0);
       return;
     }
 
@@ -3218,7 +3277,7 @@ function dnGambarRiwayat(box, jenis, data, count, kunciIsi, kunci) {
                       `<th class="dn-col-inv">Terms of Payment</th><th class="dn-col-inv">Carrier</th><th class="dn-col-nilai">Amount</th>`
                     : ""
                 }`
-          }<th class="dn-act"></th></tr>
+          }<th class="dn-act">${tt("Aksi", "Action")}</th></tr>
         </thead>
         <tbody>
           ${data
@@ -3274,91 +3333,7 @@ function dnGambarRiwayat(box, jenis, data, count, kunciIsi, kunci) {
                     : ""
                 }`
                 }
-                <td class="dn-act"><div class="dn-act-tombol">
-                  ${
-                    /* Edit hanya untuk isian permintaannya — NOMOR dan
-                       urutannya tidak ikut diubah. Nomor yang sudah
-                       terbit sudah beredar di dokumen lain; menariknya
-                       kembali menciptakan dua kebenaran. */
-                    bolehUbahDocNum(jenis.key)
-                      ? `<button type="button" class="icon-btn" data-edit-num="${r.id}"
-                                 title="${tt("Perbaiki isian", "Edit fields")}" aria-label="${tt("Perbaiki isian", "Edit fields")}"><i class="bi bi-pencil"></i></button>`
-                      : ""
-                  }
-                  <button type="button" class="icon-btn" data-detail-num="${r.id}"
-                          title="${tt("Lihat seluruh isian", "View all fields")}" aria-label="${tt("Lihat seluruh isian", "View all fields")}"><i class="bi bi-list-ul"></i></button>
-                  ${
-                    /* Surat jalan hanya dipakai untuk kiriman EXPORT.
-                       Yang belum ditautkan pun ditawarkan — jadwalnya
-                       bisa dipasang belakangan lewat pengajuan baru. */
-                    /* startsWith: Lokal ber-key "do_lokal". Membandingkan
-                       persis dengan "do" membuat tombol cetaknya hilang
-                       untuk seluruh surat jalan Lokal. */
-                    String(jenis.key || "").startsWith("do") && sjBolehCetak(r)
-                      ? `<button type="button" class="icon-btn" data-print-sj="${r.id}"
-                                 title="${tt("Cetak surat jalan", "Print delivery note")}" aria-label="${tt("Cetak surat jalan", "Print delivery note")}"><i class="bi bi-printer"></i></button>`
-                      : ""
-                  }
-                  ${
-                    /* Form Pengajuan Dana. Tidak perlu tautan jadwal —
-                       seluruh isinya datang dari form pengajuan itu
-                       sendiri, jadi setiap nomor "fund" bisa dicetak. */
-                    jenis.key === "fund"
-                      ? `<button type="button" class="icon-btn" data-print-fund="${r.id}"
-                                 title="${tt("Cetak Form Pengajuan Dana", "Print Fund Request Form")}" aria-label="${tt("Cetak Form Pengajuan Dana", "Print Fund Request Form")}"><i class="bi bi-printer"></i></button>
-                         <div class="dropdown dn-salin-ringkas">
-                           <button type="button" class="icon-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false"
-                                   title="${tt("Salin ringkasan invoice", "Copy invoice summary")}" aria-label="${tt("Salin ringkasan invoice", "Copy invoice summary")}"><i class="bi bi-clipboard-data"></i></button>
-                           <ul class="dropdown-menu dropdown-menu-end copy-template-menu">
-                             <li><button type="button" class="dropdown-item" data-copy-invsum="${r.id}"
-                                         title="${tt("Baris INVOICE SUMMARY -- tempel di kolom INVOICE DATE", "INVOICE SUMMARY row -- paste into the INVOICE DATE column")}"><i class="bi bi-table" aria-hidden="true"></i> Inv Sum</button></li>
-                             <li><button type="button" class="dropdown-item" data-copy-groupware="${r.id}"
-                                         title="${tt("Kode HTML untuk ditempel di Groupware", "HTML code to paste into Groupware")}"><i class="bi bi-code-slash" aria-hidden="true"></i> Groupware</button></li>
-                           </ul>
-                         </div>`
-                      : ""
-                  }
-                  ${
-                    /* PO & PR: satu tombol, pratinjaunya bisa berganti PO / PR (po-print.js) */
-                    jenis.key === "po" && typeof cetakPoPr === "function"
-                      ? `<button type="button" class="icon-btn" data-print-po="${r.id}"
-                                 title="${tt("Cetak PO / PR", "Print PO / PR")}" aria-label="${tt("Cetak PO / PR", "Print PO / PR")}"><i class="bi bi-printer"></i></button>`
-                      : ""
-                  }
-                  ${
-                    /* Surat untuk Bea Cukai (Tanpa Bukti Bayar / Fungsi
-                       Barang): surat resmi berkop. */
-                    typeof suratBcBolehCetak === "function" && suratBcBolehCetak(r)
-                      ? `<button type="button" class="icon-btn" data-print-surat="${r.id}"
-                                 title="${tt("Cetak surat", "Print letter")}" aria-label="${tt("Cetak surat", "Print letter")}"><i class="bi bi-printer"></i></button>
-                         <button type="button" class="icon-btn" data-word-surat="${r.id}"
-                                 title="${tt("Unduh surat (Ms Word)", "Download letter (Ms Word)")}" aria-label="${tt("Unduh surat (Ms Word)", "Download letter (Ms Word)")}"><i class="bi bi-file-earmark-word"></i></button>`
-                      : ""
-                  }
-                  ${
-                    /* Satu tombol, dua halaman: Commercial Invoice &
-                       Packing List. Judul halaman pertama mengikuti
-                       jenis invoice yang dipilih saat nomor terbit. */
-                    /^invoice/.test(jenis.key) && ciplBolehCetak(r)
-                      ? `<button type="button" class="icon-btn" data-print-cipl="${r.id}"
-                                 title="${tt("Cetak Commercial Invoice, Packing List & Shipping Instruction", "Print Commercial Invoice, Packing List & Shipping Instruction")}" aria-label="${tt("Cetak Commercial Invoice, Packing List & Shipping Instruction", "Print Commercial Invoice, Packing List & Shipping Instruction")}"><i class="bi bi-printer"></i></button>
-                         <button type="button" class="icon-btn" data-xls-cipl="${r.id}"
-                                 title="${tt("Unduh Excel (Invoice, PL, SI)", "Download Excel (Invoice, PL, SI)")}" aria-label="${tt("Unduh Excel (Invoice, PL, SI)", "Download Excel (Invoice, PL, SI)")}"><i class="bi bi-file-earmark-excel"></i></button>`
-                      : ""
-                  }
-                  ${
-                    /* Kumho: berat per box (Tread, Side, B/R, BOX) & name plate
-                       4 copy per box -- halaman tersendiri (name-plate-view.js). */
-                    /^invoice/.test(jenis.key) && ciplBolehCetak(r) && typeof npBolehDibuat === "function" && npBolehDibuat(r)
-                      ? `<button type="button" class="icon-btn" data-name-plate="${r.id}"
-                                 title="${tt("Berat per box & name plate", "Weight per box & name plate")}" aria-label="${tt("Berat per box & name plate", "Weight per box & name plate")}"><i class="bi bi-tags"></i></button>`
-                      : ""
-                  }
-                  <button type="button" class="icon-btn danger" data-del-num="${r.id}"
-                          data-num-label="${escapeHtml(r.doc_number)}" title="${tt("Hapus nomor ini", "Delete this number")}" aria-label="${tt("Hapus nomor ini", "Delete this number")}">
-                    <i class="bi bi-trash3"></i>
-                  </button>
-                </div></td>
+                <td class="dn-act">${dnAksiHtml(r, jenis)}</td>
               </tr>`;
             })
             .join("")}
@@ -3370,10 +3345,59 @@ function dnGambarRiwayat(box, jenis, data, count, kunciIsi, kunci) {
   return "";
 }
 
+/* KOLOM AKSI RIWAYAT (Des 2026): dulu sampai enam ikon sebaris (ubah,
+   detail, cetak, Excel, name plate, hapus) -- kini paling banyak DUA ikon
+   utama (Detail & Cetak) dan satu tombol "⋯" berisi aksi lainnya
+   BERTULISAN (Perbaiki isian, unduh Excel, name plate, salin Inv Sum /
+   Groupware, Word, lalu Hapus terpisah di bawah garis). Atribut data-*
+   tombolnya tetap sama -- penangan klik #docNumHistory & yang lain tidak
+   berubah. Kepala kolomnya "Aksi" / "Action". */
+function dnAksiHtml(r, jenis) {
+  const k = String(jenis.key || "");
+  const ikon = (attr, ikonBi, judul) =>
+    `<button type="button" class="icon-btn" ${attr} title="${escapeAttr(judul)}" aria-label="${escapeAttr(judul)}"><i class="bi ${ikonBi}" aria-hidden="true"></i></button>`;
+  const butir = (attr, ikonBi, label, kelas) =>
+    `<li><button type="button" class="dropdown-item${kelas ? " " + kelas : ""}" ${attr}><i class="bi ${ikonBi}" aria-hidden="true"></i> ${escapeHtml(label)}</button></li>`;
+  const utama = [ikon(`data-detail-num="${r.id}"`, "bi-list-ul", tt("Lihat seluruh isian", "View all fields"))];
+  const lain = [];
+  // Cetak: satu ikon utama per jenis yang punya cetakan
+  if (k.startsWith("do") && sjBolehCetak(r)) utama.push(ikon(`data-print-sj="${r.id}"`, "bi-printer", tt("Cetak surat jalan", "Print delivery note")));
+  if (k === "fund") utama.push(ikon(`data-print-fund="${r.id}"`, "bi-printer", tt("Cetak Form Pengajuan Dana", "Print Fund Request Form")));
+  if (k === "po" && typeof cetakPoPr === "function") utama.push(ikon(`data-print-po="${r.id}"`, "bi-printer", tt("Cetak PO / PR", "Print PO / PR")));
+  const surat = typeof suratBcBolehCetak === "function" && suratBcBolehCetak(r);
+  if (surat) utama.push(ikon(`data-print-surat="${r.id}"`, "bi-printer", tt("Cetak surat", "Print letter")));
+  const cipl = /^invoice/.test(k) && ciplBolehCetak(r);
+  if (cipl) utama.push(ikon(`data-print-cipl="${r.id}"`, "bi-printer", tt("Cetak Commercial Invoice, Packing List & Shipping Instruction", "Print Commercial Invoice, Packing List & Shipping Instruction")));
+  /* Edit hanya untuk isian permintaannya — NOMOR dan urutannya tidak
+     ikut diubah: nomor yang sudah terbit sudah beredar di dokumen lain. */
+  if (bolehUbahDocNum(k)) lain.push(butir(`data-edit-num="${r.id}"`, "bi-pencil", tt("Perbaiki Isian", "Edit Fields")));
+  if (cipl) lain.push(butir(`data-xls-cipl="${r.id}"`, "bi-file-earmark-excel", tt("Unduh Excel (Invoice, PL, SI)", "Download Excel (Invoice, PL, SI)")));
+  // Kumho: berat per box & name plate -- halaman tersendiri (name-plate-view.js)
+  if (cipl && typeof npBolehDibuat === "function" && npBolehDibuat(r)) lain.push(butir(`data-name-plate="${r.id}"`, "bi-tags", tt("Berat per Box & Name Plate", "Weight per Box & Name Plate")));
+  if (surat) lain.push(butir(`data-word-surat="${r.id}"`, "bi-file-earmark-word", tt("Unduh Surat (Ms Word)", "Download Letter (Ms Word)")));
+  if (k === "fund") {
+    lain.push(butir(`data-copy-invsum="${r.id}"`, "bi-table", tt("Salin Inv Sum", "Copy Inv Sum")));
+    lain.push(butir(`data-copy-groupware="${r.id}"`, "bi-code-slash", tt("Salin Groupware", "Copy Groupware")));
+  }
+  if (k === "po") lain.push(butir(`data-copy-po-groupware="${r.id}"`, "bi-code-slash", tt("Salin Groupware", "Copy Groupware")));
+  const hapus = `<li><hr class="dropdown-divider"></li><li><button type="button" class="dropdown-item dn-aksi-hapus" data-del-num="${r.id}" data-num-label="${escapeAttr(r.doc_number)}"><i class="bi bi-trash3" aria-hidden="true"></i> ${escapeHtml(tt("Hapus Nomor Ini", "Delete This Number"))}</button></li>`;
+  const judulLain = tt("Aksi lainnya", "More actions");
+  return `<div class="dn-act-tombol">${utama.join("")}<div class="dropdown dn-aksi-lain">
+      <button type="button" class="icon-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="${escapeAttr(judulLain)}" aria-label="${escapeAttr(judulLain)}"><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+      <ul class="dropdown-menu dropdown-menu-end copy-template-menu dn-aksi-menu">${lain.join("")}${hapus}</ul>
+    </div></div>`;
+}
+
 // Memakai kelas & susunan yang SAMA dengan paginasi daftar jadwal (.pagination-bar
 function renderDocNumPagination(total) {
   const bar = $("#docNumPagination");
   if (!bar) return;
+  // Riwayat kosong: tak ada halaman yang dipilih -- bilahnya disembunyikan
+  bar.hidden = !total;
+  if (!total) {
+    bar.innerHTML = "";
+    return;
+  }
   const totalHal = Math.max(1, Math.ceil(total / docNumPageSize));
   if (docNumPage > totalHal) docNumPage = totalHal;
   const awal = (docNumPage - 1) * docNumPageSize + 1;
@@ -3862,9 +3886,12 @@ async function dnRtProses() {
   }
   if (!sambung && !terkena.length) return;
   /* Ada nomor yang berubah (atau kabar selama terputus hilang): halaman
-     riwayat di simpanan tidak lagi bisa dipercaya. Summary & Report sudah
-     dipasangi barisnya di atas -- cukup halaman riwayatnya (lunak). */
-  dnSimpananBersih(!sambung);
+     riwayat di simpanan tidak lagi bisa dipercaya -- ditandai basi, hanya
+     jenis yang terkena (kabar hapus tak berjenis / sambung ulang: semua).
+     Summary & Report sudah dipasangi barisnya di atas -- cukup halaman
+     riwayatnya (lunak). */
+  const jenisTerkena = sambung || terkena.some((x) => !x.docType) ? null : new Set(terkena.map((x) => x.docType));
+  dnSimpananBersih(!sambung, jenisTerkena);
   const kenaDana = sambung || terkena.some((x) => x.docType === "fund" || x.docType == null);
 
   // 2. Biaya per kiriman di panel detail jadwal yang sedang terbuka
@@ -3923,8 +3950,9 @@ async function dnRtProses() {
    Riwayat = seluruh nomor terbit, selebar halaman (komponen riwayat
              yang sama, renderDocNumHistory).
    Pengaturan Nomor (Atur Nomor Urut & aturan Doc No / No. Invoice)
-   dilipat di balik tombolnya -- jarang diubah, dulu memakan setengah
-   layar di bawah tiap form.
+   dilipat di balik tombol gerigi di tiket Nomor Berikutnya -- jarang
+   diubah, dulu memakan setengah layar di bawah tiap form. Tiketnya
+   menempel, jadi tombolnya terjangkau dari mana pun di halaman.
    Hanya kelas di #viewDocNum yang berubah; tidak ada yang digambar ulang.
    ================================================================== */
 function dnAturTampilan(tampilan) {
@@ -3968,7 +3996,7 @@ function dnAturPengaturan(buka) {
   if (jadi) {
     dnAturTampilan("ajukan");
     const kotak = document.getElementById("dnPengaturan");
-    if (kotak) requestAnimationFrame(() => kotak.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+    if (kotak && kotak.scrollIntoView) requestAnimationFrame(() => kotak.scrollIntoView({ block: "nearest", behavior: "smooth" }));
   }
 }
 document.addEventListener("click", (e) => {
@@ -3977,7 +4005,16 @@ document.addEventListener("click", (e) => {
     dnAturTampilan(pilih.dataset.dnTampilan);
     return;
   }
-  if (e.target.closest && e.target.closest("#btnDnPengaturan")) dnAturPengaturan();
+  if (e.target.closest && e.target.closest("#btnDnPengaturan")) {
+    /* Tombolnya ikut menempel: pengaturan yang terbuka tetapi sudah
+       tergulir keluar layar DIDATANGI lagi, bukan ditutup diam-diam. */
+    const halaman = document.getElementById("viewDocNum");
+    const kotak = document.getElementById("dnPengaturan");
+    const r = kotak ? kotak.getBoundingClientRect() : null;
+    const diLuarLayar = !!r && r.height > 0 && (r.bottom <= 0 || r.top >= window.innerHeight);
+    if (halaman && halaman.classList.contains("dn-buka-pengaturan") && diLuarLayar) kotak.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    else dnAturPengaturan();
+  }
 });
 
 /* Ctrl + H di halaman Nomor Dokumen = tampilan RIWAYAT; ditekan lagi =

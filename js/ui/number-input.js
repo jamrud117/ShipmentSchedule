@@ -27,6 +27,13 @@
 function parseInputNumber(v) {
   if (v == null || v === "") return 0;
   if (typeof v === "number") return isFinite(v) ? v : 0;
+  /* Rumus ("1+1", "=1250*4") yang masih di kotak: nilainya, bukan angka
+     tempelan ("1+1" dulu terbaca 11). Rumus setengah jadi ("12*")
+     memakai bagian yang sudah utuh; yang rusak = 0. */
+  if (adalahRumus(v)) {
+    const h = nilaiRumusSementara(v);
+    return isFinite(h) ? h : 0;
+  }
   const s = String(v).trim().replace(/,/g, "");   // koma = ribuan, dibuang
   if (!s) return 0;
   const n = Number(s.replace(/[^\d.-]/g, ""));
@@ -213,14 +220,36 @@ function hitungRumus(teks) {
   }
 }
 
-const adalahRumus = (v) => /^\s*=/.test(String(v == null ? "" : v));
+/* RUMUS TANPA "=" (Des 2026): "1+1", "12*4", "1/2", "1,000-15%", "2x3"
+   di kotak angka mana pun dihitung sama seperti "=1+1". Dikenali dari
+   OPERATOR SESUDAH ANGKA (+ - * / x × : ÷) atau kurung -- juga yang
+   masih diketik ("12*"), supaya operatornya tidak dibuang pemformat
+   angka. Tanda minus di DEPAN ("-500") tetap angka negatif, dan "10%"
+   saja bukan rumus. */
+const POLA_RUMUS_TANPA_SAMA = /^\s*\(|[\d.)%]\s*[-+*/xX×:÷(]/;
+const adalahRumus = (v) => {
+  const s = String(v == null ? "" : v);
+  return /^\s*=/.test(s) || POLA_RUMUS_TANPA_SAMA.test(s);
+};
 
-/* Kotak tabel barang yang menerima rumus "=": Unit Price (USD), Neto &
+/* Nilai rumus yang mungkin belum selesai diketik: utuh -> hasilnya;
+   berakhir operator / kurung buka ("12*", "1,000+(") -> bagian yang
+   sudah utuh; selain itu NaN. Untuk angka sementara (total yang ikut
+   bergerak), bukan untuk disimpan. */
+function nilaiRumusSementara(teks) {
+  const v = hitungRumus(teks);
+  if (isFinite(v)) return v;
+  const potong = String(teks == null ? "" : teks).replace(/[-+*/xX×:÷(\s]+$/, "");
+  return potong && potong !== String(teks) ? hitungRumus(potong) : NaN;
+}
+
+/* Kotak tabel barang yang menerima rumus: Qty, Unit Price (USD), Neto &
    Bruto (KG). Rumus dibiarkan apa adanya selama diketik -- angka di
    dalamnya diberi koma ribuan (formatRumusKetik) -- dan dihitung saat
-   kotaknya ditinggalkan / Enter (terapkanRumusBarang, item-table.js).
-   Qty tidak termasuk: hanya tiga kotak ini yang diminta. */
+   Enter / kotaknya ditinggalkan (terapkanRumusBarang, item-table.js).
+   Qty ikut sejak Des 2026 ("QTY, amount, dan lain-lain"). */
 const NUMBER_INPUT_RUMUS = [
+  'table.item-table input[data-f="qty"]',
   'table.item-table input[data-f="harga"]',
   'table.item-table input[data-f="netto"]',
   'table.item-table input[data-f="bruto"]',
@@ -264,8 +293,8 @@ const NUMBER_INPUT_SELECTOR = [
 
 function applyLiveNumberFormat(el) {
   if (!el || el.readOnly || el.disabled) return;
-  // Rumus "=" di kotak yang menerimanya: bukan angka biasa -- jangan dibuang operatornya
-  if (adalahRumus(el.value) && el.matches && el.matches(NUMBER_INPUT_RUMUS)) return applyLiveRumusFormat(el);
+  // Rumus (dengan atau tanpa "="): bukan angka biasa -- jangan dibuang operatornya
+  if (adalahRumus(el.value)) return applyLiveRumusFormat(el);
   const sebelum = el.value;
   const kursor = el.selectionStart;
   const digitKiri = hitungDigitSebelum(sebelum, kursor);
@@ -306,12 +335,64 @@ document.addEventListener("input", (e) => {
   else if (e.target.matches("[data-hanya-angka]")) applyDigitOnly(e.target);
 });
 
-// Rapikan sekali lagi saat kotak ditinggalkan
+/* ------------------------------------------------------------------
+   MENGHITUNG RUMUS DI KOTAK ANGKA (semua kotak NUMBER_INPUT_SELECTOR)
+
+   ENTER PERTAMA menghitung rumusnya di tempat -- hasilnya tersorot,
+   kursor TETAP di kotak itu; ENTER KEDUA (isinya kini angka biasa)
+   baru menjalankan Enter seperti biasa: pindah ke baris berikutnya di
+   tabel barang, ke isian berikutnya di form. Meninggalkan kotak juga
+   menghitungnya. Hasil dibulatkan 4 desimal; rumus yang tidak bisa
+   dihitung ditandai merah dan teksnya dibiarkan untuk diperbaiki.
+   Kotak Jumlah Rincian Biaya (fund-lines.js) punya penanganan sendiri
+   dengan aturan Enter yang sama.
+------------------------------------------------------------------ */
+function terapkanRumusAngka(el) {
+  if (!el || !adalahRumus(el.value)) return true;
+  const hasil = hitungRumus(el.value);
+  if (!isFinite(hasil)) {
+    el.classList.add("fl-rumus-salah");
+    el.title = tt("Rumus tidak valid. Contoh: 1+1, 1250*4, (12.5+3)/2, 1,000-15%", "Invalid formula. Examples: 1+1, 1250*4, (12.5+3)/2, 1,000-15%");
+    return false;
+  }
+  el.classList.remove("fl-rumus-salah");
+  el.removeAttribute("title");
+  el.value = formatNumberValue(Math.round(hasil * 10000) / 10000) || (hasil === 0 ? "0" : "");
+  // Disimpan & dihitung ulang lewat jalur ketikan yang sama (Subtotal, total, ...)
+  el.dispatchEvent(new Event("input", { bubbles: true }));
+  return true;
+}
+
+// Enter pertama = hitung (fase tangkap: sebelum Enter pindah baris / kirim form milik halaman)
+document.addEventListener(
+  "keydown",
+  (e) => {
+    if (e.key !== "Enter" || e.isComposing || e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return;
+    const el = e.target && e.target.closest ? e.target.closest(NUMBER_INPUT_SELECTOR) : null;
+    if (!el || el.readOnly || el.disabled || !adalahRumus(el.value)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    if (terapkanRumusAngka(el) && typeof el.select === "function") {
+      try {
+        el.select();
+      } catch (err) {
+        /* kotak tanpa seleksi */
+      }
+    }
+  },
+  true,
+);
+
+// Rapikan sekali lagi saat kotak ditinggalkan -- rumus yang tertinggal dihitung
 document.addEventListener(
   "blur",
   (e) => {
     const el = e.target.closest && e.target.closest(NUMBER_INPUT_SELECTOR);
     if (!el || el.readOnly || el.disabled) return;
+    if (adalahRumus(el.value)) {
+      terapkanRumusAngka(el);
+      return;
+    }
     const bersih = el.value.replace(/\.$/, "");
     if (bersih !== el.value) el.value = bersih;
   },

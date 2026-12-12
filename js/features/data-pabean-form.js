@@ -64,7 +64,7 @@ function segarkanBawaanDataPabean(awal) {
 function dpbCatatNamaSumber() {
   const pihak = draftDataPabean.pihak || {};
   dpbNamaSumber = {};
-  DP_PIHAK_PASANGAN[dpDok(activeMode)].forEach(([sumber]) => (dpbNamaSumber[sumber] = (pihak[sumber] || {}).nama || ""));
+  dpPasanganPihak(activeMode, $("#fParty").value).forEach(([sumber]) => (dpbNamaSumber[sumber] = (pihak[sumber] || {}).nama || ""));
 }
 
 /* SUMBER DIGANTI NAMA, PENGIKUT PIHAK YANG SAMA: Penjual / Penerima /
@@ -76,7 +76,7 @@ function dpbCatatNamaSumber() {
 function dpbIkutGantiNama() {
   if (!dpbNamaSumber) return;
   const pihak = draftDataPabean.pihak || {};
-  DP_PIHAK_PASANGAN[dpDok(activeMode)].forEach(([sumber, pengikut]) => {
+  dpPasanganPihak(activeMode, $("#fParty").value).forEach(([sumber, pengikut]) => {
     const dulu = dpKunciNamaPihak(dpbNamaSumber[sumber]);
     const kini = (pihak[sumber] || {}).nama;
     const namaIkut = (pihak[pengikut] || {}).nama;
@@ -540,6 +540,8 @@ function isiNegaraPihakForm() {
   const el = $("#fNegaraPihak");
   if (!el) return;
   const kode = dpbNegaraPihak();
+  // Negara Asal barang ikut negara ini (Import; yang ditimpa sendiri tidak -- item-table.js)
+  if (typeof negaraBarangIkutDokumen === "function") negaraBarangIkutDokumen(kode);
   // Yang sedang diketik tidak ditimpa
   if (document.activeElement !== el && el.value !== kode) el.value = kode;
   if (typeof tulisKeteranganNegara === "function") tulisKeteranganNegara(el, document.activeElement === el ? kodeNegara(el.value) : kode);
@@ -578,7 +580,7 @@ if (elNegaraPihak) {
 // "pihak:isian" yang menentukan bawaan pihak lain
 function dpbPihakPenentu(alamat) {
   const [p, k] = String(alamat || "").split(":");
-  return !!p && (DP_PIHAK_PASANGAN[dpDok(activeMode)].some(([sumber]) => sumber === p) || (k === "nama" && (p === "pengirim" || p === "penjual")));
+  return !!p && (dpPasanganPihak(activeMode, $("#fParty").value).some(([sumber]) => sumber === p) || (k === "nama" && (p === "pengirim" || p === "penjual")));
 }
 // Kotak pihak di layar = isi draft sesudah bawaan pengikutnya ikut berganti
 function dpbSegarkanKotakPihak() {

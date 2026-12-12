@@ -356,6 +356,57 @@ function tulisKeteranganNegara(el, kode) {
   if (kecil) kecil.textContent = ket.teks;
 }
 
+/* ------------------------------------------------------------------
+   NEGARA ASAL BARANG IKUT NEGARA TAB DOKUMEN (Import, Des 2026)
+
+   Kotak Negara di samping Nama Shipper (tab Dokumen & Umum, = Negara
+   Pengirim Data PIB, data-pabean-form.js) menjadi Negara Asal SEMUA
+   barang: begitu negaranya terisi / berganti, barang yang Negara
+   Asal-nya masih kosong atau masih negara dokumen sebelumnya ikut
+   berganti; barang baru (Tambah, tempel, impor) langsung terisi.
+   Negara Asal yang DITIMPA sendiri di satu barang (it._negaraTangan)
+   tidak pernah ditimpa otomatisasi ini lagi -- begitu juga yang sejak
+   awal sudah berisi negara lain (hasil impor dokumen, jadwal lama).
+   Buku Export dilewati: barang yang diekspor berasal dari Indonesia,
+   bukan negara Buyer. Penanda _negaraTangan hanya penanda layar
+   (awalan _ tidak disimpan); jadwal lama yang dibuka ulang memakai
+   aturan "masih sama dengan negara dokumen". */
+let negaraDokumenTerakhir = null; // negara tab Dokumen yang terakhir diikuti; null = form baru dibuka
+
+function negaraBarangIkutDokumen(kode) {
+  if (activeMode === "export") return 0;
+  const baru = String(kode || "").trim().toUpperCase();
+  const lama = negaraDokumenTerakhir;
+  negaraDokumenTerakhir = baru;
+  if (!baru || !Array.isArray(draftItems)) return 0;
+  let n = 0;
+  draftItems.forEach((it) => {
+    if (!it || it._negaraTangan) return;
+    const kini = String(it.negaraAsal || "").trim().toUpperCase();
+    if (kini === baru) return;
+    if (!kini || (lama && kini === lama)) {
+      it.negaraAsal = baru;
+      n++;
+    }
+  });
+  if (n) renderItemTable();
+  return n;
+}
+
+// Form dibuka / diisi ulang: negara dokumen sebelumnya tidak berlaku lagi
+function negaraDokumenMulai() {
+  negaraDokumenTerakhir = null;
+}
+
+// Barang baru / yang Negara Asal-nya masih kosong: negara dokumen (dipanggil renderItemTable)
+function isiNegaraKosongDariDokumen() {
+  const doc = negaraDokumenTerakhir;
+  if (activeMode === "export" || !doc) return;
+  draftItems.forEach((it) => {
+    if (it && !it._negaraTangan && !String(it.negaraAsal || "").trim()) it.negaraAsal = doc;
+  });
+}
+
 function bakukanIsianNegara(el, idx) {
   const teks = el.value.trim();
   const nilai = kodeNegara(teks) || teks.toUpperCase();
@@ -390,6 +441,8 @@ function renderItemTable() {
   // Tarif BM per barang mengikuti HS Code-nya (tarif-hs.js): hasil impor, pilihan pencarian, penyamaan
   const idJadwal = idJadwalForm();
   draftItems.forEach((it) => segarkanTarifOtomatis(it, idJadwal));
+  // Negara Asal yang masih kosong = negara tab Dokumen (Import; barang baru, tempelan, impor)
+  isiNegaraKosongDariDokumen();
   const kolom = kolomIsianBarang();
   const tbody = $("#itemTableBody");
   tbody.innerHTML = draftItems
@@ -561,7 +614,11 @@ $("#itemTableBody").addEventListener("input", (e) => {
     }
     if (e.target.tagName === "TEXTAREA") autoGrowTextarea(e.target);
     // Saran yang dipilih / kode yang diketik langsung bernama; ketikan lain dibakukan saat ditinggalkan
-    if (field === "negaraAsal") tulisKeteranganNegara(e.target, kodeNegara(e.target.value));
+    if (field === "negaraAsal") {
+      tulisKeteranganNegara(e.target, kodeNegara(e.target.value));
+      // Ditimpa sendiri: tidak lagi mengikuti negara tab Dokumen
+      if (draftItems[idx]) draftItems[idx]._negaraTangan = true;
+    }
     if (field === "package") {
       autoSizeInput(e.target, 96, 210);
       // Peringatan format ditaruh di tooltip + kelas penanda
@@ -618,7 +675,13 @@ $("#itemTableBody").addEventListener("keydown", (e) => {
   /* Rumus "=" dihitung di tempat dulu -- juga di baris terakhir, yang
      tidak punya baris berikutnya untuk dituju. Rumus yang tidak valid:
      kursor tetap di kotaknya supaya bisa langsung diperbaiki. */
-  if (RUMUS_BARANG.includes(field.dataset.f) && adalahRumus(field.value) && !terapkanRumusBarang(field)) return;
+  /* Rumus (dengan / tanpa "="): Enter pertama menghitungnya di tempat
+     (biasanya sudah ditangani number-input.js lebih dulu); Enter kedua
+     baru pindah baris. Rumus yang tidak valid: kursor tetap di kotaknya. */
+  if (RUMUS_BARANG.includes(field.dataset.f) && adalahRumus(field.value)) {
+    if (terapkanRumusBarang(field) && typeof field.select === "function") field.select();
+    return;
+  }
   keBarisBerikutnya(field, idx);
 });
 
@@ -652,37 +715,26 @@ function keBarisBerikutnya(field, idx) {
 }
 
 /* ------------------------------------------------------------------
-   RUMUS "=" DI UNIT PRICE, NETO & BRUTO
+   RUMUS DI QTY, UNIT PRICE, NETO & BRUTO (dengan atau tanpa "=")
 
-   Seperti sel spreadsheet: "=1250*4", "=(12.5+3)/2", "=1,000-15%" --
+   Seperti sel spreadsheet: "1+1", "=1250*4", "(12.5+3)/2", "1,000-15%" --
    pengurai bersama hitungRumus (ui/number-input.js; + - * / x : ÷,
    kurung, % = dibagi 100; koma ribuan, titik desimal), BUKAN eval().
-   Dihitung saat kotaknya ditinggalkan atau Enter (pindah ke baris
-   berikutnya = kotaknya ditinggalkan) dan sekali lagi saat Simpan.
+   Enter PERTAMA menghitungnya di tempat (kursor tetap, hasil tersorot),
+   Enter KEDUA baru pindah ke baris berikutnya; meninggalkan kotak juga
+   menghitungnya, dan sekali lagi saat Simpan.
    Hasilnya dibulatkan ke 4 desimal -- batas desimal berat & harga
    satuan di dokumen pabean -- lalu ditulis sebagai angka biasa. Rumus
    yang tidak bisa dihitung ditandai merah, teksnya dibiarkan untuk
    diperbaiki, dan Simpan ditolak sampai diperbaiki.
 ------------------------------------------------------------------ */
-const RUMUS_BARANG = ["harga", "netto", "bruto"];
-const bulatRumusBarang = (v) => Math.round(v * 10000) / 10000;
+const RUMUS_BARANG = ["qty", "harga", "netto", "bruto"];
 
 /* true = kotaknya kini angka biasa (atau memang bukan rumus);
    false = rumusnya tidak valid. */
 function terapkanRumusBarang(el) {
-  if (!el || !adalahRumus(el.value)) return true;
-  const hasil = hitungRumus(el.value);
-  if (!isFinite(hasil)) {
-    el.classList.add("fl-rumus-salah");
-    el.title = tt("Rumus tidak valid. Contoh: =1250*4, =(12.5+3)/2, =1,000-15%", "Invalid formula. Examples: =1250*4, =(12.5+3)/2, =1,000-15%");
-    return false;
-  }
-  el.classList.remove("fl-rumus-salah");
-  el.removeAttribute("title");
-  el.value = formatNumberValue(bulatRumusBarang(hasil));
-  // Disimpan & dihitung ulang lewat jalur ketikan yang sama (Subtotal, CBM, total pabean)
-  el.dispatchEvent(new Event("input", { bubbles: true }));
-  return true;
+  // Pengurai & penanda bersama (ui/number-input.js) -- 4 desimal, input dipicu (Subtotal, CBM, total pabean)
+  return terapkanRumusAngka(el);
 }
 
 /* Semua rumus di tabel barang dihitung (dipanggil Simpan). Kotak pertama

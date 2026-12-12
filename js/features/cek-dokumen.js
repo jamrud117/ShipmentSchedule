@@ -203,14 +203,6 @@ const cdKunciKapal = (s) => cdAlnum(s).replace(/^MV|^MV\./, "");
 const cdKunciVoy = (s) => cdAlnum(s).replace(/^([A-Z]*)0+(?=\d)/, "$1");
 const cdTampilKapal = (k) => (!k ? "" : [k.nama, k.voyage].filter(Boolean).join(" / "));
 
-/* Kemasan baku */
-function cdKemasan(v) {
-  if (v == null || v === "") return null;
-  if (typeof v === "object") return v;
-  if (typeof v === "number") return { jumlah: v, kode: "", nama: "" };
-  return (typeof dkKemasan === "function" && dkKemasan(String(v))) || (/^\d/.test(String(v)) ? { jumlah: dkAngka(v), kode: "", nama: "" } : null);
-}
-
 /* HS: digit; cocok pada awalan sepanjang kode terpendek (min. 4 digit) */
 const cdHsDigit = (s) => String(s || "").replace(/\D/g, "");
 function cdDaftarHs(v) {
@@ -239,7 +231,9 @@ function cdKataBarang(s) {
 function cdTeksCari(s) {
   return cdTeks(s).toUpperCase().replace(/\bTYRES?\b/g, "TIRE").replace(/\bMOULDS?\b/g, "MOLD").replace(/[_,;:()"']/g, " ").replace(/\s+/g, " ");
 }
-/* Satu barang acuan di teks dokumen -> { rasio, baris } */
+/* Baris uraian yang membuka satu barang: jumlah + satuan ("1 SET ...", "14 PACKAGES ...") */
+const CD_AWAL_BARANG = /^\s*\d+(?:[.,]\d+)?\s*(?:SETS?|PCS?|PIECES?|EA|UNITS?|BOX(?:ES)?|PKGS?|PACKAGES?|CTNS?|CARTONS?|ROLLS?|BAGS?|DRUMS?|PALLETS?|CASES?|NOS?|LOTS?)\b/i;
+/* Satu barang acuan di teks dokumen -> { rasio, baris, kata, hilang } */
 function cdCariBarang(teksAcuan, barisDok) {
   const kata = [...new Set(cdKataBarang(teksAcuan))];
   if (!kata.length) return { rasio: null, baris: "" };
@@ -262,7 +256,7 @@ function cdCariBarang(teksAcuan, barisDok) {
     const skor = sendiri * 100 + berdua;
     if (sendiri && skor > terbaik.skor) terbaik = { skor, teks: berdua > sendiri ? `${b} ${lanjut}` : b };
   });
-  return { rasio, baris: terbaik.teks, kata };
+  return { rasio, baris: terbaik.teks, kata, hilang: kata.filter((k) => !ada(k)) };
 }
 
 /* ---------------- baris hasil ---------------- */
@@ -342,7 +336,10 @@ const CD_BANDING = {
   tanggal: (a, b) => ({ status: a === b ? CD_ST.COCOK : CD_ST.BEDA, catatan: a === b ? "" : tt(`Selisih ${Math.round(Math.abs(new Date(a) - new Date(b)) / 864e5)} hari.`, `${Math.round(Math.abs(new Date(a) - new Date(b)) / 864e5)} days apart.`) }),
   tempat: (a, b) => {
     const st = cdSamaTempat(a, b);
-    return { status: st || CD_ST.KONFIRMASI, catatan: st === CD_ST.KONFIRMASI ? tt("Nama tempat tidak dikenali daftar UN/LOCODE; periksa sendiri.", "The place is not in the UN/LOCODE list; check it yourself.") : "" };
+    // Dikenali lewat pembetulan satu huruf ("INCEHON" = Incheon): tetap sama tempatnya, ejaannya disebut
+    const ejaan = [a, b].map((x) => x && x.salahKetik).filter(Boolean).map((x) => tt(`"${x.salah}" dibaca sebagai ${x.betul}`, `"${x.salah}" read as ${x.betul}`));
+    const catatanEjaan = ejaan.length ? tt(`Salah ketik: ${ejaan.join("; ")}.`, `Typo: ${ejaan.join("; ")}.`) : "";
+    return { status: st || CD_ST.KONFIRMASI, catatan: st === CD_ST.KONFIRMASI ? tt("Nama tempat tidak dikenali daftar UN/LOCODE; periksa sendiri.", "The place is not in the UN/LOCODE list; check it yourself.") : catatanEjaan };
   },
   angka: (tol) => (a, b) => {
     const d = Math.round((Number(a) - Number(b)) * 1000) / 1000;
@@ -424,7 +421,9 @@ function cdAcuanCipl(cipl, detail) {
     brutoJumlah: cipl.total_gross,
     neto: netoTercetak != null ? netoTercetak : cipl.total_net,
     netoJumlah: cipl.total_net,
-    volume: d.volume,
+    // Volume yang TERCETAK di CIPL ("MEASUREMENT : 6.304 M³") didahulukan; tanpa itu dihitung dari dimensinya
+    volume: d.volumeTercetak != null ? d.volumeTercetak : d.volume,
+    volumeTeks: d.volumeTercetak != null ? d.volumeTeks || "" : "",
     dimensi: d.dimensi || [],
     marks: d.marks || [],
     sMarks: s(d.marksAsal ? tt(`Lembar ${String(d.marksAsal).split(" · ").pop()}`, `Sheet ${String(d.marksAsal).split(" · ").pop()}`) : "Marks"),
@@ -433,6 +432,9 @@ function cdAcuanCipl(cipl, detail) {
       brutoTercetak: it.gross_printed != null ? it.gross_printed : null,
       no: it.no,
       nama: cdTeks([it.description, it.type, it.mold].filter(Boolean).join(" ")).replace(/\/\s*HS[\s-]*CODE.*$/i, "").trim(),
+      // Uraian dasar ("TYRE MOLD FULL SET") & rinciannya (pola, ukuran, mold) -- B/L ekspor sering hanya menulis yang dasar
+      dasar: cdTeks(it.description).replace(/\/\s*HS[\s-]*CODE.*$/i, "").trim(),
+      rinci: cdTeks([it.type, it.mold].filter(Boolean).join(" ")),
       hs: cdHsDigit(it.hs),
       qty: it.qty,
       satuan: it.unit,
@@ -575,10 +577,11 @@ function cdCekAngkut(ctx) {
         banding: (a, b) => (Number(b) + 0.51 >= Number(a) ? { status: CD_ST.COCOK, catatan: tt(`Berat volume ${cdAngkaTeks(vol, 2)} KG.`, `Volumetric weight ${cdAngkaTeks(vol, 2)} KG.`) } : { status: CD_ST.KONFIRMASI, catatan: tt(`Berat volume ${cdAngkaTeks(vol, 2)} KG lebih besar dari yang dikenakan.`, `The volumetric weight ${cdAngkaTeks(vol, 2)} KG exceeds the chargeable weight.`) }) });
     }
   } else {
-    tambah({ seksi: "KEMASAN", kunci: "volume", label: tt("Volume (CBM)", "Measurement (CBM)"), kiri: { v: C.volume, s: sC(((C.dimensi || [])[0] || {}).teks || "Dimension") }, kanan: A.volume, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} CBM`,
+    tambah({ seksi: "KEMASAN", kunci: "volume", label: tt("Volume (CBM)", "Measurement (CBM)"), kiri: { v: C.volume, s: sC(C.volumeTeks || ((C.dimensi || [])[0] || {}).teks || "Dimension") }, kanan: A.volume, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} CBM`,
       banding: (a, b) => {
         const d = Math.round((a - b) * 1000) / 1000;
-        return Math.abs(d) <= Math.max(0.01, b * 0.01) ? { status: CD_ST.COCOK, selisih: d } : { status: CD_ST.KONFIRMASI, selisih: d, catatan: tt("Volume CIPL dihitung dari dimensinya (panjang × lebar × tinggi × jumlah); dimensi tiap kemasan bisa berbeda.", "The CIPL volume is computed from its dimensions (length × width × height × count); package sizes may differ.") };
+        if (Math.abs(d) <= Math.max(0.01, b * 0.01)) return { status: CD_ST.COCOK, selisih: d };
+        return { status: CD_ST.KONFIRMASI, selisih: d, catatan: C.volumeTeks ? tt("Volume tercetak di CIPL berbeda dengan B/L.", "The volume printed on the CIPL differs from the B/L.") : tt("Volume CIPL dihitung dari dimensinya (panjang × lebar × tinggi × jumlah); dimensi tiap kemasan bisa berbeda.", "The CIPL volume is computed from its dimensions (length × width × height × count); package sizes may differ.") };
       },
       kosongKiri: tt("CIPL tidak mencantumkan dimensi / volume.", "The CIPL states no dimensions / volume.") });
   }
@@ -594,8 +597,9 @@ function cdCekAngkut(ctx) {
   if (!awb && A.kontainer) tambah({ seksi: "INFO", kunci: "kontainer", label: tt("Peti Kemas / Segel", "Container / Seal"), kiri: null, kanan: { v: A.kontainer.v.map((k) => [k.no, k.ukuran ? `${k.ukuran}'` : "", k.segel ? `SEAL ${k.segel}` : ""].filter(Boolean).join(" ")), s: A.kontainer.s }, bisaUbah: false, kosongKiri: tt("Hanya di B/L; dicek di tab Cek Manifest.", "Only on the B/L; checked on the Manifest Check tab.") });
   if (!awb && A.layanan) tambah({ seksi: "INFO", kunci: "layanan", label: tt("Layanan (FCL / LCL)", "Service (FCL / LCL)"), kiri: null, kanan: { v: `${A.layanan.v} (${/CFS/.test(A.layanan.v) ? "LCL" : "FCL"})`, s: A.layanan.s }, bisaUbah: false, kosongKiri: tt("Hanya di B/L.", "Only on the B/L.") });
 
-  // BARANG
-  cdBarisBarang(ctx, rows, C, A, namaDok);
+  // BARANG -- CIPL tanpa HS per barang: HS barang jadwal terkait (bila ada) yang jadi acuan
+  const hsJadwal = [...new Set(((ctx.jadwal && ctx.jadwal.items) || []).map((it) => cdHsDigit(it.hsCode)).filter((x) => x.length >= 4))];
+  cdBarisBarang(ctx, rows, C, A, namaDok, hsJadwal.length ? { hsCadangan: { v: hsJadwal, s: { dok: tt("Jadwal", "Schedule"), kotak: "HS Code" } } } : undefined);
   return { rows, ringkas: cdRingkas(rows), namaAcuan: "CIPL", namaDok };
 }
 
@@ -625,9 +629,80 @@ function cdBarisBarang(ctx, rows, C, A, namaDok, opsi) {
     } });
   const barisDok = A.uraian ? A.uraian.v : [];
   const barang = C.barang || [];
+  /* URAIAN UMUM. B/L ekspor lazim hanya menulis uraian dasar ("8 PACKAGES
+     TYRE MOLD FULL SET") tanpa pola / ukuran / mold tiap barang. Bila tak
+     satu pun kata khas bernomor milik barang CIPL -- maupun kata lain yang
+     BENTUKNYA sama (ukuran ban lain, mold lain) -- ada di uraian dokumen,
+     barang dinilai dari uraian dasarnya. Begitu dokumen merinci barang,
+     semua barang dinilai rinci seperti biasa (ukuran yang salah tetap
+     ketahuan). */
+  const kataRinci = (b) => cdKataBarang(b.rinci || "").filter((k) => /\d/.test(k));
+  // Bentuk kata ukuran ("245/45R18" -> "9/9A9"): hanya kata bertanda pemisah, kode pendek seperti S03 terlalu umum
+  const bentukDari = (k) => k.replace(/\d+/g, "9").replace(/[A-Z]+/g, "A");
+  const bentuk = new Set([].concat(...barang.map(kataRinci)).filter((k) => /[/.-]/.test(k)).map(bentukDari));
+  const teksDok = cdTeksCari(barisDok.join(" "));
+  const adaDiDok = (k) => teksDok.includes(k) || teksDok.replace(/\s+/g, "").includes(k);
+  const kataDok = cdKataBarang(barisDok.join(" "));
+  const umum = barisDok.length > 0 && barang.some((b) => kataRinci(b).length) && !barang.some((b) => kataRinci(b).some(adaDiDok)) &&
+    !kataDok.some((k) => /\d/.test(k) && /[/.-]/.test(k) && bentuk.has(bentukDari(k)));
+  /* URAIAN BERBARIS (satu barang satu baris, "1 SET TYRE MOLD ..."): kata
+     khas satu barang harus ada di SATU baris (atau baris lanjutannya), bukan
+     dikumpulkan dari baris barang lain -- kalau tidak, ukuran yang salah di
+     satu baris tertutupi ukuran yang sama di baris barang lain. Barang yang
+     semua katanya ada di satu baris dinilai di baris itu; sisanya dipasangkan
+     dengan baris terbaik yang belum dipakai (satu baris satu barang). */
+  const perBaris = !umum && barisDok.filter((x) => CD_AWAL_BARANG.test(x)).length >= 2;
+  const tugas = new Map();
+  if (perBaris) {
+    const calon = barisDok.map((x, i) => {
+      const lanjut = barisDok[i + 1] || "";
+      // Baris lanjutan = sambungan uraian, bukan barang berikutnya atau keterangan (HS, invoice, total)
+      const sambung = lanjut && !CD_AWAL_BARANG.test(lanjut) && !/^\s*(?:HS\b|H\.S\.|INV|INVOICE|P\/?O\b|TOTAL|NET|GROSS|SAY\b|FREIGHT|SHIPPER|\*)/i.test(lanjut);
+      return { i, teks: sambung ? `${x} ${lanjut}` : x };
+    });
+    const nilai = barang.map((b) => {
+      const kata = [...new Set(cdKataBarang(b.nama))];
+      return calon.map((c) => {
+        const u = cdTeksCari(c.teks);
+        const r2 = u.replace(/\s+/g, "");
+        const ada = kata.filter((k) => u.includes(k) || r2.includes(k));
+        return { c, ada, kata, n: kata.length ? ada.length / kata.length : 0 };
+      });
+    });
+    const dipakai = new Set();
+    nilai.forEach((daftar, bi) => {
+      const penuh = daftar.filter((x) => x.kata.length && x.n === 1).sort((p, q) => dipakai.has(p.c.i) - dipakai.has(q.c.i))[0];
+      if (penuh) {
+        tugas.set(bi, penuh);
+        dipakai.add(penuh.c.i);
+      }
+    });
+    const pasangan = [];
+    nilai.forEach((daftar, bi) => {
+      if (!tugas.has(bi)) daftar.forEach((x) => x.ada.length && pasangan.push({ bi, x }));
+    });
+    pasangan.sort((p, q) => q.x.n - p.x.n || p.x.c.i - q.x.c.i);
+    pasangan.forEach((p) => {
+      if (tugas.has(p.bi) || dipakai.has(p.x.c.i)) return;
+      tugas.set(p.bi, p.x);
+      dipakai.add(p.x.c.i);
+    });
+  }
   let ketemu = 0;
   barang.forEach((b, i) => {
-    const r = cdCariBarang(b.nama, barisDok);
+    let r = cdCariBarang(b.nama, barisDok);
+    if (perBaris && r.rasio != null) {
+      const x = tugas.get(i);
+      r = x ? { rasio: x.n, baris: x.c.teks, kata: x.kata, hilang: x.kata.filter((k) => !x.ada.includes(k)) } : { rasio: 0, baris: "", kata: r.kata, hilang: r.kata || [] };
+    }
+    let dasar = false;
+    if (umum && b.dasar && (r.rasio == null || r.rasio < 0.8)) {
+      const rd = cdCariBarang(b.dasar, barisDok);
+      if (rd.rasio != null && rd.rasio >= 0.8) {
+        r = rd;
+        dasar = true;
+      }
+    }
     if (r.rasio != null && r.rasio >= 0.8) ketemu++;
     tambah({
       seksi: "BARANG",
@@ -641,7 +716,18 @@ function cdBarisBarang(ctx, rows, C, A, namaDok, opsi) {
       status: (a, x, adaA, adaB) => {
         if (!barisDok.length) return { status: CD_ST.KURANG, catatan: tt(`Uraian barang ${namaDok} tidak terbaca.`, `The ${namaDok} goods description was not read.`) };
         if (r.rasio == null) return { status: CD_ST.NA, catatan: tt("Nama barang CIPL terlalu umum untuk dicari.", "The CIPL item name is too generic to look up.") };
+        if (dasar) return { status: CD_ST.COCOK, catatan: tt(`${namaDok} hanya menulis uraian umum (tanpa ${b.rinci} per barang); cocok pada "${b.dasar}".`, `The ${namaDok} only gives a general description (no ${b.rinci} per item); matches "${b.dasar}".`) };
         const persen = Math.round(r.rasio * 100);
+        /* Hampir semua kata ada, tetapi yang hilang kode bernomor: ukuran
+           ("245/45R18") = BEDA, kode lain (mold, model) = KONFIRMASI. */
+        const hilangKode = (r.hilang || []).filter((k) => /\d/.test(k));
+        if (r.rasio >= 0.5 && hilangKode.length) {
+          const ukuran = hilangKode.filter((k) => /\d\/\d|\d[X×*]\d/.test(k));
+          const daftar = hilangKode.join(", ");
+          return ukuran.length
+            ? { status: CD_ST.BEDA, catatan: tt(`${daftar} tidak ada di baris ${namaDok} yang paling mirip.`, `${daftar} is not on the closest ${namaDok} line.`) }
+            : { status: CD_ST.KONFIRMASI, catatan: tt(`${daftar} tidak ditemukan di baris ${namaDok} yang paling mirip (${persen}% kata khas).`, `${daftar} was not found on the closest ${namaDok} line (${persen}% of key words).`) };
+        }
         if (r.rasio >= 0.8) return { status: CD_ST.COCOK, catatan: persen < 100 ? tt(`${persen}% kata khasnya ditemukan.`, `${persen}% of its key words found.`) : "" };
         if (r.rasio >= 0.5) return { status: CD_ST.KONFIRMASI, catatan: tt(`Hanya ${persen}% kata khasnya ditemukan di ${namaDok}.`, `Only ${persen}% of its key words were found on the ${namaDok}.`) };
         return { status: CD_ST.BEDA, catatan: tt(`Tidak ditemukan di uraian ${namaDok} (${persen}% kata khas).`, `Not found in the ${namaDok} description (${persen}% of key words).`) };
@@ -690,8 +776,21 @@ function cdCekManifest(ctx) {
       return CD_BANDING.tanggal(a, b);
     } });
   if (M.dokumen) tambah({ seksi: "INFO", kunci: "dokPeb", label: tt(`Dokumen ${M.dokumen.v.kode || ""} (PEB)`, `Document ${M.dokumen.v.kode || ""} (PEB)`), kiri: null, kanan: { v: [M.dokumen.v.no, cdTgl(M.dokumen.v.iso), M.dokumen.v.kantor].filter(Boolean).join(" · "), s: M.dokumen.s }, bisaUbah: false, kosongKiri: tt("Hanya di manifes.", "Only on the manifest.") });
-  [["aju", tt("No. Pengajuan", "Submission No.")], ["noPos", tt("No. Pos", "Pos No.")], ["kantor", tt("Kantor Pabean", "Customs Office")], ["kelompok", tt("Kelompok", "Group")], ["pengangkut", tt("Pengangkut / PPJK", "Carrier / Agent")]].forEach(([k, label]) => {
-    if (M[k]) tambah({ seksi: "INFO", kunci: k, label, kiri: null, kanan: M[k], bisaUbah: false, kosongKiri: tt("Hanya di manifes.", "Only on the manifest.") });
+  /* Isian yang hanya ada di manifes -- tetap ditampilkan supaya terlihat
+     terbaca: No. Pos dipecah Pos / Sub Pos / Sub-sub Pos, BC 1.1 dengan
+     tanggalnya, pengangkut dengan NPWP & alamatnya. */
+  const posTampil = (v) => (/^\d{12}$/.test(String(v)) ? `${String(v).slice(0, 4)} / ${String(v).slice(4, 8)} / ${String(v).slice(8)} (Pos / Sub Pos / Sub-sub Pos)` : v);
+  const gabung = (utama, ...lain) => (utama ? { v: [utama.v].concat(lain.filter(Boolean).map((x) => x.v)).join(" · "), s: utama.s } : null);
+  const info = [
+    ["aju", tt("No. Pengajuan", "Submission No."), M.aju],
+    ["bc11", tt("No. & Tgl. BC 1.1", "BC 1.1 No. & Date"), M.bc11 ? gabung(M.bc11, M.tglBc11 ? { v: cdTgl(M.tglBc11.v) } : null) : null],
+    ["noPos", tt("No. Pos", "Pos No."), M.noPos ? { v: posTampil(M.noPos.v), s: M.noPos.s } : null],
+    ["kantor", tt("Kantor Pabean", "Customs Office"), M.kantor],
+    ["kelompok", tt("Kelompok", "Group"), M.kelompok],
+    ["pengangkut", tt("Pengangkut / PPJK", "Carrier / Agent"), gabung(M.pengangkut, M.npwpPengangkut ? { v: `NPWP ${M.npwpPengangkut.v}` } : null, M.alamatPengangkut)],
+  ];
+  info.forEach(([k, label, nilai]) => {
+    if (nilai) tambah({ seksi: "INFO", kunci: k, label, kiri: null, kanan: nilai, bisaUbah: false, kosongKiri: tt("Hanya di manifes.", "Only on the manifest.") });
   });
 
   // PENGANGKUTAN
@@ -722,6 +821,8 @@ function cdCekManifest(ctx) {
   tambah({ seksi: "ANGKUT", kunci: "tanggalTiba", label: M.arah && M.arah.v === "OUTWARD" ? tt("Tanggal Berangkat", "Departure Date") : tt("Tanggal Tiba / Berangkat", "Arrival / Departure Date"), kiri: tglAngkut, kanan: M.tanggalTiba, urai: cdUraiTanggal, tampil: cdTgl, kananWajib: false,
     banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : M.arah && M.arah.v === "INWARD" && b > a ? { status: CD_ST.NA, catatan: tt("Manifes inward mencatat tanggal TIBA; dokumen angkut tanggal berangkat. Hanya informasi.", "An inward manifest records the ARRIVAL date; the transport document the departure date. Information only.") } : { status: CD_ST.KONFIRMASI, catatan: tt("Tanggal manifes berbeda dengan tanggal di dokumen angkut.", "The manifest date differs from the transport document date.") }) });
   tambah({ seksi: "ANGKUT", kunci: "pelAsal", label: tt("Pelabuhan Asal", "Port of Origin"), kiri: asalA, kanan: M.pelAsal, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
+  if (M.jamTiba) tambah({ seksi: "INFO", kunci: "jamTiba", label: tt("Jam Tiba / Berangkat", "Arrival / Departure Time"), kiri: null, kanan: M.jamTiba, bisaUbah: false, kosongKiri: tt("Hanya di manifes.", "Only on the manifest.") });
+  if (M.pelTransit) tambah({ seksi: "INFO", kunci: "pelTransit", label: tt("Pelabuhan Transit", "Transit Port"), kiri: null, kanan: M.pelTransit, bisaUbah: false, tampil: cdTampilTempat, kosongKiri: tt("Hanya di manifes.", "Only on the manifest.") });
   tambah({ seksi: "ANGKUT", kunci: "pelBongkar", label: tt("Pelabuhan Bongkar", "Port of Discharge"), kiri: tujuanA, kanan: M.pelBongkar, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
   tambah({ seksi: "ANGKUT", kunci: "pelAkhir", label: tt("Pelabuhan Akhir", "Final Port"), kiri: (!awb && (A.tempatSerah || A.tujuanAkhir)) || tujuanA, kanan: M.pelAkhir, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat, kananWajib: false });
   if (M.pelTransit && M.pelAsal && M.pelBongkar && ![M.pelAsal.v.kode, M.pelBongkar.v.kode].includes(M.pelTransit.v.kode)) {
@@ -887,8 +988,10 @@ function cdCekCoo(ctx) {
 
   // DOKUMEN
   if (K.form) tambah({ seksi: "INFO", kunci: "form", label: tt("Jenis Form", "Form Type"), kiri: null, kanan: { v: [K.form.v, K.perjanjian ? K.perjanjian.v : ""].filter(Boolean).join(" · "), s: K.form.s }, bisaUbah: false, kosongKiri: tt("Hanya di COO.", "Only on the COO.") });
+  if (K.referensi || K.tanggal) tambah({ seksi: "INFO", kunci: "nomorCoo", label: tt("No. & Tanggal COO", "COO No. & Date"), kiri: null, kanan: { v: [K.referensi ? K.referensi.v : "", K.tanggal ? cdTgl(K.tanggal.v) : ""].filter(Boolean).join(" · "), s: (K.referensi || K.tanggal).s }, bisaUbah: false, kosongKiri: tt("Hanya di COO.", "Only on the COO.") });
   const invK = [...new Set(barangK.map((b) => b.invoice).filter(Boolean))];
-  tambah({ seksi: "DOKUMEN", kunci: "invoice", label: tt("No. Invoice (Kotak 10)", "Invoice No. (Box 10)"), kiri: { v: C.invoice, s: sC("Invoice No.") }, kanan: invK.length ? { v: invK, s: { dok: "COO", kotak: "10. Number and date of invoices" } } : null, banding: CD_BANDING.nomor });
+  const invAcuan = C.invoice && C.invoice.length ? { v: C.invoice, s: sC("Invoice No.") } : A.invoice ? { v: A.invoice.v, s: A.invoice.s } : { v: C.invoice, s: sC("Invoice No.") };
+  tambah({ seksi: "DOKUMEN", kunci: "invoice", label: tt("No. Invoice (Kotak 10)", "Invoice No. (Box 10)"), kiri: invAcuan, kanan: invK.length ? { v: invK, s: { dok: "COO", kotak: "10. Number and date of invoices" } } : null, banding: CD_BANDING.nomor });
   const tglK = [...new Set(barangK.map((b) => b.tglInvoice).filter(Boolean))];
   tambah({ seksi: "DOKUMEN", kunci: "tglInvoice", label: tt("Tanggal Invoice (Kotak 10)", "Invoice Date (Box 10)"), kiri: { v: C.tglInvoice, s: sC("Invoice Date") }, kanan: tglK.length ? { v: tglK.length === 1 ? tglK[0] : tglK.join(", "), s: { dok: "COO", kotak: "10. Number and date of invoices" } } : null, urai: cdUraiTanggal, tampil: (v) => String(v).split(", ").map(cdTgl).join(", "),
     banding: (a, b) => (String(b).split(", ").every((x) => x === a) ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA }) });
@@ -898,7 +1001,7 @@ function cdCekCoo(ctx) {
   const shipA = A.shipper && cdBagiNama(A.shipper.v.nama);
   tambah({ seksi: "PIHAK", kunci: "eksportir", label: tt("Eksportir (Kotak 1)", "Exporter (Box 1)"), kiri: { v: (C.shipper && C.shipper.nama) || (shipA && shipA.utama), s: C.shipper ? C.sShipper : A.shipper && A.shipper.s }, kanan: { v: ek && ek.nama, s: K.eksportir && K.eksportir.s }, banding: CD_BANDING.nama,
     catatan: shipA && C.shipper && cdSamaNama(shipA.utama, C.shipper.nama) === CD_ST.BEDA ? tt(`Shipper di ${namaAngkut}: ${cdAkhir(shipA.utama)}.`, `Shipper on the ${namaAngkut}: ${cdAkhir(shipA.utama)}.`) : "" });
-  tambah({ seksi: "PIHAK", kunci: "eksportirAlamat", label: tt("Alamat Eksportir", "Exporter Address"), kiri: { v: C.shipper && C.shipper.alamat, s: C.sShipper }, kanan: { v: ek && ek.alamat, s: K.eksportir && K.eksportir.s }, banding: CD_BANDING.alamat });
+  tambah({ seksi: "PIHAK", kunci: "eksportirAlamat", label: tt("Alamat Eksportir", "Exporter Address"), kiri: C.shipper && C.shipper.alamat ? { v: C.shipper.alamat, s: C.sShipper } : A.shipper && A.shipper.v.alamat ? { v: A.shipper.v.alamat, s: A.shipper.s } : { v: null, s: C.sShipper }, kanan: { v: ek && ek.alamat, s: K.eksportir && K.eksportir.s }, banding: CD_BANDING.alamat });
   if (C.taxShipper || (ek && ek.taxId)) tambah({ seksi: "PIHAK", kunci: "eksportirTax", label: tt("TAX ID Eksportir", "Exporter Tax ID"), kiri: { v: C.taxShipper, s: C.sShipper }, kanan: { v: ek && ek.taxId, s: K.eksportir && K.eksportir.s }, kananWajib: false,
     banding: (a, b) => ({ status: (EximEngine.taxIdEquivalent ? EximEngine.taxIdEquivalent(cdHsDigit(a), cdHsDigit(b)) : cdHsDigit(a) === cdHsDigit(b)) ? CD_ST.COCOK : CD_ST.BEDA }) });
   const ko = K.consignee && K.consignee.v;
