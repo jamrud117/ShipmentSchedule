@@ -930,16 +930,24 @@ function fexGwGambarPanel() {
   el.dataset.gw = fexGwKeadaan();
   const bantuan = typeof caraKerjaHtml === "function"
     ? caraKerjaHtml([
-        tt("Rekening terisi otomatis dari <b>bawaan vendor</b> laporan ini — vendor yang dipilih di saringan, atau satu-satunya vendor pengajuan yang tercentang.",
-          "Accounts are filled in from the <b>vendor default</b> of this report — the vendor chosen in the filter, or the only vendor of the ticked requests."),
-        tt("Rekening yang dicentang tampil di bagian <b>Payment Method</b>; yang mata uangnya sama dengan invoice tercentang otomatis.",
-          "Ticked accounts appear under <b>Payment Method</b>; those in the same currency as the invoices are ticked automatically."),
-        tt("Ubahan di sini hanya untuk salinan ini. <b>Simpan Sebagai Bawaan</b> (EXIM) memakainya untuk semua pengguna; menyimpan tanpa rekening menghapus bawaan tersimpannya.",
-          "Changes here only apply to this copy. <b>Save As Default</b> (EXIM) uses them for every user; saving with no account removes the saved default."),
-        tt("<b>Salin Groupware</b> menyalin kode HTML Invoice Payment Report selebar Groupware (900 px): Price Details berupa gambar tabel seperti Excel-nya, lalu rekening & total. Tempel di mode HTML editor Groupware, lalu lampirkan Excel Groupware-nya.",
-          "<b>Copy Groupware</b> copies the HTML code of the Invoice Payment Report at Groupware width (900 px): Price Details as an image of the table like its Excel, then accounts & total. Paste it in the Groupware editor's HTML mode, then attach the Groupware Excel."),
-        tt("Tombol <b>gambar</b> di sebelahnya menyalin gambar tabel Price Details saja — tempel langsung bila Groupware membuang gambar di dalam kode HTML.",
-          "The <b>image</b> button next to it copies only the Price Details table image — paste it directly if Groupware drops images inside the HTML code."),
+        ckJudul(tt("Rekening", "Accounts")),
+        ckDaftar([
+          tt("Terisi otomatis dari <b>bawaan vendor</b> laporan ini — vendor yang dipilih di saringan, atau satu-satunya vendor pengajuan yang tercentang.",
+            "Filled in from the <b>vendor default</b> of this report — the vendor chosen in the filter, or the only vendor of the ticked requests."),
+          tt("Yang dicentang tampil di bagian <b>Payment Method</b>; yang mata uangnya sama dengan invoice tercentang otomatis.",
+            "Ticked accounts appear under <b>Payment Method</b>; those in the same currency as the invoices are ticked automatically."),
+          tt("Ubahan di sini hanya untuk salinan ini. <b>Simpan Sebagai Bawaan</b> (EXIM) memakainya untuk semua pengguna; menyimpan tanpa rekening menghapus bawaan tersimpannya.",
+            "Changes here only apply to this copy. <b>Save As Default</b> (EXIM) uses them for every user; saving with no account removes the saved default."),
+        ]),
+        ckJudul(tt("Menyalin ke Groupware", "Copying to Groupware")),
+        ckLangkah([
+          tt("Klik <b>Salin Groupware</b> — kode HTML Invoice Payment Report selebar Groupware (900 px): Price Details berupa gambar tabel seperti Excel-nya, lalu rekening & total.",
+            "Click <b>Copy Groupware</b> — the HTML code of the Invoice Payment Report at Groupware width (900 px): Price Details as an image of the table like its Excel, then accounts & total."),
+          tt("Tempel di mode HTML editor Groupware.", "Paste it in the Groupware editor's HTML mode."),
+          tt("Lampirkan Excel Groupware-nya.", "Attach the Groupware Excel."),
+        ]),
+        ckCatatan(tt("Gambarnya hilang setelah ditempel? Tombol <b>gambar</b> di sebelahnya menyalin gambar tabel Price Details saja — tempel langsung di Groupware.",
+          "Image gone after pasting? The <b>image</b> button next to it copies only the Price Details table image — paste it straight into Groupware.")),
       ])
     : "";
   const kepala = (ket) => `

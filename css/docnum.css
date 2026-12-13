@@ -534,7 +534,8 @@ table.fund-lines select {
   /* Kepala panel terlipat jadi beberapa baris: tombol unggah ikut rata
      kiri, tidak terdorong sendirian ke kanan. Berawalan .docnum-panel
      supaya menang atas aturan dasarnya yang ditulis lebih bawah. */
-  .docnum-panel .docnum-panel-head .dn-dari-invoice {
+  .docnum-panel .docnum-panel-head .dn-dari-invoice,
+  .docnum-panel .docnum-panel-head .dn-impor-grup {
     margin-left: 0;
   }
   /* Kotak Detail di ponsel: jarak tepi dirapatkan, angka di sisi kanan
@@ -5133,7 +5134,21 @@ html[data-halaman="nameplate"] .fab-top {
 .dn-impor-tombol {
   white-space: nowrap;
 }
-/* Layar sempit: "(PDF / scan)" disembunyikan supaya tombolnya tetap satu baris */
+/* Label tombolnya cukup "Upload" (13 Des 2026); yang bisa diunggah --
+   PDF, scan / foto, Markdown / teks, Split / Merge, format yang
+   dikenali -- dijelaskan di tombol "?" Cara kerja tepat di kanannya. */
+.docnum-panel-head .dn-impor-grup {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+/* Di dalam kelompok: tanpa jarak dorong & bantalan sisi bawaan .dn-dari-invoice */
+.docnum-panel-head .dn-impor-grup .dn-impor {
+  margin-left: 0;
+  padding: 0;
+}
+/* Layar sempit: "(PDF / scan)" (tombol Isi dari PR di form PO) disembunyikan supaya tombolnya tetap satu baris */
 @container dn-shell (max-width: 520px) {
   .dn-impor-ekor {
     display: none;
@@ -5978,4 +5993,28 @@ html[data-halaman="nameplate"] .fab-top {
   padding: 18px 16px;
   color: var(--text-muted);
   text-align: center;
+}
+
+/* Pratinjau review invoice dari Markdown / teks (fund-invoice-review.js): teks dokumennya,
+   berhuruf tetap supaya kolom angkanya mudah dicocokkan; bisa dipilih & disalin */
+.dr-teks {
+  margin: 0;
+  padding: 10px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  /* huruf tetap sungguhan (--font-mono aplikasi ini Archivo, untuk angka) */
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: var(--t-xs);
+  line-height: 1.5;
+  color: var(--n-800);
+  background: var(--surface);
+  border-radius: var(--r-sm);
+  box-shadow: 0 1px 4px rgba(10, 27, 51, 0.12);
+}
+/* Kotak tempel Markdown / teks invoice (index.html #danaTempelModal) */
+.dana-tempel-teks {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+  font-size: var(--t-sm);
+  min-height: 240px;
+  resize: vertical;
 }

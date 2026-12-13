@@ -452,27 +452,79 @@ function cdvGambarTab() {
 
 /* ---------------- gambar panel ---------------- */
 
+/* Panel "Cara kerja" per tab -- bertata (13 Des 2026): subjudul + butir,
+   bukan paragraf panjang (ckJudul / ckDaftar, ui/cara-kerja.js). Yang
+   dibandingkan dikelompokkan: pihak, pengangkutan, kemasan, barang. */
 function cdvCaraKerja(tab) {
   const umum = [
-    tt("<b>Lima hasil.</b> <b>Tidak Cocok</b> = berbeda, perlu dibetulkan. <b>Belum Lengkap</b> = dokumen tidak mencantumkan isian yang semestinya ada. <b>Perlu Konfirmasi</b> = bisa benar bisa salah (ditulis lain, salah ketik, tanggal perkiraan, nilai turunan). <b>Cocok</b>. <b>Tidak Berlaku</b> = tidak bisa dibandingkan atau hanya informasi.", "<b>Five results.</b> <b>Mismatch</b> = different, needs fixing. <b>Incomplete</b> = the document leaves out a field it should state. <b>To Confirm</b> = may or may not be right (worded differently, a typo, an estimated date, a derived value). <b>Match</b>. <b>N/A</b> = cannot be compared, or information only."),
-    tt("<b>Asal nilai.</b> Di bawah tiap nilai tertulis dokumen, kotak & halamannya. Nilai yang salah terbaca bisa dibetulkan lewat ikon pensil; baris itu ditandai Diubah Manual.", "<b>Where values come from.</b> Under each value: its document, box & page. A value read wrongly can be corrected with the pencil icon; that row is marked Edited Manually."),
-    tt("<b>Berkas bersama.</b> Seret semua berkas satu kiriman sekaligus — tiap berkas dikenali dari isinya dan dipasang di kotaknya. CIPL sama dengan tab PIB/PEB; B/L-AWB dipakai tab BL/AWB, Manifes, COO & Asuransi. Berkas dibaca di peramban ini dan tidak diunggah.", "<b>Shared files.</b> Drag all files of a shipment in at once — each is recognised from its content and set in its box. The CIPL is the one on the PIB/PEB tab; the B/L-AWB is used by the BL/AWB, Manifest, COO & Insurance tabs. Files are read in this browser and never uploaded."),
+    ckJudul(tt("Lima Hasil", "Five Results")),
+    ckDaftar([
+      tt("<b>Tidak Cocok</b> — berbeda, perlu dibetulkan.", "<b>Mismatch</b> — different, needs fixing."),
+      tt("<b>Belum Lengkap</b> — dokumen tidak mencantumkan isian yang semestinya ada.", "<b>Incomplete</b> — the document leaves out a field it should state."),
+      tt("<b>Perlu Konfirmasi</b> — bisa benar bisa salah: ditulis lain, salah ketik, tanggal perkiraan, nilai turunan.", "<b>To Confirm</b> — may or may not be right: worded differently, a typo, an estimated date, a derived value."),
+      tt("<b>Cocok</b> — sama.", "<b>Match</b> — the same."),
+      tt("<b>Tidak Berlaku</b> — tidak bisa dibandingkan, atau hanya informasi.", "<b>N/A</b> — cannot be compared, or information only."),
+    ]),
+    ckJudul(tt("Asal Nilai", "Where Values Come From")),
+    ckDaftar([
+      tt("Di bawah tiap nilai tertulis dokumen, kotak & halamannya.", "Under each value: its document, box & page."),
+      tt("Nilai yang salah terbaca bisa dibetulkan lewat ikon pensil; barisnya ditandai Diubah Manual.", "A value read wrongly can be corrected with the pencil icon; that row is marked Edited Manually."),
+    ]),
+    ckJudul(tt("Berkas Bersama", "Shared Files")),
+    ckDaftar([
+      tt("Seret semua berkas satu kiriman sekaligus — tiap berkas dikenali dari isinya dan dipasang di kotaknya.", "Drag all files of a shipment in at once — each is recognised from its content and set in its box."),
+      tt("CIPL sama dengan tab PIB/PEB; B/L-AWB dipakai tab BL/AWB, Manifes, COO & Asuransi.", "The CIPL is the one on the PIB/PEB tab; the B/L-AWB is used by the BL/AWB, Manifest, COO & Insurance tabs."),
+      tt("Berkas dibaca di peramban ini dan tidak diunggah.", "Files are read in this browser and never uploaded."),
+    ]),
   ];
+  const catatan = (butir) => [ckJudul(tt("Catatan", "Notes")), ckDaftar(butir)];
   const khusus = {
     angkut: [
-      tt("<b>B/L / AWB ← CIPL.</b> Pihak (nama, alamat, TAX ID, notify), kapal & voyage atau penerbangan, pelabuhan / bandara, tanggal, incoterm & freight prepaid / collect, jumlah & jenis kemasan, berat kotor & bersih, volume (dari dimensi CIPL) atau dimensi & berat dikenakan (AWB), merek kemasan, HS Code, dan tiap barang CIPL dicari di uraian barangnya.", "<b>B/L / AWB ← CIPL.</b> Parties (name, address, tax ID, notify), vessel & voyage or flight, ports / airports, dates, incoterm & freight prepaid / collect, number & type of packages, gross & net weight, measurement (from the CIPL dimensions) or dimensions & chargeable weight (AWB), shipping marks, HS Code, and every CIPL item is looked up in its goods description."),
-      tt("Total berat memakai total yang tercetak di CIPL. Shipper \"PT A O/B B\" dianggap sama dengan A; alamat yang tercetak milik B dibandingkan dengan alamat B di CIPL.", "Weight totals use the totals printed on the CIPL. A shipper \"PT A O/B B\" counts as A; an address printed for B is compared with B's address on the CIPL."),
+      ckJudul(tt("B/L / AWB Dibandingkan dengan CIPL", "B/L / AWB Compared with the CIPL")),
+      ckDaftar([
+        tt("<b>Pihak</b> — nama, alamat, TAX ID, notify.", "<b>Parties</b> — name, address, tax ID, notify."),
+        tt("<b>Pengangkutan</b> — kapal & voyage atau penerbangan, pelabuhan / bandara, tanggal, incoterm & freight prepaid / collect.", "<b>Carriage</b> — vessel & voyage or flight, ports / airports, dates, incoterm & freight prepaid / collect."),
+        tt("<b>Kemasan</b> — jumlah & jenis, berat kotor & bersih, volume (dari dimensi CIPL) atau dimensi & berat dikenakan (AWB), merek kemasan.", "<b>Packages</b> — number & type, gross & net weight, measurement (from the CIPL dimensions) or dimensions & chargeable weight (AWB), shipping marks."),
+        tt("<b>Barang</b> — HS Code, dan tiap barang CIPL dicari di uraian barangnya.", "<b>Goods</b> — HS Code, and every CIPL item is looked up in the goods description."),
+      ]),
+      ...catatan([
+        tt("Total berat memakai total yang tercetak di CIPL.", "Weight totals use the totals printed on the CIPL."),
+        tt("Shipper \"PT A O/B B\" dianggap sama dengan A; alamat yang tercetak milik B dibandingkan dengan alamat B di CIPL.", "A shipper \"PT A O/B B\" counts as A; an address printed for B is compared with B's address on the CIPL."),
+      ]),
     ],
     manifest: [
-      tt("<b>Manifes ← B/L / AWB.</b> Jenis (inward / outward), nomor & tanggal master dan house, sarana & voyage / penerbangan, tanggal, pelabuhan asal / bongkar / akhir, pihak & NPWP, merek kemasan, jumlah & jenis kemasan, bruto, volume, peti kemas & segel (FCL / LCL), pos tarif 4 digit, dan tiap baris uraian.", "<b>Manifest ← B/L / AWB.</b> Type (inward / outward), master & house numbers and dates, carrier & voyage / flight, dates, ports of origin / discharge / final, parties & tax IDs, shipping marks, number & type of packages, gross weight, measurement, containers & seals (FCL / LCL), 4-digit tariff headings, and every description line."),
-      tt("CIPL (opsional) melengkapi TAX ID & alamat yang tidak ada di B/L. Manifes udara yang hanya menulis kode maskapai, dan satu tanggal AWB untuk master & house, tampil Perlu Konfirmasi.", "The CIPL (optional) supplies tax IDs & addresses missing from the B/L. An air manifest stating only the airline code, and one AWB date for both master & house, show To Confirm."),
+      ckJudul(tt("Manifes Dibandingkan dengan B/L / AWB", "Manifest Compared with the B/L / AWB")),
+      ckDaftar([
+        tt("<b>Dokumen</b> — jenis (inward / outward), nomor & tanggal master dan house.", "<b>Documents</b> — type (inward / outward), master & house numbers and dates."),
+        tt("<b>Pengangkutan</b> — sarana & voyage / penerbangan, tanggal, pelabuhan asal / bongkar / akhir.", "<b>Carriage</b> — carrier & voyage / flight, dates, ports of origin / discharge / final."),
+        tt("<b>Pihak</b> — nama & NPWP.", "<b>Parties</b> — names & tax IDs."),
+        tt("<b>Kemasan</b> — merek, jumlah & jenis, bruto, volume, peti kemas & segel (FCL / LCL).", "<b>Packages</b> — shipping marks, number & type, gross weight, measurement, containers & seals (FCL / LCL)."),
+        tt("<b>Barang</b> — pos tarif 4 digit dan tiap baris uraian.", "<b>Goods</b> — 4-digit tariff headings and every description line."),
+      ]),
+      ...catatan([
+        tt("CIPL (opsional) melengkapi TAX ID & alamat yang tidak ada di B/L.", "The CIPL (optional) supplies tax IDs & addresses missing from the B/L."),
+        tt("Manifes udara yang hanya menulis kode maskapai, dan satu tanggal AWB untuk master & house, tampil Perlu Konfirmasi.", "An air manifest stating only the airline code, and one AWB date for both master & house, show To Confirm."),
+      ]),
     ],
     coo: [
-      tt("<b>COO ← B/L-AWB + CIPL.</b> Nomor & tanggal invoice (kotak 10), eksportir & consignee (nama, alamat, TAX ID), Third Country Invoicing (kotak 13) dibanding Seller CIPL, tanggal & kapal berangkat, pelabuhan bongkar, negara tujuan & asal, jumlah kemasan, total berat kotor.", "<b>COO ← B/L-AWB + CIPL.</b> Invoice number & date (box 10), exporter & consignee (name, address, tax ID), Third Country Invoicing (box 13) against the CIPL Seller, departure date & vessel, port of discharge, importing & origin country, number of packages, total gross weight."),
-      tt("Tiap barang COO dibandingkan dengan barang CIPL di urutan yang sama: uraian, jumlah, HS Code (dari CIPL, atau B/L bila CIPL tidak mencantumkan) dan berat kotor per barang.", "Each COO item is compared with the CIPL item in the same position: description, quantity, HS Code (from the CIPL, or the B/L when the CIPL has none) and the item's gross weight."),
+      ckJudul(tt("COO Dibandingkan dengan B/L-AWB + CIPL", "COO Compared with the B/L-AWB + CIPL")),
+      ckDaftar([
+        tt("<b>Invoice</b> — nomor & tanggal (kotak 10).", "<b>Invoice</b> — number & date (box 10)."),
+        tt("<b>Pihak</b> — eksportir & consignee (nama, alamat, TAX ID); Third Country Invoicing (kotak 13) dibanding Seller CIPL.", "<b>Parties</b> — exporter & consignee (name, address, tax ID); Third Country Invoicing (box 13) against the CIPL Seller."),
+        tt("<b>Pengangkutan</b> — tanggal & kapal berangkat, pelabuhan bongkar, negara tujuan & asal.", "<b>Carriage</b> — departure date & vessel, port of discharge, importing & origin country."),
+        tt("<b>Kemasan</b> — jumlah kemasan, total berat kotor.", "<b>Packages</b> — number of packages, total gross weight."),
+        tt("<b>Barang</b> — tiap barang COO dibandingkan dengan barang CIPL di urutan yang sama: uraian, jumlah, HS Code (dari CIPL, atau B/L bila CIPL tidak mencantumkan) dan berat kotor per barang.", "<b>Goods</b> — each COO item is compared with the CIPL item in the same position: description, quantity, HS Code (from the CIPL, or the B/L when the CIPL has none) and the item's gross weight."),
+      ]),
     ],
     asuransi: [
-      tt("<b>Polis ← B/L-AWB + CIPL.</b> Nomor invoice & B/L, tertanggung (incoterm CIF / CIP: penjual), mata uang, nilai pertanggungan = 110% nilai invoice CIPL, kapal & tanggal berangkat, rute (dari, ke, lanjut ke), kemasan, berat kotor & bersih, volume, HS Code, dan barang.", "<b>Policy ← B/L-AWB + CIPL.</b> Invoice & B/L numbers, the assured (incoterm CIF / CIP: the seller), currency, amount insured = 110% of the CIPL invoice value, vessel & sailing date, route (from, to, thence), packages, gross & net weight, measurement, HS Code and goods."),
+      ckJudul(tt("Polis Dibandingkan dengan B/L-AWB + CIPL", "Policy Compared with the B/L-AWB + CIPL")),
+      ckDaftar([
+        tt("<b>Nomor</b> — invoice & B/L.", "<b>Numbers</b> — invoice & B/L."),
+        tt("<b>Tertanggung</b> — incoterm CIF / CIP: penjual.", "<b>Assured</b> — incoterm CIF / CIP: the seller."),
+        tt("<b>Nilai</b> — mata uang; nilai pertanggungan = 110% nilai invoice CIPL.", "<b>Value</b> — currency; amount insured = 110% of the CIPL invoice value."),
+        tt("<b>Pengangkutan</b> — kapal & tanggal berangkat, rute (dari, ke, lanjut ke).", "<b>Carriage</b> — vessel & sailing date, route (from, to, thence)."),
+        tt("<b>Kemasan & barang</b> — kemasan, berat kotor & bersih, volume, HS Code, dan barang.", "<b>Packages & goods</b> — packages, gross & net weight, measurement, HS Code and goods."),
+      ]),
     ],
   }[tab];
   return caraKerjaHtml(khusus.concat(umum));

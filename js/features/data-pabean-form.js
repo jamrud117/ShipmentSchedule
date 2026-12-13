@@ -212,14 +212,16 @@ const dpbBerdampingan = (a, b, kelas) => (a && b ? `<div class="dpb-berdampingan
 
 /* Catatan bagian (penjelasan cara hitung, asal nilai) = tombol "?" Cara
    kerja di kepala bagian (ui/cara-kerja.js), bukan paragraf di atas
-   isiannya. textContent .dpb-bagian-judul tetap judulnya saja. */
+   isiannya. textContent .dpb-bagian-judul tetap judulnya saja. Catatan
+   boleh teks atau daftar blok bertata (ckDaftar / ckLangkah / ckJudul,
+   13 Des 2026) -- diteruskan apa adanya ke caraKerjaHtml(). */
 function dpbBagian(judul, isi, opsi) {
   if (!isi) return "";
   const o = opsi || {};
   const ck = o.catatan && typeof caraKerjaHtml === "function" ? caraKerjaHtml(o.catatan) : "";
   const kepala = ck
     ? `<div class="dpb-bagian-judul"><h3>${dpbEsc(judul)}</h3>${ck}</div>`
-    : `<h3 class="dpb-bagian-judul">${dpbEsc(judul)}</h3>${o.catatan ? `<p class="dpb-catatan">${o.catatan}</p>` : ""}`;
+    : `<h3 class="dpb-bagian-judul">${dpbEsc(judul)}</h3>${o.catatan ? `<p class="dpb-catatan">${[].concat(o.catatan).join(" ")}</p>` : ""}`;
   return `<section class="dpb-bagian${o.kelas ? " " + o.kelas : ""}">${kepala}${o.mentah ? isi : `<div class="fgrid">${isi}</div>`}</section>`;
 }
 
@@ -300,8 +302,14 @@ function dpbTabDokumen(c) {
     : `<p class="dpb-kosong">${tt("Belum ada dokumen di jadwal ini.", "This schedule has no documents yet.")}</p>`;
   return dpbBagian(tt("Dokumen", "Documents"), tabel, {
     mentah: true,
-    catatan: tt("Dari isian jadwal: Invoice, Packing List & B/L-AWB di tab Dokumen &amp; Umum, PI / LS / Polis di tab Kepabeanan &amp; Biaya, SKB / Masterlist / COO dari fasilitas tiap barang di tab Daftar Barang.",
-      "From the schedule's fields: Invoice, Packing List & B/L-AWB on the Documents &amp; General tab, PI / LS / Policy on the Customs &amp; Charges tab, SKB / Masterlist / COO from each item's facilities on the Item List tab."),
+    catatan: [
+      tt("Diambil dari isian jadwal:", "Taken from the schedule's fields:"),
+      ckDaftar([
+        tt("<b>Invoice, Packing List &amp; B/L-AWB</b> — tab Dokumen &amp; Umum", "<b>Invoice, Packing List &amp; B/L-AWB</b> — Documents &amp; General tab"),
+        tt("<b>PI / LS / Polis</b> — tab Kepabeanan &amp; Biaya", "<b>PI / LS / Policy</b> — Customs &amp; Charges tab"),
+        tt("<b>SKB / Masterlist / COO</b> — fasilitas tiap barang di tab Daftar Barang", "<b>SKB / Masterlist / COO</b> — each item's facilities on the Item List tab"),
+      ]),
+    ],
   });
 }
 
@@ -365,7 +373,11 @@ function dpbTabTransaksi(c) {
     return dpbBagian(tt("Harga", "Price"), dpbIsian("valuta") + ndpbm + incoterm + hitung("dpbr-harga", tt("Harga Barang", "Goods Price"), dpbUsd(n.harga))
         + freight + dpbIsian("kodeAsuransi", "s3") + asuransi + hitung("dpbr-cif", tt("Nilai CIF", "CIF Value"), dpbUsd(n.cif), "s2")
         + hitung("dpbr-pabean", tt("Nilai Pabean (Rp)", "Customs Value (IDR)"), dpbRp(n.nilaiPabean), "s3"),
-      { catatan: tt("Harga Barang = jumlah Amount barang; Nilai CIF = Harga Barang + Freight + Asuransi; Nilai Pabean = CIF × NDPBM.", "Goods Price = sum of item Amounts; CIF = Goods Price + Freight + Insurance; Customs Value = CIF × NDPBM.") })
+      { catatan: [tt("Dihitung otomatis, berurutan:", "Calculated automatically, in this order:"), ckLangkah([
+        tt("<b>Harga Barang</b> = jumlah Amount barang", "<b>Goods Price</b> = sum of item Amounts"),
+        tt("<b>Nilai CIF</b> = Harga Barang + Freight + Asuransi", "<b>CIF Value</b> = Goods Price + Freight + Insurance"),
+        tt("<b>Nilai Pabean</b> = CIF × NDPBM", "<b>Customs Value</b> = CIF × NDPBM"),
+      ])] })
       + dpbBerdampingan(
         dpbBagian(tt("Transaksi Perdagangan", "Trade Transaction"), `<div class="s12 dpb-baris-transaksi">${dpbIsian("transaksiJenis")}${dpbPasangTanggal(dpbIsian("transaksiNomor"), dpbIsian("transaksiTanggal"), "fl-bertanggal--rapat")}${dpbIsian("ikb", "", "IKB")}</div>`),
         bagianBerat,
@@ -374,7 +386,10 @@ function dpbTabTransaksi(c) {
   }
   return dpbBagian(tt("Harga", "Price"), dpbIsian("valuta") + ndpbm + incoterm + hitung("dpbr-harga", tt("Harga Penyerahan", "Delivery Price"), dpbUsd(n.harga))
       + freight + dpbIsian("kodeAsuransi", "s3") + asuransi + hitung("dpbr-fob", tt("Nilai Ekspor (FOB)", "Export Value (FOB)"), dpbUsd(n.fob), "s2") + dpbIsian("nilaiMaklon", "s3"),
-    { catatan: tt("Harga Penyerahan = jumlah Amount barang; FOB = Harga Penyerahan dikurangi Freight (CFR/CPT) atau Freight + Asuransi (CIF/CIP).", "Delivery Price = sum of item Amounts; FOB = Delivery Price less Freight (CFR/CPT) or Freight + Insurance (CIF/CIP).") })
+    { catatan: [tt("Dihitung otomatis, berurutan:", "Calculated automatically, in this order:"), ckLangkah([
+      tt("<b>Harga Penyerahan</b> = jumlah Amount barang", "<b>Delivery Price</b> = sum of item Amounts"),
+      tt("<b>FOB</b> = Harga Penyerahan − Freight (CFR/CPT), atau − Freight − Asuransi (CIF/CIP)", "<b>FOB</b> = Delivery Price − Freight (CFR/CPT), or − Freight − Insurance (CIF/CIP)"),
+    ])] })
     + dpbBagian(tt("Bank Devisa & Penerimaan Negara", "Proceeds Bank & State Revenue"), dpbIsian("bankDevisa", "s6") + dpbIsian("beaKeluar") + dpbIsian("pph22") + dpbIsian("danaPerkebunan", "s6"))
     + bagianBerat;
 }
@@ -425,11 +440,17 @@ function dpbTabBarang(c) {
   const kepalaHtml = kepala.map((k) => `<th scope="col">${k}</th>`).join("");
   return dpbBagian(tt("Barang", "Items"), `<div class="dpb-tabel-gulir"><table class="dpb-tabel dpb-tabel-barang"><thead><tr>${kepalaHtml}</tr></thead><tbody>${baris}</tbody></table></div>`, {
     mentah: true,
-    catatan: c.pib
-      ? tt("Uraian, HS, jumlah, harga & fasilitas diisi di tab Daftar Barang. Tombol pena: tarif BM & PPh, metode penentuan nilai, perbedaan harga & voluntary declaration per barang. Tarif kelabu = Tarif (%) jadwal / PPh 2,5%. Barang yang memakai COO bertarif BM 0%.",
-        "Description, HS, quantity, price & facilities are filled in on the Item List tab. Pencil button: BM & PPh rates, valuation method, price difference & voluntary declaration per item. Grey rates = the schedule's Rate (%) / 2.5% PPh. An item that uses a COO has a 0% BM rate.")
-      : tt("Uraian, HS, jumlah & harga diisi di tab Daftar Barang. Tombol pena: jenis ekspor, daerah asal, HE & tarif bea keluar per barang.",
-        "Description, HS, quantity & price are filled in on the Item List tab. Pencil button: export type, region of origin, HE & export duty rate per item."),
+    catatan: ckDaftar(c.pib
+      ? [
+        tt("Uraian, HS, jumlah, harga & fasilitas diisi di tab Daftar Barang.", "Description, HS, quantity, price & facilities are filled in on the Item List tab."),
+        tt("<b>Tombol pena</b> — tarif BM & PPh, metode penentuan nilai, perbedaan harga & voluntary declaration per barang.", "<b>Pencil button</b> — BM & PPh rates, valuation method, price difference & voluntary declaration per item."),
+        tt("<b>Tarif kelabu</b> = Tarif (%) jadwal untuk BM, 2,5% untuk PPh.", "<b>Grey rates</b> = the schedule's Rate (%) for BM, 2.5% for PPh."),
+        tt("Barang yang memakai COO bertarif BM 0%.", "An item that uses a COO has a 0% BM rate."),
+      ]
+      : [
+        tt("Uraian, HS, jumlah & harga diisi di tab Daftar Barang.", "Description, HS, quantity & price are filled in on the Item List tab."),
+        tt("<b>Tombol pena</b> — jenis ekspor, daerah asal, HE & tarif bea keluar per barang.", "<b>Pencil button</b> — export type, region of origin, HE & export duty rate per item."),
+      ]),
   });
 }
 
@@ -445,8 +466,20 @@ function dpbTabelPungutanHtml(tabel) {
 function dpbTabPungutan(c) {
   return dpbBagian(tt("Pungutan", "Duties & Taxes"), dpbTabelPungutanHtml(c.nilai.pungutan.tabel), {
     mentah: true,
-    catatan: tt("Dihitung otomatis per seri barang: tarif BM & PPh tiap barang (tab Barang) atau Tarif (%) jadwal, PPN 12% × DPP 11/12; barang yang memakai COO bertarif BM 0%. Fasilitas barang di Daftar Barang (SKB BM / Masterlist, SKB PPN, SKB PPh) memindahkan pungutannya ke kolom Dibebaskan. Kolom Dibayar = Bea Masuk, PPN & PPH di tab Kepabeanan &amp; Biaya (yang diketik sendiri di sana tampil apa adanya); NDPBM, Freight & Asuransi juga dari tab itu.",
-      "Calculated per item: each item's BM & PPh rate (Items tab) or the schedule's Rate (%), PPN 12% × 11/12 base. Item facilities on the Item List (SKB BM / Masterlist, SKB PPN, SKB PPh) move the levy to the Exempted column. The Paid column = Import Duty, PPN & PPH on the Customs &amp; Charges tab (values typed there are shown as typed); NDPBM, Freight & Insurance also come from that tab."),
+    catatan: [
+      tt("Dihitung otomatis per seri barang:", "Calculated automatically per item:"),
+      ckDaftar([
+        tt("<b>BM &amp; PPh</b> — tarif tiap barang (tab Barang), atau Tarif (%) jadwal.", "<b>BM &amp; PPh</b> — each item's rate (Items tab), or the schedule's Rate (%)."),
+        tt("<b>PPN</b> — 12% × DPP 11/12.", "<b>PPN</b> — 12% × 11/12 base."),
+        tt("Barang yang memakai COO bertarif BM 0%.", "An item that uses a COO has a 0% BM rate."),
+      ]),
+      ckJudul(tt("Kolom", "Columns")),
+      ckDaftar([
+        tt("<b>Dibebaskan</b> — pungutan barang berfasilitas di Daftar Barang (SKB BM / Masterlist, SKB PPN, SKB PPh).", "<b>Exempted</b> — levies of items with facilities on the Item List (SKB BM / Masterlist, SKB PPN, SKB PPh)."),
+        tt("<b>Dibayar</b> — Bea Masuk, PPN &amp; PPH di tab Kepabeanan &amp; Biaya; yang diketik sendiri di sana tampil apa adanya.", "<b>Paid</b> — Import Duty, PPN &amp; PPH on the Customs &amp; Charges tab; values typed there are shown as typed."),
+      ]),
+      tt("NDPBM, Freight &amp; Asuransi juga dari tab Kepabeanan &amp; Biaya.", "NDPBM, Freight &amp; Insurance also come from the Customs &amp; Charges tab."),
+    ],
   // Sebaris: Pembayaran, Jenis Jaminan, Nomor + Tanggal Jaminan masing-masing sepertiga baris
   }) + dpbBagian(tt("Pembayaran & Jaminan", "Payment & Guarantee"), dpbIsian("pembayaran", "s4") + dpbIsian("jaminanJenis", "s4") + dpbPasangTanggal(dpbIsian("jaminanNomor"), dpbIsian("jaminanTanggal"), "s4"));
 }

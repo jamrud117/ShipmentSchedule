@@ -193,15 +193,20 @@ function drPeriksaGanda(butir) {
 
 /* Daftar pemeriksaan satu butir: [{ jenis: "galat" | "awas" | "ok" | "info", teks }].
    "galat" menahan Simpan. */
+/* Rujukan pengecekan: gambar dokumen -- atau teksnya sendiri untuk invoice dari
+   Markdown / teks (h.dariTeks: pratinjaunya teks, tanpa gambar) */
+const drRujukan = (h) => (h && h.dariTeks ? tt("teks", "the text") : tt("gambar", "the image"));
+
 function drPeriksa(butir) {
   const h = butir.h;
+  const g = drRujukan(h);
   const hasil = [];
   const billing = h.jenisDokumen === "billing";
   if (!String(h.payee || "").trim()) hasil.push({ jenis: "galat", teks: tt("Dibayarkan Kepada (vendor) belum terisi.", "Pay To (vendor) is empty.") });
   if (billing ? !String(h.billingNo || "").trim() : !String(h.invoiceNo || "").trim()) {
     hasil.push({ jenis: "galat", teks: billing
-      ? tt("Nomor Billing tidak terbaca — isi dari gambar di kiri.", "Billing number could not be read — fill it in from the image.")
-      : tt("Nomor invoice tidak terbaca — isi dari gambar di kiri.", "Invoice number could not be read — fill it in from the image.") });
+      ? tt(`Nomor Billing tidak terbaca — isi dari ${g} di kiri.`, `Billing number could not be read — fill it in from ${g}.`)
+      : tt(`Nomor invoice tidak terbaca — isi dari ${g} di kiri.`, `Invoice number could not be read — fill it in from ${g}.`) });
   }
   if (butir.ganda) {
     const r = butir.ganda.baris;
@@ -213,17 +218,24 @@ function drPeriksa(butir) {
     const r = drTotal(h);
     if (h.totalInvoice > 0) {
       const selisih = fundBulatSen(r.grandTotal - h.totalInvoice);
-      if (!selisih) {
+      /* TOTAL invoice SEBELUM PPh 23 (Prime & vendor lain yang tidak mencetak PPh): GRAND TOTAL
+         = invoice dikurangi PPh 23 yang dipotong -- cocok, bukan selisih (dulu diperingatkan
+         selisih sebesar PPh 23-nya di tiap invoice). */
+      const sebelumPph = r.pph > 0 && Math.abs(fundBulatSen(r.grandTotal + r.pph - h.totalInvoice)) <= DANA_SELISIH_PEMBULATAN;
+      if (selisih && sebelumPph) {
+        hasil.push({ jenis: "ok", teks: tt(`Total cocok dengan invoice: ${drUang(h.totalInvoice, h.currency)} sebelum PPh 23 — GRAND TOTAL ${drUang(r.grandTotal, h.currency)} sesudah dipotong PPh 23 ${drUang(r.pph, h.currency)}.`,
+          `Total matches the invoice: ${drUang(h.totalInvoice, h.currency)} before withholding tax — GRAND TOTAL ${drUang(r.grandTotal, h.currency)} after deducting ${drUang(r.pph, h.currency)} PPh 23.`) });
+      } else if (!selisih) {
         hasil.push(r.manual && !butir.totalSendiri
           ? { jenis: "ok", teks: tt(`GRAND TOTAL mengikuti invoice ${drUang(h.totalInvoice, h.currency)} (hitungan ${drUang(r.grandTotalHitung, h.currency)}, beda pembulatan).`,
             `GRAND TOTAL follows the invoice ${drUang(h.totalInvoice, h.currency)} (computed ${drUang(r.grandTotalHitung, h.currency)}, a rounding difference).`) }
           : { jenis: "ok", teks: tt(`Total cocok dengan invoice: ${drUang(h.totalInvoice, h.currency)}.`, `Total matches the invoice: ${drUang(h.totalInvoice, h.currency)}.`) });
       } else {
-        hasil.push({ jenis: "awas", teks: tt(`TOTAL di invoice ${drUang(h.totalInvoice, h.currency)}, hitungan ${drUang(r.grandTotal, h.currency)} (selisih ${drUang(Math.abs(selisih), h.currency)}) — cek rinciannya dengan gambar.`,
-          `Invoice TOTAL ${drUang(h.totalInvoice, h.currency)}, computed ${drUang(r.grandTotal, h.currency)} (difference ${drUang(Math.abs(selisih), h.currency)}) — check the lines against the image.`) });
+        hasil.push({ jenis: "awas", teks: tt(`TOTAL di invoice ${drUang(h.totalInvoice, h.currency)}, hitungan ${drUang(r.grandTotal, h.currency)} (selisih ${drUang(Math.abs(selisih), h.currency)}) — cek rinciannya dengan ${g}.`,
+          `Invoice TOTAL ${drUang(h.totalInvoice, h.currency)}, computed ${drUang(r.grandTotal, h.currency)} (difference ${drUang(Math.abs(selisih), h.currency)}) — check the lines against ${g}.`) });
       }
     } else {
-      hasil.push({ jenis: "awas", teks: tt("TOTAL invoice tidak terbaca — cocokkan jumlahnya dengan gambar.", "The invoice TOTAL could not be read — compare the amount with the image.") });
+      hasil.push({ jenis: "awas", teks: tt(`TOTAL invoice tidak terbaca — cocokkan jumlahnya dengan ${g}.`, `The invoice TOTAL could not be read — compare the amount with ${g}.`) });
     }
   }
   (h.pulih || []).forEach((p) => hasil.push({ jenis: "info", teks: danaPesanPulih(p) }));
@@ -232,6 +244,8 @@ function drPeriksa(butir) {
   (h.tepat || []).filter((x) => h.lines.some((l) => Math.abs(parseRupiah(l.amount) - x.nilai) < 0.005)).forEach((x) => hasil.push({ jenis: "info", ikon: "bi-calculator", teks: danaPesanTepat(x) }));
   (h.belajar || []).forEach((b) => hasil.push({ jenis: "info", ikon: "bi-mortarboard", teks: b.teks }));
   if (h.ocr) hasil.push({ jenis: "info", ikon: "bi-eye", teks: tt("Dibaca dengan OCR — cocokkan angka & nomornya dengan gambar.", "Read with OCR — compare the numbers with the image.") });
+  // Markdown / teks hasil konversi alat lain: bisa membawa salah baca OCR-nya sendiri
+  if (h.dariTeks) hasil.push({ jenis: "info", ikon: "bi-file-earmark-text", teks: tt("Dibaca dari Markdown / teks — cocokkan angka & nomornya dengan invoice aslinya.", "Read from Markdown / text — compare the numbers with the original invoice.") });
   return hasil;
 }
 
@@ -266,9 +280,9 @@ function drGambar() {
       <section class="dr-pratinjau" aria-label="${escapeAttr(tt("Gambar dokumen", "Document image"))}">
         <div class="dr-pratinjau-alat">
           <span class="dr-berkas">${drBerkasHtml(butir.h)}</span>
-          <button type="button" class="btn-quiet dr-zoom" data-dr-zoom aria-pressed="false" title="${escapeAttr(tt("Perbesar / perkecil gambar", "Zoom the image in / out"))}">
+          ${butir.h.dariTeks ? "" : `<button type="button" class="btn-quiet dr-zoom" data-dr-zoom aria-pressed="false" title="${escapeAttr(tt("Perbesar / perkecil gambar", "Zoom the image in / out"))}">
             <i class="bi bi-zoom-in" aria-hidden="true"></i> <span>${escapeHtml(tt("Perbesar", "Zoom in"))}</span>
-          </button>
+          </button>`}
         </div>
         <div class="dr-halaman" id="drHalaman"><div class="dr-memuat"><span class="spinner-border spinner-border-sm" aria-hidden="true"></span> ${escapeHtml(tt("Menyiapkan gambar…", "Preparing the image…"))}</div></div>
       </section>
@@ -320,7 +334,7 @@ function drGambarLangkah() {
 
 function drBerkasHtml(h) {
   const hal = h.sumber && h.sumber.halaman && h.sumber.halaman.length ? ` · ${tt("hal.", "p.")} ${danaSebutHalaman(h.sumber.halaman)}` : "";
-  const ikon = h.sumber && h.sumber.berkas ? "bi-file-earmark-image" : "bi-file-earmark-pdf";
+  const ikon = h.sumber && h.sumber.teks ? "bi-file-earmark-text" : h.sumber && h.sumber.berkas ? "bi-file-earmark-image" : "bi-file-earmark-pdf";
   return `<i class="bi ${ikon}" aria-hidden="true"></i> ${escapeHtml(h.berkas || "")}${escapeHtml(hal)}`;
 }
 
@@ -541,6 +555,12 @@ async function drGambarPratinjau(butir) {
   const wadah = drEl("drHalaman");
   const s = butir && butir.h.sumber;
   if (!wadah) return;
+  /* Markdown / teks: pratinjaunya teks dokumen itu sendiri (baris yang dibaca pembacanya) --
+     bisa dipilih & disalin */
+  if (s && s.teks) {
+    wadah.innerHTML = `<pre class="dr-teks" aria-label="${escapeAttr(tt("Teks dokumen", "Document text"))}">${escapeHtml(s.teks)}</pre>`;
+    return;
+  }
   if (!s || (!(s.pdf && typeof s.pdf.getPage === "function") && !(s.berkas instanceof Blob))) {
     wadah.innerHTML = `<div class="dr-memuat">${escapeHtml(tt("Gambar tidak tersedia.", "No image available."))}</div>`;
     return;

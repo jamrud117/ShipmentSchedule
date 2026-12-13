@@ -14,7 +14,8 @@
    halaman, plus atribut title (tooltip) & placeholder.
    Yang TIDAK disentuh (JK_LEWATI): isian yang sedang diketik (input,
    textarea), kode & nomor monospace, kronologi tulisan pengguna, nomor
-   dokumen yang baru terbit, ikon. Label PILIHAN dropdown ikut ("Semua
+   dokumen yang baru terbit, ikon, dan isi panel "Cara kerja" (kalimat
+   penjelasan; 13 Des 2026 -- paragraf ber-Title Case sulit dibaca). Label PILIHAN dropdown ikut ("Semua
    baris" -> "Semua Baris"); <option> tanpa atribut value dikunci dulu
    nilainya (jkJagaNilaiOpsi) supaya nilai yang tersimpan tidak berubah.
 
@@ -128,6 +129,9 @@ const JK_LEWATI = [
   "input", "textarea", "script", "style", "noscript", "code", "kbd", "samp",
   "pre", "svg", "iframe", "[contenteditable]", ".mono", ".font-monospace", ".card-note-text",
   ".docnum-result-number", ".dn-tiket-nomor", ".tanpa-judul", "[data-tanpa-judul]", ".notranslate",
+  // Panel "Cara kerja": kalimat penjelasan dibaca sebagai kalimat (subjudulnya sudah Title Case di sumbernya);
+  // begitu juga uraian langkah di pop-up Cara kerja name plate (judul langkahnya, <b>, tetap Title Case)
+  ".ck-isi", ".ck-panel-isi", ".np-langkah > li > span",
 ].join(",");
 
 /* <option> tanpa atribut value: nilainya = teksnya. Dikunci ke nilai

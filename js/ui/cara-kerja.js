@@ -31,6 +31,20 @@
    tombol; Esc tidak ikut menutup pop-up di belakangnya), klik / fokus
    di luar panel, Tab keluar panel, ganti bahasa (setLang), atau
    tombolnya hilang dari halaman karena bagiannya digambar ulang.
+
+   ISI BERTATA (13 Des 2026 -- permintaan pengguna: rapi, mudah dibaca
+   & dipahami). Selain paragraf .ck-p, isinya boleh:
+     <span class="ck-judul">Subjudul</span>              ditulis Title Case
+     <span class="ck-langkah"><span class="ck-butir">…</span>…</span>   langkah bernomor
+     <span class="ck-daftar"><span class="ck-butir">…</span>…</span>    butir bertitik
+     <span class="ck-catatan">…</span>                   catatan / peringatan
+   (data-en di tiap .ck-p / .ck-judul / .ck-butir / .ck-catatan). Pola
+   tulisnya: satu kalimat ringkas di atas, lalu langkah / butir, lalu
+   catatan bila ada. Kalimat di panel TIDAK dijadikan Title Case
+   (judul-kata.js melewati .ck-isi & .ck-panel-isi) -- kalimat penjelasan
+   dibaca sebagai kalimat; subjudulnya ditulis Title Case di sumbernya.
+   Bagian yang digambar JS memakai ckJudul() / ckLangkah() / ckDaftar()
+   / ckCatatan() di dalam daftar caraKerjaHtml().
 ================================================================== */
 
 let ckAktif = null; // tombol "?" yang panelnya sedang terbuka
@@ -42,11 +56,19 @@ let ckBingkai = 0;
    bukan .ck-isi tersembunyi: textContent judul tempat tombol ini duduk
    tetap judulnya saja, dan bagian JS digambar ulang saat ganti bahasa
    (jadi tidak butuh data-en). */
+const ckBlok = (kelas, isi) => `<span class="${kelas}">${isi}</span>`;
+const ckJudul = (teks) => ckBlok("ck-judul", teks);
+const ckCatatan = (teks) => ckBlok("ck-catatan", teks);
+const ckLangkah = (butir) => ckBlok("ck-langkah", butir.filter(Boolean).map((b) => ckBlok("ck-butir", b)).join(""));
+const ckDaftar = (butir) => ckBlok("ck-daftar", butir.filter(Boolean).map((b) => ckBlok("ck-butir", b)).join(""));
+// Blok bertata (ckJudul / ckLangkah / ckDaftar / ckCatatan) dipasang apa adanya; teks biasa = paragraf
+const CK_BLOK_RE = /^<span class="ck-(?:p|judul|langkah|daftar|catatan)"/;
+
 function caraKerjaHtml(isi) {
   const paragraf = (Array.isArray(isi) ? isi : [isi]).filter(Boolean);
   if (!paragraf.length) return "";
   const label = escapeAttr(tt("Cara kerja", "How it works"));
-  const html = paragraf.map((p) => `<span class="ck-p">${p}</span>`).join("");
+  const html = paragraf.map((p) => (CK_BLOK_RE.test(p) ? p : `<span class="ck-p">${p}</span>`)).join("");
   return `<span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="${label}" aria-label="${label}" data-ck-isi="${escapeAttr(html)}"><i class="bi bi-question-lg" aria-hidden="true"></i></button></span>`;
 }
 
@@ -92,6 +114,14 @@ function caraKerjaBuka(tombol) {
   p.querySelectorAll("[id]").forEach((el) => {
     if (el.id !== "ckPanelJudul") el.removeAttribute("id");
   });
+  /* Tombol di dalam pop-up (Bootstrap modal): panelnya ikut ditampung
+     pop-up itu. Penjaga fokus Bootstrap menarik fokus yang keluar dari
+     pop-up kembali ke dalamnya -- dulu panel di <body> langsung tertutup
+     lagi (fokus pindah ke tombol Tutup pop-up), jadi "?" di dialog Export
+     Groupware, pop-up Ubah Isian & editor barang tidak pernah terbuka.
+     .modal tidak ber-transform: letak position:fixed tetap terhadap layar. */
+  const wadah = tombol.closest(".modal") || document.body;
+  if (p.parentElement !== wadah) wadah.appendChild(p);
   ckAktif = tombol;
   tombol.setAttribute("aria-expanded", "true");
   p.hidden = false;
@@ -107,6 +137,8 @@ function caraKerjaTutup(kembalikanFokus) {
   if (p) {
     p.hidden = true;
     p.querySelector(".ck-panel-isi").innerHTML = "";
+    // Kembali ke <body> (pop-up yang menampungnya bisa saja dibuang dari halaman)
+    if (p.parentElement !== document.body) document.body.appendChild(p);
   }
   if (!tombol) return;
   tombol.setAttribute("aria-expanded", "false");

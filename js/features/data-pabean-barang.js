@@ -242,8 +242,12 @@ function dpbbRender() {
       + dpbbIsian("metodeNilai", "s6") + dpbbIsian("bedaHargaLevel"))
       + dpbBagian(tt("Tarif & Fasilitas", "Rates & Facilities"), dpbbBarisTarifHtml(), {
         mentah: true,
-        catatan: tt("Tarif kosong = Tarif (%) jadwal untuk BM, 2,5% untuk PPh. Fasilitas Dibayar / Dibebaskan bawaannya mengikuti fasilitas barang di Daftar Barang (SKB BM, Masterlist, PPN, PPh); pilih Dibebaskan bila ada SKEP yang membebaskan pungutan itu (mis. SKEP BM jadi 0). Barang yang memakai COO bertarif BM 0%.",
-          "An empty rate uses the schedule's Rate (%) for BM and 2.5% for PPh. The Paid / Exempted facility defaults to the item's facilities on the Item List (BM SKB, Masterlist, VAT, Income Tax); choose Exempted when an SKEP exempts that levy (e.g. an SKEP setting BM to 0). An item that uses a COO has a 0% BM rate."),
+        catatan: ckDaftar([
+          tt("<b>Tarif kosong</b> = Tarif (%) jadwal untuk BM, 2,5% untuk PPh.", "<b>Empty rate</b> = the schedule's Rate (%) for BM, 2.5% for PPh."),
+          tt("<b>Dibayar / Dibebaskan</b> — bawaannya mengikuti fasilitas barang di Daftar Barang (SKB BM, Masterlist, PPN, PPh).", "<b>Paid / Exempted</b> — defaults to the item's facilities on the Item List (BM SKB, Masterlist, VAT, Income Tax)."),
+          tt("Pilih <b>Dibebaskan</b> bila ada SKEP yang membebaskan pungutan itu (mis. SKEP BM jadi 0).", "Choose <b>Exempted</b> when an SKEP exempts that levy (e.g. an SKEP setting BM to 0)."),
+          tt("Barang yang memakai COO bertarif BM 0%.", "An item that uses a COO has a 0% BM rate."),
+        ]),
       })
       + dpbBagian(tt("Voluntary Declaration", "Voluntary Declaration"), dpbbIsian("jenisVd", "s6") + dpbbIsian("nilaiVd") + dpbbIsian("jatuhTempo"));
   } else {

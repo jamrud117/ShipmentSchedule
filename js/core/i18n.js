@@ -47,18 +47,6 @@ const I18N = {
     "hscode.pager.perPage": "Per halaman",
     "hscode.count": "HS Code tersimpan",
 
-    // -- Keterangan isian (form jadwal)
-    "form.note.itemPackaging":
-      "Kemasan diisi per barang. <b>Import</b>: jumlah + jenis (cth. “5 BOX”), Total Package terjumlah otomatis. <b>Export</b>: dimensi P×L×T cm, CBM otomatis — kolom Kemasan-nya sendiri tetap diisi seperti Import, dan Total Package-nya ikut terjumlah otomatis. Barang yang berbagi satu box: isi pada baris pertama, kosongkan sisanya — di surat jalan baris itu tercetak menyatu.",
-    "form.note.duty":
-      "Terisi otomatis sama dengan kolom Dibayar tab Pungutan Data PIB, dihitung per barang. <b>BM</b> = Nilai Pabean × Tarif BM barangnya, dibulatkan ke atas ke ribuan · <b>PPN</b> = (Nilai Pabean + BM) × 11% · <b>PPH</b> = (Nilai Pabean + BM) × 2,5%. <b>Tarif BM diisi per barang</b> di kolom Tarif BM (%) tab 2. Daftar Barang — terisi otomatis dari HS Code-nya. Barang ber-SKB BM / Masterlist, SKB PPN atau SKB PPh tidak ikut dibayar pungutan itu. Barang yang memakai COO bertarif BM 0%. Ketik sendiri untuk mengganti; kosongkan untuk kembali otomatis.",
-    "form.note.fundSubject":
-      "Dipakai sebagai <b>Subject</b> pada Form Pengajuan Dana yang dicetak. Terisi otomatis dari Jenis Pengeluaran, vendor, Jenis Transaksi & barang BL/AWB-nya selama belum diubah sendiri.",
-    "form.note.totalValue":
-      "Total nilai barang (USD) diambil otomatis dari penjumlahan qty × harga/unit pada tab Daftar Barang.",
-    "form.note.customsBasis":
-      "CIF = Total Nilai Barang + Freight + Insurance. Nilai Pabean = CIF × NDPBM — dasar BM, PPN, dan PPH di bawah.",
-
     // -- Label isian, kolom tabel & pilihan dropdown
     "f.approved.by.1.jabatan": "Approved By — Jabatan",
     "f.approved.by.1.nama": "Approved By — Nama",
@@ -212,7 +200,6 @@ const I18N = {
     "ph.nomor.sppb": "Nomor SPPB",
     "ph.nomor.voyage.atau.penerbangan": "Nomor voyage atau penerbangan",
     "ph.tulis.kronologi.atau.kejadian.ctrl.enter.untuk": "Tulis kronologi atau kejadian… Ctrl+Enter untuk kirim.",
-    "u.2.daftar.barang": "2. Daftar Barang",
     "u.atau.isi.otomatis.dari.pdf.pib.peb": "Atau isi otomatis dari PDF PIB / PEB",
     "u.belum.ada.jadwal.di.sini": "Belum Ada Jadwal di Sini",
     "u.cari.cepat": "Cari cepat",
@@ -622,17 +609,6 @@ const I18N = {
     "hscode.pager.perPage": "Per page",
     "hscode.count": "HS Codes saved",
 
-    "form.note.itemPackaging":
-      "Packaging is filled per item. <b>Import</b>: quantity + type (e.g. “5 BOX”), Total Package is summed automatically. <b>Export</b>: L×W×H dimensions in cm, CBM automatic — its own Packaging column is still filled like Import, and Total Package is summed automatically too. Items sharing one box: fill the first row and leave the rest empty — on the delivery note those rows print merged.",
-    "form.note.duty":
-      "Filled automatically, equal to the Paid column of the PIB Data Duties tab, calculated per item. <b>BM</b> = Customs Value × the item's Duty Rate, rounded up to the thousand · <b>PPN</b> = (Customs Value + BM) × 11% · <b>PPH</b> = (Customs Value + BM) × 2.5%. <b>The duty rate is set per item</b> in the Duty Rate (%) column on tab 2. Item List — filled automatically from its HS Code. Items with SKB BM / Masterlist, SKB PPN or SKB PPh do not pay that levy. Items that use a COO carry a 0% duty rate. Type your own value to override; clear it to return to automatic.",
-    "form.note.fundSubject":
-      "Used as the <b>Subject</b> on the printed Fund Request form. Filled automatically from the Expense Type, vendor, Transaction Type & the B/L/AWB's goods until you edit it.",
-    "form.note.totalValue":
-      "Total goods value (USD) is taken automatically from the sum of qty × unit price on the Item List tab.",
-    "form.note.customsBasis":
-      "CIF = Total Goods Value + Freight + Insurance. Customs Value = CIF × NDPBM — the basis for BM, PPN, and PPH below.",
-
     // -- Label isian, kolom tabel & pilihan dropdown
     "f.approved.by.1.jabatan": "Approved By — Position",
     "f.approved.by.1.nama": "Approved By — Name",
@@ -786,7 +762,6 @@ const I18N = {
     "ph.nomor.sppb": "SPPB number",
     "ph.nomor.voyage.atau.penerbangan": "Voyage or flight number",
     "ph.tulis.kronologi.atau.kejadian.ctrl.enter.untuk": "Write a timeline entry or event… Ctrl+Enter to send.",
-    "u.2.daftar.barang": "2. Item List",
     "u.atau.isi.otomatis.dari.pdf.pib.peb": "Or auto-fill from a PIB / PEB PDF",
     "u.belum.ada.jadwal.di.sini": "No Schedules Here Yet",
     "u.cari.cepat": "Quick search",

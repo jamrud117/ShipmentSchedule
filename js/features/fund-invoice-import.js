@@ -32,7 +32,11 @@
        VAT, Total (bacaInvoiceRincian).
      - Umum: nomor, tanggal, BL/AWB, dan total saja -- satu baris.
    Teksnya dari extractPdfText() (js/import/pdf.js), pembaca PDF yang
-   sama dengan impor PIB/CIPL.
+   sama dengan impor PIB/CIPL -- atau dari MARKDOWN / teks (.md, .txt,
+   atau ditempel): invoice apa pun yang sudah diubah ke Markdown oleh alat
+   lain (pengubah PDF, OCR, AI). Markdown-nya diubah ke baris teks yang
+   bentuknya sama dengan teks PDF (markdownKeBaris, js/import/markdown.js)
+   dan dipecah per dokumen (danaHalamanMarkdown) -- pembaca vendornya SAMA.
 
    Unggahnya boleh banyak berkas sekaligus (pilih beberapa PDF, atau seret
    ke form): invoice + debit note vendor yang sama masuk ke satu pengajuan
@@ -946,6 +950,8 @@ const danaRapikanUraian = (d) => String(d || "")
      "PI B", "P.IB" -> "P.I.B". "PIB" utuh tanpa pemisah dibiarkan (ejaan vendor lain). */
   .replace(/\bP(?:\s?[.,]\s?|\s)(?:[lLI|!1](?:\s?[.,]\s?|\s)?)?B\b(?=\s*Charge)|\bP[lLI|!1](?:\s?[.,]\s?|\s)B\b(?=\s*Charge)/g, "P.I.B")
   .replace(/^7([A-Z])(?=\s|$)/, "Z$1")
+  // singkatan yang menempel hasil OCR: "DOFEE" / "EDIFEE" / "EDIPIB" -> "DO FEE" / "EDI FEE" / "EDI PIB"
+  .replace(/\b(DO|EDI|DOC|ADM|THC|LSS|BAF|CAF|PIB|PEB)(FEE|PIB|PEB|CHARGES?)\b/g, "$1 $2")
   // huruf pertama yang terbaca kecil pada uraian berhuruf besar ("insurance Fee")
   .replace(/^[a-z](?=[a-z]+\s+[A-Z])/, (x) => x.toUpperCase())
   // kurung tutup singkatan yang hilang: "Certificate of Original (CO Fee" -> "(CO) Fee"
@@ -1624,7 +1630,9 @@ let danaSedangMembaca = false;
 const danaAdalahPdf = (f) => !!f && (/^application\/pdf$/i.test(f.type || "") || /\.pdf$/i.test(f.name || ""));
 /* Foto / hasil scan berupa gambar dibaca lewat OCR (js/import/ocr.js) */
 const danaAdalahGambar = (f) => typeof ocrAdalahGambar === "function" && ocrAdalahGambar(f);
-const danaBisaDibaca = (f) => danaAdalahPdf(f) || danaAdalahGambar(f);
+/* Markdown / teks hasil pengubah lain (.md, .markdown, .txt) -- js/import/markdown.js */
+const danaAdalahTeks = (f) => typeof mdAdalahBerkasTeks === "function" && mdAdalahBerkasTeks(f);
+const danaBisaDibaca = (f) => danaAdalahPdf(f) || danaAdalahGambar(f) || danaAdalahTeks(f);
 const danaNomorKunci = (n) => String(n || "").trim().toUpperCase();
 const danaNamaJenis = (h) => (h.debitNote ? "Debit Note" : "Invoice");
 const danaTerbaca = (h) => !!(h && (h.lines.length || h.invoiceNo || h.billingNo));
@@ -1783,12 +1791,103 @@ function danaNomorDariNamaBerkas(nomor, nama) {
 
 /* Satu berkas -> { dokumen: [h], catatan: [pesan] }. Billing dilengkapi dari jadwal impor.
    `progres` = pelapor kemajuan OCR (lihat danaLaporOcr). */
+/* ------------------------------------------------------------------
+   MARKDOWN -> "HALAMAN" PER DOKUMEN
+
+   Markdown hasil pengubah tidak membawa batas halaman (kadang garis ---).
+   Satu berkas bisa memuat banyak dokumen (3 invoice + 3 debit note Prime),
+   jadi dipecah di JUDUL DOKUMEN yang berdiri sendiri ("INVOICE",
+   "DEBIT NOTE", "CREDIT NOTE", "TAX INVOICE", "FAKTUR", "KWITANSI", ...):
+
+     GD. MENARA GLOBAL LT 8 ... Tel ... e-mail ...       <- kop dokumen 2
+     Printed By : ... (OCEAN INBOUND) Branch: HEAD OFFICE
+     DEBIT NOTE                                          <- judul dokumen 2
+     ...
+     Signature : 154-041-496(IDR)                        <- akhir dokumen 2
+     PT PRIME FREIGHT INDONESIA                          <- kop dokumen 3
+     ...
+
+   Baris KOP di atas sebuah judul (alamat, Tel / Fax / e-mail, Printed By,
+   Branch, "(AIR INBOUND)", nama PT, atau baris yang mirip kop dokumen
+   pertama) ikut dokumen judul itu -- bukan menempel di ekor dokumen
+   sebelumnya. Garis --- juga pemisah. Potongan-potongan itu lalu dipecah /
+   disatukan per NOMOR invoice oleh danaPecahHalaman, persis halaman PDF.
+   Kop & kaki yang dipindahkan pengubahnya ke akhir berkas ("Repeated
+   content": nama vendor) ditempel ke tiap potongan -- kecuali yang berupa
+   judul dokumen (milik sebagian halaman saja).
+------------------------------------------------------------------ */
+const DANA_RE_JUDUL_DOKUMEN = /^(?:[A-Za-z]{1,2}\s+)?(?:(?:TAX|COMMERCIAL|PROFORMA)\s+INVOICE|INVOICE|DEBIT\s+NOTE|CREDIT\s+NOTE|NOTA\s+DEBE?I?T|FAKTUR(?:\s+PAJAK)?|KWITANSI|OFFICIAL\s+RECEIPT|BILLING)(?:\s+[A-Za-z]{1,2})?$/i;
+const danaJudulDokumenMd = (l) => DANA_RE_JUDUL_DOKUMEN.test(String(l || "").replace(/[^A-Za-z]+/g, " ").trim());
+/* Tel / Fax / e-mail boleh menempel ke angka hasil OCR ("Tel6221279668Faxemaisair", "12950Tel:+62") */
+const DANA_RE_KOP = /(?:^|[^A-Za-z])(?:Tel(?:p|e|ephone)?|Phone|Fax|E-?mail|Website|www)(?![a-z])|\b(?:Printed\s*By|Branch|Cabang|Gd|Gedung|Jl|Jalan|Kav|Suite|Lt|Lantai|Page|Hal(?:aman)?)\b|\(\s*(?:OCEAN|AIR|SEA)\s*(?:IN|OUT)\s*BOUND\s*\)|^(?:PT|CV)\.?\s+[A-Z]/i;
+
+/* Dua baris yang sama setelah huruf & angka saja dibandingkan (koefisien Dice bigram >= 0,6):
+   kop yang dibaca OCR berbeda di tiap halaman ("GD. MENARAGLOBALLT8SUITEC&D" / "GD. MENARA GLOBAL LT 8 SUITE C & D") */
+function danaMiripBaris(a, b) {
+  const rapat = (x) => String(x || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const x = rapat(a);
+  const y = rapat(b);
+  if (x.length < 6 || y.length < 6) return false;
+  const bigram = (kata) => {
+    const m = new Map();
+    for (let i = 0; i < kata.length - 1; i++) m.set(kata.slice(i, i + 2), (m.get(kata.slice(i, i + 2)) || 0) + 1);
+    return m;
+  };
+  const bx = bigram(x);
+  const by = bigram(y);
+  let sama = 0;
+  bx.forEach((v, k) => { sama += Math.min(v, by.get(k) || 0); });
+  return (2 * sama) / (x.length + y.length - 2) >= 0.6;
+}
+
+/* Kode mata uang yang menempel ke uraian di sel tabel hasil OCR ("CUSTOM CLEARANCE(ICN)IDR 449,486.25"):
+   dipisah spasi supaya kolom CUR terbaca -- hanya bila angka menyusul. */
+const DANA_RE_UANG_MENEMPEL = new RegExp(`([A-Za-z)\\]])(${DANA_MATA_UANG.join("|")})(?=\\s+-?\\d)`, "g");
+
+function danaHalamanMarkdown(md) {
+  const hasil = markdownKeBaris(md);
+  const { putus, ulangan } = hasil;
+  const baris = hasil.baris.map((l) => l.replace(DANA_RE_UANG_MENEMPEL, "$1 $2"));
+  const judul = baris.map((l, i) => (danaJudulDokumenMd(l) ? i : -1)).filter((i) => i >= 0);
+  const kopPertama = judul.length ? baris.slice(0, judul[0]).filter(Boolean) : [];
+  const kop = (l) => !String(l || "").trim() || DANA_RE_KOP.test(l) || kopPertama.some((k) => danaMiripBaris(k, l));
+  const awal = new Set([0].concat(putus));
+  judul.slice(1).forEach((iJudul, k) => {
+    const batas = Math.max(judul[k] + 1, ...putus.filter((p) => p <= iJudul));
+    let s = iJudul;
+    while (s - 1 >= batas && kop(baris[s - 1])) s--;
+    awal.add(s);
+  });
+  const urut = [...awal].sort((a, b) => a - b);
+  const tempel = ulangan.filter((u) => !danaJudulDokumenMd(u));
+  return urut
+    .map((a, i) => baris.slice(a, i + 1 < urut.length ? urut[i + 1] : baris.length).join("\n").trim())
+    .filter(Boolean)
+    .map((teks) => (tempel.length ? `${teks}\n${tempel.join("\n")}` : teks));
+}
+
+/* Isi berkas teks (File / Blob) -- FileReader untuk peramban tanpa Blob.text() */
+function danaBacaTeksBerkas(file) {
+  if (typeof file.text === "function") return file.text();
+  return new Promise((ok, gagal) => {
+    const r = new FileReader();
+    r.onload = () => ok(String(r.result || ""));
+    r.onerror = () => gagal(r.error);
+    r.readAsText(file);
+  });
+}
+
 async function danaBacaBerkasBanyak(file, vendor, progres, opsi) {
   const o = opsi || {};
   let teks = "";
   let halaman = null;
   let pdf = null;
-  if (!danaAdalahGambar(file)) {
+  // Markdown / teks: dipecah per dokumen, langsung ke pembaca vendor (tanpa PDF / OCR)
+  const dariTeks = danaAdalahTeks(file);
+  if (dariTeks) {
+    halaman = danaHalamanMarkdown(await danaBacaTeksBerkas(file));
+    teks = halaman.join("\n");
+  } else if (!danaAdalahGambar(file)) {
     const ekstrak = await extractPdfText(file);
     teks = ekstrak.text || "";
     halaman = Array.isArray(ekstrak.pageTexts) && ekstrak.pageTexts.length ? ekstrak.pageTexts : null;
@@ -1808,6 +1907,8 @@ async function danaBacaBerkasBanyak(file, vendor, progres, opsi) {
     h.berkas = String(file.name || "");
     h.halaman = b.halaman;
     h.ocr = !!hasilOcr;
+    // Markdown / teks (biasanya hasil OCR alat lain): pratinjau review = teksnya sendiri
+    h.dariTeks = dariTeks;
     /* Sumber gambarnya untuk pratinjau pop-up review (Split Invoice): dokumen pdf.js
        atau berkas gambarnya, halaman-halamannya, dan putaran yang dipakai OCR (halaman
        lanskap 90° / 270°, scan terbalik 180°) supaya pratinjaunya tegak. TIDAK ikut
@@ -1815,8 +1916,9 @@ async function danaBacaBerkasBanyak(file, vendor, progres, opsi) {
     const nomorHal = b.halaman || (pdf && pdf.numPages ? Array.from({ length: Math.min(pdf.numPages, DANA_PRATINJAU_MAKS) }, (x, i) => i + 1) : [1]);
     Object.defineProperty(h, "sumber", {
       value: {
-        pdf: danaAdalahGambar(file) ? null : pdf,
+        pdf: danaAdalahGambar(file) || dariTeks ? null : pdf,
         berkas: danaAdalahGambar(file) ? file : null,
+        teks: dariTeks ? b.teks : null,
         halaman: nomorHal,
         putar: nomorHal.map((n) => (hasilOcr && hasilOcr[n - 1] && hasilOcr[n - 1].putar) || 0),
       },
@@ -1983,7 +2085,7 @@ function danaSisipanHuruf(a, b) {
 
 function danaSamakanBl(terbaca) {
   const catatan = [];
-  const ocr = terbaca.filter((h) => h.ocr && h.blAwb && !/[/]/.test(h.blAwb));
+  const ocr = terbaca.filter((h) => (h.ocr || h.dariTeks) && h.blAwb && !/[/]/.test(h.blAwb));
   const nomor = [...new Set(ocr.map((h) => h.blAwb))];
   /* Awalan huruf yang PALING SERING di semua nomor terbaca ("FGLQS" dari tiga dokumen
      lawan "FGLOQS" dari satu) memutuskan bacaan mana yang benar bila jumlahnya seri */
@@ -2214,8 +2316,8 @@ async function danaDariBerkasPdf(berkas, mode) {
   const bisa = semua.filter(danaBisaDibaca);
   const bukanBerkas = semua.filter((f) => !danaBisaDibaca(f)).map((f) => f.name || "?");
   if (!bisa.length) {
-    showToast(tt(`Hanya berkas PDF atau gambar (JPG / PNG) yang bisa dibaca (dilewati: ${bukanBerkas.join(", ")}).`,
-      `Only PDF or image (JPG / PNG) files can be read (skipped: ${bukanBerkas.join(", ")}).`), "warning");
+    showToast(tt(`Hanya berkas PDF, gambar (JPG / PNG), atau Markdown / teks (.md / .txt) yang bisa dibaca (dilewati: ${bukanBerkas.join(", ")}).`,
+      `Only PDF, image (JPG / PNG) or Markdown / text (.md / .txt) files can be read (skipped: ${bukanBerkas.join(", ")}).`), "warning");
     return;
   }
   if (danaSedangMembaca) {
@@ -2226,7 +2328,7 @@ async function danaDariBerkasPdf(berkas, mode) {
   try {
     const dipakai = bisa.slice(0, DANA_MAKS_BERKAS);
     const catatan = [];
-    if (bukanBerkas.length) catatan.push(tt(`Bukan PDF / gambar, dilewati: ${bukanBerkas.join(", ")}.`, `Not a PDF / image, skipped: ${bukanBerkas.join(", ")}.`));
+    if (bukanBerkas.length) catatan.push(tt(`Bukan PDF / gambar / Markdown, dilewati: ${bukanBerkas.join(", ")}.`, `Not a PDF / image / Markdown file, skipped: ${bukanBerkas.join(", ")}.`));
     if (bisa.length > dipakai.length) {
       catatan.push(tt(`Paling banyak ${DANA_MAKS_BERKAS} berkas sekali unggah; ${bisa.length - dipakai.length} berkas terakhir dilewati.`,
         `At most ${DANA_MAKS_BERKAS} files per upload; the last ${bisa.length - dipakai.length} were skipped.`));
@@ -2262,7 +2364,7 @@ async function danaDariBerkasPdf(berkas, mode) {
        Merge memutuskan dari semua dokumen sekaligus). */
     const blAlir = [];
     const samakanBlAlir = (h) => {
-      if (!h || !h.ocr || !h.blAwb || /[/]/.test(h.blAwb)) return;
+      if (!h || !(h.ocr || h.dariTeks) || !h.blAwb || /[/]/.test(h.blAwb)) return;
       const sama = blAlir.find((b) => b !== h.blAwb && (danaBedaBacaan(b, h.blAwb) || danaSisipanHuruf(b, h.blAwb)));
       if (!sama) {
         if (!blAlir.includes(h.blAwb)) blAlir.push(h.blAwb);
@@ -2378,8 +2480,39 @@ async function danaDariBerkasPdf(berkas, mode) {
      (pasangZonaLepas, ui/dom.js); pelepasan memakai penangan yang sama
      dengan tombol -- mode "tanya": Split / Merge ditanyakan bila perlu. */
   pasangZonaLepas(berkas.closest("[data-docnum-panel]"), {
-    teks: () => tt("Lepas PDF / gambar Invoice, Debit Note, atau Billing di sini", "Drop the Invoice, Debit Note or Billing PDF / image here"),
+    teks: () => tt("Lepas PDF / gambar / Markdown Invoice, Debit Note, atau Billing di sini", "Drop the Invoice, Debit Note or Billing PDF / image / Markdown here"),
     mulai: danaPanaskanOcr,
     lepas: (daftar) => danaDariBerkasPdf(daftar, "tanya"),
+  });
+
+  /* TEMPEL MARKDOWN / TEKS (menu "Tempel Markdown / Teks"): teks hasil konversi invoice
+     ditempel, bukan diunggah -- dibaca sebagai berkas .md yang sama (danaBacaBerkasBanyak),
+     mode "tanya": Split / Merge ditanyakan bila invoicenya banyak, seperti seret-lepas. */
+  const tombolTempel = document.getElementById("btnDanaTempel");
+  const modalTempel = document.getElementById("danaTempelModal");
+  const kotakTempel = document.getElementById("danaTempelTeks");
+  const tombolBaca = document.getElementById("btnDanaTempelBaca");
+  if (!tombolTempel || !modalTempel || !kotakTempel || !tombolBaca || typeof bootstrap === "undefined") return;
+  const segarkan = () => { tombolBaca.disabled = !kotakTempel.value.trim(); };
+  kotakTempel.addEventListener("input", segarkan);
+  tombolTempel.addEventListener("click", () => {
+    segarkan();
+    bootstrap.Modal.getOrCreateInstance(modalTempel).show();
+  });
+  modalTempel.addEventListener("shown.bs.modal", () => kotakTempel.focus());
+  const bacaTempelan = async () => {
+    const teks = kotakTempel.value;
+    if (!teks.trim()) return;
+    bootstrap.Modal.getOrCreateInstance(modalTempel).hide();
+    kotakTempel.value = "";
+    segarkan();
+    await danaDariBerkasPdf([new File([teks], tt("Teks tempelan.md", "Pasted text.md"), { type: "text/markdown" })], "tanya");
+  };
+  tombolBaca.addEventListener("click", bacaTempelan);
+  kotakTempel.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
+      e.preventDefault();
+      bacaTempelan();
+    }
   });
 })();
