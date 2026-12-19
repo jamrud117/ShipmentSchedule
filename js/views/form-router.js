@@ -74,6 +74,10 @@ function showDocNumView() {
   if (typeof ttdBawaanMuat === "function") ttdBawaanMuat();
   // Daftar customer invoice & data pengisiannya (invoice-pihak.js)
   if (typeof invCustomerMuat === "function") invCustomerMuat();
+  // Daftar PPJK Surat Kuasa (surat-bc.js)
+  if (typeof suratPpjkMuat === "function") suratPpjkMuat();
+  // Pengaturan Cetak CIPL tersimpan (cipl-atur.js)
+  if (typeof ciplAturMuat === "function") ciplAturMuat();
   /* Halaman ini untuk mengisi permintaan nomor: kursor langsung di isian
      kosong pertama. Tidak di layar sentuh -- membuka halaman bukan
      berarti mau mengetik, dan papan ketiknya menutupi riwayat nomor. */
@@ -216,8 +220,8 @@ function router() {
   // Permintaan Nomor Dokumen
   if (hash === "#/docnum") {
     showDocNumView();
+    // Pilihan jadwal Export (Surat Jalan, CIPL) & Import (Surat bea cukai)
     if (typeof isiPilihanJadwal === "function") isiPilihanJadwal();
-    if (typeof isiPilihanAju === "function") isiPilihanAju();
     return;
   }
 

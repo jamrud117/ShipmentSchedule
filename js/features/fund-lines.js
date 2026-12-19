@@ -2033,11 +2033,15 @@ document.addEventListener("input", (e) => {
 });
 
 /* Jenis transaksi berganti -> Trucking menyembunyikan pemisahan per
-   BL/AWB (dan sebaliknya), dan isian BL/AWB-nya menyebut DO / Surat Jalan. */
+   BL/AWB (dan sebaliknya), dan isian BL/AWB-nya menyebut DO / Surat Jalan:
+   labelnya "DO" (18 Des 2026), petunjuknya nomor DO / Surat Jalan. */
 function fundSelaraskanIsianAwb() {
   const el = document.querySelector('[data-docnum-panel="fund"] [data-dn="blAwb"]');
   if (!el) return;
   const darat = fundTanpaPecahAwb({ transactionType: fundTransaksiForm() });
+  const label = el.id && document.querySelector(`label[for="${el.id}"]`);
+  const judul = darat ? "DO" : "BL/AWB";
+  if (label && label.textContent !== judul) label.textContent = judul;
   /* Kedua bahasa ditulis ke atribut milik applyI18nSebaris (data-en-ph &
      simpanan teks Indonesianya, data-id-en-ph): ganti bahasa memakai teks
      yang sama, bukan placeholder BL/AWB bawaan. */

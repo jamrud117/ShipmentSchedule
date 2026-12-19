@@ -253,7 +253,8 @@ body::-webkit-scrollbar,
 .user-chip-role.is-marketing,
 .user-chip-role.is-finance,
 .user-chip-role.is-purchasing,
-.user-chip-role.is-engineering {
+.user-chip-role.is-engineering,
+.user-chip-role.is-ppic {
   color: var(--pl-arus);
 }
 .user-chip-avatar {
@@ -430,6 +431,37 @@ html[data-halaman="form"] body .fab-top {
 #viewDocNum .board-sub,
 #viewChecker .board-sub {
   display: none;
+}
+/* Ringkasan di ponsel: judul ("11 Hal Perlu Ditindak Hari Ini") SATU
+   baris -- hurufnya mengecil mengikuti lebar layar & tidak dilebarkan;
+   sakelar Export | Import selebar layar, dua tombol sama lebar; tanggal
+   hari ini di pojok kanan atas. */
+@media (max-width: 767.98px) {
+  #viewOverview .board-title {
+    font-size: clamp(1rem, 5vw, 1.5rem);
+    font-stretch: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  #viewOverview .board-head .board-aside {
+    justify-self: stretch;
+    width: 100%;
+  }
+  #viewOverview .mode-tabs--board {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  #viewOverview .mode-tabs--board button {
+    justify-content: center;
+    min-height: 40px;
+  }
+  /* Tanggal hari ini di POJOK KANAN ATAS kepala (19 Des 2026), judul tetap di kiri */
+  #viewOverview .board-head .board-today {
+    justify-self: end;
+    text-align: right;
+  }
 }
 
 /* ==================================================================
@@ -655,8 +687,8 @@ a:hover {
     background: var(--p-200);
     color: #dce8f8;
   }
-  /* Langkah PO / PR yang aktif: garis tepinya terlihat */
-  :root[data-tema="gelap"] .po-langkah-tab.is-aktif {
+  /* Kotak Linked PR di form PO: garis tepinya terlihat */
+  :root[data-tema="gelap"] .po-taut {
     border-color: var(--pl-garis-kontrol);
   }
   /* Lencana jumlah notifikasi: biru terang bertulisan navy (7 : 1) */
@@ -2541,7 +2573,11 @@ body.is-viewer .status-select.status-arrived {
   }
 }
 /* Ponsel: bilahnya sempit -- nomor diperkecil, tanpa Kosongkan Form, dan
-   "Terbitkan" saja (kata "Nomor" disembunyikan); gerigi di kanannya */
+   "Terbitkan" saja (kata "Nomor" disembunyikan); gerigi di kanannya.
+   KEPALA HALAMAN di ponsel: judul "Nomor Dokumen" disembunyikan (menu
+   bawah sudah menyebut Nomor), pengalih Ajukan | Riwayat jadi sakelar
+   SELEBAR LAYAR di puncak halaman -- dua tombol sama lebar & setinggi
+   jari, tepat di atas tab jenis dokumen yang dipilihnya. */
 @media (max-width: 767.98px) {
   body.punya-kerangka #viewDocNum .dn-terbit-sebut {
     display: none;
@@ -2552,6 +2588,24 @@ body.is-viewer .status-select.status-arrived {
   }
   body.punya-kerangka #viewDocNum .dn-tiket #btnDocNumReset {
     display: none;
+  }
+  #viewDocNum .board {
+    padding-top: 14px;
+  }
+  #viewDocNum .board-title {
+    display: none;
+  }
+  #viewDocNum .dn-kepala-alat {
+    flex: 1 1 100%;
+  }
+  #viewDocNum .dn-tampilan {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+  }
+  #viewDocNum .dn-tampilan button {
+    min-height: 40px;
+    font-size: 14px;
   }
 }
 
@@ -2678,6 +2732,28 @@ body.is-viewer .status-select.status-arrived {
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
+}
+
+/* Ponsel: judul "Cek PIB/PEB" disembunyikan (menu bawah sudah
+   menyebutnya); kepingan kurs SELEBAR LAYAR -- nilainya mengisi, tombol
+   Perbarui & tautan sheet di ujung kanan. */
+@media (max-width: 767.98px) {
+  #viewChecker .board {
+    padding-top: 14px;
+  }
+  #viewChecker .board-title {
+    display: none;
+  }
+  #viewChecker .board-head > :first-child {
+    display: none;
+  }
+  #viewChecker .board-head .cek-kurs {
+    width: 100%;
+  }
+  #viewChecker .board-head .cek-kurs-nilai {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
 }
 
 /* Kotak berkas: padat, garis utuh */

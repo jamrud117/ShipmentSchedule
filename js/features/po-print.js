@@ -401,7 +401,7 @@ function buildPrHtml(row) {
       </table></div>
       <div class="pr-bagian"><table class="pr-info">
         ${poColgroup([29.2, 52, 30, 48])}
-        ${info("No. Pembelian", strip(p.prNo), "Pemasok/Supplier", strip(p.prPemasok))}
+        ${info("No. Pembelian", strip(poNoPembelian(row)), "Pemasok/Supplier", strip(p.prPemasok))}
         ${info("Nama Produk", strip(p.prProduk), "Tgl. Permintaan Barang Masuk", tglIsi(p.prTglMasuk))}
         ${info("Tgl. Permintaan Pengiriman", tglIsi(p.prTglKirim), "Tenggat Waktu", strip(p.prTenggat))}
         ${info("Tujuan Penggunaan", strip(p.prTujuan), "Kategori Barang", strip(p.prKategori))}
@@ -580,8 +580,16 @@ function poCetakCss(jenis) {
   `;
 }
 
+/* No. Pembelian tercetak di PR: isian No. Pembelian (PR kertas / salinan di
+   PO -- nomor PR tertautnya), atau nomor PR itu sendiri untuk PR yang
+   diajukan di tab PR (19 Des 2026). PO lama tanpa No. Pembelian: kosong. */
+function poNoPembelian(row) {
+  const p = (row && row.payload) || {};
+  return String(p.prNo || "").trim() || (row && row.doc_type === "pr" ? String(row.doc_number || "") : "");
+}
+
 function poDokumenHtml(jenis, row) {
-  const judul = jenis === "pr" ? `PR ${(row.payload || {}).prNo || row.doc_number || ""}` : `PO ${row.doc_number || ""}`;
+  const judul = jenis === "pr" ? `PR ${poNoPembelian(row) || row.doc_number || ""}` : `PO ${row.doc_number || ""}`;
   return `<!doctype html>
 <html lang="${jenis === "pr" ? "id" : "en"}"><head><meta charset="utf-8">
 <title>${escapeHtml(judul)}</title>
@@ -589,8 +597,14 @@ function poDokumenHtml(jenis, row) {
 <body>${jenis === "pr" ? buildPrHtml(row) : buildPoHtml(row)}</body></html>`;
 }
 
-/* Tombol printer di riwayat. `awal` = dokumen yang tampil lebih dulu
-   ("po" bawaan). */
+// PO membawa PR (salinan PR tertaut, atau PR bawaan PO lama)?
+function poPunyaPr(p) {
+  const x = p || {};
+  return !!(x.prId || String(x.prNo || "").trim() || String(x.prProduk || "").trim() || (Array.isArray(x.prItems) && x.prItems.length));
+}
+
+/* Tombol printer di riwayat PO. `awal` = dokumen yang tampil lebih dulu
+   ("po" bawaan). Pilihan PR hanya bila PO-nya membawa PR. */
 function cetakPoPr(rowId, awal) {
   const row = (docNumHistoryRows || []).find((r) => String(r.id) === String(rowId));
   if (!row) {
@@ -598,19 +612,27 @@ function cetakPoPr(rowId, awal) {
     return Promise.resolve(false);
   }
   const nomor = row.doc_number || "";
-  const p = row.payload || {};
-  return bukaModalCetak({
-    nomor,
-    awal: awal === "pr" ? "pr" : "po",
-    varian: [
-      { kunci: "po", label: "PO", jenis: "Purchase Order", judulBerkas: `PO ${nomor}`, muat: async () => poDokumenHtml("po", row), siapkan: poTataHalaman },
-      {
-        kunci: "pr",
-        label: "PR",
-        jenis: tt("Formulir Pengajuan Pembelian (PR)", "Purchase Request Form (PR)"),
-        judulBerkas: `PR ${p.prNo || nomor}`,
-        muat: async () => poDokumenHtml("pr", row),
-      },
-    ],
-  });
+  const varian = [{ kunci: "po", label: "PO", jenis: "Purchase Order", judulBerkas: `PO ${nomor}`, muat: async () => poDokumenHtml("po", row), siapkan: poTataHalaman }];
+  if (poPunyaPr(row.payload)) varian.push(poVarianPr(row));
+  return bukaModalCetak({ nomor, awal: awal === "pr" && varian.length > 1 ? "pr" : "po", varian });
+}
+
+function poVarianPr(row) {
+  return {
+    kunci: "pr",
+    label: "PR",
+    jenis: tt("Formulir Pengajuan Pembelian (PR)", "Purchase Request Form (PR)"),
+    judulBerkas: `PR ${poNoPembelian(row) || row.doc_number || ""}`,
+    muat: async () => poDokumenHtml("pr", row),
+  };
+}
+
+// Tombol printer di riwayat PR (19 Des 2026): Formulir Pengajuan Pembelian saja
+function cetakPr(rowId) {
+  const row = (docNumHistoryRows || []).find((r) => String(r.id) === String(rowId));
+  if (!row) {
+    showToast(tt("Data PR tidak ditemukan.", "PR data not found."), "danger");
+    return Promise.resolve(false);
+  }
+  return bukaModalCetak({ nomor: row.doc_number || "", awal: "pr", varian: [poVarianPr(row)] });
 }

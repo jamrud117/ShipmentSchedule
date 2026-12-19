@@ -169,12 +169,37 @@ function tagLartasHtml(s) {
   )}</span>`;
 }
 
-function tagPiHtml(s) {
-  const n = (dokPelengkapJadwal(s).pi || []).filter((d) => hasMeaningfulValue(d.nomor)).length;
-  return n ? `<span class="tag tag-pi"><i class="bi bi-file-earmark-check"></i> PI${n > 1 ? ` × ${n}` : ""}</span>` : "";
+/* LENCANA DOKUMEN PELENGKAP (Des 2026, permintaan pengguna): setiap
+   dokumen pelengkap yang sudah bernomor tampil sebaris dengan lencana
+   fasilitas (PPH, COO, ...) -- dulu hanya PI. PI, LS & Polis Asuransi
+   (buku Import, sama dengan kartu Dokumen Pelengkap Pabean di form) dan
+   Dokumen Lain ber-kode CEISA (kedua buku). Lebih dari satu dokumen
+   sejenis: "LS × 2", seperti "PI × 2" & "COO × 3"; nomor & tanggalnya di
+   tooltip. */
+const TAG_DOK_PELENGKAP = {
+  pi: { kelas: "tag-pi", ikon: "bi-file-earmark-check" },
+  ls: { kelas: "tag-ls", ikon: "bi-clipboard2-check" },
+  polis: { kelas: "tag-polis", ikon: "bi-umbrella" },
+  lain: { kelas: "tag-doklain", ikon: "bi-files" },
+};
+function tagDokPelengkapHtml(s, daftarJenis) {
+  const dok = dokPelengkapJadwal(s);
+  return daftarJenis
+    .map((j) => {
+      const ada = (dok[j] || []).filter((d) => hasMeaningfulValue(d.nomor));
+      const g = TAG_DOK_PELENGKAP[j];
+      if (!ada.length || !g) return "";
+      const lain = j === "lain";
+      const nama = lain ? tt("Dok. Lain", "Other Docs") : DOK_PENGIRIMAN[j].singkat;
+      const judul = `${lain ? tt("Dokumen Lain", "Other Documents") : DOK_PENGIRIMAN[j].label}: ${ada
+        .map((d) => d.nomor + (d.tanggal ? ` (${fmtDate(d.tanggal)})` : ""))
+        .join(", ")}`;
+      return `<span class="tag ${g.kelas}" title="${escapeAttr(judul)}"><i class="bi ${g.ikon}"></i> ${escapeHtml(nama)}${ada.length > 1 ? ` × ${ada.length}` : ""}</span>`;
+    })
+    .join("");
 }
-
-/* Lencana FASILITAS & DOKUMEN: rute transit, PI, SKB/COO.
+/* Lencana FASILITAS & DOKUMEN: rute transit, dokumen pelengkap (PI, LS,
+   Polis -- buku Import), SKB/COO, lalu Dokumen Lain.
 
    Incoterm & nilai invoice tidak lagi lencana lepas: keduanya keterangan
    invoice, jadi ditulis di bawah nomor invoice (cardBodySplitHtml) --
@@ -188,8 +213,9 @@ function buildTags(s) {
     isTransitRoute(s)
       ? `<span class="tag tag-transit"><i class="bi bi-signpost-split"></i> Transit · ${stopCount} Stop</span>`
       : "",
-    lbl.showDuty ? tagPiHtml(s) : "",
+    lbl.showDuty ? tagDokPelengkapHtml(s, JENIS_DOK_PENGIRIMAN) : "",
     skbTagsHtml(s),
+    tagDokPelengkapHtml(s, ["lain"]),
   ]
     .filter(Boolean)
     .join("");

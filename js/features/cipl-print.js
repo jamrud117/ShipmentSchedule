@@ -33,6 +33,20 @@ const CIPL_PERUSAHAAN = {
    memakai ini juga (cetak & Excel). */
 const CIPL_TTD = { atas: ["For and on behalf of", CIPL_PERUSAHAAN.nama] };
 
+/* PENGATURAN CETAK per pengajuan (cipl-atur.js, form Invoice): nama PT
+   di tanda tangan, sub-judul kolom barang (Mold / Non-Mold), Other
+   references Commercial Invoice. Tanpa modul itu = bentuk bawaan. */
+const ciplTtdCetak = (row) => (typeof ciplTtdUntuk === "function" ? ciplTtdUntuk(row) : CIPL_TTD);
+const ciplKepalaBarangCetak = (row) =>
+  typeof ciplKepalaBarang === "function" ? ciplKepalaBarang(row) : ["Goods Description", "Description info : PTN, SIZE, MOLD NO"];
+// Kotak kiri bawah "Other references" CI: titik dua sejajar, baris tanpa label = lanjutan (bank, SWIFT, nama rekening)
+function ciplKotakRefLain(row, lama) {
+  const baris = typeof ciplRefLainBaris === "function" ? ciplRefLainBaris(row, lama) : (lama || []).slice();
+  return baris.length ? [{ judul: "Other references", baris: baris.map((tx) => [tx, false]), sejajar: true, lanjutan: true }] : [];
+}
+// GOODS DESCRIPTION rata tengah berjarak lega 9 px di kiri & kanan (ciplTataFormalRapat, tb.lega)
+const CIPL_LEGA_BARANG = { 1: 6.75 };
+
 /* Shipper selalu PT Dynamic Design Indonesia — dokumen ini hanya
    dipakai untuk kiriman KELUAR. Ditulis di sini, bukan diisi pengguna:
    satu kolom yang isinya selalu sama hanya menambah peluang salah
@@ -134,6 +148,13 @@ const CIPL_PROFIL = [
        docNumPolaBerlaku(); bisa diganti dari kotak Atur Nomor Urut
        (format-nomor.js, kunci "invoice@kumho-vn"). */
     invoicePattern: "DDI - CRBM - {ROM} - {SEQ} - {YYYYMMDD}",
+    /* Other references Commercial Invoice Kumho (rekening Dynamic Design
+       Korea): mengisi Banker & Account No. Pengaturan Cetak CIPL yang
+       masih kosong saat customer ini dipilih (cipl-atur.js). */
+    isianCipl: {
+      ciplBanker: "Citibank Korea Inc\nJungang Citi Service Center (27)\n(SWIFT : CITIKRSX)",
+      ciplRekening: "1-089331-143-01\nDYNAMIC DESIGN CO.,LTD",
+    },
     /* Name plate 4 copy per box + tabel berat per box (Tread, Side, B/R,
        BOX, tanggal produksi) -- halaman #/nameplate/<id>, name-plate.js. */
     namePlate: true,
@@ -1060,7 +1081,17 @@ function ciplTataFormalRapat(spek, R) {
      sebarisnya. */
   const rataKiri = new Set(tb.rataKiri || []);
   const padKiri = ttPx(9);
-  const lebarBarang = (k) => (rataKiri.has(k) ? ttLebarIsi(T, kol[k][0], kol[k][1], padKiri, ttPx(5)) : lebarKol(k));
+  /* tb.lega { k: pt }: kolom RATA TENGAH berjarak lega di kiri & kanan
+     (GOODS DESCRIPTION, Des 2026) -- nama yang hampir menyentuh kolom di
+     kanannya turun baris lebih dulu, bukan menempel garisnya. */
+  const lega = tb.lega || {};
+  const padLega = (k) => (lega[k] != null ? lega[k] : null);
+  const lebarBarang = (k) =>
+    rataKiri.has(k)
+      ? ttLebarIsi(T, kol[k][0], kol[k][1], padKiri, ttPx(5))
+      : padLega(k) != null
+        ? ttLebarIsi(T, kol[k][0], kol[k][1], padLega(k), padLega(k))
+        : lebarKol(k);
   const teksBarang = tb.baris.map((sel) => sel.map((x, k) => (x && x.teks ? x.teks.flatMap((tx) => ttBungkus(tx, hIsi, lebarBarang(k))) : null)));
   const nBarisBarang = Math.max(1, ...teksBarang.map((teks) => Math.max(1, ...teks.map((x) => (x ? x.length : 1)))));
   tb.baris.forEach((sel, i) => {
@@ -1069,7 +1100,11 @@ function ciplTataFormalRapat(spek, R) {
     const g = { ha: "center", va: "middle", fill: i % 2 === 1 ? W.zebra : null };
     sel.forEach((x, k) => {
       const [c1, c2] = kol[k];
-      const gaya = rataKiri.has(k) ? Object.assign({}, g, { ha: "left", padL: padKiri, padR: ttPx(5), pilih: true }) : g;
+      const gaya = rataKiri.has(k)
+        ? Object.assign({}, g, { ha: "left", padL: padKiri, padR: ttPx(5), pilih: true })
+        : padLega(k) != null
+          ? Object.assign({}, g, { padL: padLega(k), padR: padLega(k), pilih: true })
+          : g;
       if (x && x.angka) ddSelAngka(T, r, c1, c2, x.angka, hIsi, gaya);
       else {
         const s = ttSel(T, r, c1, r, c2, (teks[k] || [""]).map((tx) => ttBaris(tx, hIsi, pitchIsi)), gaya);
@@ -1209,7 +1244,8 @@ function ciplDdTata(jenis, row, shipment, baris) {
     rinciPersen: DD_RINCI_PERSEN,
     tabel: {
       kolom: [[0, 0], [1, 3.5], [4, 4], [5, 5], [6, 6], [7, 7]],
-      kepala: [["No"], ["Goods Description", "Description info : PTN, SIZE, MOLD NO"], ["Qty"], ["Unit"], [ci ? "Unit Price" : "Net Wt."], [ci ? "Amount" : "Gross Wt."]],
+      // Sub-judul info mold hanya untuk barang Mold (Pengaturan Cetak CIPL, cipl-atur.js)
+      kepala: [["No"], ciplKepalaBarangCetak(row), ["Qty"], ["Unit"], [ci ? "Unit Price" : "Net Wt."], [ci ? "Amount" : "Gross Wt."]],
       baris: baris.map((b, i) => [
         { teks: [String(i + 1)], nilaiExcel: { v: i + 1, fmt: "0" } },
         { teks: [b.uraian || [b.item, b.type].filter(Boolean).join(" ")] },
@@ -1228,11 +1264,12 @@ function ciplDdTata(jenis, row, shipment, baris) {
       ],
       // Kolom 5 = kolom 2 x kolom 4 (Amount = Qty x Unit Price): rumus di Excel, cetakan tidak membacanya
       kali: ci ? { 5: [2, 4] } : null,
-      // GOODS DESCRIPTION rata kiri di baris barang (kepala tetap di tengah)
-      rataKiri: [1],
+      // GOODS DESCRIPTION RATA TENGAH, berjarak lega -- nama panjang turun baris sebelum menyentuh kolom Qty
+      lega: CIPL_LEGA_BARANG,
     },
-    kiriBawah: ci ? [] : [{ judul: "Packing details", baris: kemasan }],
-    ttd: CIPL_TTD,
+    // CI: Other references (Banker & Account No.) bila diisi; PL: Packing details
+    kiriBawah: ci ? ciplKotakRefLain(row) : [{ judul: "Packing details", baris: kemasan }],
+    ttd: ciplTtdCetak(row),
   });
 }
 
@@ -1465,11 +1502,22 @@ function ciplSiTata(row, shipment, baris) {
    selain itu Dynamic Design CI, PL & SI. Dipakai cetak DAN Excel. */
 function ciplDaftarTata(row, shipment) {
   const prof = ciplProfil((row.payload || {}).customer || (shipment && shipment.party));
-  if (prof.layout === "vn" && typeof ciplVnTata === "function") {
-    return [ciplVnTata("CI", row, shipment), ciplVnTata("PL", row, shipment)];
-  }
   const baris = ciplBarisBarang(shipment);
-  return [ciplDdTata("CI", row, shipment, baris), ciplDdTata("PL", row, shipment, baris), ciplSiTata(row, shipment, baris)];
+  const kumho = prof.layout === "vn" && typeof ciplVnTata === "function";
+  /* Berat SI Kumho = berat Packing List-nya: dari tabel berat per box bila
+     barisnya diisi, dibulatkan per barang (npBeratPl -- aturan PL Kumho);
+     barisnya sejajar (saringan barang yang sama). */
+  if (kumho && typeof npBeratPl === "function") {
+    npBeratPl(row, shipment).forEach((b, i) => {
+      if (!baris[i]) return;
+      baris[i].netto = b.netto;
+      baris[i].bruto = b.bruto;
+    });
+  }
+  // Shipping Instruction untuk SEMUA invoice (Kumho juga, Des 2026) -- kecuali dimatikan di Pengaturan Cetak CIPL
+  const si = typeof ciplAtur !== "function" || ciplAtur(row).si ? [ciplSiTata(row, shipment, baris)] : [];
+  if (kumho) return [ciplVnTata("CI", row, shipment), ciplVnTata("PL", row, shipment)].concat(si);
+  return [ciplDdTata("CI", row, shipment, baris), ciplDdTata("PL", row, shipment, baris)].concat(si);
 }
 
 /* "03 Agustus 2026" — bentuk tanggal Indonesia untuk penutup surat. */
@@ -1527,10 +1575,38 @@ function cetakCipl(rowId) {
      berlabel "Classified as Confidential" di kiri bawah (CIPL_KAKI). */
   // Nama berkas "Save as PDF" = NOMOR CIPL saja, sama dengan unduhan Excel (ciplNamaBerkas) -- tanpa "COMMERCIAL INVOICE" di depannya
   const judul = ciplNamaBerkas(row.doc_number);
+  const dok = ciplCetakDokumen(judul, row, shipment);
   return bukaModalCetak({
     jenis: tt("Commercial Invoice & Packing List", "Commercial Invoice & Packing List"),
     nomor: row.doc_number || "",
     judulBerkas: judul,
-    muat: async () => ttDokumenHtml(judul, ciplDaftarTata(row, shipment), { kaki: CIPL_KAKI }),
+    // Name plate A3 ikut: bingkai pratinjau selebar A3 (halaman A4 di tengahnya)
+    kertas: dok.a3 ? "a3" : "a4",
+    muat: async () => dok.html,
   });
+}
+
+/* DOKUMEN CETAK CIPL (18 Des 2026): CI, PL, lalu NAME PLATE (A3, bila
+   tabel beratnya diisi) & NAME PLATE 2 (label karton dari jadwal, A3 tegak
+   3 per lembar sejak 19 Des 2026), lalu
+   SI -- halaman ikut menurut sakelar Pengaturan Cetak CIPL (bawaan On
+   semua, cipl-atur.js). Tanpa name plate yang ikut, sama persis dengan
+   ttDokumenHtml(judul, ciplDaftarTata(row, shipment), { kaki: CIPL_KAKI }). */
+function ciplCetakDokumen(judul, row, shipment) {
+  const tata = ciplDaftarTata(row, shipment);
+  const np = typeof npCetakUntukCipl === "function" ? npCetakUntukCipl(row, shipment) : null;
+  const np2 = typeof np2CetakBagian === "function" ? np2CetakBagian(row, shipment) : null;
+  if (!np && !np2) return { html: ttDokumenHtml(judul, tata, { kaki: CIPL_KAKI }), a3: false, tata };
+  const halaman = (daftar) => daftar.map((T) => ttHtml(T, CIPL_KAKI)).join("");
+  const sebelum = tata.filter((T) => !T.si);
+  const sesudah = tata.filter((T) => T.si);
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>${ttEsc(judul)}</title>
+<style>${ttCss()}${np ? np.css : ""}${np2 ? np2.css : ""}
+  /* Pratinjau selebar A3: halaman A4 di tengah bingkai (kertasnya sendiri tidak berubah) */
+  @media screen { .tt-hal { margin-left: auto; margin-right: auto; } }</style></head>
+<body>${halaman(sebelum)}${np ? np.isi : ""}${np2 ? np2.isi : ""}${halaman(sesudah)}</body></html>`;
+  // Name Plate & Name Plate 2 sama-sama A3 tegak (19 Des 2026): pratinjau selebar A3 bila salah satunya ikut
+  return { html, a3: !!(np || np2), tata, np, np2 };
 }

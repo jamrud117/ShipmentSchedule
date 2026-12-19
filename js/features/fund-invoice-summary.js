@@ -104,7 +104,8 @@ function invsumSel(r) {
     { v: p.invoiceDueDate || tglInvoice, jenis: "tanggal" },
     { v: p.paidAt || "", jenis: "tanggal" },
     { v: String(nomor || "").trim(), jenis: "teks" },
-    { v: INVSUM_NAMA_VENDOR[vendor] || vendor, jenis: "teks" },
+    // COMPANY: KAS NEGARA -> STATE TREASURY; vendor beralias -> nama resminya (WIDE -> PT. WIDE LOGISTICS)
+    { v: INVSUM_NAMA_VENDOR[vendor] || (typeof fundNamaAlias === "function" && fundNamaAlias(vendor).toUpperCase()) || vendor, jenis: "teks" },
     { v: String(p.customer || "").trim().toUpperCase(), jenis: "teks" },
     { v: invsumBarang(p.blAwb) || rincian, jenis: "teks", rinci: true },
     rupiah ? { v: Math.round(total), jenis: "angka" } : { v: Math.round(total * 100) / 100, jenis: "angka", sen: true },
@@ -553,6 +554,40 @@ function gwDokAngkut(p) {
   return moda.size === 1 ? [...moda][0] : "BL/AWB";
 }
 
+/* TRUCKING (Payment Information, 18 Des 2026): isian BL/AWB-nya nomor DO /
+   Surat Jalan, jadi kanan = DO/SJ & DO/SJ DATE lalu DUE DATE:
+     METHOD       | Bank Transfer | DO/SJ      | <nomor DO>
+     BILL NUMBER  | <invoice>     | DO/SJ DATE | <tanggal DO>
+     INVOICE DATE | <tanggal>     | DUE DATE   | <jatuh tempo>
+   Tanggal DO/SJ = tanggal nomor DO / Surat Jalan yang dibuat di tab DO
+   (document_numbers doc_type "do") bernomor sama. Diambil saat menu salin
+   dibuka (gwSiapkanTanggalDo) supaya salinannya tetap seketika (izin papan
+   klip mengikuti klik); belum ada / tidak ketemu -> sel kosong. */
+const GW_TGL_DO = new Map(); // kunciAlnum(nomor DO) -> doc_date
+const gwTrucking = (p) => typeof fundTanpaPecahAwb === "function" && fundTanpaPecahAwb(p);
+function gwTanggalDo(p) {
+  const tgl = [];
+  (typeof fundDaftarAwb === "function" ? fundDaftarAwb(p.blAwb) : []).forEach((a) => {
+    const v = gwTgl(GW_TGL_DO.get(a.kunci));
+    if (v && !tgl.includes(v)) tgl.push(v);
+  });
+  return tgl.join(", ");
+}
+async function gwSiapkanTanggalDo(r) {
+  const p = (r && r.payload) || {};
+  if (!gwTrucking(p) || typeof supabaseClient === "undefined" || !supabaseClient) return;
+  const daftar = (typeof fundDaftarAwb === "function" ? fundDaftarAwb(p.blAwb) : []).filter((a) => !GW_TGL_DO.has(a.kunci));
+  if (!daftar.length) return;
+  try {
+    const nomor = [...new Set(daftar.flatMap((a) => [a.teks, a.teks.toUpperCase()]))];
+    const { data, error } = await supabaseClient.from("document_numbers").select("doc_number, doc_date").eq("doc_type", "do").in("doc_number", nomor);
+    if (error) throw error;
+    (data || []).forEach((x) => x && x.doc_number && GW_TGL_DO.set(kunciAlnum(x.doc_number), x.doc_date || ""));
+  } catch (e) {
+    console.warn("Tanggal DO/SJ tidak terbaca:", e);
+  }
+}
+
 /* VENDOR BEREKENING: vendor di daftar Aturan No. Invoice (bawaannya
    JNE) -- isian No. Invoice-nya NOMOR REKENING tujuan bayar, jadi
    Payment Information-nya berisi Bank Name & Bank Number, bukan Bill
@@ -569,8 +604,11 @@ function gwVendorJne(payee) {
 // Daftar lampiran menurut Jenis Pengeluaran
 function gwLampiran(p) {
   const jenis = String(p.expenseType || "").trim();
-  const vendor = typeof fundKataJudul === "function" ? fundKataJudul(p.payee) : String(p.payee || "").trim();
+  // Nama vendor di laporan: alias resmi (WIDE -> PT. Wide Logistics), selain itu huruf judul
+  const vendor = typeof fundNamaLaporan === "function" ? fundNamaLaporan(p.payee) : String(p.payee || "").trim();
   if (gwVendorJne(p.payee) && !danaJenisBilling(jenis)) return ["Shipping Receipt"];
+  // Trucking: invoice vendor + Delivery Order + Purchase Order (19 Des 2026)
+  if (!danaJenisBilling(jenis) && gwTrucking(p)) return [`Invoice ${vendor || "Vendor"}`, "Delivery Order", "Purchase Order"];
   if (jenis === "Billing") return ["Billing Import", "PIB"];
   if (danaJenisSptnp(jenis)) return ["Billing SPTNP", "PIB"];
   if (jenis === "Tax Advance") return [`Invoice ${vendor || "Wide"}`, "Billing Import"];
@@ -682,6 +720,7 @@ function groupwareHtml(r) {
      kiri & kanan lima baris. Pasangan kanan yang tidak ada = satu sel
      kosong selebar dua kolom. */
   const rekening = !danaJenisBilling(p.expenseType) && gwVendorRekening(p.payee);
+  const trucking = !rekening && !danaJenisBilling(p.expenseType) && gwTrucking(p);
   /* JNE: resi pengirimannya (No. Resi) di kanan paling atas -- kiri &
      kanan sama-sama lima baris. */
   const resi = rekening ? [["TRACKING NUMBER", String(p.trackingNo || "").trim()]] : [];
@@ -693,21 +732,33 @@ function groupwareHtml(r) {
         ["INVOICE DATE", gwTgl(tglInvoice)],
         ["DUE DATE", gwTgl(p.invoiceDueDate || tglInvoice)],
       ]
-    : [
-        ["METHOD", "Bank Transfer"],
-        ["BILL NUMBER", invsumNomor(p)],
-        ["INVOICE DATE", gwTgl(tglInvoice)],
-        ["DUE DATE", gwTgl(p.invoiceDueDate || tglInvoice)],
-      ];
+    : trucking
+      ? [
+          ["METHOD", "Bank Transfer"],
+          ["BILL NUMBER", invsumNomor(p)],
+          ["INVOICE DATE", gwTgl(tglInvoice)],
+        ]
+      : [
+          ["METHOD", "Bank Transfer"],
+          ["BILL NUMBER", invsumNomor(p)],
+          ["INVOICE DATE", gwTgl(tglInvoice)],
+          ["DUE DATE", gwTgl(p.invoiceDueDate || tglInvoice)],
+        ];
   // BL atau AWB saja, menurut moda angkutnya
   const dokAngkut = gwDokAngkut(p);
-  const kanan = [
-    ...resi,
-    [dokAngkut, blAwb],
-    [`${dokAngkut} DATE`, info.tglBl],
-    ["CIPL NO.", info.nomorCipl],
-    ["CIPL DATE", info.tglCipl],
-  ];
+  const kanan = trucking
+    ? [
+        ["DO/SJ", blAwb],
+        ["DO/SJ DATE", gwTanggalDo(p)],
+        ["DUE DATE", gwTgl(p.invoiceDueDate || tglInvoice)],
+      ]
+    : [
+        ...resi,
+        [dokAngkut, blAwb],
+        [`${dokAngkut} DATE`, info.tglBl],
+        ["CIPL NO.", info.nomorCipl],
+        ["CIPL DATE", info.tglCipl],
+      ];
   kiri.forEach((pasangan, i) => {
     tulis(6, "<tr>");
     pasangan.forEach((v) => tulis(8, `<td>${e(v)}</td>`));
@@ -806,4 +857,12 @@ async function salinGroupware(rowId) {
 document.addEventListener("click", (e) => {
   const tombol = e.target.closest && e.target.closest("[data-copy-groupware]");
   if (tombol) salinGroupware(tombol.dataset.copyGroupware);
+});
+// Menu aksi (⋯) yang memuat Salin Groupware dibuka: tanggal DO/SJ Trucking diambil lebih dulu
+document.addEventListener("show.bs.dropdown", (e) => {
+  const menu = e.target && e.target.closest && e.target.closest(".dropdown");
+  const tombol = menu && menu.querySelector("[data-copy-groupware]");
+  if (!tombol) return;
+  const r = (typeof docNumHistoryRows !== "undefined" ? docNumHistoryRows : []).find((x) => String(x.id) === String(tombol.dataset.copyGroupware));
+  if (r) gwSiapkanTanggalDo(r);
 });

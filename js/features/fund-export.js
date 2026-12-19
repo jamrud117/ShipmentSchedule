@@ -137,7 +137,8 @@ const FEX_GW_KOLOM = [
   { judul: "Due Date", lebar: 16.71, gabung: true, tanggal: true },
   { judul: "Terms", lebar: 8.43, gabung: true },
   { judul: "Detail Job", lebar: 49.43, gabung: true, bungkus: true, subjek: true },
-  { judul: "Invoice / Debit Note Number", lebar: 25.14, bungkus: true, nomor: true },
+  // "Invoice / Debit Note" (dulu "... Number" seperti Dummy; dipersingkat 18 Des 2026)
+  { judul: "Invoice / Debit Note", lebar: 25.14, bungkus: true, nomor: true },
   { judul: "Value", lebar: 20.29, uang: "nilai" },
   { judul: "PPN", lebar: 16.43, uang: "ppn" },
   { judul: "PPH23", lebar: 16.43, uang: "pph" },
@@ -181,8 +182,10 @@ const FEX_PER_AMBIL = 1000;
 /* ----------------------------- data ------------------------------ */
 
 const fexIso = (v) => (/^\d{4}-\d{2}-\d{2}/.test(String(v || "")) ? String(v).slice(0, 10) : "");
-// Kunci vendor: huruf & angka saja -- "PT. Wide Logistics" = "PT WIDE LOGISTICS"
-const fexKunciVendor = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]+/g, "");
+/* Kunci vendor: huruf & angka saja -- "PT. Wide Logistics" = "PT WIDE LOGISTICS";
+   vendor beralias memakai aliasnya: "WIDE" = "PT. Wide Logistics" (19 Des 2026) */
+const fexKunciVendor = (v) =>
+  String((typeof fundNamaAlias === "function" && fundNamaAlias(v)) || v || "").toUpperCase().replace(/[^A-Z0-9]+/g, "");
 // Rupiah tanpa sen (dibulatkan seperti totalnya), mata uang lain dua desimal
 const fexBulat = (n, m) => (m === "IDR" ? Math.round(Number(n) || 0) : Math.round((Number(n) || 0) * 100) / 100);
 
@@ -210,16 +213,29 @@ function fexBaris(r) {
     jatuhTempo: fexIso(p.invoiceDueDate),
     // kolom requester (yang diubah Ubah Isian); payload.requester untuk data lama -- "Made by" surat cetak
     drafter: String(r.requester || p.requester || "").trim(),
-    vendor: String(p.payee || "").trim(),
+    // Ejaan ketikan, tapi vendor beralias memakai nama resminya (WIDE -> PT. WIDE LOGISTICS)
+    vendor: typeof fundNamaVendorAlias === "function" ? fundNamaVendorAlias(p.payee) : String(p.payee || "").trim(),
     nomorDaftar: fexNomorTagihan(p),
     nomor: fexNomorTagihan(p).join(" / "), // pratinjau dialog, seperti di riwayat
     tglInvoice: fexIso(p.invoiceDate),
+    // Issued Date = tanggal nomor pengajuan itu terbit (doc_date) -- dasar rentang "Tanggal Terbit"
+    tglTerbit: fexIso(r.doc_date),
     tglBayar: fexIso(p.paidAt), // Paid Date -- dasar rekap bulanan Invoice Summary
     lunas: !!p.paidAt,
   };
 }
 
-/* Saringan dialog. Rentang tanggal menurut f.dasar ("invoice" | "jatuhTempo");
+/* DASAR RENTANG TANGGAL: "terbit" (Issued Date, doc_date pengajuan --
+   18 Des 2026), "invoice" (Tanggal Invoice, bawaan), "jatuhTempo". */
+const FEX_DASAR = ["terbit", "invoice", "jatuhTempo"];
+const fexDasarSah = (v) => (FEX_DASAR.includes(v) ? v : "invoice");
+function fexTglDasar(b, dasar) {
+  const d = fexDasarSah(dasar);
+  return d === "jatuhTempo" ? b.jatuhTempo : d === "terbit" ? b.tglTerbit : b.tglInvoice;
+}
+const fexJudulDasar = (dasar) => ({ terbit: "Issued Date", jatuhTempo: "Invoice Due Date" })[fexDasarSah(dasar)] || "Invoice Date";
+
+/* Saringan dialog. Rentang tanggal menurut f.dasar (FEX_DASAR);
    pengajuan yang tanggal itu kosong tidak bisa dinilai, jadi tidak ikut
    SELAMA rentangnya diisi (sama dengan saringan rentang di riwayat). */
 function fexSaring(baris, f) {
@@ -228,7 +244,7 @@ function fexSaring(baris, f) {
     if (s.bayar === "lunas" && !b.lunas) return false;
     if (s.bayar === "belum" && b.lunas) return false;
     if (s.vendor && fexKunciVendor(b.vendor) !== s.vendor) return false;
-    const tgl = s.dasar === "jatuhTempo" ? b.jatuhTempo : b.tglInvoice;
+    const tgl = fexTglDasar(b, s.dasar);
     if ((s.dari || s.sampai) && !tgl) return false;
     if (s.dari && tgl < s.dari) return false;
     if (s.sampai && tgl > s.sampai) return false;
@@ -238,7 +254,7 @@ function fexSaring(baris, f) {
 
 // Urut menurut tanggal saringan (terlama dulu; tanpa tanggal di akhir), lalu nomor surat
 function fexUrut(baris, dasar) {
-  const tgl = (b) => (dasar === "jatuhTempo" ? b.jatuhTempo : b.tglInvoice);
+  const tgl = (b) => fexTglDasar(b, dasar);
   return baris.slice().sort((a, b) => {
     const x = tgl(a), y = tgl(b);
     if (x !== y) return !x ? 1 : !y ? -1 : x < y ? -1 : 1;
@@ -284,7 +300,7 @@ function fexNamaBerkas(f, daftarVendor, hariIni, format) {
     const v = (daftarVendor || []).find((x) => x.kunci === s.vendor);
     bagian.push(String(v ? v.nama : s.vendor).toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30));
   }
-  if (s.dari || s.sampai) bagian.push(`${s.dasar === "jatuhTempo" ? "Due" : "Inv"}_${s.dari || s.sampai}_${s.sampai || s.dari}`);
+  if (s.dari || s.sampai) bagian.push(`${({ terbit: "Iss", jatuhTempo: "Due" })[fexDasarSah(s.dasar)] || "Inv"}_${s.dari || s.sampai}_${s.sampai || s.dari}`);
   else bagian.push(hariIni || todayISO());
   return bagian.filter(Boolean).join("_") + ".xlsx";
 }
@@ -634,7 +650,9 @@ function fexSusunInvoiceSummary(baris, opsi) {
 
 /* --------------------------- Groupware --------------------------- */
 
-/* Nama vendor di judul: nama pendek vendor yang dikenal aplikasi
+/* Nama vendor di judul: alias resmi vendor yang dikenal aplikasi (19 Des
+   2026: WIDE -> PT. WIDE LOGISTICS, PRIME -> PT. PRIME FREIGHT INDONESIA),
+   dulu nama pendeknya. Keterangan lama: nama pendek vendor yang dikenal aplikasi
    (FUND_VENDOR_ATURAN, dicocokkan per kata: "PT. WIDE LOGISTICS" -> WIDE,
    seperti judul contoh pengguna "INVOICE SUMMARY WIDE"); vendor lain =
    namanya tanpa bentuk badan usaha di depan / belakang ("PT. DHL GLOBAL
@@ -643,6 +661,8 @@ function fexGwNamaVendor(nama) {
   const teks = String(nama || "").replace(/\s+/g, " ").trim();
   if (!teks) return "";
   const aturan = typeof fundVendorAturan === "function" ? fundVendorAturan(teks) : null;
+  // Vendor beralias: nama resminya (19 Des 2026: "INVOICE SUMMARY PT. WIDE LOGISTICS"; dulu nama pendek WIDE)
+  if (aturan && aturan.alias) return String(aturan.alias).toUpperCase();
   if (aturan && aturan.vendor) return String(aturan.vendor).toUpperCase();
   const umum = typeof FUND_DOCNO_KATA_UMUM !== "undefined" ? FUND_DOCNO_KATA_UMUM : [];
   const bentukUsaha = (k) => umum.indexOf(k.replace(/[^A-Z0-9]/g, "")) >= 0;
@@ -849,7 +869,7 @@ function fexSusunGroupware(baris) {
       ws.getCell(r, i + 1).style = {
         font: huruf(FEX_GW_UKURAN, putih),
         fill: { type: "pattern", pattern: "solid", fgColor: { argb: FEX_INVSUM_NAVY } },
-        alignment: rata(i === 5), // "Invoice / Debit Note Number" dibungkus, seperti lembar contohnya
+        alignment: rata(i === 5), // "Invoice / Debit Note" dibungkus, seperti lembar contohnya
         border: tepi(),
       };
     });
@@ -1046,6 +1066,7 @@ function fexIsiDialogHtml() {
           <span class="prompt-label" id="fexLabelTanggal">${escapeHtml(tt("Rentang tanggal", "Date range"))}</span>
           <div class="fex-tanggal" role="group" aria-labelledby="fexLabelTanggal">
             <select class="login-input fex-dasar" id="fexDasar" data-fex="dasar" aria-label="${escapeAttr(tt("Rentang tanggal menurut", "Date range by"))}">
+              <option value="terbit"${f.dasar === "terbit" ? " selected" : ""}>${escapeHtml(tt("Tanggal Terbit", "Issued Date"))}</option>
               <option value="invoice"${f.dasar === "invoice" ? " selected" : ""}>${escapeHtml(tt("Tanggal Invoice", "Invoice Date"))}</option>
               <option value="jatuhTempo"${f.dasar === "jatuhTempo" ? " selected" : ""}>${escapeHtml(tt("Jatuh Tempo Invoice", "Invoice Due Date"))}</option>
             </select>
@@ -1160,9 +1181,9 @@ function fexGambarPratinjau() {
 function fexGambarDaftar() {
   const isi = document.getElementById("fexDaftarIsi");
   if (!isi) return;
-  const jatuh = fexSaringan.dasar === "jatuhTempo";
+  const dasar = fexSaringan.dasar;
   const th = document.getElementById("fexKolomTgl"); // ponsel: tanggalnya di bawah nomor invoice (.fex-tgl-ponsel)
-  if (th) th.textContent = jatuh ? "Invoice Due Date" : "Invoice Date";
+  if (th) th.textContent = fexJudulDasar(dasar);
   const tampil = fexTampil();
   isi.innerHTML = tampil.length
     ? tampil
@@ -1170,7 +1191,7 @@ function fexGambarDaftar() {
           const id = fexKunciBaris(b);
           const pilih = !fexTidakDipilih.has(id);
           const nama = [b.vendor || "—", b.nomor].filter(Boolean).join(" ");
-          const tgl = escapeHtml(fmtDate(jatuh ? b.jatuhTempo : b.tglInvoice) || "—");
+          const tgl = escapeHtml(fmtDate(fexTglDasar(b, dasar)) || "—");
           return `
     <tr class="fex-baris${pilih ? "" : " is-lepas"}" data-fex-baris="${escapeAttr(id)}">
       <td class="fex-cek"><input type="checkbox" class="form-check-input" data-fex-pilih="${escapeAttr(id)}"${pilih ? " checked" : ""} aria-label="${escapeAttr(tt(`Ekspor ${nama}`, `Export ${nama}`))}"></td>
@@ -1391,7 +1412,7 @@ document.addEventListener("change", (e) => {
   }
   if (el.name === "fexBayar") fexSaringan.bayar = el.value;
   else if (el.dataset.fex === "vendor") fexSaringan.vendor = el.value;
-  else if (el.dataset.fex === "dasar") fexSaringan.dasar = el.value === "jatuhTempo" ? "jatuhTempo" : "invoice";
+  else if (el.dataset.fex === "dasar") fexSaringan.dasar = fexDasarSah(el.value);
   else return;
   fexIsiTahun(); // tahun otomatis bisa bergeser bersama baris yang tersaring
   fexGambarPratinjau();

@@ -46,6 +46,15 @@ const JK_TUGAS = new Set([
   "with", "from", "as", "vs", "via", "into", "than",
 ]);
 
+/* Akhiran yang ditulis dengan tanda hubung sesudah kata asing / singkatan
+   ("supplier-nya", "PO-nya", "invoice-ku") tetap kecil: bukan kata
+   sendiri. Kata ulang ("Barang-Barang") tetap berhuruf besar dua-duanya. */
+const JK_KLITIK = new Set(["nya", "ku", "mu", "lah", "kah", "pun", "tah"]);
+/* Satuan ukur sesudah angka ("482 mm", "12 kg", "1.5 m") tetap kecil --
+   "Mm" / "Kg" salah tulis. Yang menempel angka (40HC, m3) sudah dijaga. */
+const JK_SATUAN = new Set(["mm", "cm", "m", "km", "kg", "g", "gr", "mg", "ml", "l", "lt", "cc", "kgs", "mt", "cbm"]);
+const JK_ANGKA = /^[(\[]?[\p{N}][\p{N}.,]*$/u;
+
 /* Potongan (dipisah spasi) yang dibiarkan utuh: surel, tautan, nama
    berkas, format tanggal / jam. */
 const JK_POTONGAN_UTUH =
@@ -81,7 +90,10 @@ function judulKata(teks, lanjutan) {
 }
 function jkJudulKata(teks, lanjutan) {
   let mulai = !lanjutan;
+  let sesudahAngka = false; // potongan sebelumnya angka saja ("482")
   return teks.replace(/\S+/g, (potong) => {
+    const satuan = sesudahAngka;
+    sesudahAngka = JK_ANGKA.test(potong);
     if (JK_POTONGAN_UTUH.test(potong)) {
       mulai = jkAkhirRuas(potong);
       return potong;
@@ -92,6 +104,8 @@ function jkJudulKata(teks, lanjutan) {
       const sebelum = potong[pos - 1] || "";
       const sesudah = potong[pos + kata.length] || "";
       if (/\p{N}/u.test(sebelum) || /\p{N}/u.test(sesudah)) return kata; // 40HC, 2x, m3
+      if (sebelum === "-" && pos > 0 && kata === kata.toLowerCase() && JK_KLITIK.has(kata)) return kata; // supplier-nya
+      if (satuan && pos === 0 && JK_SATUAN.has(kata)) return kata; // 482 mm
       if (kata.length > 1 && kata === kata.toUpperCase()) return kata; // singkatan
       if (/\p{Lu}/u.test(kata.slice(1))) return kata; // eCOO, iPhone
       if (kata === "x") return kata; // 2 x 40HC

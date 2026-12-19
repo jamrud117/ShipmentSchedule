@@ -220,7 +220,7 @@ const I18N = {
     "f.customer": "Customer",
     "u.permintaan.nomor.delivery.order": "Permintaan Nomor Delivery Order",
     "u.permintaan.nomor.invoice": "Permintaan Nomor Invoice",
-    "u.permintaan.nomor.permintaan.dana": "Permintaan Nomor Permintaan Dana",
+    "u.permintaan.nomor.permintaan.dana": "Permintaan Nomor Pengajuan Dana",
     "u.permintaan.nomor.surat": "Permintaan Nomor Surat",
     "u.pilih.rentang.tanggal": "Pilih Rentang Tanggal",
     "u.seluruh.jadwal.pada.buku.yang.aktif": "Seluruh jadwal pada buku yang aktif",
@@ -431,7 +431,7 @@ const I18N = {
     "w.sudah.lewat.statusnya.masih": "{basis} {tgl} sudah lewat — statusnya masih {status}",
     "w.tiba.sebentar.lagi.tapi.belum.ada": "Tiba sebentar lagi tapi belum ada {x}",
     "w.belum.cukup": "belum cukup",
-    "w.gagal.menerbitkan.nomor": "Gagal menerbitkan nomor: {err}. Jangan tekan ulang berkali-kali — cek dulu daftar \"Nomor Terakhir Terbit\" di bawah.",
+    "w.gagal.menerbitkan.nomor": "Gagal menerbitkan nomor: {err}. Jangan tekan ulang berkali-kali — cek dulu daftar \"Terakhir Terbit\".",
     "w.hapus.nomor": "Hapus nomor {label}?\n\nCatatannya hilang permanen. Kalau ini nomor terakhir di deretnya, nomor tersebut akan dipakai lagi pada penerbitan berikutnya.",
     "w.mulai.ulang.penomoran": "Mulai ulang penomoran {jenis} dari {satu}?\n\nNomor yang sudah terbit TIDAK dihapus — tetap tersimpan di seri sebelumnya. Penerbitan berikutnya masuk ke seri baru dan dimulai dari {satu}.",
     "w.nomor.sudah.pernah.terbit": "Nomor {n} sudah pernah terbit di periode {p}. Pakai {m} atau lebih besar, atau hapus dulu riwayatnya.",
@@ -440,6 +440,7 @@ const I18N = {
     "w.harga.satuan.dipertahankan": "Harga satuan {n} barang dipertahankan dari data sebelumnya{urut} — dokumen kepabeanan tidak menimpa harga invoice.",
     "w.harga.dari.draft": "Barang {daftar} tidak ditemukan di daftar barang sebelumnya menurut namanya, jadi harga satuannya dari draft (bisa sudah termasuk freight & asuransi) — periksa harganya.",
     "w.nama.barang.dipertahankan": "Kolom barang {n} barang (Kode Barang s.d. Spesifikasi Lain) dipertahankan dari isian sebelumnya{urut} — nama barang Export di jadwal adalah rujukannya, jadi tidak ditimpa draft CEISA.",
+    "w.bruto.export.dipertahankan": "Gross Weight {n} barang dipertahankan dari form — draft CEISA tidak menimpa berat kotor buku Export.",
     "w.jumlah.kemasan.tidak.terbaca": "Jumlah kemasan tidak terbaca — awali dengan angka, mis. \"5 BOX\".",
     "w.nilai.tidak.ada.di.dropdown": "{label} \"{nilai}\" dari berkas tidak ada di pilihan dropdown — pilih manual.",
     "w.peti.kemas.kosong": "Peti kemas (field 43) kosong di dokumen ini — Kontainer & Jenis Muatan (FCL/LCL) tidak terisi, isi manual kalau memang ada.",
@@ -573,7 +574,7 @@ const I18N = {
     "f.total.nilai": "Total Nilai",
     "f.total.ppn": "Total PPN",
     "f.uraian": "Uraian",
-    "f.nomor.billing.invoice": "Nomor Billing/Invoice",
+    "f.nomor.billing.invoice": "Billing/Invoice",
     "f.daftar.barang": "Daftar Barang",
     "f.qty": "Qty",
     "f.keterangan.total": "Keterangan Total",
@@ -994,7 +995,7 @@ const I18N = {
     "w.sudah.lewat.statusnya.masih": "{basis} {tgl} has passed — the status is still {status}",
     "w.tiba.sebentar.lagi.tapi.belum.ada": "Arriving soon but still missing {x}",
     "w.belum.cukup": "not enough data",
-    "w.gagal.menerbitkan.nomor": "Failed to issue the number: {err}. Do not press again repeatedly — check the \"Last Issued Numbers\" list below first.",
+    "w.gagal.menerbitkan.nomor": "Failed to issue the number: {err}. Do not press again repeatedly — check the \"Recently Issued\" list first.",
     "w.hapus.nomor": "Delete number {label}?\n\nIts record is lost permanently. If this is the last number in its series, that number will be reused on the next issue.",
     "w.mulai.ulang.penomoran": "Restart {jenis} numbering from {satu}?\n\nNumbers already issued are NOT deleted — they stay recorded in the previous series. The next issue starts a new series from {satu}.",
     "w.nomor.sudah.pernah.terbit": "Number {n} has already been issued in period {p}. Use {m} or higher, or delete the history first.",
@@ -1003,6 +1004,7 @@ const I18N = {
     "w.harga.satuan.dipertahankan": "The unit price of {n} item(s) was kept from the previous data{urut} — the customs document does not overwrite invoice prices.",
     "w.harga.dari.draft": "Item {daftar} could not be found by name in the previous item list, so its unit price comes from the draft (it may include freight & insurance) — please check the price.",
     "w.nama.barang.dipertahankan": "The item columns of {n} item(s) (Item Code to Other Specification) were kept from the previous entry{urut} — an export schedule's item names are the reference, so the CEISA draft does not overwrite them.",
+    "w.bruto.export.dipertahankan": "The Gross Weight of {n} item(s) was kept from the form — the CEISA draft does not overwrite Export gross weights.",
     "w.jumlah.kemasan.tidak.terbaca": "The package count could not be read — start with a number, e.g. \"5 BOX\".",
     "w.nilai.tidak.ada.di.dropdown": "{label} \"{nilai}\" from the file is not in the dropdown options — please choose it manually.",
     "w.peti.kemas.kosong": "The container field (43) is empty in this document — Container & Load Type (FCL/LCL) were left blank; fill them in manually if they do apply.",
@@ -1135,7 +1137,7 @@ const I18N = {
     "f.total.nilai": "Total Amount",
     "f.total.ppn": "Total PPN",
     "f.uraian": "Description",
-    "f.nomor.billing.invoice": "Billing/Invoice Number",
+    "f.nomor.billing.invoice": "Billing/Invoice",
     "f.daftar.barang": "Item List",
     "f.qty": "Qty",
     "f.keterangan.total": "Total Notes",
@@ -1339,9 +1341,6 @@ function setLang(kode) {
     if (typeof renderDocNumHistory === "function") renderDocNumHistory();
     if (typeof refreshDocNumPreview === "function" && typeof docNumActiveTab !== "undefined")
       refreshDocNumPreview(docNumActiveTab);
-    // Label ber-moda di form Surat (Flight/Sail & Tanggal Tiba) ikut bahasa
-    if (typeof suratPerbaruiLabelAngkut === "function" && typeof docNumPanelEl === "function")
-      suratPerbaruiLabelAngkut(docNumPanelEl("letter"));
     // Kotak "Aturan No. Invoice": jumlah vendor & keterangan tombolnya dirakit JS
     if (typeof fundInvoiceGambar === "function") fundInvoiceGambar();
     // Keterangan skema pihak invoice & tanda "= Penjual/Penerima"
@@ -1359,7 +1358,13 @@ function setLang(kode) {
   if (typeof fundDocNoGambar === "function") fundDocNoGambar();
   if (typeof fundDocNoKeterangan === "function" && typeof docNumPanelEl === "function") fundDocNoKeterangan(docNumPanelEl("fund"));
   if (typeof renderDoLines === "function") renderDoLines();
-  if (typeof renderSuratBarang === "function") renderSuratBarang();
+  // Surat bea cukai: daftar invoice, barang & lampiran foto (surat-bc.js)
+  if (typeof suratGambarDaftar === "function") suratGambarDaftar();
+  /* Label ber-moda & ber-jenis di form Surat (MAWB/MBL, Flight/Sail,
+     Party/Koli) ikut bahasa -- juga saat halamannya tersembunyi. */
+  if (typeof suratPerbaruiLabelAngkut === "function" && typeof docNumPanelEl === "function")
+    suratPerbaruiLabelAngkut(docNumPanelEl("letter"));
+  else if (typeof renderSuratBarang === "function") renderSuratBarang();
   /* Tombol rentang tanggal riwayat Pengajuan Dana ("Pilih Rentang
      Tanggal", nama bulan) -- instansnya hidup terus, jadi ditulis ulang
      walau halamannya sedang tidak tampil. */

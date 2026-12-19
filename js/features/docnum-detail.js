@@ -43,7 +43,33 @@ const DN_LABEL_FIELD = {
   get signerTitle() { return tt("Jabatan Penanda Tangan", "Signatory Title"); },
   get noAju() { return tt("Nomor Aju", "Aju No."); },
   get invoiceRef() { return tt("No. & Tanggal Invoice", "Invoice No. & Date"); },
-  get shipper() { return "Shipper"; },
+  get invoiceList() { return tt("No. & Tanggal Invoice", "Invoice No. & Date"); },
+  get shipper() { return tt("Shipper / Penerbit Invoice", "Shipper / Invoice Issuer"); },
+  // Isian Surat bea cukai (surat-bc.js)
+  get mawbNo() { return "MAWB / MBL"; },
+  get mawbTgl() { return tt("Tanggal MAWB / MBL", "MAWB / MBL Date"); },
+  get hawbNo() { return "HAWB / HBL"; },
+  get hawbTgl() { return tt("Tanggal HAWB / HBL", "HAWB / HBL Date"); },
+  get consignee() { return "Consignee"; },
+  get angkut() { return "Flight / Vessel"; },
+  get angkutTgl() { return tt("Tanggal Berangkat", "Departure Date"); },
+  get pol() { return "POL"; },
+  get pod() { return "POD"; },
+  get perusahaanNama() { return tt("Nama Perusahaan", "Company Name"); },
+  get perusahaanNpwp() { return tt("NPWP Perusahaan", "Company Tax ID"); },
+  get perusahaanNib() { return "NIB"; },
+  get perusahaanAlamat() { return tt("Alamat Perusahaan", "Company Address"); },
+  get ppjkNama() { return tt("Nama PPJK", "PPJK Name"); },
+  get ppjkNpwp() { return tt("NPWP PPJK", "PPJK Tax ID"); },
+  get ppjkPimpinan() { return tt("Nama Pimpinan PPJK", "PPJK Director"); },
+  get ppjkAlamat() { return tt("Alamat PPJK", "PPJK Address"); },
+  get ppjkTelp() { return tt("No. Telp/Fax", "Phone/Fax"); },
+  get sertaKeabsahan() { return tt("Pernyataan Keabsahan Invoice", "Invoice Validity Statement"); },
+  get sertaAsuransi() { return tt("Pernyataan Nilai Asuransi", "Insurance Value Statement"); },
+  get tglPib() { return tt("Tanggal PIB", "PIB Date"); },
+  get nilaiCfr() { return tt("Nilai CFR", "CFR Value"); },
+  get nilaiAsuransi() { return tt("Nilai Asuransi (0,5% CFR)", "Insurance Value (0.5% of CFR)"); },
+  get lampiran() { return tt("Lampiran Foto", "Photo Attachments"); },
   get awb() { return "AWB / BL"; },
   get koliBerat() { return tt("Koli / Berat", "Packages / Weight"); },
   get namaBarang() { return tt("Nama Barang", "Goods"); },
@@ -52,6 +78,18 @@ const DN_LABEL_FIELD = {
   get nilaiBarang() { return tt("Nilai Barang", "Goods Value"); },
   get tglBayar() { return tt("Tanggal Pembayaran", "Payment Date"); },
   get itemsFungsi() { return tt("Barang & Fungsi", "Goods & Function"); },
+  // Permohonan Temporary Export (surat-bc.js)
+  get shipmentIdEkspor() { return tt("Jadwal Export Terkait", "Linked Export Schedule"); },
+  get teKoli() { return tt("Jumlah Barang (Koli)", "Packages"); },
+  get teBerat() { return tt("Berat", "Weight"); },
+  get teJangka() { return tt("Jangka Waktu", "Period"); },
+  get teLokasi() { return tt("Lokasi Barang", "Goods Location"); },
+  get teTujuan() { return tt("Negara Tujuan", "Destination Country"); },
+  get teKeperluan() { return tt("Keperluan", "Purpose"); },
+  get teAlasan() { return tt("Alasan", "Reason"); },
+  get teDikirimKe() { return tt("Dikirim Ke", "Sent To"); },
+  get perusahaanTelp() { return tt("Telp / Fax Perusahaan", "Company Phone / Fax"); },
+  get itemsTemp() { return tt("Barang & Nomor Seri", "Goods & Serial Numbers"); },
   get subject() { return tt("Perihal", "Subject"); },
   get amount() { return tt("Nilai", "Amount"); },
   get currency() { return tt("Mata Uang", "Currency"); },
@@ -98,6 +136,16 @@ const DN_LABEL_FIELD = {
   get invoiceKind() { return tt("Jenis Invoice", "Invoice Type"); },
   get consigneeAddress() { return tt("Alamat Penerima (Consignee)", "Consignee Address"); },
   get namePlate() { return tt("Berat per Box & Name Plate", "Weight per Box & Name Plate"); },
+  // Pengaturan Cetak CIPL (cipl-atur.js)
+  get ciplJenis() { return tt("Jenis Barang CIPL", "CIPL Goods Type"); },
+  get ciplTtdPt() { return tt("Perusahaan Penanda Tangan", "Signing Company"); },
+  get ciplBanker() { return "Banker"; },
+  get ciplRekening() { return tt("No. Rekening", "Account No."); },
+  get ciplRef() { return "Other References"; },
+  get ciplNamePlate() { return "Name Plate"; },
+  get ciplNamePlate2() { return "Name Plate 2"; },
+  get ciplSi() { return "Shipping Instruction"; },
+  get ciplWarnaNp2() { return tt("Warna Name Plate 2", "Name Plate 2 Color"); },
   // Pihak invoice (invoice-pihak.js)
   get polaPihak() { return tt("Skema Invoice", "Invoice Scheme"); },
   get penjualNama() { return tt("Penjual / Shipper", "Seller / Shipper"); },
@@ -147,6 +195,8 @@ const DN_LABEL_FIELD = {
   get prDiperiksa() { return tt("Diperiksa", "Checked By"); },
   get prDisetujui() { return tt("Disetujui", "Approved By"); },
   get prCatatan() { return tt("Catatan PR", "PR Notes"); },
+  get prNomor() { return tt("PR Tertaut", "Linked PR"); },
+  get poSeri() { return tt("Seri Nomor", "Number Series"); },
   get prItems() { return tt("Daftar Barang PR", "PR Items"); },
   get poPenjualNama() { return tt("Nama Penjual", "Seller Name"); },
   get poPenjualAlamat() { return tt("Alamat Penjual", "Seller Address"); },
@@ -172,7 +222,7 @@ const DN_LABEL_FIELD = {
 /* Isian bertipe tanggal: disimpan ISO ("2026-09-20"), ditampilkan
    sebagai tanggal biasa. */
 const DN_FIELD_TANGGAL = new Set([
-  "poDate", "sailingDate", "invoiceDate", "invoiceDueDate", "tglBayar", "paidAt",
+  "poDate", "sailingDate", "invoiceDate", "invoiceDueDate", "tglBayar", "paidAt", "mawbTgl", "hawbTgl", "angkutTgl", "tglPib",
   "prTanggal", "prTglMasuk", "prTglKirim", "prDisusunTgl",
 ]);
 
@@ -213,6 +263,14 @@ const DN_DETAIL_SUSUNAN = {
         { k: "namePlate", lebar: true },
       ],
     },
+    {
+      // Pengaturan Cetak CIPL (cipl-atur.js): Mold / Non-Mold, PT tanda tangan, Other References & saklar cetak
+      judul: () => tt("Pengaturan Cetak CIPL", "CIPL Print Settings"),
+      isian: [
+        "ciplJenis", { k: "ciplTtdPt", lebar: 2 }, { k: "ciplBanker", lebar: 2 }, { k: "ciplRekening", lebar: 2 },
+        "ciplNamePlate", "ciplNamePlate2", "ciplSi", "ciplRef", "ciplWarnaNp2",
+      ],
+    },
   ],
   do: [
     {
@@ -250,8 +308,24 @@ const DN_DETAIL_SUSUNAN = {
     { khusus: "penandaTangan", memakai: ["checkedByName", "checkedByRole", "approver1Name", "approver1Role", "cfoName", "cfoRole"] },
     { judul: () => tt("Pembayaran", "Payment"), isian: ["paidAt", "paidBy", { k: "paidProof", lebar: 2 }] },
   ],
-  /* PO & PR: `grup` = dokumen bagiannya -- kotak Detail menampilkan satu
-     dokumen sekaligus, dipilih lewat pilihan bergeser PO | PR (dndGrupHtml). */
+  /* PR (diajukan sendiri sejak 19 Des 2026): satu dokumen, tanpa pilihan
+     PO | PR. Tanggal Permintaan = tanggal PR (kepala), tidak diulang. */
+  pr: [
+    {
+      judul: () => tt("Pengajuan Pembelian (PR)", "Purchase Request (PR)"),
+      isian: ["prNo", "prProduk", "prPemasok", "prKategori", { k: "prTujuan", lebar: 2 }, "prTglMasuk", "prTenggat", "prTglKirim", "prMataUang"],
+    },
+    { khusus: "barangPr", memakai: ["prItems"] },
+    {
+      judul: () => tt("Pemohon & Persetujuan", "Requester & Approval"),
+      isian: ["prDepartemen", "prKepalaDept", "prPenanggungJawab", "prDisusun", "prDisusunTgl", "prDisesuaikan", "prDiperiksa", "prDisetujui", { k: "prCatatan", lebar: true }],
+    },
+    // Salinan Tanggal Permintaan untuk cetakan -- sudah tampil di kepala
+    { khusus: "tanpa", memakai: ["prTanggal"] },
+  ],
+  /* PO: `grup` = dokumen bagiannya -- kotak Detail menampilkan satu dokumen
+     sekaligus, dipilih lewat pilihan bergeser PO | PR (dndGrupHtml). PR-nya
+     = salinan PR tertaut (prNomor), atau PR bawaan PO lama. */
   po: [
     { grup: "po", judul: () => "Shipper / Seller", isian: ["poPenjualNama", "poPenjualAttn", "poPenjualTel", { k: "poPenjualAlamat", lebar: true }] },
     { grup: "po", judul: () => "Consignee / Buyer", isian: ["poPembeliNama", "poPembeliAttn", "poPembeliTel", { k: "poPembeliAlamat", lebar: true }] },
@@ -265,7 +339,7 @@ const DN_DETAIL_SUSUNAN = {
     {
       grup: "pr",
       judul: () => tt("Pengajuan Pembelian (PR)", "Purchase Request (PR)"),
-      isian: ["prNo", "prProduk", "prPemasok", "prKategori", { k: "prTujuan", lebar: 2 }, "prTanggal", "prTglMasuk", "prTenggat", "prTglKirim", "prMataUang"],
+      isian: ["prNomor", "prNo", "prProduk", "prPemasok", "prKategori", { k: "prTujuan", lebar: 2 }, "prTanggal", "prTglMasuk", "prTenggat", "prTglKirim", "prMataUang"],
     },
     { grup: "pr", khusus: "barangPr", memakai: ["prItems"] },
     {
@@ -280,36 +354,55 @@ const DN_DETAIL_SUSUNAN = {
       isian: ["recipient", "signer", "signerTitle", { k: "subject", lebar: true }, { k: "notes", lebar: true, label: () => tt("Isi Ringkas", "Summary") }],
     },
     {
-      judul: () => tt("Data Kiriman", "Shipment Data"),
+      judul: () => tt("Jadwal & Data Kiriman", "Schedule & Shipment Data"),
       isian: [
-        { k: "noAju", lebar: 2 }, "invoiceRef", "shipper", "awb", "koliBerat", "negaraAsal", "flightTiba",
-        "nilaiBarang", "tglBayar", { k: "namaBarang", lebar: true },
+        { k: "shipmentId", lebar: 2 }, { k: "shipmentIdEkspor", lebar: 2 }, { k: "noAju", lebar: 2 }, "mawbNo", "mawbTgl", "hawbNo", "hawbTgl", { k: "invoiceList", lebar: 2 },
+        "invoiceRef", "nilaiBarang", "shipper", "consignee", "angkut", "angkutTgl", "pol", "pod", "awb", "koliBerat", "negaraAsal",
+        "flightTiba", "tglBayar", { k: "namaBarang", lebar: true },
       ],
     },
-    { khusus: "barangFungsi", memakai: ["itemsFungsi"] },
+    {
+      judul: () => tt("Perusahaan Penanda Tangan", "Company (Signing Party)"),
+      isian: ["perusahaanNama", "perusahaanNpwp", "perusahaanNib", "perusahaanTelp", { k: "perusahaanAlamat", lebar: true }],
+    },
+    {
+      judul: () => tt("Ekspor Sementara", "Temporary Export"),
+      isian: ["teKoli", "teBerat", "teJangka", "teLokasi", "teTujuan", "teKeperluan", { k: "teDikirimKe", lebar: 2 }, { k: "teAlasan", lebar: true }],
+    },
+    { khusus: "barangTemp", memakai: ["itemsTemp"] },
+    {
+      judul: () => tt("Penerima Kuasa (PPJK)", "Attorney (PPJK)"),
+      isian: ["ppjkNama", "ppjkNpwp", "ppjkPimpinan", "ppjkTelp", { k: "ppjkAlamat", lebar: true }, "sertaKeabsahan", "sertaAsuransi"],
+    },
+    {
+      judul: () => tt("Pernyataan Nilai Asuransi", "Insurance Value Statement"),
+      isian: ["tglPib", "nilaiCfr", "nilaiAsuransi"],
+    },
+    { khusus: "barangFungsi", memakai: ["itemsFungsi", "lampiran"] },
   ],
 };
 
 /* Kunci yang sudah tampil di KEPALA kotak, menumpang isian lain, atau
    memang bukan untuk dibaca orang -- tidak diulang di "Lainnya". */
 const DN_DETAIL_TERPAKAI = new Set([
-  // kepala: jenis, tanggal, pemohon
+  // kepala: jenis, tanggal, pemohon (Seri Nomor PO = nama jenisnya di kepala, mis. "PO Purchasing")
   "docDate", "requester", "department", "invoiceKind", "doKind", "letterType",
-  "expenseType", "transactionType",
+  "expenseType", "transactionType", "poSeri",
   // tampil bersama PO No. (nomor & tanggalnya berpasangan)
   "poDate", "poNoExtra", "poDateExtra",
   // mobil kedua dst. & sopir tiap mobil tampil bersama Kendaraan & Sopir (vehicle-list.js)
   "vehicleExtra", "driverExtra", "receivedBy",
   // penanda internal: moda kiriman surat, isian moda yang sudah dihapus
   "moda", "transportMode",
-  // PO & PR: daftar PO diubah sendiri (tampil sebagai keterangan tabelnya)
-  "poManual",
+  // PO & PR: daftar PO diubah sendiri (tampil sebagai keterangan tabelnya), id PR tertaut (tampil: prNomor)
+  "poManual", "prId",
 ]);
 
 const DND_IKON = {
   invoice: "bi-receipt",
   do: "bi-truck",
   fund: "bi-cash-coin",
+  pr: "bi-clipboard-check",
   po: "bi-cart3",
   letter: "bi-envelope-paper",
 };
@@ -392,6 +485,17 @@ function dndNilai(k, r) {
   const p = r.payload || {};
   const v = p[k];
 
+  /* Surat: jadwal tertaut dikenali dari AWB / B/L-nya (House, lalu Master)
+     seperti di form-nya -- jadwal impor (surat bea cukai) & export
+     (Permohonan Temporary Export) */
+  if ((k === "shipmentId" && r.doc_type === "letter") || k === "shipmentIdEkspor") {
+    if (dndKosong(v)) return "";
+    const jadwal = typeof sjCariShipment === "function" ? sjCariShipment(v) : null;
+    const awb = jadwal && typeof dnAwbJadwal === "function" ? dnAwbJadwal(jadwal) : "";
+    return jadwal
+      ? escapeHtml([awb || tt("(tanpa AWB / B/L)", "(no AWB / B/L)"), dispVal(jadwal.party)].filter((x) => x && x !== "—").join(" · "))
+      : `<span class="dnd-redup">${escapeHtml(t("s.jadwal.tidak.ditemukan"))}</span>`;
+  }
   if (k === "shipmentId") {
     if (dndKosong(v)) return "";
     const jadwal = typeof sjCariShipment === "function" ? sjCariShipment(v) : null;
@@ -402,8 +506,45 @@ function dndNilai(k, r) {
   // Bukti bayar (Tandai Sudah Dibayar): tautan yang membuka berkasnya -- hanya selama lunas
   if (k === "paidProof") return p.paidAt && typeof tautanLampiranHtml === "function" ? tautanLampiranHtml(v) : "";
   if (k === "poNo") return dndDaftarPo(p);
+  /* Salinan PR di PO: No. Pembelian yang hanya mengulang nomor PR tertautnya
+     (PR tanpa No. Pembelian kertas, poSalinanPr) tidak ditulis dua kali */
+  if (k === "prNo" && !dndKosong(v) && String(v).trim() === String(p.prNomor || "").trim()) return "";
+  // Surat bea cukai: invoice berpasangan dengan tanggalnya, satu per baris
+  if (k === "invoiceList") {
+    return (Array.isArray(v) ? v : [])
+      .filter((d) => d && (d.nomor || d.tanggal))
+      .map((d) => `<span class="dnd-butir">${escapeHtml(d.nomor || "—")}${d.tanggal ? ` <span class="dnd-redup">${escapeHtml(fmtDate(d.tanggal))}</span>` : ""}</span>`)
+      .join("");
+  }
+  // Surat Kuasa: Pernyataan Keabsahan Invoice ikut di halaman berikutnya kecuali "tidak"
+  if (k === "sertaKeabsahan") return escapeHtml(v === "tidak" ? tt("Tidak disertakan", "Not included") : tt("Disertakan", "Included"));
+  // Surat Kuasa kiriman CIF / CIP: Pernyataan Nilai Asuransi di halaman berikutnya
+  if (k === "sertaAsuransi") return v === "ya" ? escapeHtml(tt("Disertakan", "Included")) : "";
   // Tabel berat per box & name plate (invoice Kumho): ringkasan, rinciannya di halamannya sendiri
   if (k === "namePlate") return typeof npRingkasPayload === "function" ? escapeHtml(npRingkasPayload(r)) : "";
+  /* Name Plate & Name Plate 2: status SEBENARNYA invoice export bertautan
+     jadwal (19 Des 2026) -- Name Plate On hanya bila tabel beratnya diisi
+     (dan tidak dimatikan), Name Plate 2 hanya bersama Name Plate berisi. */
+  if ((k === "ciplNamePlate" || k === "ciplNamePlate2") && p.shipmentId && typeof npAdaIsian === "function" &&
+    (typeof npBolehDibuat !== "function" || npBolehDibuat(r))) {
+    const redup = (x) => ` <span class="dnd-redup">${escapeHtml(x)}</span>`;
+    if (!npAdaIsian(p.namePlate)) {
+      return "Off" + redup(k === "ciplNamePlate" ? tt("(berat belum diisi)", "(weights not filled in)") : tt("(hanya bersama Name Plate)", "(only with the Name Plate)"));
+    }
+    return escapeHtml(v === "tidak" ? "Off" : "On");
+  }
+  // Pengaturan Cetak CIPL: saklar "ya" / "tidak" -> On / Off (kosong = data lama, bawaan On -- tidak ditampilkan)
+  if (["ciplNamePlate", "ciplNamePlate2", "ciplSi", "ciplRef"].includes(k)) return dndKosong(v) ? "" : escapeHtml(v === "tidak" ? "Off" : "On");
+  if (k === "ciplJenis") return dndKosong(v) ? "" : escapeHtml(v === "non-mold" ? "Non-Mold" : "Mold");
+  if (k === "ciplBanker" || k === "ciplRekening") {
+    // Satu baris teks = satu baris tampilan (nama bank, cabang, SWIFT ...)
+    return String(v || "").split(/\r?\n/).map((x) => x.trim()).filter(Boolean).map(escapeHtml).join("<br>");
+  }
+  if (k === "ciplWarnaNp2") {
+    const warna = String(v || "").trim();
+    if (!/^#[0-9a-f]{6}$/i.test(warna)) return "";
+    return `<span class="dnd-warna" style="background:${warna}" aria-hidden="true"></span>${escapeHtml(warna.toUpperCase())}`;
+  }
   if (k === "vehicle") return dndDaftarKendaraan(p);
   if (k === "polaPihak") return INV_POLA_LABEL[v] ? escapeHtml(tt(...INV_POLA_LABEL[v])) : "";
   if (k === "portLoading" || k === "finalDestination") return escapeHtml(portKodeKeAlias(v));
@@ -452,13 +593,16 @@ function dndNilai(k, r) {
   return escapeHtml(String(v)).replace(/\n/g, "<br>");
 }
 
-/* Label sebuah isian. "Flight & Tanggal Tiba" mengikuti moda kiriman
-   surat itu -- "Sail" untuk kapal -- seperti di form dan cetakannya. */
+/* Label sebuah isian. Isian surat bea cukai memakai label yang sama
+   dengan form-nya (suratLabel, surat-bc.js): mengikuti moda kiriman
+   (MAWB/HAWB/Flight untuk udara, MBL/HBL/Vessel/"Sail" untuk laut) dan
+   jenis suratnya ("Party", "Value", "Total Invoice"). */
 function dndLabelIsian(butir, r) {
   if (butir.label) return butir.label();
-  if (butir.k === "flightTiba" && typeof suratLabelAngkut === "function") {
-    const moda = (r.payload || {}).moda === "laut" ? "laut" : "udara";
-    return suratLabelAngkut(moda, tt(" & Tanggal Tiba", " & Arrival Date"));
+  if (r.doc_type === "letter" && typeof suratLabel === "function") {
+    const p = r.payload || {};
+    const teks = suratLabel(butir.k, p.letterType, p.moda === "laut");
+    if (teks) return teks;
   }
   // Vendor berekening (JNE): isian No. Invoice-nya nomor rekening tujuan bayar
   if (butir.k === "invoiceNo" && typeof fundInvoiceBolehSama === "function" && fundInvoiceBolehSama((r.payload || {}).payee))
@@ -723,19 +867,22 @@ function dndBarangSuratJalanHtml(r) {
   );
 }
 
-/* Barang, fungsi & foto pada Surat Keterangan Fungsi Barang. */
+/* Nama & fungsi barang dan lampiran foto pada Surat Keterangan Fungsi
+   Barang. Foto Storage tampil lewat tautan bertanda tangan (diisi sesudah
+   digambar, suratIsiGambarKecil); foto base64 surat lama apa adanya. */
 function dndBarangFungsiHtml(r) {
-  const daftar = ((r.payload || {}).itemsFungsi || []).filter(Boolean);
-  if (!daftar.length) return "";
-  return dndBagianHtml(
-    tt("Barang, Fungsi & Foto", "Goods, Function & Photo"),
-    `<div class="dnd-tabel-wrap">
+  const p = r.payload || {};
+  const daftar = (p.itemsFungsi || []).filter((b) => b && (b.nama || b.fungsi));
+  const lampiran = typeof suratLampiranPayload === "function" ? suratLampiranPayload(p).filter((l) => l.foto) : [];
+  const tabel = daftar.length
+    ? dndBagianHtml(
+        tt("Nama & Fungsi Barang", "Goods & Their Function"),
+        `<div class="dnd-tabel-wrap">
       <table class="dnd-tabel dnd-tabel--fungsi">
         <thead><tr>
           <th class="dnd-no">No.</th>
           <th>${escapeHtml(tt("Barang / HS Code", "Item / HS Code"))}</th>
-          <th>${escapeHtml(tt("Fungsi & Kegunaan", "Function & Use"))}</th>
-          <th>${escapeHtml(tt("Foto", "Photo"))}</th>
+          <th>${escapeHtml(tt("Fungsi Barang", "Function of Goods"))}</th>
         </tr></thead>
         <tbody>${daftar
           .map(
@@ -743,13 +890,26 @@ function dndBarangFungsiHtml(r) {
           <td class="dnd-no">${i + 1}</td>
           <td>${escapeHtml(b.nama || "")}${b.hs ? `<div class="dnd-redup dnd-mono">${escapeHtml(b.hs)}</div>` : ""}</td>
           <td>${escapeHtml(b.fungsi || "").replace(/\n/g, "<br>")}</td>
-          <td class="dnd-foto">${b.foto ? `<img src="${escapeAttr(b.foto)}" alt="">` : `<span class="dnd-redup">—</span>`}</td>
         </tr>`,
           )
           .join("")}</tbody>
       </table>
     </div>`,
-  );
+      )
+    : "";
+  const foto = lampiran.length
+    ? dndBagianHtml(
+        tt("Lampiran Foto", "Photo Attachments"),
+        `<div class="dnd-foto-grid">${lampiran
+          .map(
+            (l, i) => `<figure class="dnd-foto" data-surat-foto-wadah>${
+              l.foto.path ? `<img data-surat-foto-path="${escapeAttr(l.foto.path)}" alt="${escapeAttr(l.ket)}">` : `<img src="${escapeAttr(l.foto.dataUrl)}" alt="${escapeAttr(l.ket)}">`
+            }<figcaption>${escapeHtml(`${i + 1}. ${l.ket || tt("(tanpa keterangan)", "(no caption)")}`)}</figcaption></figure>`,
+          )
+          .join("")}</div>`,
+      )
+    : "";
+  return tabel + foto;
 }
 
 /* Daftar barang PO & PR (po-form.js): tabel + totalnya. PO yang belum
@@ -767,6 +927,19 @@ function dndBarangPoPrHtml(r, jenis) {
   /* Qty & satuan SATU kolom ("1 SET", rata tengah) -- sama dengan cetakan PO
      & PR; di form tetap dua kotak */
   const kelas = (k) => (k === "qty" ? ' class="dnd-tengah"' : uang.has(k) ? ' class="dnd-angka"' : "");
+  /* Sel isi: kelas per kolom (dnd-k-*) + label kolomnya. Di ponsel tiap
+     barang jadi satu blok bertumpuk -- nama, spesifikasi, lalu Qty / Harga /
+     Jumlah berlabel -- tanpa tabel yang harus digeser ke samping
+     (css/docnum.css, blok 575px). */
+  const judulKolom = (k, label) => (uang.has(k) ? `${label} (${mata})` : label);
+  /* Spesifikasi & catatan tampil persis seperti diketik / dicetak di PO --
+     tanpa Title Case antarmuka (ui/judul-kata.js): "Ø 482 mm, SKD61" bukan
+     "Ø 482 Mm, SKD61" */
+  const harfiah = new Set(["spek", "catatan"]);
+  const sel = (k, label, isi) => {
+    const dasar = k === "qty" ? "dnd-tengah" : uang.has(k) ? "dnd-angka" : "";
+    return `<td class="${dasar ? `${dasar} ` : ""}dnd-k-${k}" data-label="${escapeAttr(judulKolom(k, label))}"${harfiah.has(k) ? " data-tanpa-judul" : ""}>${isi}</td>`;
+  };
   const total = poTotal(jenis, daftar);
   // Kolom yang kosong di SEMUA barang tidak ditampilkan (harga PR yang belum diperkirakan, catatan)
   const adaIsi = (k) => (k === "jumlah" ? !!total : k === "qty" ? daftar.some((b) => poQtyTeks(b)) : daftar.some((b) => (uang.has(k) ? poAngka(b[k]) : String(b[k] == null ? "" : b[k]).trim())));
@@ -777,15 +950,15 @@ function dndBarangPoPrHtml(r, jenis) {
     `${turunan ? `<p class="dnd-redup dnd-po-turunan">${escapeHtml(tt("Dari daftar barang PR (PO belum diubah sendiri).", "From the PR item list (the PO has not been edited by hand)."))}</p>` : ""}
     <div class="dnd-tabel-wrap">
       <table class="dnd-tabel dnd-tabel--po">
-        <thead><tr><th class="dnd-no">No.</th>${kolom.map(([k, label]) => `<th${kelas(k)}>${escapeHtml(label)}${k === "harga" || k === "jumlah" ? ` (${escapeHtml(mata)})` : ""}</th>`).join("")}</tr></thead>
+        <thead><tr><th class="dnd-no">No.</th>${kolom.map(([k, label]) => `<th${kelas(k)}>${escapeHtml(judulKolom(k, label))}</th>`).join("")}</tr></thead>
         <tbody>${daftar
           .map(
             (b, i) => `<tr><td class="dnd-no">${i + 1}</td>${kolom
-              .map(([k]) => {
-                if (k === "jumlah") return `<td class="dnd-angka">${angka(poJumlahBaris(jenis, b))}</td>`;
-                if (k === "qty") return `<td${kelas(k)}>${escapeHtml(poQtyTeks(b))}</td>`;
-                if (uang.has(k)) return `<td${kelas(k)}>${angka(poAngka(b[k]))}</td>`;
-                return `<td${kelas(k)}>${escapeHtml(String(b[k] == null ? "" : b[k]))}</td>`;
+              .map(([k, label]) => {
+                if (k === "jumlah") return sel(k, label, angka(poJumlahBaris(jenis, b)));
+                if (k === "qty") return sel(k, label, escapeHtml(poQtyTeks(b)));
+                if (uang.has(k)) return sel(k, label, angka(poAngka(b[k])));
+                return sel(k, label, escapeHtml(String(b[k] == null ? "" : b[k])));
               })
               .join("")}</tr>`,
           )
@@ -793,15 +966,47 @@ function dndBarangPoPrHtml(r, jenis) {
         ${total ? (() => {
           // TOTAL tepat di bawah kolom jumlahnya
           const iJumlah = kolom.findIndex(([k]) => k === "jumlah");
-          return `<tfoot><tr><th colspan="${iJumlah + 1}" class="dnd-angka">${escapeHtml(jenis === "pr" ? tt("Total Harga", "Total Price") : "TOTAL")}</th><td class="dnd-angka"><b>${escapeHtml(`${mata} ${formatNilai(total)}`)}</b></td>${kolom.length - iJumlah - 1 > 0 ? `<td colspan="${kolom.length - iJumlah - 1}"></td>` : ""}</tr></tfoot>`;
+          return `<tfoot><tr><th colspan="${iJumlah + 1}" class="dnd-angka">${escapeHtml(jenis === "pr" ? tt("Total Harga", "Total Price") : "TOTAL")}</th><td class="dnd-angka dnd-po-total"><b>${escapeHtml(`${mata} ${formatNilai(total)}`)}</b></td>${kolom.length - iJumlah - 1 > 0 ? `<td colspan="${kolom.length - iJumlah - 1}"></td>` : ""}</tr></tfoot>`;
         })() : ""}
       </table>
     </div>`,
   );
 }
 
+/* Barang Permohonan Temporary Export: nama, nomor seri, jumlah */
+function dndBarangTempHtml(r) {
+  const daftar = ((r.payload || {}).itemsTemp || []).filter((b) => b && (b.nama || b.sn || b.jumlah));
+  if (!daftar.length) return "";
+  return dndBagianHtml(
+    tt("Barang & Nomor Seri", "Goods & Serial Numbers"),
+    `<div class="dnd-tabel-wrap">
+      <table class="dnd-tabel">
+        <thead><tr>
+          <th class="dnd-no">No.</th>
+          <th>${escapeHtml(tt("Nama Barang", "Item"))}</th>
+          <th>Serial Number</th>
+          <th>${escapeHtml(tt("Jumlah", "Quantity"))}</th>
+        </tr></thead>
+        <tbody>${daftar
+          .map(
+            (b, i) => `<tr>
+          <td class="dnd-no">${i + 1}</td>
+          <td>${escapeHtml(b.nama || "—")}</td>
+          <td class="dnd-mono">${escapeHtml(b.sn || "—")}</td>
+          <td>${escapeHtml(b.jumlah || "—")}</td>
+        </tr>`,
+          )
+          .join("")}</tbody>
+      </table>
+    </div>`,
+  );
+}
+
 const DND_BLOK_KHUSUS = {
+  // Isian yang sudah tampil di tempat lain (kepala): tanpa bagian sendiri
+  tanpa: () => "",
   biaya: dndBiayaHtml,
+  barangTemp: dndBarangTempHtml,
   penandaTangan: dndPenandaTanganHtml,
   barangSuratJalan: dndBarangSuratJalanHtml,
   barangFungsi: dndBarangFungsiHtml,
@@ -826,7 +1031,9 @@ function dndKepalaHtml(r, tab) {
   /* Penjelas jenis. Invoice & Surat Jalan sudah menyebut sub-jenisnya di
      namanya ("Non-Commercial Invoice", "Surat Jalan Lokal"); Pengajuan
      Dana dan Surat membawanya sebagai isian tersendiri. */
-  const cip = (tab === "fund" ? [p.expenseType, fundJenisTransaksiBaku(p.transactionType)] : tab === "letter" ? [p.letterType] : [])
+  // Jenis surat bea cukai tersimpan dalam bahasa Inggris: tampil dengan nama suratnya (surat-bc.js)
+  const jenisSurat = tab === "letter" && typeof suratNamaJenis === "function" ? suratNamaJenis(p.letterType) : p.letterType;
+  const cip = (tab === "fund" ? [p.expenseType, fundJenisTransaksiBaku(p.transactionType)] : tab === "letter" ? [jenisSurat] : [])
     .filter((x) => !dndKosong(x))
     .map((x) => `<span class="dnd-cip">${escapeHtml(x)}</span>`)
     .join("");
@@ -847,6 +1054,14 @@ function dndKepalaHtml(r, tab) {
         <span class="dnd-sisi-label">${escapeHtml(tt("Total pengajuan", "Request total"))}</span>
         <span class="dnd-sisi-nilai">${escapeHtml(frNilai(frTotalPengajuan(p), p.currency || "IDR"))}</span>
       </div>`;
+  } else if (tab === "pr") {
+    const teks = typeof dnTeksNilaiPr === "function" ? dnTeksNilaiPr(p) : "";
+    if (teks) {
+      sisi = `<div class="dnd-sisi">
+          <span class="dnd-sisi-label">${escapeHtml(tt("Total perkiraan", "Estimated total"))}</span>
+          <span class="dnd-sisi-nilai">${escapeHtml(teks)}</span>
+        </div>`;
+    }
   } else if (tab === "po") {
     const teks = typeof dnTeksNilaiPo === "function" ? dnTeksNilaiPo(p) : "";
     sisi = `<div class="dnd-sisi">
@@ -955,6 +1170,8 @@ function dndGambar(r) {
   const tab = r.doc_type ? docNumTabKeyFor(r.doc_type) : docNumActiveTab;
   $("#dnDetailKepala").innerHTML = dndKepalaHtml(r, tab);
   $("#dnDetailBadan").innerHTML = dndBadanHtml(r, tab);
+  // Foto lampiran surat di Storage: tautannya diambil sesudah tergambar
+  if (typeof suratIsiGambarKecil === "function") suratIsiGambarKecil($("#dnDetailBadan"));
 }
 
 function tampilkanDetailNomor(id) {

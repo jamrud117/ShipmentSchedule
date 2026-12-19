@@ -57,6 +57,8 @@ const MODUL_TUNDA = [
   "js/features/cipl-print.js",
   "js/features/cipl-excel.js",
   "js/features/name-plate.js",
+  // Pengaturan Cetak CIPL (Mold, nama PT tanda tangan, Other references, sakelar halaman, preset)
+  "js/features/cipl-atur.js",
   "js/features/format-nomor.js",
   "js/views/docnum-view.js",
   "js/features/ttd-bawaan.js",
@@ -84,8 +86,11 @@ const MODUL_TUNDA = [
   "js/features/fund-export.js",
   "js/features/fund-groupware-gambar.js",
   "js/features/fund-export-groupware.js",
+  // Surat Bea Cukai: foto lampiran di Storage, isi & form, Word, unduh banyak surat sekaligus
+  "js/features/surat-bc-foto.js",
   "js/features/surat-bc.js",
   "js/features/surat-bc-word.js",
+  "js/features/surat-bc-unduh.js",
   "js/views/accounts-view.js",
   "js/features/cadangan-data.js",
   // Lampiran Storage ke satu .zip & pulihkan (audit F-07)

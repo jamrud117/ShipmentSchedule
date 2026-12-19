@@ -1,21 +1,27 @@
 "use strict";
 
 /* ==================================================================
-   PO & PR -- FORM (tab "PO & PR" di halaman Nomor Dokumen)
+   PR & PO -- FORM (tab "PR" dan "PO" di halaman Nomor Dokumen)
 
-   SATU pengajuan = satu nomor PO (DDI-YYYYMMDD-SEQ, 3 digit) yang
-   membawa DUA dokumen:
-     PR  Formulir Pengajuan Pembelian (CF-702-03) -- permintaan barang
-         dari departemen, SUMBER PO-nya;
-     PO  Purchase Order ke supplier -- TERBENTUK OTOMATIS dari PR: barang,
-         spesifikasi, qty & satuan, catatan, harga perkiraan (bila mata
-         uangnya sama) dan nama supplier (bila semua barang PR menyebut
-         supplier yang sama). PO terus mengikuti PR selama daftar barangnya
-         belum diubah sendiri; sesudah diubah ia milik pengguna, dan "Salin
-         ulang dari PR" menyalinnya lagi.
+   Sejak 19 Des 2026 DUA pengajuan terpisah, masing-masing bernomor sendiri:
+     PR  Formulir Pengajuan Pembelian (CF-702-03) -- permintaan barang dari
+         departemen (DDI-PR-YYYYMMDD-SEQ). Purchasing, Engineering & PPIC
+         membuatnya.
+     PO  Purchase Order ke supplier -- deret nomornya per role (EXIM,
+         Purchasing, Engineering; DOCNUM_SUBTYPES.po). "Linked PR" memilih
+         PR yang sudah terbit: barang, spesifikasi, qty & satuan, catatan,
+         harga perkiraan (bila mata uangnya sama) dan nama supplier (bila
+         semua barang PR menyebut supplier yang sama) TERSALIN ke PO --
+         seperti Jadwal Terkait di form invoice -- jadi PR & PO tidak
+         berselisih. PO terus mengikuti PR-nya selama daftar barangnya belum
+         diubah sendiri; sesudah diubah ia milik pengguna, dan "Salin ulang
+         dari PR" menyalinnya lagi. Salinan isian PR ikut tersimpan di PO
+         (prId, prNomor + isian pr*) untuk cetak PR & Groupware PO; PR yang
+         diubah sesudahnya ikut diperbarui saat PO-nya dibuka lagi. PO LAMA
+         (satu nomor PO & PR sekaligus) tetap membawa PR-nya sendiri.
 
-   Isiannya kotak ber-data-dn biasa (readDocNumForm) ditambah dua daftar
-   barang yang disisipkan poBacaForm():
+   Isiannya kotak ber-data-dn biasa (readDocNumForm) ditambah daftar barang
+   yang disisipkan prBacaForm() / poBacaForm():
      prItems [{ nama, spek, qty, satuan, harga, pemasok, catatan }]
        qty & harga angka (harga = perkiraan, prMataUang).
      poItems [{ produk, spek, qty, satuan, harga, catatan }]
@@ -35,8 +41,9 @@
    PROCUREMENT DOCUMENT" form Excel-nya). Kotaknya juga terisi bawaan saat
    PO tersimpan dibuka untuk diubah: tinggal mengetik nomornya.
 
-   TENGGAT WAKTU PR terisi sendiri = selisih hari Tanggal Permintaan s.d.
-   Tgl. Barang Masuk ("19 Hari") selama belum diketik sendiri.
+   TENGGAT WAKTU PR terisi sendiri = selisih hari Tanggal Permintaan (=
+   tanggal PR) s.d. Tgl. Barang Masuk ("19 Hari") selama belum diketik
+   sendiri.
 ================================================================== */
 
 const PO_DOCNO_RE = /^DST-\d{4}-0000$/i;
@@ -75,12 +82,18 @@ function poBarisBaru(jenis) {
   return b;
 }
 
+// Daftar barang form PR (pr) & form PO (po) yang sedang diisi
 let poBaris = { pr: [poBarisBaru("pr")], po: [poBarisBaru("po")] };
 let poManual = false;
 
 const poPanel = () => (typeof docNumPanelEl === "function" ? docNumPanelEl("po") : null);
+const prPanel = () => (typeof docNumPanelEl === "function" ? docNumPanelEl("pr") : null);
 const poIsian = (k) => {
   const panel = poPanel();
+  return panel ? panel.querySelector(`[data-dn="${k}"]`) : null;
+};
+const prIsian = (k) => {
+  const panel = prPanel();
   return panel ? panel.querySelector(`[data-dn="${k}"]`) : null;
 };
 
@@ -179,19 +192,23 @@ function poPemasokDariPr(prItems) {
   return nama.every((n) => kunci(n) === kunci(nama[0])) ? nama[0] : "";
 }
 
-/* PO mengikuti PR (selama belum diubah sendiri, atau `paksa`): daftar barang
-   & nama supplier. Nama supplier hanya mengisi kotak yang kosong / masih
-   berisi isian otomatis sebelumnya. */
+// Barang & mata uang perkiraan PR yang ditautkan di form PO
+const poPrItemsTaut = () => (poPrTaut && poPrTaut.payload && Array.isArray(poPrTaut.payload.prItems) ? poPrTaut.payload.prItems : []);
+
+/* PO mengikuti PR yang DITAUTKAN (selama belum diubah sendiri, atau
+   `paksa`): daftar barang & nama supplier. Nama supplier hanya mengisi
+   kotak yang kosong / masih berisi isian otomatis sebelumnya. Tanpa PR
+   tertaut tidak ada yang diikuti. */
 function poSelaraskanDariPr(opsi) {
   const paksa = !!(opsi && opsi.paksa);
-  if (poManual && !paksa) return false;
-  const mataPr = (poIsian("prMataUang") || {}).value || "";
+  if ((poManual && !paksa) || !poPrTaut) return false;
+  const mataPr = (poPrTaut.payload || {}).prMataUang || "";
   const mataPo = (poIsian("currency") || {}).value || "";
-  const baru = poDariPr(poBaris.pr, mataPr, mataPo);
+  const baru = poDariPr(poPrItemsTaut(), mataPr, mataPo);
   poBaris.po = baru.length ? baru : [poBarisBaru("po")];
   if (paksa) poManual = false;
   const kotak = poIsian("poPenjualNama");
-  const pemasok = poPemasokDariPr(poBaris.pr);
+  const pemasok = poPemasokDariPr(poPrItemsTaut());
   if (kotak && (!kotak.value.trim() || kotak.dataset.autoFill === "1")) {
     kotak.value = pemasok;
     if (pemasok) kotak.dataset.autoFill = "1";
@@ -239,8 +256,9 @@ function poBarisHtml(jenis, b, i) {
     </tr>`;
 }
 
+// Mata uang daftar: PR = Mata Uang Perkiraan (panel PR), PO = Mata Uang PO
 function poMata(jenis) {
-  const el = poIsian(jenis === "pr" ? "prMataUang" : "currency");
+  const el = jenis === "pr" ? prIsian("prMataUang") : poIsian("currency");
   return (el && el.value) || (jenis === "pr" ? "IDR" : "USD");
 }
 
@@ -250,11 +268,6 @@ function poGambarKaki(jenis) {
     const total = poTotal(jenis, poBaris[jenis]);
     const label = jenis === "pr" ? tt("Total Harga (perkiraan)", "Total Price (estimate)") : "TOTAL";
     kaki.innerHTML = `<div class="fl-sum fl-sum--total"><span>${escapeHtml(label)}</span><b>${escapeHtml(total ? `${poMata(jenis)} ${formatNilai(total)}` : "—")}</b></div>`;
-  }
-  const hitung = document.querySelector(`[data-po-hitung="${jenis}"]`);
-  if (hitung) {
-    const n = poBarisBersih(jenis, poBaris[jenis]).length;
-    hitung.textContent = n ? tt(`${n} barang`, `${n} item${n === 1 ? "" : "s"}`) : "";
   }
   if (jenis === "po") poGambarStatus();
 }
@@ -277,39 +290,12 @@ function poGambar(jenis) {
 function poGambarStatus() {
   const ket = document.getElementById("poIkutPr");
   const tombol = document.getElementById("btnPoSalinPr");
-  const adaPr = poBarisBersih("pr", poBaris.pr).length > 0;
+  const adaPr = poBarisBersih("pr", poPrItemsTaut()).length > 0;
   if (ket) {
     ket.textContent = !adaPr ? "" : poManual ? tt("Diubah sendiri — tidak lagi mengikuti PR", "Edited by hand — no longer follows the PR") : tt("Mengikuti PR otomatis", "Follows the PR automatically");
     ket.classList.toggle("is-manual", poManual && adaPr);
   }
   if (tombol) tombol.hidden = !(poManual && adaPr);
-}
-
-/* ---------- bagian PR / PO ---------- */
-
-function poTampilBagian(kunci, opsi) {
-  const panel = poPanel();
-  if (!panel || (kunci !== "pr" && kunci !== "po")) return;
-  panel.querySelectorAll("[data-po-bagian]").forEach((tab) => {
-    const aktif = tab.dataset.poBagian === kunci;
-    tab.classList.toggle("is-aktif", aktif);
-    tab.setAttribute("aria-selected", aktif ? "true" : "false");
-    tab.tabIndex = aktif ? 0 : -1;
-  });
-  panel.querySelectorAll("[data-po-isi]").forEach((isi) => {
-    isi.hidden = isi.dataset.poIsi !== kunci;
-  });
-  if (kunci === "po") poGambarStatus();
-  if (opsi && opsi.fokus) {
-    const tab = panel.querySelector(`[data-po-bagian="${kunci}"]`);
-    if (tab) tab.focus();
-  }
-}
-
-// Isian bertanda merah di bagian yang tersembunyi: bagiannya dibuka dulu
-function poTampilkanBagianDari(el) {
-  const isi = el && el.closest ? el.closest("[data-po-isi]") : null;
-  if (isi && isi.hidden) poTampilBagian(isi.dataset.poIsi);
 }
 
 /* ---------- Doc No (Groupware) ---------- */
@@ -351,11 +337,12 @@ function poIsiDocNoBawaan() {
 
 /* ---------- Tenggat Waktu PR ---------- */
 
+// Selisih hari Tanggal Permintaan (= tanggal PR) s.d. Tgl. Barang Masuk, selama belum diketik sendiri
 function poHitungTenggat() {
-  const el = poIsian("prTenggat");
+  const el = prIsian("prTenggat");
   if (!el || (el.value.trim() && el.dataset.autoFill !== "1")) return;
-  const a = parseLocalDate((poIsian("prTanggal") || {}).value);
-  const b = parseLocalDate((poIsian("prTglMasuk") || {}).value);
+  const a = parseLocalDate((prIsian("docDate") || {}).value);
+  const b = parseLocalDate((prIsian("prTglMasuk") || {}).value);
   const hari = a && b && b >= a ? Math.round((b - a) / 86400000) : null;
   if (hari == null) {
     if (el.dataset.autoFill === "1") el.value = "";
@@ -366,101 +353,437 @@ function poHitungTenggat() {
   el.dataset.autoFill = "1";
 }
 
+/* ---------- SERI NOMOR PO PER ROLE ---------- */
+
+// Seri nomor PO role ini (DOCNUM_SUBTYPES.po): Purchasing / Engineering deretnya sendiri, lainnya EXIM
+function poSeriRole() {
+  const peran = typeof peranSaya === "function" ? peranSaya() : "";
+  return peran === "purchasing" ? "Purchasing" : peran === "engineering" ? "Engineering" : "EXIM";
+}
+/* Purchasing & Engineering: pilihan Seri Nomor terkunci ke deretnya sendiri
+   (nomornya juga ditolak database bila bukan deretnya, next_po_pr_number).
+   EXIM: bebas memilih, bawaan EXIM. Pop-up Ubah Isian mengunci seri ke
+   deret nomor yang dibuka (docnum-view.js) -- tidak disentuh di sini. */
+function poTerapkanSeri() {
+  const sel = poIsian("poSeri");
+  if (!sel || (typeof dnUbahSesi !== "undefined" && dnUbahSesi)) return;
+  const bebas = typeof canEdit !== "function" || canEdit();
+  const seri = poSeriRole();
+  if (!bebas) {
+    [...sel.options].forEach((o) => (o.defaultSelected = o.value === seri));
+    sel.value = seri;
+  }
+  sel.disabled = !bebas;
+  // Penanda kunci deret: tab riwayat (docnum-view.js) tidak memindahkan pilihan ini
+  sel.toggleAttribute("data-seri-terkunci", !bebas);
+  sel.title = bebas
+    ? tt("Deret nomor PO: tiap role punya format & nomor awal sendiri (Atur Nomor Urut)", "PO number series: each role has its own format & starting number (Set Sequence Number)")
+    : tt(`PO ${seri} memakai deret nomornya sendiri`, `${seri} POs use their own number series`);
+}
+
+/* ---------- LINKED PR (form PO) ---------- */
+
+/* PR yang ditautkan di form PO: { id, nomor, payload } -- payload = isian
+   pr* PR itu, SALINAN yang ikut tersimpan di PO (cetak PR & Groupware PO
+   tidak perlu membaca PR-nya lagi). PO LAMA (nomor PO & PR sekaligus)
+   membawa PR-nya sendiri: { id: "", nomor: "", payload, lama: true } --
+   dipertahankan selama tidak ada PR yang dipilih (poPrLama). */
+let poPrTaut = null;
+let poPrLama = null;
+// Pilihan Linked PR: PR yang sudah terbit (terbaru dulu) & PO yang sudah memakainya
+const PO_PR_MAKS = 500;
+let poPrDaftar = [];
+let poPrDipakai = new Map(); // id PR -> [{ id, nomor }] PO yang menautkannya
+let poPrDimuatPada = 0;
+let poPrMuatJanji = null;
+/* Daftar PR dibaca ulang paling cepat tiap 15 detik -- 5 menit selama
+   realtime hidup: kabar document_numbers jenis PR / PO menandainya basi
+   (poPrBasi, dipanggil dnRtProses di docnum-view.js), jadi tidak perlu
+   membaca ratusan PR berikut daftar barangnya setiap kali pilihannya
+   disentuh. */
+function poPrSegarMs() {
+  const k = typeof realtimeKeadaan === "function" ? realtimeKeadaan().kode : "mati";
+  return k === "aktif" ? 300000 : 15000;
+}
+function poPrBasi() {
+  poPrDimuatPada = 0;
+}
+
+// Isian pr* sebuah payload (tanpa penanda tautan) -- salinan PR
+function poIsianPr(p) {
+  const salinan = {};
+  Object.keys(p || {}).forEach((k) => {
+    if (/^pr[A-Z]/.test(k) && k !== "prId" && k !== "prNomor") salinan[k] = p[k];
+  });
+  return salinan;
+}
+const poAdaIsianPr = (salinan) =>
+  Object.keys(salinan).some((k) => {
+    const v = salinan[k];
+    return Array.isArray(v) ? v.length > 0 : String(v == null ? "" : v).trim() !== "";
+  });
+
+// Baris PR (document_numbers) -> tautan form PO
+function poTautDariBaris(r) {
+  const salinan = poIsianPr(r.payload);
+  if (!salinan.prTanggal && r.doc_date) salinan.prTanggal = r.doc_date;
+  return { id: String(r.id), nomor: String(r.doc_number || ""), payload: salinan };
+}
+
+// Payload PO tersimpan -> tautan: PR tertaut (prId), PR bawaan PO lama, atau null
+function poTautDariPayload(x) {
+  const salinan = poIsianPr(x);
+  if (x && x.prId) {
+    // prNo salinan = nomor PR bila PR-nya tanpa No. Pembelian kertas (poSalinanPr): dikembalikan
+    if (x.prNomor && salinan.prNo === x.prNomor) delete salinan.prNo;
+    return { id: String(x.prId), nomor: String(x.prNomor || ""), payload: salinan };
+  }
+  return poAdaIsianPr(salinan) ? { id: "", nomor: "", payload: salinan, lama: true } : null;
+}
+
+/* Salinan PR yang ikut tersimpan di PO: seluruh isian pr*-nya; prNomor =
+   nomor PR yang ditautkan, dan No. Pembelian (prNo -- tercetak di PR,
+   "PR Number" di Groupware PO) = No. Pembelian PR kertasnya, atau nomor
+   PR itu sendiri. */
+function poSalinanPr(taut) {
+  const salin = Object.assign({}, (taut && taut.payload) || {});
+  if (taut && taut.id) {
+    salin.prNomor = taut.nomor;
+    if (!String(salin.prNo == null ? "" : salin.prNo).trim()) salin.prNo = taut.nomor;
+  }
+  return salin;
+}
+
+// PO lain (bukan yang sedang diubah) yang sudah menautkan PR ini
+function poPrDipakaiLain(id) {
+  const sendiri = typeof dnEditingId !== "undefined" && dnEditingId != null ? String(dnEditingId) : "";
+  return (poPrDipakai.get(String(id)) || []).filter((x) => x.id !== sendiri);
+}
+
+function poLabelPr(r) {
+  const p = r.payload || {};
+  const barang = poBarisBersih("pr", p.prItems);
+  const produk = p.prProduk || (barang[0] && barang[0].nama) || "";
+  const bagian = [r.doc_number || r.id];
+  if (p.prNo && p.prNo !== r.doc_number) bagian.push(p.prNo);
+  if (produk) bagian.push(produk);
+  const tgl = r.doc_date || p.prTanggal;
+  if (tgl) bagian.push(fmtDate(tgl));
+  let label = bagian.join(" · ");
+  const lain = poPrDipakaiLain(r.id);
+  if (lain.length) label += tt(` — dipakai PO ${lain.map((x) => x.nomor).join(", ")}`, ` — used by PO ${lain.map((x) => x.nomor).join(", ")}`);
+  return label;
+}
+
+// Pilihan Linked PR (option) -- PR tertaut yang belum / tidak lagi termuat tetap jadi pilihan, berlabel salinannya
+function poGambarPilihanPr() {
+  const sel = poIsian("prId");
+  if (!sel) return;
+  const pilih = poPrTaut && poPrTaut.id ? poPrTaut.id : "";
+  const daftar = poPrDaftar.slice();
+  if (pilih && !daftar.some((r) => String(r.id) === pilih)) {
+    daftar.unshift({ id: pilih, doc_number: poPrTaut.nomor || pilih, doc_date: (poPrTaut.payload || {}).prTanggal, payload: poPrTaut.payload });
+  }
+  const html =
+    `<option value="">${escapeHtml(tt("— Tanpa PR —", "— No PR —"))}</option>` +
+    daftar.map((r) => `<option value="${escapeAttr(String(r.id))}">${escapeHtml(poLabelPr(r))}</option>`).join("");
+  if (sel.dataset.pilihanHtml !== html) {
+    sel.innerHTML = html;
+    sel.dataset.pilihanHtml = html;
+  }
+  sel.value = pilih;
+}
+
+// Ringkasan PR tertaut di bawah pilihannya
+function poGambarRingkasPr() {
+  const el = document.getElementById("poPrRingkas");
+  if (!el) return;
+  if (!poPrTaut) {
+    el.innerHTML = "";
+    return;
+  }
+  const p = poPrTaut.payload || {};
+  const n = poBarisBersih("pr", p.prItems).length;
+  const bagian = [];
+  if (poPrTaut.lama) {
+    bagian.push(`<span>${escapeHtml(tt("PR tercatat di PO ini (PO lama)", "PR recorded in this PO (older PO)"))}${p.prNo ? ` · <b>${escapeHtml(p.prNo)}</b>` : ""}</span>`);
+  } else {
+    const noKertas = p.prNo && p.prNo !== poPrTaut.nomor ? ` · ${escapeHtml(tt("No. Pembelian", "Purchase No."))} <b>${escapeHtml(p.prNo)}</b>` : "";
+    bagian.push(`<span>PR <b>${escapeHtml(poPrTaut.nomor)}</b>${noKertas}</span>`);
+  }
+  if (p.prProduk) bagian.push(`<span>${escapeHtml(p.prProduk)}</span>`);
+  bagian.push(`<span>${escapeHtml(tt(`${n} barang`, `${n} item${n === 1 ? "" : "s"}`))}</span>`);
+  if (p.prDepartemen) bagian.push(`<span>${escapeHtml(tt("Dept.", "Dept."))} ${escapeHtml(p.prDepartemen)}</span>`);
+  if (p.prTanggal) bagian.push(`<span>${escapeHtml(tt("Diminta", "Requested"))} ${escapeHtml(fmtDate(p.prTanggal))}</span>`);
+  if (p.prTglMasuk) bagian.push(`<span>${escapeHtml(tt("Barang masuk", "Goods in"))} ${escapeHtml(fmtDate(p.prTglMasuk))}</span>`);
+  const lain = poPrTaut.id ? poPrDipakaiLain(poPrTaut.id) : [];
+  if (lain.length) {
+    const nomor = lain.map((x) => x.nomor).join(", ");
+    bagian.push(`<span class="po-taut-peringatan"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i> ${escapeHtml(tt(`Sudah dipakai PO ${nomor}`, `Already used by PO ${nomor}`))}</span>`);
+  }
+  el.innerHTML = bagian.join("");
+}
+
+/* Daftar PR (document_numbers doc_type 'pr', terbaru dulu) & PO yang sudah
+   menautkannya -- dibaca saat tab PO dibuka / pilihan disentuh, paling
+   cepat tiap poPrSegarMs() (opsi.segar: sekarang). Permintaan yang sedang
+   jalan dipakai bersama. PR tertaut yang sedang dibuka diperbarui dari
+   PR-nya (sumber kebenaran): PO yang mengikuti PR ikut berubah. */
+function poMuatDaftarPr(opsi) {
+  if (typeof supabaseClient === "undefined" || !supabaseClient) return Promise.resolve(poPrDaftar);
+  if (poPrMuatJanji) return poPrMuatJanji;
+  if (!(opsi && opsi.segar) && poPrDimuatPada && Date.now() - poPrDimuatPada < poPrSegarMs()) return Promise.resolve(poPrDaftar);
+  poPrMuatJanji = (async () => {
+    try {
+      const [pr, po] = await Promise.all([
+        supabaseClient
+          .from("document_numbers")
+          .select("id, doc_number, doc_date, requester, department, payload")
+          .eq("doc_type", "pr")
+          .order("doc_date", { ascending: false })
+          .order("created_at", { ascending: false })
+          .limit(PO_PR_MAKS),
+        supabaseClient
+          .from("document_numbers")
+          .select("id, doc_number, payload")
+          .in("doc_type", typeof DOCNUM_SUBTYPES !== "undefined" && DOCNUM_SUBTYPES.po ? Object.values(DOCNUM_SUBTYPES.po).map((s) => s.key) : ["po"])
+          .not("payload->>prId", "is", null)
+          .limit(PO_PR_MAKS * 4),
+      ]);
+      if (pr.error) throw pr.error;
+      poPrDaftar = Array.isArray(pr.data) ? pr.data : [];
+      const dipakai = new Map();
+      ((po && !po.error && po.data) || []).forEach((r) => {
+        const id = String((r.payload || {}).prId || "");
+        if (!id) return;
+        if (!dipakai.has(id)) dipakai.set(id, []);
+        dipakai.get(id).push({ id: String(r.id), nomor: r.doc_number });
+      });
+      poPrDipakai = dipakai;
+      poPrDimuatPada = Date.now();
+      // PR tertaut diperbarui dari PR-nya (mis. diubah sesudah PO ini dibuat)
+      if (poPrTaut && poPrTaut.id) {
+        const hidup = poPrDaftar.find((r) => String(r.id) === poPrTaut.id);
+        if (hidup) {
+          poPrTaut = poTautDariBaris(hidup);
+          if (!poManual) poSelaraskanDariPr();
+        }
+      }
+    } catch (e) {
+      console.warn("Daftar PR tidak termuat:", e);
+    } finally {
+      poPrMuatJanji = null;
+    }
+    poGambarPilihanPr();
+    poGambarRingkasPr();
+    poGambarStatus();
+    return poPrDaftar;
+  })();
+  return poPrMuatJanji;
+}
+
+/* Linked PR dipilih: barang, qty, satuan, catatan, harga perkiraan (mata
+   uang sama) & supplier PR itu tersalin ke PO. Daftar PO yang sudah diubah
+   sendiri ditanyakan dulu sebelum diganti. "Tanpa PR": PR bawaan PO lama
+   (bila ada) kembali, daftar PO dibiarkan. */
+function poPilihPr(id) {
+  const kunci = String(id || "");
+  if (!kunci) {
+    poPrTaut = poPrLama;
+    poGambarRingkasPr();
+    poGambarStatus();
+    return;
+  }
+  const r = poPrDaftar.find((x) => String(x.id) === kunci);
+  if (!r) return;
+  poPrTaut = poTautDariBaris(r);
+  const terapkan = () => {
+    poSelaraskanDariPr({ paksa: true });
+    poGambarRingkasPr();
+  };
+  const adaSendiri = poManual && poBarisBersih("po", poBaris.po).length > 0;
+  if (!adaSendiri || typeof showConfirm !== "function") return terapkan();
+  /* Daftar PO sudah diubah sendiri: ditanya dulu. "Pertahankan" = PR tetap
+     tertaut, daftar PO dibiarkan (tombol Salin ulang dari PR tersedia). */
+  poGambarRingkasPr();
+  poGambarStatus();
+  showConfirm(
+    tt("Ganti daftar barang PO dengan barang PR ini? Daftar PO yang diubah sendiri akan diganti.",
+      "Replace the PO item list with this PR's items? The hand-edited PO list will be replaced."),
+    terapkan,
+    {
+      title: tt("Pakai Barang PR?", "Use PR Items?"),
+      tone: "primary",
+      icon: "bi-cart-check",
+      confirmText: tt("Ganti dengan Barang PR", "Replace With PR Items"),
+      cancelText: tt("Pertahankan Daftar PO", "Keep PO List"),
+    },
+  );
+}
+
+/* Dari riwayat PR: "Buat PO dari PR Ini" -- pindah ke form PO, PR itu
+   langsung tertaut (daftar PR dibaca ulang dulu supaya PR terbaru ada). */
+async function poBuatDariPr(id) {
+  if (typeof bolehUbahDocNum === "function" && !bolehUbahDocNum("po")) return;
+  if (typeof showDocNumTab === "function") showDocNumTab("po");
+  if (typeof dnAturTampilan === "function") dnAturTampilan("ajukan");
+  await poMuatDaftarPr({ segar: true });
+  const sel = poIsian("prId");
+  if (!sel) return;
+  if (!poPrDaftar.some((r) => String(r.id) === String(id))) {
+    showToast(tt("PR itu tidak ditemukan — mungkin baru saja dihapus.", "That PR was not found — it may have just been deleted."), "danger");
+    return;
+  }
+  sel.value = String(id);
+  poPilihPr(String(id));
+  if (typeof fokuskan === "function") fokuskan(sel);
+}
+
 /* ---------- jalur form Nomor Dokumen (docnum-view.js) ---------- */
 
-// Daftar barang + Doc No bawaan (tidak disimpan) ke hasil readDocNumForm
+// PO: daftar barang PO, salinan PR tertaut (prId = pilihan Linked PR), Doc No bawaan tidak disimpan
 function poBacaForm(out) {
-  const pr = poBarisBersih("pr", poBaris.pr);
   const po = poBarisBersih("po", poBaris.po);
-  if (pr.length) out.prItems = pr;
   if (po.length) out.poItems = po;
   if (poManual && po.length) out.poManual = true;
   if ("docNo" in out && poDocNoAdalahBawaan(out.docNo)) out.docNo = "";
+  if (poPrTaut && (!poPrTaut.id || String(out.prId || "") === poPrTaut.id)) Object.assign(out, poSalinanPr(poPrTaut));
+  // PO lama (PR bawaan, tanpa tautan) / tanpa PR: tidak menyimpan prId kosong
+  if (!out.prId) delete out.prId;
+  return out;
+}
+
+// PR: daftar barang PR; Tanggal Permintaan (docDate) = tanggal PR, juga prTanggal untuk cetakan & Groupware PO
+function prBacaForm(out) {
+  const pr = poBarisBersih("pr", poBaris.pr);
+  if (pr.length) out.prItems = pr;
+  if (out.docDate) out.prTanggal = out.docDate;
   return out;
 }
 
 function poValidasi() {
-  if (poBarisBersih("pr", poBaris.pr).length || poBarisBersih("po", poBaris.po).length) return [];
+  if (poBarisBersih("po", poBaris.po).length || poBarisBersih("pr", poPrItemsTaut()).length) return [];
   const panel = poPanel();
-  const kotak = panel && panel.querySelector('#poPrBody [data-pl-f="nama"]');
+  const kotak = panel && panel.querySelector('#poPoBody [data-pl-f="produk"]');
   if (kotak) kotak.classList.add("is-invalid");
-  return [tt("Isi sedikitnya satu barang di daftar PR atau PO.", "Fill in at least one item in the PR or PO list.")];
+  return [tt("Isi sedikitnya satu barang di daftar PO, atau pilih PR yang ditautkan.", "Fill in at least one item in the PO list, or choose a linked PR.")];
 }
 
+function prValidasi() {
+  if (poBarisBersih("pr", poBaris.pr).length) return [];
+  const panel = prPanel();
+  const kotak = panel && panel.querySelector('#poPrBody [data-pl-f="nama"]');
+  if (kotak) kotak.classList.add("is-invalid");
+  return [tt("Isi sedikitnya satu barang di daftar PR.", "Fill in at least one item in the PR list.")];
+}
+
+// Form PO dikosongkan (resetDocNumForm): tanpa PR tertaut, seri nomor role-nya, Doc No bawaan
 function poReset() {
-  poBaris = { pr: [poBarisBaru("pr")], po: [poBarisBaru("po")] };
+  poBaris.po = [poBarisBaru("po")];
   poManual = false;
-  ["prTenggat", "poPenjualNama"].forEach((k) => {
-    const el = poIsian(k);
-    if (el) delete el.dataset.autoFill;
-  });
-  poGambar("pr");
+  poPrTaut = null;
+  poPrLama = null;
+  const kotak = poIsian("poPenjualNama");
+  if (kotak) delete kotak.dataset.autoFill;
   poGambar("po");
-  poTampilBagian("pr");
-  const tgl = poIsian("prTanggal");
-  if (tgl && !tgl.value) tgl.value = todayISO();
+  poGambarPilihanPr();
+  poGambarRingkasPr();
+  poTerapkanSeri();
   poIsiDocNoBawaan();
 }
 
-function poFotoDraf() {
-  const panel = poPanel();
-  const aktif = panel && panel.querySelector("[data-po-bagian].is-aktif");
+// Form PR dikosongkan: daftar barang kosong, Tenggat dihitung lagi
+function prReset() {
+  poBaris.pr = [poBarisBaru("pr")];
+  const tenggat = prIsian("prTenggat");
+  if (tenggat) delete tenggat.dataset.autoFill;
+  poGambar("pr");
+  poHitungTenggat();
+}
+
+function poFotoDraf(tab) {
+  if (tab === "pr") return { tab: "pr", baris: JSON.parse(JSON.stringify(poBaris.pr)) };
   return {
-    baris: JSON.parse(JSON.stringify(poBaris)),
+    tab: "po",
+    baris: JSON.parse(JSON.stringify(poBaris.po)),
     manual: poManual,
-    bagian: aktif ? aktif.dataset.poBagian : "pr",
+    taut: poPrTaut ? JSON.parse(JSON.stringify(poPrTaut)) : null,
+    lama: poPrLama ? JSON.parse(JSON.stringify(poPrLama)) : null,
   };
 }
 
 function poPulihkanDraf(d) {
   if (!d) return;
-  poBaris = { pr: (d.baris && d.baris.pr) || [], po: (d.baris && d.baris.po) || [] };
+  if (d.tab === "pr") {
+    poBaris.pr = Array.isArray(d.baris) ? d.baris : [];
+    poGambar("pr");
+    return;
+  }
+  poBaris.po = Array.isArray(d.baris) ? d.baris : (d.baris && d.baris.po) || [];
   poManual = !!d.manual;
-  poGambar("pr");
+  poPrTaut = d.taut || null;
+  poPrLama = d.lama || null;
   poGambar("po");
-  poTampilBagian(d.bagian || "pr");
+  poGambarPilihanPr();
+  poGambarRingkasPr();
   poDocNoKeterangan();
 }
 
 // PO tersimpan dibuka untuk diubah (mulaiUbahDocNum)
 function poMuatPayload(p) {
   const x = p || {};
-  poBaris = {
-    pr: (Array.isArray(x.prItems) ? x.prItems : []).map((b) => Object.assign(poBarisBaru("pr"), b)),
-    po: (Array.isArray(x.poItems) ? x.poItems : []).map((b) => Object.assign(poBarisBaru("po"), b)),
-  };
-  poManual = !!x.poManual || (!!poBaris.po.length && !poBaris.pr.length);
-  poGambar("pr");
-  poGambar("po");
-  poTampilBagian("pr");
+  poBaris.po = (Array.isArray(x.poItems) ? x.poItems : []).map((b) => Object.assign(poBarisBaru("po"), b));
+  poPrTaut = poTautDariPayload(x);
+  poPrLama = poPrTaut && poPrTaut.lama ? poPrTaut : null;
+  const adaPr = poBarisBersih("pr", poPrItemsTaut()).length > 0;
+  poManual = !!x.poManual || (!!poBaris.po.length && !adaPr);
+  // PO belum berbaris tapi PR-nya berbarang: daftar PO dibentuk dari PR
+  if (!poBaris.po.length && adaPr && !poManual) poSelaraskanDariPr();
+  else poGambar("po");
+  poGambarPilihanPr();
+  poGambarRingkasPr();
   poIsiDocNoBawaan();
+  // PR terbaru dari database (pilihan & salinannya)
+  if (poPrTaut && poPrTaut.id) poMuatDaftarPr({ segar: true });
 }
 
-/* Tab PO & PR dibuka (showDocNumTab): Tanggal Permintaan PR hari ini, Doc No
-   bawaan bulan Tanggal PO, Tenggat dihitung. Purchasing / Engineering:
-   Departemen bawaan = perannya sendiri (bukan EXIM) selama belum dipilih. */
-function poSaatDibuka() {
-  const tgl = poIsian("prTanggal");
-  if (tgl && !tgl.value) tgl.value = todayISO();
-  const dept = poIsian("department");
-  if (dept && typeof hanyaPoPr === "function" && hanyaPoPr() && !dept.dataset.disentuh) {
-    const label = aturanPeran().label;
-    const opsi = [...dept.options].find((o) => o.value === label);
-    if (opsi) {
-      [...dept.options].forEach((o) => (o.defaultSelected = o === opsi));
-      dept.value = label;
-    }
+// PR tersimpan dibuka untuk diubah (mulaiUbahDocNum)
+function prMuatPayload(p) {
+  const x = p || {};
+  poBaris.pr = (Array.isArray(x.prItems) ? x.prItems : []).map((b) => Object.assign(poBarisBaru("pr"), b));
+  poGambar("pr");
+  poHitungTenggat();
+}
+
+/* Departemen bawaan = role-nya sendiri (bukan EXIM) bagi peran yang hanya
+   membuka PR & PO (Purchasing, Engineering, PPIC), selama belum dipilih. */
+function poDepartemenRole(panel) {
+  const dept = panel && panel.querySelector('[data-dn="department"]');
+  if (!dept || typeof hanyaPoPr !== "function" || !hanyaPoPr() || dept.dataset.disentuh) return;
+  const label = aturanPeran().label;
+  const opsi = [...dept.options].find((o) => o.value === label);
+  if (opsi) {
+    [...dept.options].forEach((o) => (o.defaultSelected = o === opsi));
+    dept.value = label;
   }
+}
+
+/* Tab PO dibuka (showDocNumTab): seri nomor role-nya, departemen, Doc No
+   bawaan bulan Tanggal PO, daftar PR untuk Linked PR. */
+function poSaatDibuka() {
+  poTerapkanSeri();
+  poDepartemenRole(poPanel());
   poIsiDocNoBawaan();
+  poMuatDaftarPr();
+}
+
+// Tab PR dibuka: departemen role-nya, Tenggat dari Tanggal Permintaan
+function prSaatDibuka() {
+  poDepartemenRole(prPanel());
   poHitungTenggat();
 }
 
 /* ---------- PENDENGAR ---------- */
-
-function poSesudahUbahPr() {
-  poGambarKaki("pr");
-  if (!poSelaraskanDariPr()) poGambarStatus();
-}
 
 // Baris KOSONG disisipkan: isi daftar tidak berubah, jadi PO tidak dianggap diubah sendiri
 function poSisipBaris(jenis, idx) {
@@ -485,11 +808,8 @@ function poPasangTabel(jenis) {
     el.classList.remove("is-invalid");
     const sel = tr.querySelector("[data-pl-jumlah]");
     if (sel) sel.textContent = poTeksAngka(poJumlahBaris(jenis, b));
-    if (jenis === "pr") poSesudahUbahPr();
-    else {
-      poManual = true;
-      poGambarKaki("po");
-    }
+    if (jenis === "po") poManual = true;
+    poGambarKaki(jenis);
   });
   /* Enter = turun ke kotak yang sama di baris berikutnya (baris terakhir:
      baris baru); Ctrl/⌘+Enter = sisipkan baris kosong TEPAT di bawah baris
@@ -516,7 +836,6 @@ function poPasangTabel(jenis) {
     poBaris[jenis].splice(Number(del.dataset.plDel), 1);
     if (jenis === "po") poManual = true;
     poGambar(jenis);
-    if (jenis === "pr") poSesudahUbahPr();
   });
   const tambah = document.getElementById(jenis === "pr" ? "btnPoPrTambah" : "btnPoPoTambah");
   if (tambah) {
@@ -528,51 +847,54 @@ function poPasangTabel(jenis) {
   }
 }
 
+(function pasangFormPr() {
+  const panel = prPanel();
+  if (!panel) return;
+  poPasangTabel("pr");
+  panel.addEventListener("input", (e) => {
+    const k = e.target.dataset && e.target.dataset.dn;
+    if (k === "prTenggat") delete e.target.dataset.autoFill;
+  });
+  panel.addEventListener("change", (e) => {
+    const k = e.target.dataset && e.target.dataset.dn;
+    if (k === "department") e.target.dataset.disentuh = "1";
+    if (k === "docDate" || k === "prTglMasuk") poHitungTenggat();
+    if (k === "prMataUang") poGambarKaki("pr");
+  });
+  poGambar("pr");
+})();
+
 (function pasangFormPo() {
   const panel = poPanel();
   if (!panel) return;
-  poPasangTabel("pr");
   poPasangTabel("po");
-
-  // Tab bagian: klik, dan panah kiri / kanan seperti tablist biasa
-  const langkah = panel.querySelector(".po-langkah");
-  if (langkah) {
-    langkah.addEventListener("click", (e) => {
-      const tab = e.target.closest("[data-po-bagian]");
-      if (tab) poTampilBagian(tab.dataset.poBagian);
-    });
-    langkah.addEventListener("keydown", (e) => {
-      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
-      const tab = e.target.closest("[data-po-bagian]");
-      if (!tab) return;
-      e.preventDefault();
-      poTampilBagian(tab.dataset.poBagian === "pr" ? "po" : "pr", { fokus: true });
-    });
-  }
 
   panel.addEventListener("input", (e) => {
     const k = e.target.dataset && e.target.dataset.dn;
     if (!k) return;
-    if (k === "prTenggat" || k === "poPenjualNama") delete e.target.dataset.autoFill;
+    if (k === "poPenjualNama") delete e.target.dataset.autoFill;
     if (k === "docNo") poDocNoKeterangan();
   });
   panel.addEventListener("change", (e) => {
     const k = e.target.dataset && e.target.dataset.dn;
     if (k === "department") e.target.dataset.disentuh = "1";
-    if (k === "prTanggal" || k === "prTglMasuk") poHitungTenggat();
     // Bulan Doc No bawaan ikut Tanggal PO
     if (k === "docDate" && poDocNoAdalahBawaan((poIsian("docNo") || {}).value)) poIsiDocNoBawaan();
+    // Linked PR dipilih / dilepas
+    if (k === "prId") poPilihPr(e.target.value);
     // Mata uang berganti: judul kolom, total, dan harga PR yang ikut ke PO
-    if (k === "currency" || k === "prMataUang") {
+    if (k === "currency") {
       panel.querySelectorAll("[data-mata-po]").forEach((el) => (el.textContent = poMata("po")));
-      poGambarKaki("pr");
       if (!poSelaraskanDariPr()) poGambarKaki("po");
     }
   });
   // Fokus ke Doc No yang masih bawaan: "0000" langsung terpilih, tinggal diketik
   panel.addEventListener("focusin", (e) => {
     const kotak = e.target;
-    if (!kotak.matches || !kotak.matches('[data-dn="docNo"]') || !poDocNoAdalahBawaan(kotak.value)) return;
+    if (!kotak.matches) return;
+    // Pilihan Linked PR disentuh: daftar PR dibaca ulang bila sudah lewat 15 detik
+    if (kotak.matches('[data-dn="prId"]')) poMuatDaftarPr();
+    if (!kotak.matches('[data-dn="docNo"]') || !poDocNoAdalahBawaan(kotak.value)) return;
     const pilih = () => {
       if (document.activeElement !== kotak || !poDocNoAdalahBawaan(kotak.value)) return;
       const n = kotak.value.trim().length;
@@ -585,16 +907,21 @@ function poPasangTabel(jenis) {
     pilih();
     setTimeout(pilih, 0);
   });
+  // Pilihan Linked PR disentuh dengan kursor / jari: daftar PR dibaca ulang (paling cepat tiap 15 detik)
+  const pilihPr = poIsian("prId");
+  if (pilihPr) pilihPr.addEventListener("pointerdown", () => poMuatDaftarPr(), { passive: true });
+  const muatUlang = document.getElementById("btnPoPrMuat");
+  if (muatUlang) muatUlang.addEventListener("click", () => poMuatDaftarPr({ segar: true }));
 
   const salin = document.getElementById("btnPoSalinPr");
   if (salin) {
     salin.addEventListener("click", () => {
-      poSelaraskanDariPr({ paksa: true });
+      if (!poSelaraskanDariPr({ paksa: true })) return;
       showToast(tt("Daftar barang PO disalin ulang dari PR.", "The PO item list was copied again from the PR."), "success");
     });
   }
 
-  poGambar("pr");
   poGambar("po");
+  poGambarPilihanPr();
   poIsiDocNoBawaan();
 })();

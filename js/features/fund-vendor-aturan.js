@@ -39,9 +39,13 @@
       ditimpa lagi. validateDocNumForm menolak simpan selama kotaknya masih
       bawaan, supaya "00000" tidak ikut tercetak sebagai nomor invoice.
 ------------------------------------------------------------------ */
+/* alias: NAMA RESMI vendor di laporan & salinan (Groupware, Invoice Payment
+   Report, Inv Sum, judul Excel Groupware -- 19 Des 2026): "WIDE" / "PT WIDE
+   LOGISTICS" -> PT. Wide Logistics, "PRIME" -> PT. Prime Freight Indonesia
+   (fundNamaLaporan). Isian Dibayarkan Kepada tidak diubah. */
 const FUND_VENDOR_ATURAN = [
-  { vendor: "PRIME", ppnDesimal: true },
-  { vendor: "WIDE", noInvoice: { awalan: "IN-WL", urut: "00000" } },
+  { vendor: "PRIME", alias: "PT. Prime Freight Indonesia", ppnDesimal: true },
+  { vendor: "WIDE", alias: "PT. Wide Logistics", noInvoice: { awalan: "IN-WL", urut: "00000" } },
 ];
 
 /* Aturan vendor untuk nama ini: entri PERTAMA di tabel yang namanya muncul
@@ -50,6 +54,26 @@ function fundVendorAturan(payee) {
   const kata = fundDocNoKata(payee);
   if (!kata.length) return null;
   return FUND_VENDOR_ATURAN.find((a) => fundDocNoCocok(kata, fundDocNoKata(a.vendor))) || null;
+}
+
+// Nama resmi vendor ini untuk laporan ("" bila tidak punya alias)
+const fundNamaAlias = (payee) => String((fundVendorAturan(payee) || {}).alias || "");
+/* Nama vendor berejaan seperti yang diketik, tapi beralias: "WIDE" /
+   "PT WIDE LOGISTICS" -> "PT. WIDE LOGISTICS" (ketikan kapital semua ->
+   alias kapital), "Wide" -> "PT. Wide Logistics"; vendor tanpa alias tetap
+   ejaan ketikannya. Dipakai Export (Payment Plan, daftar & saringan
+   vendor), supaya WIDE dan PT WIDE LOGISTICS satu vendor. */
+function fundNamaVendorAlias(payee) {
+  const teks = String(payee || "").trim();
+  const alias = fundNamaAlias(teks);
+  if (!alias) return teks;
+  return /[a-z]/.test(teks) ? alias : alias.toUpperCase();
+}
+
+/* Nama vendor di laporan & salinan: alias resminya, selain itu namanya
+   berhuruf judul seperti biasa ("PT. DHL GLOBAL" -> "PT. DHL Global"). */
+function fundNamaLaporan(payee) {
+  return fundNamaAlias(payee) || (typeof fundKataJudul === "function" ? fundKataJudul(payee) : String(payee || "").trim());
 }
 
 // PPN per item vendor ini ditulis sampai 2 desimal (PRIME)?

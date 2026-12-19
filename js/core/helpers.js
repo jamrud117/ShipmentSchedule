@@ -372,9 +372,11 @@ function newItem(mode) {
     spesifikasiLain: "",
     /* Kode Kondisi Barang (KONDISI_BARANG): Import bawaan 1 = BARU,
        Export kosong (PEB tidak memuatnya). Kode Negara Asal: kode ISO
-       (negara.js), tanpa bawaan. */
+       (negara.js) -- Export bawaan ID (Indonesia: barang yang diekspor
+       buatan pabrik DDI, 18 Des 2026); Import tanpa bawaan (mengikuti
+       negara tab Dokumen, item-table.js). */
     kondisiBarang: modeKini === "export" ? "" : "1",
-    negaraAsal: "",
+    negaraAsal: modeKini === "export" ? "ID" : "",
     hsCode: "",
     jenisBarang: modeKini === "export" ? "BARANG JADI" : "BAHAN BAKU",
     qty: 0,

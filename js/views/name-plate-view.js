@@ -156,8 +156,8 @@ function npGambar() {
   npGambarAksi(model);
 }
 
-// Tabel & name plate hanya untuk invoice Kumho yang jadwalnya termuat & berbarang
-const npIsiTampil = (model) => !!(model && model.prof.namePlate && model.baris.length);
+// Tabel & name plate untuk SEMUA invoice export yang jadwalnya termuat & berbarang (18 Des 2026; dulu profil Kumho saja)
+const npIsiTampil = (model) => !!(model && model.baris.length);
 
 function npGambarKepala(model) {
   const judul = npEl("npJudul");
@@ -204,9 +204,7 @@ function npGambarKabar(model) {
   }
   if (model) {
     const p = model.row.payload || {};
-    if (!model.prof.namePlate) {
-      kabar.push(npKabarHtml("info", "bi-info-circle", escapeHtml(tt("Name plate & tabel berat per box hanya untuk CIPL Kumho — customer invoice ini memakai bentuk CIPL lain.", "Name plates & the weight-per-box table are only for Kumho CIPLs — this invoice's customer uses another CIPL layout."))));
-    } else if (!p.shipmentId) {
+    if (!p.shipmentId) {
       kabar.push(npKabarHtml("peringatan", "bi-link-45deg", escapeHtml(tt("Invoice ini belum ditautkan ke jadwal export. Box, Pattern, Size & Mold No diambil dari barang jadwal — tautkan dulu lewat Perbaiki isian di riwayat invoice.", "This invoice is not linked to an export schedule yet. Boxes, Pattern, Size & Mold No come from the schedule's items — link it first via Edit fields in the invoice history."))));
     } else if (!model.shipment) {
       kabar.push(typeof shipmentsLoaded !== "undefined" && !shipmentsLoaded

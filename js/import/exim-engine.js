@@ -2312,12 +2312,38 @@ function compareNum(field,left,right,section='GENERAL',tol=.01){
                                (a schedule filled in from that very PEB draft carries the FOB price)
      nothing filled         -> no candidate
    Returns candidates [{column, basis, value, derived}]; the first is the one shown when none of them agrees. */
-function declaredItemValues(d,hint){
+/* FREIGHT + ASURANSI PER BARANG MENURUT DRAFT. CEISA hanya menyimpan nilai tiap barang (PEB: kolom FOB; CIF 0); bagian
+   Freight + Asuransi tiap barang dibagi sendiri oleh penyusun draft dan TIDAK selalu rata ke sen -- draft PEB nyata: 505.88 atas
+   14 barang ditulis 36.00 per barang (sisanya di satu barang), bukan 36.13. Bagian tiap barang = nilai yang memuat F + A (CIF
+   invoice untuk PEB, CIF draft untuk PIB) - nilai tanpa F + A. Dipakai HANYA bila pembagiannya UTUH: semua bagian >= 0, jumlahnya
+   = Freight + Asuransi (selisih paling banyak setengah sen per barang), dan tiap bagian wajar -- dekat bagian rata atau bagian
+   sebanding nilainya (selisih <= 1.00 atau 5%); paling banyak SATU barang boleh menampung sisa pembulatan. Selain itu null: dibagi
+   rata / sebanding seperti biasa, dan selisihnya tetap terlihat.
+   pairs: [{key, gross, net}] -- gross = nilai yang memuat F + A, net = nilai tanpa F + A; extra = Freight + Asuransi. */
+function draftAllocation(pairs,extra){
+  const total=num(extra);
+  if(total===null||total<=0||!Array.isArray(pairs)||!pairs.length) return null;
+  const val=pairs.map(p=>({key:String(p.key),gross:num(p.gross),net:num(p.net)}));
+  if(val.some(p=>p.gross===null||p.gross<=0||p.net===null||p.net<=0)) return null;
+  const share=val.map(p=>round2(p.gross-p.net));
+  if(share.some(x=>x<-0.005)) return null;
+  const sum=share.reduce((a,x)=>a+x,0);
+  if(Math.abs(sum-total)>Math.max(0.01,0.005*val.length)+1e-9) return null;
+  const even=total/val.length, grossSum=val.reduce((a,p)=>a+p.gross,0);
+  const near=(x,e)=>Math.abs(x-e)<=Math.max(1,0.05*e)+1e-9;
+  const odd=share.filter((x,i)=>!near(x,even)&&!near(x,total*val[i].gross/grossSum)).length;
+  if(odd>1) return null;
+  return new Map(val.map((p,i)=>[p.key,Math.max(0,share[i])]));
+}
+/* share (opsional): bagian F + A barang ini menurut pembagian draft (draftAllocation) -- CIF turunan = FOB + bagian itu,
+   bukan CIF yang dibagi rata saat draft dibaca. */
+function declaredItemValues(d,hint,share){
   const pos=v=>{const n=num(v);return n!==null&&n>0?n:null;};
   const fob=pos(d&&d.fob);
   // d.cif may be derived (cif_derived); what the draft itself filled is cif_raw
   const cifRaw=pos(d&&(d.cif_raw!==undefined?d.cif_raw:(d.cif_derived?null:d.cif)));
-  const derived=cifRaw===null&&fob!==null&&d&&d.cif_derived?pos(d.cif):null;
+  const bagian=num(share);
+  const derived=cifRaw===null&&fob!==null&&d&&d.cif_derived?(bagian!==null&&bagian>=0?round2(fob+bagian):pos(d.cif)):null;
   const out=[];
   const addFob=()=>{if(fob!==null)out.push({column:'FOB',basis:'FOB',value:fob,derived:false});};
   const addCif=()=>{if(cifRaw!==null)out.push({column:'CIF',basis:'CIF',value:cifRaw,derived:false});};
@@ -2343,6 +2369,7 @@ const amountFmt=(()=>{const f=new Intl.NumberFormat('en-US',{maximumFractionDigi
 function amountNote(code,x){
   switch(code){
     case 'derived': return `Kolom CIF draft 0; CIF dihitung dari FOB ${amountFmt(x.fob)} + Freight/Asuransi ${amountFmt(x.extra)} (dibagi rata per barang).`;
+    case 'derivedDraft': return `Kolom CIF draft 0; CIF dihitung dari FOB ${amountFmt(x.fob)} + bagian Freight/Asuransi ${amountFmt(x.extra)} menurut pembagian draft (jumlah bagian semua barang = Freight + Asuransi ${amountFmt(x.total)}).`;
     case 'both': return `Kolom FOB (${amountFmt(x.fob)}) dan CIF (${amountFmt(x.cif)}) sama-sama terisi di draft; ${x.agree?'cocok dengan':'dibandingkan dengan'} kolom ${x.column}.`;
     case 'rounding': return `Harga satuan ${amountFmt(x.unitPrice)} sama dengan nilai draft ÷ jumlah (dibulatkan 4 desimal); selisih ${amountFmt(x.diff)} hanya karena pembulatan itu.`;
     case 'none': return 'Kolom FOB dan CIF sheet BARANG draft sama-sama kosong atau 0 untuk barang ini.';
@@ -2351,11 +2378,13 @@ function amountNote(code,x){
   }
 }
 /* One row 'Item N Amount / FOB|CIF': the value of the item on the reference side (schedule / CIPL) against the draft's value.
-   `hint`: which column the reference is priced on ('FOB' | 'CIF'); opts: {qty, unitPrice} (rounding, see amountsAgree), {tol}, {side}, {say}. */
+   `hint`: which column the reference is priced on ('FOB' | 'CIF'); opts: {qty, unitPrice} (rounding, see amountsAgree), {tol}, {side}, {say},
+   {share, shareTotal}: this item's freight + insurance share by the draft's own split (draftAllocation) for a derived CIF. */
 function itemAmountRow(no,amount,d,hint,opts){
   const o=opts||{};
   const say=typeof o.say==='function'?o.say:amountNote;
-  const cands=declaredItemValues(d,hint);
+  const bagian=num(o.share);
+  const cands=declaredItemValues(d,hint,bagian);
   if(!cands.length){
     return {section:'ITEM',field:`Item ${no} Amount / ${hint}`,status:'MISMATCH',severity:'ERROR',cipl:amount,pib:'Not found',cipl_display:amount,pib_display:'Not found',expected_note:say('none',{})};
   }
@@ -2368,7 +2397,9 @@ function itemAmountRow(no,amount,d,hint,opts){
   const raw=cands.filter(c=>!c.derived);
   if(use.derived){
     const fob=(raw.find(c=>c.column==='FOB')||{}).value;
-    notes.push(say('derived',{fob:fob,extra:round2(use.value-fob)}));
+    notes.push(bagian!==null&&bagian>=0
+      ?say('derivedDraft',{fob:fob,extra:round2(use.value-fob),total:num(o.shareTotal)})
+      :say('derived',{fob:fob,extra:round2(use.value-fob)}));
   }
   const rawFob=raw.find(c=>c.column==='FOB'),rawCif=raw.find(c=>c.column==='CIF');
   if(rawFob&&rawCif) notes.push(say('both',{fob:rawFob.value,cif:rawCif.value,column:use.column,agree:equal}));
@@ -2780,7 +2811,7 @@ function runCheck(cipl,decl,extra={}){
     const notes=[];
     if(cipl.total_amount_source==='PRINTED_TOTAL') notes.push('Total CIPL diambil dari baris TOTAL tercetak (amount item tidak lengkap).');
     else if(cipl.total_amount_printed!=null && cipl.total_amount!=null && Math.abs(cipl.total_amount_printed-cipl.total_amount)>0.01) notes.push(`CIPL mencetak TOTAL ${cipl.total_amount_printed}; jumlah amount item ${cipl.total_amount}.`);
-    if(!isFob && decl.cif_derived) notes.push('CIF PEB di CEISA = 0; dihitung dari FOB + Freight + Asuransi (per item: biaya tambahan dibagi rata).');
+    if(!isFob && decl.cif_derived) notes.push('CIF PEB di CEISA = 0; dihitung dari FOB + Freight + Asuransi (per item: bagian menurut pembagian draft bila utuh, selain itu dibagi rata).');
     if(notes.length) tot.expected_note=notes.join(' ');
     checks.push(tot);
   }else{
@@ -2800,6 +2831,11 @@ function runCheck(cipl,decl,extra={}){
     checks.push(r); }
 
   const declItems=new Map(decl.items.map(x=>[String(x.no),x]));
+  // PEB non-FOB, CIF draft 0: bagian Freight + Asuransi tiap barang menurut pembagian draft (CIF CIPL - FOB draft), bila utuh
+  const extraFa=(num(decl.freight)||0)+(num(decl.insurance)||0);
+  const alloc=!isFob&&decl.cif_derived
+    ?draftAllocation(cipl.items.map(c=>({key:c.no,gross:c.amount,net:(declItems.get(String(c.no))||{}).fob})),extraFa)
+    :null;
   for(const c of cipl.items){
     const d=declItems.get(String(c.no));
     if(!d){checks.push({section:'ITEM',field:`Item ${c.no} existence`,status:'MISMATCH',severity:'ERROR',cipl:c.no,pib:'Missing',cipl_display:c.no,pib_display:'Missing'});continue;}
@@ -2812,7 +2848,8 @@ function runCheck(cipl,decl,extra={}){
     // IMPORTANT: Amount per item only. The CIPL unit price is intentionally NOT checked against the draft (it has no unit price column);
     // it only lets the amount agree when the two differ by the 4-decimal rounding of the price (amountsAgree).
     // The draft's value is the FOB or CIF column that is FILLED (declaredItemValues); the Incoterm only decides which comes first.
-    checks.push(itemAmountRow(c.no,c.amount,d,amountBasis,{qty:c.qty,unitPrice:c.unit_price,side:'CIPL',say:extra.catatanNilai}));
+    checks.push(itemAmountRow(c.no,c.amount,d,amountBasis,{qty:c.qty,unitPrice:c.unit_price,side:'CIPL',say:extra.catatanNilai,
+      share:alloc?alloc.get(String(c.no)):undefined,shareTotal:extraFa}));
     checks.push(compareNum(`Item ${c.no} Net Weight`,c.net,d.net,'ITEM'));
   }
   const cNos=new Set(cipl.items.map(x=>String(x.no)));
@@ -3205,7 +3242,7 @@ const API={
   extractDeclaration, detectDeclarationType, runCheck, summarize, blChecks,
   compareText, compareNum, compareUnit, compareHs, hsCheckRow, ciplBlankInfo,
   // price of each item: the FOB or CIF column of the draft that is filled
-  declaredItemValues, amountsAgree, itemAmountRow,
+  declaredItemValues, amountsAgree, itemAmountRow, draftAllocation,
   // shared rules
   normalizeDate, isIsoDate, norm, num, normName, alnum, hsDigits, fmtHs, canonUnit, taxIdEquivalent, labelCanon, colRoleOf, isKnownLabel,
   addPlaces, placeGroupOf, resolvePlace, portEquivalent, placeKind, canonicalPort, countryLabel, countryFromDestination,

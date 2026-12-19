@@ -210,6 +210,40 @@ function preserveDimensionsForCeisa(newItems, oldItems, src) {
   return newItems.map((it, i) => (pasangan[i] ? Object.assign({}, it, { package: pasangan[i].package }) : it));
 }
 
+/* GROSS WEIGHT (BRUTO) BARANG EXPORT TIDAK DITIMPA DRAFT EXCEL CEISA
+   (Des 2026, permintaan pengguna -- khusus buku Export).
+
+   Di buku Export berat kotor tiap barang diisi EXIM sendiri (packing list
+   / timbangan) dan itulah yang tercetak di CIPL; draft CEISA disusun dari
+   angka itu, jadi bila keduanya berbeda yang di form yang dipakai.
+   Barang draft memakai Bruto barang lamanya selama barang lama itu memang
+   ber-Bruto -- dicocokkan seperti dimensi (nama sama, nama mirip, HS
+   Code; nama ketikan sudah dikembalikan preserveNamesForCeisa lebih dulu)
+   dan, bila jumlah barangnya sama, sisanya menurut urutan (draft disusun
+   dari invoice yang sama). Barang yang tetap tanpa pasangan, atau yang
+   barang lamanya belum ber-Bruto, memakai angka draft -- mengisi yang
+   kosong bukan menimpa. Buku Import tidak berubah (draft PIB tetap
+   sumber beratnya). */
+function pertahankanBrutoExport(newItems, oldItems, src) {
+  if (src !== "excel" || activeMode !== "export") return { items: newItems, kept: 0 };
+  const adaBruto = (it) => parseLooseNumber(it && it.bruto) > 0;
+  const lama = (oldItems || []).map((it, i) => ({ it, i })).filter((o) => adaBruto(o.it));
+  if (!lama.length || !newItems.length) return { items: newItems, kept: 0 };
+  let pasangan = pasangkanBarangLama(newItems, lama, [COCOK_NAMA, COCOK_MIRIP, COCOK_HS]);
+  const lamaIsi = (oldItems || []).filter(barisBarangTerisi);
+  if (lamaIsi.length === newItems.length) {
+    const dipakai = new Set(pasangan.filter(Boolean));
+    pasangan = pasangan.map((o, i) => o || (adaBruto(lamaIsi[i]) && !dipakai.has(lamaIsi[i]) ? lamaIsi[i] : null));
+  }
+  let kept = 0;
+  const items = newItems.map((it, i) => {
+    if (!pasangan[i]) return it;
+    kept++;
+    return Object.assign({}, it, { bruto: pasangan[i].bruto });
+  });
+  return { items, kept };
+}
+
 /* NAMA BARANG YANG SUDAH DIKETIK SENDIRI TIDAK DITIMPA IMPOR CEISA.
 
    Di buku Export, nama barang di jadwal adalah sumber CIPL yang
@@ -331,6 +365,8 @@ function lengkapiKodeBarang(newItems, oldItems, lapisan) {
     KOLOM_KODE_BARANG.forEach((k) => {
       if (!isi(out, k) && o && isi(o, k)) out[k] = o[k];
       else if (out[k] == null) out[k] = bawaan[k];
+      // Export: Negara Asal yang tidak terbaca dari berkas = bawaan buku (ID - Indonesia), bukan kosong
+      else if (k === "negaraAsal" && activeMode === "export" && !isi(out, k) && bawaan[k]) out[k] = bawaan[k];
     });
     // No. item di PI tidak pernah dibawa berkas: ikut barang lamanya selama PI-nya sama
     out.piNoItem = o && isi(o, "piNoItem") && isi(o, "piNomor") === isi(out, "piNomor") ? o.piNoItem : out.piNoItem || "";
@@ -815,11 +851,14 @@ function applyImportedBcData(parsed) {
         const jaga = preserveUnitPrices(jagaNama.items, draftItems, { ketat: draftCeisa });
         const lapisLama = draftCeisa ? [COCOK_NAMA, COCOK_MIRIP] : undefined;
         const barangLama = draftItems;
+        // Export: Gross Weight barang di form tidak ditimpa draft Excel CEISA
+        const jagaBruto = pertahankanBrutoExport(jaga.items, barangLama, src);
         const barangBaru = pertahankanDataPabeanBarang(
-          lengkapiKodeBarang(preserveDimensionsForCeisa(jaga.items, barangLama, src), barangLama, lapisLama),
+          lengkapiKodeBarang(preserveDimensionsForCeisa(jagaBruto.items, barangLama, src), barangLama, lapisLama),
           barangLama,
           lapisLama,
         );
+        if (jagaBruto.kept) notes.push(t("w.bruto.export.dipertahankan", { n: jagaBruto.kept }));
         // Goods Category (Jenis Barang) tidak disentuh draft Excel CEISA maupun PDF PIB/PEB
         draftItems = pertahankanJenisBarang(barangBaru, barangLama);
         if (jaga.kept) {

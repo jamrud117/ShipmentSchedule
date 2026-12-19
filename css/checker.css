@@ -293,6 +293,11 @@
 .cek-status.is-galat .cek-status-titik {
   background: var(--s-danger);
 }
+/* Tombol Periksa selalu di KANAN -- juga saat terlempar ke baris sendiri
+   di bawah keterangan status (layar sempit) */
+#btnCekPeriksa {
+  margin-left: auto;
+}
 #btnCekPeriksa:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -761,11 +766,22 @@
   .cek-bl-kisi {
     column-gap: 10px;
   }
+  /* Kartu jadwal terkait: ikon tautan SEBARIS dengan judulnya (dulu ikon
+     sendirian di atas, judul turun di bawahnya); saringan & tombol di
+     baris sendiri di bawah, rata kiri dengan judul */
   .cek-jadwal-kartu {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+  }
+  .cek-jadwal-ikon {
+    font-size: 1.15rem;
+    line-height: 1.3;
   }
   .cek-jadwal-aksi {
-    width: 100%;
+    grid-column: 2;
+    width: auto;
     justify-content: flex-start;
   }
   .cek-vonis,

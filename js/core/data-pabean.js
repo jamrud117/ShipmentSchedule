@@ -65,7 +65,11 @@ const DP_PILIHAN = {
   afiliasi: [["AFL", "BERHUBUNGAN"], ["TAH", "TIDAK BERHUBUNGAN"]],
   // Kode = Referensi Jenis API; nama pendek seperti pilihan CEISA ("API P")
   api: [["1", "API U"], ["2", "API P"], ["4", "API T"]],
-  status: ["KOPERASI", "PMDN (MIGAS)", "PMDN (NON MIGAS)", "PMA (MIGAS)", "PMA (NON MIGAS)", "BUMN", "BUMD", "PERORANGAN", "UMKM", "LAINNYA"].map((x) => [x, x]),
+  /* Status perusahaan: nilai tersimpan tetap NAMA-nya (data lama & CEISA),
+     pilihannya bernomor seperti CEISA -- "1 - KOPERASI" s.d. "10 - LAINNYA"
+     (elemen ke-3 = teks pilihan, dpbTeksPilihan); kode angka 1-10 dari
+     draft dikenali sebagai namanya (dpKodePilihan). */
+  status: ["KOPERASI", "PMDN (MIGAS)", "PMDN (NON MIGAS)", "PMA (MIGAS)", "PMA (NON MIGAS)", "BUMN", "BUMD", "PERORANGAN", "UMKM", "LAINNYA"].map((x, i) => [x, x, `${i + 1} - ${x}`]),
   kategoriKonsolidator: dpRef("kategoriKonsolidator"),
   valuta: dpRef("valuta"),
   // Seperti tercetak di kolom 36 PIB ("Tidak")
@@ -86,15 +90,15 @@ const DP_SARAN = {
 
 /* Data perusahaan untuk nilai bawaan pihak (Importir / Pemilik Barang /
    NPWP Pemusatan di PIB, Eksportir / Pemilik Barang di PEB) -- seperti
-   tersimpan di Referensi CEISA perusahaan. Jenis API bawaan: PIB "1"
-   (API U), PEB "2" (API P). */
+   tersimpan di Referensi CEISA perusahaan. Jenis API bawaan PIB & PEB:
+   "2" (API P) -- importir juga API P sejak 18 Des 2026 (dulu "1", API U). */
 const DP_PERUSAHAAN = {
   npwp: "0656319779061000",
   nitku: "0656319779061000000000",
   pib: {
     nama: "PT DYNAMIC DESIGN INDONESIA",
     alamat: "JALAN MAYJEND SUTOYO NO. 1, DESA/KELURAHAN PABEDILAN KULON, KEC. PABEDILAN, KAB. CIREBON, PROVINSI JAWA BARAT, 45193",
-    api: "1", nib: "0607220070822", status: "LAINNYA",
+    api: "2", nib: "0607220070822", status: "LAINNYA",
   },
   /* Persis seperti tercetak di PEB CEISA (ENTITAS eksportir & pemilik
      barang): alamatnya lebih pendek dari PIB -- tanpa kode pos -- karena
@@ -302,6 +306,9 @@ function dpKodePilihan(pilihan, nilai) {
   const samaKode = (k, x) => k.toUpperCase() === x.toUpperCase() || (/^\d+$/.test(k) && /^\d+$/.test(x) && Number(k) === Number(x));
   const kode = daftar.find(([k]) => samaKode(k, s));
   if (kode) return kode[0];
+  // Status perusahaan berkode angka ("10" / "10 - LAINNYA" = LAINNYA, urutan pilihan bernomornya)
+  const nomorStatus = pilihan === "status" && /^(\d{1,2})(?:\s*[-\u2013\u2014]\s*.*)?$/.exec(s);
+  if (nomorStatus && daftar[Number(nomorStatus[1]) - 1]) return daftar[Number(nomorStatus[1]) - 1][0];
   // "1 - BIASA", "METODE 1 - NILAI ...", "NAMA (KODE)"
   const m = /^(.+?)\s+[-\u2013\u2014]\s+\S/.exec(s) || /\(([^)]+)\)\s*$/.exec(s);
   if (m) {
@@ -524,6 +531,8 @@ function dpBawaan(konteks) {
         : { kantorMuat: "040300", pelabuhanEkspor: "IDTPP", kantorEkspor: "040300", jenisEkspor: "1", caraBayar: "9", keteranganBayar: "LAINNYA" });
       Object.assign(d, { kategoriEkspor: "10", caraDagang: "15", komoditas: "2", barangKiriman: "T", curah: "2" });
     }
+    // Bank Devisa Hasil Ekspor bawaan: TRANSAKSI_TUNAI (referensi bank CEISA, 18 Des 2026)
+    d.bankDevisa = "TRANSAKSI_TUNAI";
     d.pihak.eksportir = { identitas: perusahaan.identitas, nitku: perusahaan.nitku, nama: perusahaan.nama, alamat: perusahaan.alamat, api: perusahaan.api, status: perusahaan.status };
     d.pihak.pemilik = { identitas: perusahaan.identitas, nitku: perusahaan.nitku, nama: perusahaan.nama, alamat: perusahaan.alamat };
   } else {

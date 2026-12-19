@@ -27,20 +27,41 @@
    (dnPasangPemilihJadwal), begitu pula isian otomatis dari jadwal.
    Yang diketik TIDAK PERNAH diganti sendiri; ketikan yang tidak cocok
    dengan satu jadwal pun ditandai merah saat kotaknya ditinggalkan.
+
+   JADWAL IMPOR (Des 2026): kotak "Jadwal Impor" di form Surat bea cukai
+   (surat-bc.js) memakai saran yang sama untuk jadwal IMPORT (mode
+   pasangannya di DN_PEMILIH_JADWAL): "Air Import · ETA ... · Supplier",
+   dan ketikan juga dicocokkan dengan nomor AWB/BL (master & house) serta
+   nomor aju -- yang biasanya dipegang saat membuat surat ke bea cukai.
 ================================================================== */
 
 const SARAN_JADWAL_MAKS = 5; // baris saran paling banyak
 // px yang dibutuhkan daftar penuh (5 baris dua tingkat + bingkai + jarak 4px dari kotak), sedikit longgar
 const SARAN_JADWAL_RUANG = 290;
-const SELEKTOR_JADWAL_CARI = "#dnShipmentSearch, #dnInvoiceShipmentSearch";
+const SELEKTOR_JADWAL_CARI = "#dnShipmentSearch, #dnInvoiceShipmentSearch, #dnSuratShipmentSearch, #dnSuratEksporSearch";
+// Kotak jadwal di form Surat (impor & export Temporary Export) berjudul AWB / B/L, bukan No. Invoice
+const saranModeAwb = (mode) => mode === "import" || mode === "export-awb";
+
+// Mode kotak ini ("export" / "import") dari pasangannya di DN_PEMILIH_JADWAL
+function modeSaranJadwal(el) {
+  const pasangan = typeof DN_PEMILIH_JADWAL !== "undefined" ? DN_PEMILIH_JADWAL : [];
+  const pas = el ? pasangan.find((p) => el.matches(p.cari)) : null;
+  return (pas && pas.mode) || "export";
+}
 
 /* Semua jadwal Export, TERBARU dulu.
      [{ id, label, invoice, party, tgl, jenis, urut }]
    label = label unik di kotak (dnLabelPerId); jadwal tanpa label belum
    masuk peta (isiPilihanJadwal belum jalan) dan dilewati. */
-function saranJadwalDaftar() {
-  const daftar = (typeof data !== "undefined" && data && data.export) || [];
-  const labelPerId = typeof dnLabelPerId !== "undefined" && dnLabelPerId ? dnLabelPerId : new Map();
+function saranJadwalDaftar(mode) {
+  const impor = mode === "import";
+  const awbMode = saranModeAwb(mode);
+  const daftar = (typeof data !== "undefined" && data && (impor ? data.import : data.export)) || [];
+  const labelPerId = impor
+    ? typeof dnLabelPerIdImpor !== "undefined" && dnLabelPerIdImpor ? dnLabelPerIdImpor : new Map()
+    : mode === "export-awb"
+      ? typeof dnLabelPerIdEksporAwb !== "undefined" && dnLabelPerIdEksporAwb ? dnLabelPerIdEksporAwb : new Map()
+      : typeof dnLabelPerId !== "undefined" && dnLabelPerId ? dnLabelPerId : new Map();
   const bersih = (v) => {
     const isi = String(v == null ? "" : v).replace(/\s+/g, " ").trim();
     return isi === "-" || isi === "—" ? "" : isi;
@@ -48,14 +69,23 @@ function saranJadwalDaftar() {
   return daftar
     .map((s, urut) => {
       if (!s) return null;
+      // Form Surat: nomornya AWB / B/L (House, lalu Master), bukan No. Invoice
+      const awb = awbMode ? (typeof dnAwbJadwal === "function" ? dnAwbJadwal(s) : bersih(s.houseBL) || bersih(s.masterBL)) : "";
+      const master = bersih(s.masterBL);
       return {
         id: s.id,
         urut,
         label: labelPerId.get(String(s.id)) || "",
-        invoice: bersih(s.invoice),
+        invoice: awbMode ? awb : bersih(s.invoice),
         party: bersih(s.party),
-        tgl: String(effectiveEtd(s) || effectiveEta(s) || ""),
-        jenis: `${s.transport === "udara" ? "Air" : "Sea"} Export`,
+        // Import: Master di keterangan bila nomornya House
+        tambahan: awbMode && master && kunciAlnum(master) !== kunciAlnum(awb) ? `${s.transport === "udara" ? "MAWB" : "MBL"} ${master}` : "",
+        // Import: tanggal TIBA (yang dipegang saat mengurus PIB); Export: berangkat
+        tgl: String(impor ? effectiveEta(s) || effectiveEtd(s) || "" : effectiveEtd(s) || effectiveEta(s) || ""),
+        labelTgl: impor ? "ETA" : "ETD",
+        jenis: `${s.transport === "udara" ? "Air" : "Sea"} ${impor ? "Import" : "Export"}`,
+        // Form Surat: ketikan juga dicocokkan dengan Master / House AWB-BL & nomor aju; export juga invoice
+        lain: awbMode ? [s.masterBL, s.houseBL, s.noAju, impor ? "" : s.invoice].map(bersih).filter(Boolean).map(kunciAlnum) : [],
       };
     })
     .filter((n) => n && n.label)
@@ -77,7 +107,7 @@ function saranJadwal(teks, daftar, idTertaut) {
   const cocok = (n) => {
     const ki = kunciAlnum(n.invoice);
     const kp = kunciAlnum(n.party);
-    return kata.every((k) => ki.includes(k) || kp.includes(k));
+    return kata.every((k) => ki.includes(k) || kp.includes(k) || (n.lain || []).some((x) => x.includes(k)));
   };
   return { kata, semua, saran: (kata.length ? daftar.filter(cocok) : daftar).slice(0, SARAN_JADWAL_MAKS) };
 }
@@ -117,6 +147,7 @@ function saranJadwalSorot(teks, kata) {
 ------------------------------------------------------------------ */
 const saranJadwalSesi = {
   daftar: null, // saranJadwalDaftar(), disusun sekali per giliran fokus
+  mode: "", // mode daftar di atas (kotak Export / Impor)
   hasil: null, // hasil saranJadwal terakhir
   aktif: -1, // saran yang disorot (-1 = tidak ada: Enter tidak memilih apa pun)
   memilih: false, // pilihSaranJadwal sedang mengabarkan isian barunya
@@ -169,7 +200,11 @@ function sorotSaranJadwal(el, i) {
 function segarkanSaranJadwal(el) {
   const dl = daftarSaranJadwal(el);
   if (!dl) return;
-  if (!saranJadwalSesi.daftar) saranJadwalSesi.daftar = saranJadwalDaftar();
+  const mode = modeSaranJadwal(el);
+  if (!saranJadwalSesi.daftar || saranJadwalSesi.mode !== mode) {
+    saranJadwalSesi.daftar = saranJadwalDaftar(mode);
+    saranJadwalSesi.mode = mode;
+  }
   const idTertaut = idTertautJadwal(el);
   const hasil = saranJadwal(el.value, saranJadwalSesi.daftar, idTertaut);
   // Belum ada jadwal Export sama sekali: tak ada yang ditawarkan
@@ -187,16 +222,20 @@ function segarkanSaranJadwal(el) {
           const tertaut = String(n.id) === idTertaut && isiKotak === n.label;
           const nomor = n.invoice
             ? saranJadwalSorot(n.invoice, hasil.kata)
-            : `<span class="saran-jadwal-tanpa">${escapeHtml(tt("(tanpa nomor)", "(no number)"))}</span>`;
-          const bagian = [n.jenis, n.tgl ? `ETD ${fmtDate(n.tgl)}` : "", n.party];
-          const ket = [escapeHtml(bagian[0]), escapeHtml(bagian[1]), n.party ? saranJadwalSorot(n.party, hasil.kata) : ""].filter(Boolean).join(" · ");
+            : `<span class="saran-jadwal-tanpa">${escapeHtml(saranModeAwb(mode) ? tt("(tanpa AWB / B/L)", "(no AWB / B/L)") : tt("(tanpa nomor)", "(no number)"))}</span>`;
+          const bagian = [n.jenis, n.tgl ? `${n.labelTgl || "ETD"} ${fmtDate(n.tgl)}` : "", n.party, n.tambahan];
+          const ket = [escapeHtml(bagian[0]), escapeHtml(bagian[1]), n.party ? saranJadwalSorot(n.party, hasil.kata) : "", n.tambahan ? saranJadwalSorot(n.tambahan, hasil.kata) : ""].filter(Boolean).join(" · ");
           // Nama Buyer panjang terpotong "…" di kotak sempit (Surat Jalan): utuhnya di tooltip
           const utuh = bagian.filter(Boolean).join(" · ");
           // Spasi di antara nomor dan keterangan: dibaca / disalin sebagai "NOMOR Sea Export · …", bukan "NOMORSea Export…"
           return `<div class="saran-awb-opsi saran-jadwal-opsi" id="${awalan}${i}" role="option" data-i="${i}" aria-selected="${tertaut}"><span class="saran-awb-isi"><span class="saran-awb-nomor">${nomor}</span> <span class="saran-awb-ket" title="${escapeAttr(utuh)}">${ket}</span></span>${tertaut ? '<i class="bi bi-check2" aria-hidden="true"></i>' : ""}</div>`;
         })
         .join("")
-    : `<div class="saran-jadwal-kosong" role="presentation">${escapeHtml(tt("Tidak ada jadwal Export yang cocok dengan ketikan ini.", "No Export schedule matches what you typed."))}</div>`;
+    : `<div class="saran-jadwal-kosong" role="presentation">${escapeHtml(
+        mode === "import"
+          ? tt("Tidak ada jadwal Import yang cocok dengan ketikan ini.", "No Import schedule matches what you typed.")
+          : tt("Tidak ada jadwal Export yang cocok dengan ketikan ini.", "No Export schedule matches what you typed."),
+      )}</div>`;
   dl.classList.remove("d-none");
   /* Dibuka ke atas bila ruang di bawah kotak tak cukup untuk lima baris
      (dekat tepi bawah layar, papan ketik ponsel, pop-up Ubah Isian) dan

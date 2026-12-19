@@ -185,6 +185,21 @@
   color: var(--ts-success);
   border-color: var(--w-garis-c9edd6);
 }
+/* Dokumen pelengkap selain PI (tagDokPelengkapHtml, render/cards.js):
+   LS, Polis Asuransi, Dokumen Lain -- sebaris dengan PPH / COO */
+.tag.tag-ls {
+  background: var(--s-info-bg);
+  color: var(--ts-info);
+  border-color: var(--s-info-line);
+}
+.tag.tag-polis {
+  background: var(--w-bg-e7f0ff);
+  color: var(--ts-ok);
+  border-color: var(--w-garis-d5def6);
+}
+.tag.tag-doklain {
+  color: var(--tp-500);
+}
 /* Lartas: PI / LS wajib tapi belum ada (core/lartas.js) */
 .tag.tag-lartas {
   background: var(--s-danger-bg);

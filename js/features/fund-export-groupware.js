@@ -241,7 +241,8 @@ const fexGwJumlahAkhir = (v, m) => (m === "IDR" ? `Rp${fexGwAngka(v, m)}` : `${m
    vendor -> daftar namanya (sampai dua), selebihnya "N vendors". */
 function fexGwPenyedia(baris) {
   const vendor = fexDaftarVendor(baris);
-  const judul = (v) => (typeof fundKataJudul === "function" ? fundKataJudul(v) : v);
+  // Alias resmi vendor (WIDE -> PT. Wide Logistics, PRIME -> PT. Prime Freight Indonesia), selain itu huruf judul
+  const judul = (v) => (typeof fundNamaLaporan === "function" ? fundNamaLaporan(v) : typeof fundKataJudul === "function" ? fundKataJudul(v) : v);
   if (!vendor.length) return { nama: "-", satu: null };
   if (vendor.length === 1) return { nama: judul(vendor[0].nama), satu: vendor[0] };
   if (vendor.length === 2) return { nama: vendor.map((v) => judul(v.nama)).join(" & "), satu: null };

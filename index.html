@@ -785,6 +785,7 @@
                 <b id="accountCountFinance">0</b> <span data-en="Finance accounts ·">akun Finance ·</span>
                 <b id="accountCountPurchasing">0</b> <span data-en="Purchasing accounts ·">akun Purchasing ·</span>
                 <b id="accountCountEngineering">0</b> <span data-en="Engineering accounts ·">akun Engineering ·</span>
+                <b id="accountCountPpic">0</b> <span data-en="PPIC accounts ·">akun PPIC ·</span>
                 <b id="accountCountViewer">0</b> <span data-en="Viewer accounts">akun Viewer</span>
                 <!-- Akun baru / hasil daftar sendiri yang belum diberi peran
                      (migration-keamanan.sql) -- hanya tampil bila ada. -->
@@ -1272,13 +1273,14 @@
               </div>
             </fieldset>
 
-            <!-- BAGI RATA FREIGHT + INSURANCE (cekBagiRata, views/checker-view.js): hanya nilai
-                 pemeriksaan; PIB ditambah, PEB dikurangi; rumusnya di #cekBagiHitung -->
+            <!-- FREIGHT + INSURANCE PER BARANG (cekBagiRata, views/checker-view.js): hanya nilai
+                 pemeriksaan; bagian tiap barang sebanding nilainya (cara CEISA); PIB ditambah,
+                 PEB dikurangi; rumusnya di #cekBagiHitung -->
             <fieldset class="cek-bl cek-bagi">
-              <legend><span>Freight + Insurance</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="&lt;b&gt;Apply&lt;/b&gt; spreads Freight + Insurance evenly over the items, whatever the incoterm:"><b>Terapkan</b> membagi rata Freight + Insurance ke tiap barang, apa pun incoterm-nya:</span><span class="ck-daftar"><span class="ck-butir" data-en="Each item’s share = (Freight + Insurance) ÷ number of items.">Bagian tiap barang = (Freight + Insurance) ÷ jumlah barang.</span><span class="ck-butir" data-en="&lt;b&gt;PIB&lt;/b&gt; — the share is &lt;b&gt;added&lt;/b&gt; to the item value, then compared with the item CIF."><b>PIB</b> — bagiannya <b>ditambahkan</b> ke nilai barang, lalu dibandingkan dengan CIF barang.</span><span class="ck-butir" data-en="&lt;b&gt;PEB&lt;/b&gt; — the share is &lt;b&gt;subtracted&lt;/b&gt;, then compared with the item FOB (export FOB total = item value − Freight − Insurance)."><b>PEB</b> — bagiannya <b>dikurangkan</b>, lalu dibandingkan dengan FOB barang (jumlah FOB ekspor = nilai barang − Freight − Insurance).</span><span class="ck-butir" data-en="Freight &amp;amp; Insurance come from the linked schedule, or from the draft header when no schedule is linked.">Freight &amp; Insurance diambil dari jadwal terkait, atau dari header draft bila tanpa jadwal.</span></span><span class="ck-catatan" data-en="Only the values used for checking change — the schedule’s prices and values stay as they are.">Hanya nilai pemeriksaannya yang berubah — harga &amp; nilai barang di jadwal tetap.</span></span></span></legend>
+              <legend><span>Freight + Insurance</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="&lt;b&gt;Apply&lt;/b&gt; spreads Freight + Insurance over the items in proportion to their value — the way CEISA works out each item’s CIF / FOB — whatever the incoterm:"><b>Terapkan</b> membagi Freight + Insurance ke tiap barang sebanding nilainya — cara CEISA menghitung CIF / FOB barang — apa pun incoterm-nya:</span><span class="ck-daftar"><span class="ck-butir" data-en="Each item’s share = (Freight + Insurance) × item value ÷ total item value, rounded to 2 decimals.">Bagian tiap barang = (Freight + Insurance) × nilai barang ÷ jumlah nilai barang, dibulatkan 2 desimal.</span><span class="ck-butir" data-en="When the draft has already split Freight + Insurance its own way (e.g. 36.00 per item, the remainder on one item) and the shares add up exactly to Freight + Insurance, the draft’s split is used — also when this is not applied and the draft’s CIF column is 0.">Bila draft sudah membagi Freight + Insurance dengan caranya sendiri (mis. 36.00 per barang, sisanya di satu barang) dan jumlah bagiannya tepat = Freight + Insurance, pembagian draft itu yang dipakai — juga saat tidak diterapkan dan kolom CIF draft 0.</span><span class="ck-butir" data-en="&lt;b&gt;PIB&lt;/b&gt; — the share is &lt;b&gt;added&lt;/b&gt; to the item value, then compared with the item CIF."><b>PIB</b> — bagiannya <b>ditambahkan</b> ke nilai barang, lalu dibandingkan dengan CIF barang.</span><span class="ck-butir" data-en="&lt;b&gt;PEB&lt;/b&gt; — the share is &lt;b&gt;subtracted&lt;/b&gt;, then compared with the item FOB (export FOB total = item value − Freight − Insurance)."><b>PEB</b> — bagiannya <b>dikurangkan</b>, lalu dibandingkan dengan FOB barang (jumlah FOB ekspor = nilai barang − Freight − Insurance).</span><span class="ck-butir" data-en="Freight &amp;amp; Insurance come from the linked schedule, or from the draft header when no schedule is linked.">Freight &amp; Insurance diambil dari jadwal terkait, atau dari header draft bila tanpa jadwal.</span></span><span class="ck-catatan" data-en="Only the values used for checking change — the schedule’s prices and values stay as they are.">Hanya nilai pemeriksaannya yang berubah — harga &amp; nilai barang di jadwal tetap.</span></span></span></legend>
               <div class="cek-bagi-baris">
                 <div class="cek-bl-isian cek-bagi-pilih">
-                  <label class="form-label" for="cekBagiRata" data-en="Split Evenly per Item">Bagi Rata per Barang</label>
+                  <label class="form-label" for="cekBagiRata" data-en="Split by Item Value">Bagi per Nilai Barang</label>
                   <select class="form-select" id="cekBagiRata">
                     <option value="" data-en="Not Applied">Tidak Diterapkan</option>
                     <option value="ya" data-en="Apply">Terapkan</option>
@@ -1822,8 +1824,13 @@
             <button class="docnum-tab" data-docnum-tab="fund" type="button">
               <span class="docnum-tab-text"><b data-en="Fund Request">Pengajuan Dana</b></span>
             </button>
+            <!-- PR & PO terpisah (19 Des 2026): PR diajukan di tabnya sendiri, PO
+                 memilih PR yang ditautkan (Linked PR) -- js/features/po-form.js -->
+            <button class="docnum-tab" data-docnum-tab="pr" type="button">
+              <span class="docnum-tab-text"><b>PR</b></span>
+            </button>
             <button class="docnum-tab" data-docnum-tab="po" type="button">
-              <span class="docnum-tab-text"><b>PO &amp; PR</b></span>
+              <span class="docnum-tab-text"><b>PO</b></span>
             </button>
             <button class="docnum-tab" data-docnum-tab="letter" type="button">
               <span class="docnum-tab-text"><b data-en="Letter">Surat</b></span>
@@ -2288,6 +2295,67 @@
                     data-i18n-ph="ph.catatan.tambahan.pada.dokumen"
                   />
                 </div>
+
+                <!-- PENGATURAN CETAK CIPL (js/features/cipl-atur.js): jenis barang Mold /
+                     Non-Mold (sub-judul kolom Goods Description), nama PT di tanda
+                     tangan, Other references (Commercial Invoice saja, tercetak bila
+                     diisi), sakelar halaman yang ikut dicetak (bawaan On semua) & warna
+                     Name Plate 2. Bisa disimpan & dipilih lagi (Simpan Pengaturan).
+                     data-enter-lewati: pengaturan tambahan, tidak disinggahi Enter
+                     (isian terakhir invoice tetap menuju tombol Ajukan). -->
+                <div class="s12" data-enter-lewati>
+                  <div class="dn-sub cipl-atur-kepala">
+                    <i class="bi bi-sliders" aria-hidden="true"></i> <span data-en="CIPL Print Settings">Pengaturan Cetak CIPL</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="These settings decide how this invoice&#39;s CI, PL, Name Plates &amp; SI are printed (and downloaded as Excel).">Pengaturan ini menentukan bentuk CI, PL, Name Plate &amp; SI invoice ini saat dicetak (dan diunduh sebagai Excel).</span><span class="ck-daftar"><span class="ck-butir" data-en="&lt;b&gt;Mold&lt;/b&gt; prints &quot;Description info : PTN, SIZE, MOLD NO&quot; under Goods Description; &lt;b&gt;Non-Mold&lt;/b&gt; leaves it out."><b>Mold</b> mencetak "Description info : PTN, SIZE, MOLD NO" di bawah Goods Description; <b>Non-Mold</b> tanpa keterangan itu.</span><span class="ck-butir" data-en="Other References (Banker &amp;amp; Account No.) appear on the Commercial Invoice only when filled in.">Other References (Banker &amp; Account No.) muncul di Commercial Invoice hanya bila diisi.</span><span class="ck-butir" data-en="&lt;b&gt;Save Settings&lt;/b&gt; keeps them for everyone; one can be the default for new invoices, and a setting named after a customer is applied when that customer is chosen."><b>Simpan Pengaturan</b> menyimpannya untuk semua pengguna; satu bisa jadi bawaan invoice baru, dan pengaturan bernama customer diterapkan begitu customer itu dipilih.</span></span></span></span>
+                    <span class="cipl-preset">
+                      <select class="form-select form-select-sm" id="ciplPresetPilih" aria-label="Pengaturan tersimpan" data-en-aria="Saved settings"></select>
+                      <button type="button" class="icon-btn" id="btnCiplPresetHapus" disabled
+                        title="Buang pengaturan ini" data-en-title="Remove this setting"
+                        aria-label="Buang pengaturan ini" data-en-aria="Remove this setting"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                      <button type="button" class="btn-quiet btn-sm" id="btnCiplPresetSimpan"><i class="bi bi-bookmark-plus" aria-hidden="true"></i> <span data-en="Save Settings">Simpan Pengaturan</span></button>
+                    </span>
+                  </div>
+                </div>
+                <div data-enter-lewati>
+                  <label class="form-label" for="dn-invoice-ciplJenis" data-en="Goods Type">Jenis Barang</label>
+                  <select id="dn-invoice-ciplJenis" class="form-select" data-dn="ciplJenis">
+                    <option value="mold" selected>Mold</option>
+                    <option value="non-mold">Non-Mold</option>
+                  </select>
+                </div>
+                <div class="s6" data-enter-lewati>
+                  <label class="form-label" for="dn-invoice-ciplTtdPt" data-en="Company Name on the Signature">Nama PT di Tanda Tangan</label>
+                  <input id="dn-invoice-ciplTtdPt" type="text" class="form-control" data-dn="ciplTtdPt" value="PT. DYNAMIC DESIGN INDONESIA" autocomplete="off" />
+                </div>
+                <div class="cipl-warna" data-enter-lewati>
+                  <label class="form-label" for="dn-invoice-ciplWarnaNp2" data-en="Name Plate 2 Colour">Warna Name Plate 2</label>
+                  <div class="cipl-warna-baris">
+                    <input id="dn-invoice-ciplWarnaNp2" type="color" class="form-control form-control-color" data-dn="ciplWarnaNp2" value="#f2dcdb" />
+                    <button type="button" class="btn-quiet btn-sm" id="btnCiplWarnaBawaan"
+                      title="Kembali ke warna contoh (#F2DCDB)" data-en-title="Back to the sample colour (#F2DCDB)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> <span data-en="Default">Bawaan</span></button>
+                  </div>
+                </div>
+                <div class="s12 cipl-saklar" data-enter-lewati>
+                  <span class="form-label" id="ciplSaklarJudul" data-en="Printed With the CIPL">Ikut Dicetak Bersama CIPL</span>
+                  <div class="cipl-saklar-daftar" role="group" aria-labelledby="ciplSaklarJudul">
+                    <!-- Name Plate On sendiri begitu tabel beratnya diisi di halaman Name Plate;
+                         selama kosong terkunci Off (cipl-atur.js ciplAturKunciNp). Name Plate 2
+                         hanya ikut bila Name Plate berisi. -->
+                    <label class="cipl-saklar-butir"><input class="form-check-input" type="checkbox" role="switch" data-dn="ciplNamePlate" checked /> <span><b>Name Plate</b> <small class="cipl-np-ada" data-en="weights filled in">berat sudah diisi</small><small class="cipl-np-kosong" data-en="Off — turns On once the weights are filled in on the Name Plate page">Off — On sendiri begitu berat diisi di halaman Name Plate</small></span></label>
+                    <label class="cipl-saklar-butir"><input class="form-check-input" type="checkbox" role="switch" data-dn="ciplNamePlate2" checked /> <span><b>Name Plate 2</b> <small data-en="carton labels from the schedule">label karton dari jadwal</small><small class="cipl-np2-ikut" data-en="· printed only with the Name Plate">· dicetak hanya bersama Name Plate</small></span></label>
+                    <label class="cipl-saklar-butir"><input class="form-check-input" type="checkbox" role="switch" data-dn="ciplSi" checked /> <span><b>Shipping Instruction</b></span></label>
+                    <label class="cipl-saklar-butir cipl-ref"><input class="form-check-input" type="checkbox" role="switch" data-dn="ciplRef" checked /> <span><b>Other References</b> <small data-en="when filled in">bila diisi</small></span></label>
+                  </div>
+                </div>
+                <div class="s6 cipl-ref" data-enter-lewati>
+                  <label class="form-label" for="dn-invoice-ciplBanker" data-en="Banker (Other References)">Banker (Other References)</label>
+                  <textarea id="dn-invoice-ciplBanker" class="form-control" rows="3" data-dn="ciplBanker"
+                    placeholder="Nama bank, cabang, SWIFT — satu per baris" data-en-ph="Bank name, branch, SWIFT — one per line"></textarea>
+                </div>
+                <div class="s6 cipl-ref" data-enter-lewati>
+                  <label class="form-label" for="dn-invoice-ciplRekening" data-en="Account No. (Other References)">Account No. (Other References)</label>
+                  <textarea id="dn-invoice-ciplRekening" class="form-control" rows="3" data-dn="ciplRekening"
+                    placeholder="Nomor rekening, atas nama — satu per baris" data-en-ph="Account number, account name — one per line"></textarea>
+                </div>
               </div>
             </form>
 
@@ -2579,7 +2647,7 @@
             >
               <div class="docnum-panel-head">
                 <h6 data-i18n="u.permintaan.nomor.permintaan.dana">
-                  Permintaan Nomor Permintaan Dana
+                  Permintaan Nomor Pengajuan Dana
                 </h6>
                 <!-- Unggah PDF tagihan vendor -> form terisi otomatis
                      (js/features/fund-invoice-import.js). Tetap diperiksa
@@ -3173,73 +3241,67 @@
               </div>
             </form>
 
-            <!-- ---------- PO & PR ---------- -->
-            <!-- PURCHASE ORDER + PURCHASE REQUEST (js/features/po-form.js).
-                 SATU nomor (pola DDI-YYYYMMDD-SEQ) membawa DUA dokumen: PR
-                 (Formulir Pengajuan Pembelian -- sumbernya) dan PO yang
-                 terbentuk OTOMATIS dari PR itu (barang, qty, pemasok), lalu
-                 dilengkapi data supplier & harga. Isiannya dibagi dua bagian
-                 bertab (.po-bagian); bagian yang tersembunyi tetap ikut
-                 tersimpan. "Isi dari PR" membaca PDF / scan PR (OCR,
-                 js/features/pr-ocr.js). Cetak: tombol printer di riwayat ->
-                 pratinjau dengan pilihan PO / PR (js/features/po-print.js).
-                 Purchasing & Engineering hanya bisa membuka tab ini. -->
+            <!-- ---------- PR ---------- -->
+            <!-- PURCHASE REQUEST (js/features/po-form.js) -- DIAJUKAN SENDIRI sejak
+                 19 Des 2026 (dulu satu nomor PO & PR): Formulir Pengajuan Pembelian
+                 bernomor sendiri (pola DDI-PR-YYYYMMDD-SEQ, bisa diganti di Atur
+                 Nomor Urut). PO memilih PR ini di "Linked PR" & menyalin datanya.
+                 "Isi dari PR" membaca PDF / scan PR (OCR, js/features/pr-ocr.js).
+                 Cetak: tombol printer di riwayat (js/features/po-print.js).
+                 Purchasing, Engineering & PPIC membuat & mengubah PR. -->
             <form
               class="docnum-panel"
-              data-docnum-panel="po"
+              data-docnum-panel="pr"
               data-enter-lanjut
               data-enter-akhir="#btnDnEditSimpan, #btnDocNumSubmit"
               data-tanpa-kirim
             >
               <div class="docnum-panel-head">
-                <h6 data-en="PO &amp; PR Number Request">Permintaan Nomor PO &amp; PR</h6>
+                <h6 data-en="PR Number Request">Permintaan Nomor PR</h6>
                 <button type="button" class="btn-import-excel dn-dari-invoice dn-impor-tombol" id="btnPoDariPr"
-                  title="Pilih PDF atau gambar scan / foto Formulir Pengajuan Pembelian (PR) — PR & PO terisi otomatis. PDF hasil scan dibaca dengan OCR."
-                  data-en-title="Choose the Purchase Request form (PR) PDF or scanned image / photo — the PR & PO fill in automatically. Scanned PDFs are read with OCR.">
+                  title="Pilih PDF atau gambar scan / foto Formulir Pengajuan Pembelian (PR) — form PR terisi otomatis. PDF hasil scan dibaca dengan OCR."
+                  data-en-title="Choose the Purchase Request form (PR) PDF or scanned image / photo — the PR form fills in automatically. Scanned PDFs are read with OCR.">
                   <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
                   <span class="dn-impor-label" data-en="Fill from PR<span class=&quot;dn-impor-ekor&quot;> (PDF / scan)</span>">Isi dari PR<span class="dn-impor-ekor"> (PDF / scan)</span></span>
                 </button>
                 <input type="file" id="inpPoDariPr" accept="application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp" hidden />
                 <span class="docnum-preview">
-                  <span data-en="Next number:">Nomor berikutnya:</span> <b data-dn-preview="po">&mdash;</b>
+                  <span data-en="Next number:">Nomor berikutnya:</span> <b data-dn-preview="pr">&mdash;</b>
                 </span>
               </div>
               <div class="fgrid po-rapat po-rapat--umum">
-                <!-- Baris bersama PO & PR: tanggal PO (menentukan nomornya),
-                     pembuat, departemen pembuat, mata uang PO. Kisi rapat
-                     (.po-rapat--umum, css/docnum.css): Tanggal PO selebar
-                     tanggalnya, Mata Uang PO selajur dengan Mata Uang
-                     Perkiraan PR di bawahnya, Drafter & Departemen mengisi
-                     sisanya -- tanpa lubang di samping kotak tanggal. -->
+                <!-- Baris atas PR (kisi .po-rapat--umum seperti baris atas PO):
+                     Tanggal Permintaan = tanggal PR (menentukan nomornya; tersimpan
+                     juga sebagai prTanggal untuk cetakan), pembuat, departemen,
+                     mata uang harga perkiraan. -->
                 <div>
-                  <label class="form-label" data-en="PO Date <span class=&quot;req&quot;>*</span>" for="dn-po-docDate">Tanggal PO <span class="req">*</span></label>
-                  <input id="dn-po-docDate" type="date" class="form-control" data-dn="docDate" data-dn-required />
+                  <label class="form-label" data-en="Request Date <span class=&quot;req&quot;>*</span>" for="dn-pr-docDate">Tanggal Permintaan <span class="req">*</span></label>
+                  <input id="dn-pr-docDate" type="date" class="form-control" data-dn="docDate" data-dn-required />
                 </div>
                 <div>
-                  <!-- Pilihannya: akun yang boleh mengubah PO/PR (EXIM, Purchasing,
-                       Engineering) + nama bawaan (js/features/pemohon-akun.js) -->
-                  <label class="form-label" data-en="Drafter <span class=&quot;req&quot;>*</span>" for="dn-po-requester">Drafter / Pembuat <span class="req">*</span></label>
-                  <select id="dn-po-requester" class="form-select" data-dn="requester" data-dn-required data-pemohon="po">
+                  <label class="form-label" data-en="Drafter <span class=&quot;req&quot;>*</span>" for="dn-pr-requester">Drafter / Pembuat <span class="req">*</span></label>
+                  <select id="dn-pr-requester" class="form-select" data-dn="requester" data-dn-required>
                     <option value="" data-i18n="f.pilih">— pilih —</option>
                     <option selected>Yogi Firgiawan</option>
                     <option>Ahmad Riyan</option>
                   </select>
                 </div>
                 <div>
-                  <label class="form-label" data-en="Department <span class=&quot;req&quot;>*</span>" for="dn-po-department">Departemen <span class="req">*</span></label>
-                  <select id="dn-po-department" class="form-select" data-dn="department" data-dn-required>
+                  <label class="form-label" data-en="Department <span class=&quot;req&quot;>*</span>" for="dn-pr-department">Departemen <span class="req">*</span></label>
+                  <select id="dn-pr-department" class="form-select" data-dn="department" data-dn-required>
                     <option value="" data-i18n="f.pilih">— pilih —</option>
                     <option selected>EXIM</option>
                     <option>Purchasing</option>
                     <option>Engineering</option>
+                    <option>PPIC</option>
                     <option value="Produksi" data-en="Production">Produksi</option>
                   </select>
                 </div>
                 <div>
-                  <label class="form-label" data-en="PO Currency" for="dn-po-currency">Mata Uang PO</label>
-                  <select id="dn-po-currency" class="form-select" data-dn="currency">
-                    <option selected>USD</option>
-                    <option>IDR</option>
+                  <label class="form-label" data-en="Est. Price Currency" for="dn-po-prMataUang">Mata Uang Perkiraan</label>
+                  <select id="dn-po-prMataUang" class="form-select" data-dn="prMataUang">
+                    <option selected>IDR</option>
+                    <option>USD</option>
                     <option>CNY</option>
                     <option>EUR</option>
                     <option>JPY</option>
@@ -3248,36 +3310,24 @@
                 </div>
               </div>
 
-              <!-- DUA BAGIAN: PR dulu (sumber), PO sesudahnya. Tab bergaya
-                   langkah; Ctrl+[ / ] tidak dipakai -- cukup klik / Enter. -->
-              <div class="po-langkah" role="tablist" aria-label="Bagian PR / PO" data-en-aria="PR / PO section">
-                <button type="button" class="po-langkah-tab is-aktif" role="tab" id="poTabPr" aria-controls="poBagianPr" aria-selected="true" data-po-bagian="pr">
-                  <span class="po-langkah-no" aria-hidden="true">1</span>
-                  <span class="po-langkah-teks"><b>PR</b><small data-en="Purchase Request">Pengajuan Pembelian</small></span>
-                  <span class="po-langkah-hitung" data-po-hitung="pr"></span>
-                </button>
-                <span class="po-langkah-panah" aria-hidden="true"><i class="bi bi-arrow-right"></i></span>
-                <button type="button" class="po-langkah-tab" role="tab" id="poTabPo" aria-controls="poBagianPo" aria-selected="false" data-po-bagian="po" tabindex="-1">
-                  <span class="po-langkah-no" aria-hidden="true">2</span>
-                  <span class="po-langkah-teks"><b>PO</b><small>Purchase Order</small></span>
-                  <span class="po-langkah-hitung" data-po-hitung="po"></span>
-                </button>
-              </div>
-
               <!-- ===== BAGIAN PR ===== -->
-              <div class="po-bagian" id="poBagianPr" role="tabpanel" aria-labelledby="poTabPr" data-po-isi="pr">
+              <div class="po-bagian" id="poBagianPr">
                 <div class="fgrid">
                   <!-- KEPALA PR -- dua baris rapat (.po-rapat--pr, css/docnum.css):
-                         1. No. Pembelian | Nama Produk | Pemasok | Kategori | Mata Uang Perkiraan
-                         2. Tujuan Penggunaan | Tgl. Permintaan | Tgl. Barang Masuk | Tenggat | Tgl. Pengiriman
-                       Isian pendek & tanggal di lajur sempit yang sama lebar,
-                       jadi tepinya sejajar dari baris ke baris; Nama Produk &
-                       Tujuan Penggunaan (.po-r2, dua lajur) mengisi sisanya.
-                       Di bawah 1080px kisi biasa: dua / satu per baris. -->
+                         1. No. Pembelian | Nama Produk | Pemasok | Kategori
+                         2. Tujuan Penggunaan | Tgl. Barang Masuk | Tenggat | Tgl. Pengiriman
+                       (Tanggal Permintaan = tanggal PR & Mata Uang Perkiraan di
+                       baris atas panel, 19 Des 2026.) Isian pendek & tanggal di
+                       lajur sempit yang sama lebar, jadi tepinya sejajar dari
+                       baris ke baris; Nama Produk & Tujuan Penggunaan (.po-r2,
+                       dua lajur) mengisi sisanya. Di bawah 1080px kisi biasa:
+                       dua / satu per baris. -->
                   <div class="s12 fgrid po-rapat po-rapat--pr">
                     <div>
+                      <!-- No. Pembelian PR kertas / scan (bila ada); kosong = nomor PR yang terbit -->
                       <label class="form-label" data-en="Purchase No." for="dn-po-prNo">No. Pembelian</label>
-                      <input id="dn-po-prNo" type="text" class="form-control" data-dn="prNo" placeholder="DDI-MPD-…" autocomplete="off" spellcheck="false" />
+                      <input id="dn-po-prNo" type="text" class="form-control" data-dn="prNo" placeholder="kosong = nomor PR ini" data-en-ph="blank = this PR number"
+                        title="Isi bila PR ini sudah bernomor (PR kertas / scan); kosong = nomor PR yang terbit" data-en-title="Fill in when this PR already has a number (paper / scanned PR); blank = the issued PR number" autocomplete="off" spellcheck="false" />
                     </div>
                     <div class="po-r2">
                       <label class="form-label" data-en="Product Name" for="dn-po-prProduk">Nama Produk</label>
@@ -3300,24 +3350,9 @@
                         <option value="Aset"></option>
                       </datalist>
                     </div>
-                    <div>
-                      <label class="form-label" data-en="Est. Price Currency" for="dn-po-prMataUang">Mata Uang Perkiraan</label>
-                      <select id="dn-po-prMataUang" class="form-select" data-dn="prMataUang">
-                        <option selected>IDR</option>
-                        <option>USD</option>
-                        <option>CNY</option>
-                        <option>EUR</option>
-                        <option>JPY</option>
-                        <option>KRW</option>
-                      </select>
-                    </div>
                     <div class="po-r2">
                       <label class="form-label" data-en="Purpose of Use" for="dn-po-prTujuan">Tujuan Penggunaan</label>
                       <input id="dn-po-prTujuan" type="text" class="form-control" data-dn="prTujuan" placeholder="Produksi Mold KHV" />
-                    </div>
-                    <div>
-                      <label class="form-label" data-en="Request Date" for="dn-po-prTanggal">Tanggal Permintaan</label>
-                      <input id="dn-po-prTanggal" type="date" class="form-control" data-dn="prTanggal" />
                     </div>
                     <div>
                       <label class="form-label" data-en="Goods-In Date" for="dn-po-prTglMasuk">Tgl. Barang Masuk</label>
@@ -3417,8 +3452,113 @@
                 </div>
               </div>
 
+            </form>
+
+            <!-- ---------- PO ---------- -->
+            <!-- PURCHASE ORDER (js/features/po-form.js), pola DDI-YYYYMMDD-SEQ.
+                 Sejak 19 Des 2026 PR diajukan di tabnya sendiri: di sini "Linked
+                 PR" memilih nomor PR yang sudah terbit, lalu barang, qty, satuan,
+                 catatan, harga perkiraan (mata uang sama) & supplier PR itu
+                 tersalin ke PO -- tanpa mengetik ulang, data PR & PO tidak
+                 berselisih (seperti Jadwal Terkait di form invoice). Data PR
+                 ikut tersimpan di PO (salinan, untuk cetak PR & Groupware). PO
+                 lama (nomor PO & PR sekaligus) tetap membawa PR-nya. Cetak:
+                 tombol printer di riwayat -> PO, dan PR-nya bila ada
+                 (js/features/po-print.js). -->
+            <form
+              class="docnum-panel"
+              data-docnum-panel="po"
+              data-enter-lanjut
+              data-enter-akhir="#btnDnEditSimpan, #btnDocNumSubmit"
+              data-tanpa-kirim
+            >
+              <div class="docnum-panel-head">
+                <h6 data-en="PO Number Request">Permintaan Nomor PO</h6>
+                <!-- Deret nomor PO per role (19 Des 2026; DOCNUM_SUBTYPES.po,
+                     docnum-view.js): tiap role punya format & nomor awal
+                     sendiri. Terkunci ke role-nya untuk Purchasing &
+                     Engineering, EXIM memilih (po-form.js poTerapkanSeri).
+                     Di kepala panel (tempat tombol "Isi dari PR" di panel PR)
+                     supaya baris atas form tetap empat lajur lapang. -->
+                <div class="po-seri">
+                  <label class="form-label" data-en="Number Series" for="dn-po-poSeri">Seri Nomor</label>
+                  <select id="dn-po-poSeri" class="form-select" data-dn="poSeri" data-dn-subtype
+                    title="Deret nomor PO: tiap role punya format & nomor awal sendiri (Atur Nomor Urut)"
+                    data-en-title="PO number series: each role has its own format &amp; starting number (Set Sequence Number)">
+                    <option value="EXIM" selected>EXIM</option>
+                    <option value="Purchasing">Purchasing</option>
+                    <option value="Engineering">Engineering</option>
+                  </select>
+                </div>
+                <span class="docnum-preview">
+                  <span data-en="Next number:">Nomor berikutnya:</span> <b data-dn-preview="po">&mdash;</b>
+                </span>
+              </div>
+              <div class="fgrid po-rapat po-rapat--umum">
+                <!-- Baris atas PO: tanggal PO (menentukan nomornya), pembuat,
+                     departemen pembuat, mata uang PO. Kisi rapat yang sama
+                     dengan baris atas PR (.po-rapat--umum, css/docnum.css). -->
+                <div>
+                  <label class="form-label" data-en="PO Date <span class=&quot;req&quot;>*</span>" for="dn-po-docDate">Tanggal PO <span class="req">*</span></label>
+                  <input id="dn-po-docDate" type="date" class="form-control" data-dn="docDate" data-dn-required />
+                </div>
+                <div>
+                  <!-- Pilihannya: akun yang boleh mengubah PO/PR (EXIM, Purchasing,
+                       Engineering) + nama bawaan (js/features/pemohon-akun.js) -->
+                  <label class="form-label" data-en="Drafter <span class=&quot;req&quot;>*</span>" for="dn-po-requester">Drafter / Pembuat <span class="req">*</span></label>
+                  <select id="dn-po-requester" class="form-select" data-dn="requester" data-dn-required data-pemohon="po">
+                    <option value="" data-i18n="f.pilih">— pilih —</option>
+                    <option selected>Yogi Firgiawan</option>
+                    <option>Ahmad Riyan</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" data-en="Department <span class=&quot;req&quot;>*</span>" for="dn-po-department">Departemen <span class="req">*</span></label>
+                  <select id="dn-po-department" class="form-select" data-dn="department" data-dn-required>
+                    <option value="" data-i18n="f.pilih">— pilih —</option>
+                    <option selected>EXIM</option>
+                    <option>Purchasing</option>
+                    <option>Engineering</option>
+                    <option>PPIC</option>
+                    <option value="Produksi" data-en="Production">Produksi</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="form-label" data-en="PO Currency" for="dn-po-currency">Mata Uang PO</label>
+                  <select id="dn-po-currency" class="form-select" data-dn="currency">
+                    <option selected>USD</option>
+                    <option>IDR</option>
+                    <option>CNY</option>
+                    <option>EUR</option>
+                    <option>JPY</option>
+                    <option>KRW</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- LINKED PR (19 Des 2026): nomor PR yang sudah terbit -- dipilih,
+                   barang / qty / satuan / catatan / harga perkiraan & supplier
+                   PR-nya tersalin ke PO (po-form.js poPilihPr). Ringkasan PR di
+                   bawahnya; PR yang sudah dipakai PO lain ditandai. -->
+              <div class="fgrid po-taut-kisi">
+              <div class="s12 po-taut" id="poTautPr">
+                <div class="po-taut-kepala">
+                  <label class="form-label" data-en="Linked PR" for="dn-po-prId">Linked PR</label>
+                  <span class="po-taut-ket" data-en="Choose an issued PR — its items &amp; supplier are copied into the PO">Pilih PR yang sudah terbit — barang &amp; supplier-nya tersalin ke PO</span>
+                </div>
+                <div class="po-taut-baris">
+                  <select id="dn-po-prId" class="form-select" data-dn="prId" aria-describedby="poPrRingkas">
+                    <option value="" selected data-en="— No PR —">— Tanpa PR —</option>
+                  </select>
+                  <button type="button" class="icon-btn" id="btnPoPrMuat" title="Muat ulang daftar PR" data-en-title="Reload the PR list"
+                    aria-label="Muat ulang daftar PR" data-en-aria="Reload the PR list"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
+                </div>
+                <div class="po-taut-ringkas" id="poPrRingkas" role="status"></div>
+              </div>
+              </div>
+
               <!-- ===== BAGIAN PO ===== -->
-              <div class="po-bagian" id="poBagianPo" role="tabpanel" aria-labelledby="poTabPo" data-po-isi="po" hidden>
+              <div class="po-bagian" id="poBagianPo">
                 <div class="fgrid">
                   <div class="s6 fgrid po-pihak">
                     <div class="s12"><div class="form-subhead">Shipper / Seller</div></div>
@@ -3505,8 +3645,8 @@ Kode Pos: 45193</textarea>
                   <div class="s12 tabel-isian">
                     <div class="form-subhead po-subhead-aksi">
                       <span data-en="PO Items">Daftar Barang PO</span>
-                      <!-- PO mengikuti PR sendiri selama barisnya belum diubah;
-                           sesudah diubah tombol ini menyalin ulang (po-form.js) -->
+                      <!-- PO mengikuti PR yang ditautkan selama barisnya belum
+                           diubah; sesudah diubah tombol ini menyalin ulang (po-form.js) -->
                       <span class="po-ikut-pr" id="poIkutPr" role="status"></span>
                       <button type="button" class="btn-quiet po-salin-pr" id="btnPoSalinPr">
                         <i class="bi bi-arrow-repeat" aria-hidden="true"></i>
@@ -3566,6 +3706,10 @@ Kode Pos: 45193</textarea>
             </form>
 
             <!-- ---------- Letter ---------- -->
+            <!-- SURAT. Jenis "Surat Bea Cukai" (js/features/surat-bc.js) tercetak
+                 berkop & bisa diunduh Word, datanya dari JADWAL IMPOR yang
+                 ditautkan; "Surat Lain" cukup nomornya. Isian tiap jenis
+                 tampil lewat data-dn-when (syncDocNumConditional). -->
             <form
               class="docnum-panel"
               data-docnum-panel="letter"
@@ -3587,20 +3731,27 @@ Kode Pos: 45193</textarea>
                     <label class="form-label"
                        data-en="Letter Type <span class=&quot;req&quot;>*</span>" for="dn-letter-letterType">Jenis Surat <span class="req">*</span></label
                     >
+                    <!-- Label kelompok pilihan ditulis JS (ikut bahasa): suratPerbaruiLabelAngkut -->
                     <select id="dn-letter-letterType"
                       class="form-select"
                       data-dn="letterType"
                       data-dn-required
                     >
                       <option value="" data-i18n="f.pilih">— pilih —</option>
-                      <option data-en="Certificate Letter">Surat Keterangan</option>
-                      <option data-en="Power of Attorney">Surat Kuasa</option>
-                      <option data-en="Request Letter">Surat Permohonan</option>
-                      <option data-en="Statement Letter">Surat Pernyataan</option>
-                      <!-- Surat untuk Bea Cukai: tercetak berkop, datanya dari
-                           jadwal impor lewat nomor aju (js/features/surat-bc.js) -->
-                      <option value="Certificate of No Proof of Payment" data-en="Certificate of No Proof of Payment">Surat Pernyataan Tanpa Bukti Bayar</option>
-                      <option value="Certificate of Function and Use of Goods" data-en="Certificate of Function and Use of Goods">Surat Keterangan Fungsi Barang</option>
+                      <optgroup label="Surat Bea Cukai — tercetak &amp; Word" data-surat-grup="bc">
+                        <option value="Power of Attorney for Customs Declaration" data-en="Customs Declaration">Pemberitahuan Pabean</option>
+                        <option value="Statement of Invoice Validity" data-en="Statement of Invoice Validity">Surat Pernyataan Keabsahan Invoice</option>
+                        <option value="Statement of Insurance Value" data-en="Statement of Insurance Value">Surat Pernyataan Nilai Asuransi</option>
+                        <option value="Certificate of Function and Use of Goods" data-en="Certificate of Function and Use of Goods">Surat Keterangan Fungsi Barang</option>
+                        <option value="Certificate of No Proof of Payment" data-en="Certificate of No Proof of Payment">Surat Pernyataan Tanpa Bukti Bayar</option>
+                        <option value="Temporary Export Application" data-en="Temporary Export Application">Permohonan Temporary Export</option>
+                      </optgroup>
+                      <optgroup label="Surat Lain — nomor saja" data-surat-grup="umum">
+                        <option data-en="Certificate Letter">Surat Keterangan</option>
+                        <option data-en="Power of Attorney">Surat Kuasa</option>
+                        <option data-en="Request Letter">Surat Permohonan</option>
+                        <option data-en="Statement Letter">Surat Pernyataan</option>
+                      </optgroup>
                     </select>
                   </div>
                   <div>
@@ -3630,10 +3781,11 @@ Kode Pos: 45193</textarea>
                   <label class="form-label" data-en="Signatory Title" for="dn-letter-signerTitle">Jabatan Penanda Tangan</label>
                   <input id="dn-letter-signerTitle" type="text" class="form-control" data-dn="signerTitle" />
                 </div>
-                <div class="s6">
-                  <label class="form-label"
-                     data-en="To <span class=&quot;req&quot;>*</span>" for="dn-letter-recipient">Kepada <span class="req">*</span></label
-                  >
+                <!-- Kepada: surat umum, juga Fungsi Barang & Tanpa Bukti Bayar (kantor bea
+                     cukainya -- labelnya "Kantor Bea Cukai", ditulis JS). Surat Kuasa &
+                     Pernyataan Keabsahan tidak memakainya (diisi sendiri saat tersimpan). -->
+                <div class="s6" data-dn-when="!Power of Attorney for Customs Declaration|Statement of Invoice Validity|Statement of Insurance Value">
+                  <label class="form-label" data-surat-label="recipient" for="dn-letter-recipient">Kepada <span class="req">*</span></label>
                   <input id="dn-letter-recipient"
                     type="text"
                     class="form-control"
@@ -3643,7 +3795,7 @@ Kode Pos: 45193</textarea>
                     data-i18n-ph="ph.instansi.perusahaan.tujuan"
                   />
                 </div>
-                <div class="s6">
+                <div class="s6" data-dn-when="!Power of Attorney for Customs Declaration|Statement of Invoice Validity|Statement of Insurance Value|Certificate of Function and Use of Goods|Certificate of No Proof of Payment|Temporary Export Application">
                   <label class="form-label"
                      data-en="Subject <span class=&quot;req&quot;>*</span>" for="dn-letter-subject">Perihal <span class="req">*</span></label
                   >
@@ -3654,7 +3806,7 @@ Kode Pos: 45193</textarea>
                     data-dn-required
                   />
                 </div>
-                <div class="s12">
+                <div class="s12" data-dn-when="!Power of Attorney for Customs Declaration|Statement of Invoice Validity|Statement of Insurance Value|Certificate of Function and Use of Goods|Certificate of No Proof of Payment|Temporary Export Application">
                   <label class="form-label" data-i18n="f.isi.ringkas"
                      for="dn-letter-notes">Isi Ringkas</label
                   >
@@ -3664,81 +3816,379 @@ Kode Pos: 45193</textarea>
                     data-dn="notes"
                   ></textarea>
                 </div>
-                <!-- SURAT UNTUK BEA CUKAI: pilih nomor aju (bisa dicari) ->
-                     data diambil dari jadwal impornya. Tiga baris penuh:
-                     surat Tanpa Bukti Bayar mengisi baris ketiga dengan
-                     Nilai Barang & Tanggal Bayar; surat Fungsi Barang tidak
-                     punya keduanya, jadi Negara Asal & Flight melebar
-                     (.sb-* di docnum.css). -->
-                <div class="s12 fgrid dn-surat-bc" data-dn-when="Certificate of No Proof of Payment|Certificate of Function and Use of Goods">
-                  <div class="s12"><div class="form-subhead" data-en="Shipment Data">Data Kiriman</div></div>
-                  <div>
+
+                <!-- ============ SURAT BEA CUKAI ============ -->
+                <div class="s12 fgrid dn-surat-bc" data-dn-when="Power of Attorney for Customs Declaration|Statement of Invoice Validity|Statement of Insurance Value|Certificate of Function and Use of Goods|Certificate of No Proof of Payment|Temporary Export Application">
+                  <!-- 1. JADWAL IMPOR DITAUTKAN: saran 5 jadwal Import terbaru (saran-jadwal.js),
+                       id jadwalnya di kotak tersembunyi #dnSuratShipmentPick. Label jadwalnya
+                       AWB / B/L (House, lalu Master). Permohonan Temporary Export memakai
+                       jadwal EXPORT (1b di bawah). -->
+                  <div class="s12" data-dn-when="Power of Attorney for Customs Declaration|Statement of Invoice Validity|Statement of Insurance Value|Certificate of Function and Use of Goods|Certificate of No Proof of Payment">
+                    <div class="dn-sub"><i class="bi bi-link-45deg" aria-hidden="true"></i> <span data-en="Linked Import Schedule">Jadwal Impor Ditautkan</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="Pick the import schedule by its AWB / B/L (House, otherwise Master) — the letter fills itself from it.">Pilih jadwal impornya lewat AWB / B/L-nya (House, kalau kosong Master) — surat terisi sendiri dari jadwal itu.</span><span class="ck-daftar"><span class="ck-butir" data-en="Aju no., MAWB/HAWB &amp; dates, invoices, value, invoice issuer, goods, packages &amp; weight, flight, POL/POD, country of origin, customs office &amp; PPJK.">Nomor aju, MAWB/HAWB &amp; tanggalnya, invoice, nilai, penerbit invoice, barang, koli &amp; berat, flight, POL/POD, negara asal, kantor bea cukai &amp; PPJK.</span><span class="ck-butir" data-en="Fields you changed are not overwritten when you switch schedules.">Isian yang sudah kamu ubah tidak ditimpa saat jadwal ditukar.</span><span class="ck-butir" data-en="&lt;b&gt;Refill From Schedule&lt;/b&gt; fills everything again — typed functions stay with goods of the same name."><b>Ambil Ulang dari Jadwal</b> mengisi semuanya lagi — fungsi barang yang sudah diketik tetap menempel ke barang bernama sama.</span></span></span></span><button type="button" class="btn-quiet sb-ambil-ulang" id="btnSuratAmbilJadwal" disabled
+                        title="Isi ulang semua isian dari jadwal yang ditautkan" data-en-title="Refill every field from the linked schedule"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> <span data-en="Refill From Schedule">Ambil Ulang dari Jadwal</span></button></div>
+                  </div>
+                  <div class="s6" data-dn-when="Power of Attorney for Customs Declaration|Statement of Invoice Validity|Statement of Insurance Value|Certificate of Function and Use of Goods|Certificate of No Proof of Payment">
+                    <label class="form-label" for="dnSuratShipmentSearch" data-en="Import Schedule">Jadwal Impor</label>
+                    <div class="saran-awb saran-jadwal">
+                      <input
+                        type="text"
+                        class="form-control"
+                        id="dnSuratShipmentSearch"
+                        autocomplete="off"
+                        spellcheck="false"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        aria-expanded="false"
+                        aria-controls="dnSuratShipmentSaran"
+                        placeholder="Ketik no. AWB/BL, aju, atau supplier…"
+                        data-en-ph="Type an AWB/BL no., aju, or supplier…"
+                      />
+                      <div class="saran-awb-daftar d-none" id="dnSuratShipmentSaran" role="listbox"
+                        aria-label="Jadwal Import terbaru"
+                        data-en-aria="Latest Import schedules"></div>
+                    </div>
+                    <input type="hidden" data-dn="shipmentId" id="dnSuratShipmentPick" />
+                  </div>
+                  <div class="s6" data-dn-when="Power of Attorney for Customs Declaration|Statement of Invoice Validity|Statement of Insurance Value|Certificate of Function and Use of Goods|Certificate of No Proof of Payment">
                     <label class="form-label" for="dnSuratAju" data-en="Customs Submission No. (Aju)">Nomor Aju</label>
-                    <input type="text" class="form-control" id="dnSuratAju" data-dn="noAju" list="dnAjuList" autocomplete="off"
-                      placeholder="Ketik untuk mencari…" data-en-ph="Type to search…" />
-                    <datalist id="dnAjuList"></datalist>
-                    <div class="form-text-note" data-en="Pick one — the other fields fill in automatically.">Pilih dari daftar — isian lain terisi otomatis.</div>
-                  </div>
-                  <div>
-                    <label class="form-label" data-en="Invoice No. &amp; Date" for="dn-letter-invoiceRef">No. &amp; Tanggal Invoice</label>
-                    <input id="dn-letter-invoiceRef" type="text" class="form-control" data-dn="invoiceRef" />
-                  </div>
-                  <div class="s6">
-                    <label class="form-label" for="dn-letter-shipper">Shipper</label>
-                    <input id="dn-letter-shipper" type="text" class="form-control" data-dn="shipper" />
-                  </div>
-                  <div class="s6">
-                    <label class="form-label" data-en="Goods" for="dn-letter-namaBarang">Nama Barang</label>
-                    <input id="dn-letter-namaBarang" type="text" class="form-control" data-dn="namaBarang" />
-                  </div>
-                  <div>
-                    <label class="form-label" for="dn-letter-awb">AWB / BL</label>
-                    <input id="dn-letter-awb" type="text" class="form-control" data-dn="awb" />
-                  </div>
-                  <div>
-                    <label class="form-label" data-en="Packages / Weight" for="dn-letter-koliBerat">Koli / Berat</label>
-                    <input id="dn-letter-koliBerat" type="text" class="form-control" data-dn="koliBerat" />
-                  </div>
-                  <div class="sb-negara">
-                    <label class="form-label" data-en="Country of Origin" for="dn-letter-negaraAsal">Negara Asal</label>
-                    <input id="dn-letter-negaraAsal" type="text" class="form-control" data-dn="negaraAsal" />
-                  </div>
-                  <div class="sb-tiba">
-                    <!-- "Flight" untuk kiriman udara, "Sail" untuk kapal -- ikut jadwal nomor aju -->
-                    <label class="form-label" data-label-angkut for="dn-letter-flightTiba">Flight &amp; Tanggal Tiba</label>
-                    <input id="dn-letter-flightTiba" type="text" class="form-control" data-dn="flightTiba" />
+                    <input type="text" class="form-control" id="dnSuratAju" data-dn="noAju" autocomplete="off" spellcheck="false" />
+                    <!-- Moda kiriman (udara / laut) -- label MAWB/MBL & Flight/Vessel -->
                     <input type="hidden" data-dn="moda" />
                   </div>
-                  <!-- Nilai Barang + tanggal bayarnya sepasang (.fl-bertanggal): nilainya
-                       mengisi sisa sel, kotak tanggalnya selebar tanggalnya. -->
-                  <div class="s6 fl-bertanggal sb-tanpabayar" data-dn-when="Certificate of No Proof of Payment">
+
+                  <!-- 1b. JADWAL EXPORT DITAUTKAN -- Permohonan Temporary Export (tiga surat,
+                       satu pengajuan). Labelnya AWB / B/L seperti jadwal impor surat;
+                       id jadwalnya di #dnSuratEksporPick (payload.shipmentIdEkspor). -->
+                  <div class="s12" data-dn-when="Temporary Export Application">
+                    <div class="dn-sub"><i class="bi bi-link-45deg" aria-hidden="true"></i> <span data-en="Linked Export Schedule">Jadwal Export Ditautkan</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="One application = three letters with one number: the Temporary Export Request, the Power of Attorney for the PPJK, and the Statement Letter.">Satu pengajuan = tiga surat dengan satu nomor: Surat Permohonan Ekspor Sementara, Surat Kuasa untuk PPJK, dan Surat Pernyataan.</span><span class="ck-daftar"><span class="ck-butir" data-en="Pick the export schedule by its AWB / B/L — the invoice, value, packages, weight, destination, goods &amp; PPJK fill themselves.">Pilih jadwal export lewat AWB / B/L-nya — invoice, nilai, koli, berat, negara tujuan, barang &amp; PPJK terisi sendiri.</span><span class="ck-butir" data-en="Type each item&#39;s serial number; it stays with the item when you refill from the schedule.">Ketik nomor seri tiap barang; nomornya tetap menempel ke barangnya saat diisi ulang dari jadwal.</span></span></span></span><button type="button" class="btn-quiet sb-ambil-ulang" id="btnSuratAmbilJadwalEkspor" disabled
+                        title="Isi ulang semua isian dari jadwal yang ditautkan" data-en-title="Refill every field from the linked schedule"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> <span data-en="Refill From Schedule">Ambil Ulang dari Jadwal</span></button></div>
+                  </div>
+                  <div class="s6" data-dn-when="Temporary Export Application">
+                    <label class="form-label" for="dnSuratEksporSearch" data-en="Export Schedule">Jadwal Export</label>
+                    <div class="saran-awb saran-jadwal">
+                      <input
+                        type="text"
+                        class="form-control"
+                        id="dnSuratEksporSearch"
+                        autocomplete="off"
+                        spellcheck="false"
+                        role="combobox"
+                        aria-autocomplete="list"
+                        aria-expanded="false"
+                        aria-controls="dnSuratEksporSaran"
+                        placeholder="Ketik no. AWB/BL, invoice, atau buyer…"
+                        data-en-ph="Type an AWB/BL no., invoice, or buyer…"
+                      />
+                      <div class="saran-awb-daftar d-none" id="dnSuratEksporSaran" role="listbox"
+                        aria-label="Jadwal Export terbaru"
+                        data-en-aria="Latest Export schedules"></div>
+                    </div>
+                    <input type="hidden" data-dn="shipmentIdEkspor" id="dnSuratEksporPick" />
+                  </div>
+                  <div class="s6" data-dn-when="Temporary Export Application">
+                    <label class="form-label" for="dn-letter-teTujuan" data-en="Destination Country">Negara Tujuan</label>
+                    <input id="dn-letter-teTujuan" type="text" class="form-control" data-dn="teTujuan" autocomplete="off" placeholder="mis. Gwangju, Korea Selatan" data-en-ph="e.g. Gwangju, South Korea" />
+                  </div>
+
+                  <!-- 2. DATA KIRIMAN. Urutan isian disusun supaya tiap jenis
+                       mengisi baris penuh (css/docnum.css, .sb-*):
+                       Surat Kuasa   MAWB | HAWB / Invoice | Total | Penerbit / Nama Barang
+                       Fungsi Barang MAWB | HAWB / Flight | POL-POD | Consignee /
+                                     Invoice | Value | Party / Negara Asal | Jenis Barang
+                       Tanpa Bayar   Nilai | Koli | Negara | AWB / Flight | Tgl Bayar | Barang -->
+                  <div class="s12" data-dn-when="Power of Attorney for Customs Declaration|Statement of Insurance Value|Certificate of Function and Use of Goods|Certificate of No Proof of Payment|Temporary Export Application">
+                    <div class="dn-sub"><i class="bi bi-box-seam" aria-hidden="true"></i> <span data-en="Shipment Data">Data Kiriman</span></div>
+                  </div>
+                  <div class="s6 fl-bertanggal" data-dn-when="Power of Attorney for Customs Declaration|Certificate of Function and Use of Goods">
                     <div>
-                      <label class="form-label" data-en="Goods Value" for="dn-letter-nilaiBarang">Nilai Barang</label>
-                      <input id="dn-letter-nilaiBarang" type="text" class="form-control" data-dn="nilaiBarang" />
+                      <label class="form-label" data-surat-label="mawbNo" for="dn-letter-mawbNo">No. MAWB</label>
+                      <input id="dn-letter-mawbNo" type="text" class="form-control" data-dn="mawbNo" autocomplete="off" />
                     </div>
                     <div>
-                      <label class="form-label" data-en="Payment Will Be Made On" for="dn-letter-tglBayar">Tanggal Pembayaran Akan Dilakukan</label>
-                      <input id="dn-letter-tglBayar" type="date" class="form-control" data-dn="tglBayar" />
+                      <label class="form-label" data-surat-label="mawbTgl" for="dn-letter-mawbTgl">Tanggal MAWB</label>
+                      <input id="dn-letter-mawbTgl" type="date" class="form-control" data-dn="mawbTgl" />
                     </div>
                   </div>
+                  <div class="s6 fl-bertanggal" data-dn-when="Power of Attorney for Customs Declaration|Certificate of Function and Use of Goods">
+                    <div>
+                      <label class="form-label" data-surat-label="hawbNo" for="dn-letter-hawbNo">No. HAWB</label>
+                      <input id="dn-letter-hawbNo" type="text" class="form-control" data-dn="hawbNo" autocomplete="off" />
+                    </div>
+                    <div>
+                      <label class="form-label" data-surat-label="hawbTgl" for="dn-letter-hawbTgl">Tanggal HAWB</label>
+                      <input id="dn-letter-hawbTgl" type="date" class="form-control" data-dn="hawbTgl" />
+                    </div>
+                  </div>
+                  <div class="s6 fl-bertanggal" data-dn-when="Certificate of Function and Use of Goods">
+                    <div>
+                      <label class="form-label" data-surat-label="angkut" for="dn-letter-angkut">No. Flight</label>
+                      <input id="dn-letter-angkut" type="text" class="form-control" data-dn="angkut" autocomplete="off" />
+                    </div>
+                    <div>
+                      <label class="form-label" data-surat-label="angkutTgl" for="dn-letter-angkutTgl">Tanggal Berangkat</label>
+                      <input id="dn-letter-angkutTgl" type="date" class="form-control" data-dn="angkutTgl" />
+                    </div>
+                  </div>
+                  <div class="sb-polpod" data-dn-when="Certificate of Function and Use of Goods">
+                    <label class="form-label" for="dn-letter-pol">POL / POD</label>
+                    <div class="sb-polpod-baris">
+                      <input id="dn-letter-pol" type="text" class="form-control" data-dn="pol" autocomplete="off" placeholder="POL" aria-label="POL (Port of Loading)" />
+                      <span aria-hidden="true">/</span>
+                      <input id="dn-letter-pod" type="text" class="form-control" data-dn="pod" autocomplete="off" placeholder="POD" aria-label="POD (Port of Discharge)" />
+                    </div>
+                  </div>
+                  <div class="sb-consignee" data-dn-when="Certificate of Function and Use of Goods">
+                    <label class="form-label" for="dn-letter-consignee">Consignee</label>
+                    <input id="dn-letter-consignee" type="text" class="form-control" data-dn="consignee" value="PT DYNAMIC DESIGN INDONESIA" />
+                  </div>
+                  <!-- Invoice: bisa lebih dari satu (1 PIB 2 invoice) -- surat-bc.js renderSuratInvoice -->
+                  <div class="s6" data-dn-when="Power of Attorney for Customs Declaration|Statement of Insurance Value|Certificate of Function and Use of Goods|Temporary Export Application">
+                    <span class="form-label" id="suratInvoiceLabel" data-en="Invoice No. &amp; Date">No. &amp; Tanggal Invoice</span>
+                    <div class="si-daftar" id="suratInvoiceList" role="group" aria-labelledby="suratInvoiceLabel"></div>
+                    <button type="button" class="btn-quiet mt-2" id="btnSuratTambahInvoice">
+                      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                      <span data-en="Add Invoice">Tambah Invoice</span>
+                    </button>
+                  </div>
+                  <div data-dn-when="Power of Attorney for Customs Declaration|Certificate of Function and Use of Goods|Certificate of No Proof of Payment|Temporary Export Application">
+                    <label class="form-label" data-surat-label="nilaiBarang" for="dn-letter-nilaiBarang">Nilai Barang</label>
+                    <input id="dn-letter-nilaiBarang" type="text" class="form-control" data-dn="nilaiBarang" autocomplete="off" placeholder="mis. USD 13,120" data-en-ph="e.g. USD 13,120" />
+                  </div>
+                  <div class="sb-shipper" data-dn-when="Power of Attorney for Customs Declaration">
+                    <label class="form-label" data-en="Invoice Issuer" for="dn-letter-shipper">Nama Penerbit Invoice</label>
+                    <input id="dn-letter-shipper" type="text" class="form-control" data-dn="shipper" autocomplete="off" />
+                  </div>
+                  <div data-dn-when="Certificate of Function and Use of Goods|Certificate of No Proof of Payment">
+                    <label class="form-label" data-surat-label="koliBerat" for="dn-letter-koliBerat">Koli / Berat</label>
+                    <input id="dn-letter-koliBerat" type="text" class="form-control" data-dn="koliBerat" autocomplete="off" placeholder="mis. 1 PK / 5 KGS" data-en-ph="e.g. 1 PK / 5 KGS" />
+                  </div>
+                  <div data-dn-when="Certificate of Function and Use of Goods|Certificate of No Proof of Payment">
+                    <label class="form-label" data-en="Country of Origin" for="dn-letter-negaraAsal">Negara Asal</label>
+                    <input id="dn-letter-negaraAsal" type="text" class="form-control" data-dn="negaraAsal" autocomplete="off" />
+                  </div>
+                  <div data-dn-when="Certificate of No Proof of Payment">
+                    <label class="form-label" for="dn-letter-awb">MAWB / HAWB</label>
+                    <input id="dn-letter-awb" type="text" class="form-control" data-dn="awb" autocomplete="off" />
+                  </div>
+                  <div data-dn-when="Certificate of No Proof of Payment">
+                    <!-- "Flight" untuk kiriman udara, "Sail" untuk kapal -- ikut jadwalnya -->
+                    <label class="form-label" data-surat-label="flightTiba" for="dn-letter-flightTiba">Flight &amp; Tanggal Tiba</label>
+                    <input id="dn-letter-flightTiba" type="text" class="form-control" data-dn="flightTiba" autocomplete="off" />
+                  </div>
+                  <div class="sb-tglbayar" data-dn-when="Certificate of No Proof of Payment">
+                    <label class="form-label" data-en="Payment Will Be Made On" for="dn-letter-tglBayar">Tanggal Pembayaran Akan Dilakukan</label>
+                    <input id="dn-letter-tglBayar" type="date" class="form-control" data-dn="tglBayar" />
+                  </div>
+                  <div class="s12 sb-nama" data-dn-when="Power of Attorney for Customs Declaration|Certificate of Function and Use of Goods|Certificate of No Proof of Payment">
+                    <label class="form-label" data-surat-label="namaBarang" for="dn-letter-namaBarang">Nama Barang</label>
+                    <textarea id="dn-letter-namaBarang" class="form-control" rows="2" data-dn="namaBarang"></textarea>
+                  </div>
+
+                  <!-- 3. PERUSAHAAN pemberi kuasa / yang membuat pernyataan -- bawaan
+                       PT DDI, dilipat; ringkasannya di judul lipatan (surat-bc.js) -->
+                  <!-- 2b. DATA EKSPOR SEMENTARA -- Permohonan Temporary Export. Bawaan
+                       Jangka Waktu, Lokasi, Keperluan & Alasan = isi berkas contoh
+                       (SURAT_TE_BAWAAN di surat-bc.js sama). Susunan lebar:
+                       Invoice | Nilai | Koli / Berat | Jangka | Lokasi |
+                       Keperluan / Dikirim Ke | Alasan / tabel barang. -->
+                  <div data-dn-when="Temporary Export Application">
+                    <label class="form-label" for="dn-letter-teKoli" data-en="Packages">Jumlah Barang (Koli)</label>
+                    <input id="dn-letter-teKoli" type="text" class="form-control" data-dn="teKoli" autocomplete="off" placeholder="mis. 1 PK" data-en-ph="e.g. 1 PK" />
+                  </div>
+                  <div data-dn-when="Temporary Export Application">
+                    <label class="form-label" for="dn-letter-teBerat" data-en="Weight">Berat</label>
+                    <input id="dn-letter-teBerat" type="text" class="form-control" data-dn="teBerat" autocomplete="off" placeholder="mis. 8 KG" data-en-ph="e.g. 8 KG" />
+                  </div>
+                  <div data-dn-when="Temporary Export Application">
+                    <label class="form-label" for="dn-letter-teJangka" data-en="Period">Jangka Waktu</label>
+                    <input id="dn-letter-teJangka" type="text" class="form-control" data-dn="teJangka" autocomplete="off" value="3 (tiga) bulan" />
+                  </div>
+                  <div data-dn-when="Temporary Export Application">
+                    <label class="form-label" for="dn-letter-teLokasi" data-en="Goods Location">Lokasi Barang</label>
+                    <input id="dn-letter-teLokasi" type="text" class="form-control" data-dn="teLokasi" autocomplete="off" value="Cirebon, Indonesia" />
+                  </div>
+                  <div data-dn-when="Temporary Export Application">
+                    <label class="form-label" for="dn-letter-teKeperluan" data-en="Purpose">Keperluan</label>
+                    <input id="dn-letter-teKeperluan" type="text" class="form-control" data-dn="teKeperluan" autocomplete="off" value="perbaikan/repair" />
+                  </div>
+                  <div class="s6" data-dn-when="Temporary Export Application">
+                    <label class="form-label" for="dn-letter-teDikirimKe" data-en="Sent To (Statement Letter)">Dikirim Ke (Surat Pernyataan)</label>
+                    <input id="dn-letter-teDikirimKe" type="text" class="form-control" data-dn="teDikirimKe" autocomplete="off" placeholder="kosong = pabrik pusat kami di &lt;negara tujuan&gt;" data-en-ph="empty = our head factory in &lt;destination country&gt;" />
+                  </div>
+                  <div class="s6" data-dn-when="Temporary Export Application">
+                    <label class="form-label" for="dn-letter-teAlasan" data-en="Reason (after “considering …”)">Alasan (sesudah “mengingat …”)</label>
+                    <textarea id="dn-letter-teAlasan" class="form-control" rows="2" data-dn="teAlasan">di Indonesia tidak tersedia layanan perbaikan untuk alat tersebut di atas</textarea>
+                  </div>
+                  <div class="s12 tabel-isian" data-dn-when="Temporary Export Application">
+                    <div class="dn-sub"><i class="bi bi-upc-scan" aria-hidden="true"></i> <span data-en="Goods &amp; Serial Numbers">Barang &amp; Nomor Seri</span></div>
+                    <div class="sb-wrap">
+                      <table class="sb-tabel st-tabel">
+                        <thead><tr>
+                          <th class="sb-no">No.</th>
+                          <th data-en="Item">Nama Barang</th>
+                          <th class="st-sn">Serial Number</th>
+                          <th class="st-jumlah" data-en="Quantity">Jumlah</th>
+                          <th class="sb-aksi"></th>
+                        </tr></thead>
+                        <tbody id="suratTempBody"></tbody>
+                      </table>
+                    </div>
+                    <button type="button" class="btn-quiet mt-2" id="btnSuratTambahTemp">
+                      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                      <span data-en="Add Item">Tambah Barang</span>
+                    </button>
+                  </div>
+
+                  <div class="s12 sb-perusahaan" data-dn-when="Power of Attorney for Customs Declaration|Statement of Invoice Validity|Statement of Insurance Value|Certificate of No Proof of Payment|Temporary Export Application">
+                    <details class="sb-lipat">
+                      <summary>
+                        <span class="sb-lipat-judul"><i class="bi bi-building" aria-hidden="true"></i> <span data-en="Company (Signing Party)">Perusahaan Penanda Tangan</span></span>
+                        <span class="sb-lipat-ringkas" id="suratPerusahaanRingkas"></span>
+                        <span class="sb-lipat-ubah" data-en="Edit">Ubah</span>
+                      </summary>
+                      <div class="fgrid sb-lipat-isi">
+                        <div class="s6">
+                          <label class="form-label" data-en="Company Name" for="dn-letter-perusahaanNama">Nama Perusahaan</label>
+                          <input id="dn-letter-perusahaanNama" type="text" class="form-control" data-dn="perusahaanNama" value="PT DYNAMIC DESIGN INDONESIA" />
+                        </div>
+                        <div>
+                          <label class="form-label" for="dn-letter-perusahaanNpwp">NPWP</label>
+                          <input id="dn-letter-perusahaanNpwp" type="text" class="form-control" data-dn="perusahaanNpwp" value="0656.3197.7906.1000" />
+                        </div>
+                        <div>
+                          <label class="form-label" for="dn-letter-perusahaanNib">NIB</label>
+                          <input id="dn-letter-perusahaanNib" type="text" class="form-control" data-dn="perusahaanNib" value="0607220070822" />
+                        </div>
+                        <div class="s12 sb-alamat">
+                          <label class="form-label" data-en="Address" for="dn-letter-perusahaanAlamat">Alamat</label>
+                          <textarea id="dn-letter-perusahaanAlamat" class="form-control" rows="2" data-dn="perusahaanAlamat">Jl. Mayjend Sutoyo No. 1, Desa/Kelurahan Pabedilan Kulon, Kec. Pabedilan, Kab. Cirebon, Provinsi Jawa Barat 45193</textarea>
+                        </div>
+                        <!-- Telp / Fax: hanya Surat Kuasa Temporary Export yang mencetaknya -->
+                        <div class="sb-telp" data-dn-when="Temporary Export Application">
+                          <label class="form-label" data-en="Phone / Fax" for="dn-letter-perusahaanTelp">Telp / Fax</label>
+                          <input id="dn-letter-perusahaanTelp" type="text" class="form-control" data-dn="perusahaanTelp" value="0231-8886161" />
+                        </div>
+                      </div>
+                    </details>
+                  </div>
+
+                  <!-- 4. PENERIMA KUASA (PPJK) -- Surat Kuasa. Dropdown dari daftar PPJK
+                       tersimpan (report_settings "surat-ppjk"), "+ Tambah PPJK baru…" -->
+                  <div class="s12" data-dn-when="Power of Attorney for Customs Declaration|Temporary Export Application">
+                    <div class="dn-sub"><i class="bi bi-person-badge" aria-hidden="true"></i> <span data-en="Attorney (Customs Broker / PPJK)">Penerima Kuasa (PPJK)</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="Choose the PPJK from the list — its tax ID, director, address &amp; phone fill in.">Pilih PPJK dari daftar — NPWP, pimpinan, alamat &amp; teleponnya terisi.</span><span class="ck-daftar"><span class="ck-butir" data-en="&lt;b&gt;+ Add a new PPJK…&lt;/b&gt; for another PPJK; the trash button removes one from the list."><b>+ Tambah PPJK baru…</b> untuk PPJK lain; tombol tong sampah membuangnya dari daftar.</span><span class="ck-butir" data-en="The list is shared by all users and updated every time a Power of Attorney is issued.">Daftarnya dipakai semua pengguna dan diperbarui setiap Surat Kuasa terbit.</span></span></span></span></div>
+                  </div>
+                  <div class="s6" data-dn-when="Power of Attorney for Customs Declaration|Temporary Export Application">
+                    <label class="form-label" data-en="PPJK Name" for="dn-letter-ppjkNama">Nama PPJK</label>
+                    <div class="sb-ppjk-baris">
+                      <select id="dn-letter-ppjkNama" class="form-select" data-dn="ppjkNama">
+                        <option value="" data-en="— choose a PPJK —">— pilih PPJK —</option>
+                      </select>
+                      <button type="button" class="icon-btn" id="btnSuratPpjkHapus" disabled
+                        title="Buang PPJK ini dari daftar" data-en-title="Remove this PPJK from the list"
+                        aria-label="Buang PPJK ini dari daftar" data-en-aria="Remove this PPJK from the list"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+                    </div>
+                  </div>
+                  <div data-dn-when="Power of Attorney for Customs Declaration|Temporary Export Application">
+                    <label class="form-label" data-en="PPJK Tax ID (NPWP)" for="dn-letter-ppjkNpwp">NPWP PPJK</label>
+                    <input id="dn-letter-ppjkNpwp" type="text" class="form-control" data-dn="ppjkNpwp" autocomplete="off" />
+                  </div>
+                  <div data-dn-when="Power of Attorney for Customs Declaration|Temporary Export Application">
+                    <label class="form-label" data-en="Phone/Fax" for="dn-letter-ppjkTelp">No. Telp/Fax</label>
+                    <input id="dn-letter-ppjkTelp" type="text" class="form-control" data-dn="ppjkTelp" autocomplete="off" />
+                  </div>
+                  <div class="s6" data-dn-when="Power of Attorney for Customs Declaration|Temporary Export Application">
+                    <label class="form-label" data-en="PPJK Director" for="dn-letter-ppjkPimpinan">Nama Pimpinan PPJK</label>
+                    <input id="dn-letter-ppjkPimpinan" type="text" class="form-control" data-dn="ppjkPimpinan" autocomplete="off" />
+                  </div>
+                  <div class="s6 r2 sb-ppjk-alamat" data-dn-when="Power of Attorney for Customs Declaration|Temporary Export Application">
+                    <label class="form-label" data-en="PPJK Address" for="dn-letter-ppjkAlamat">Alamat PPJK</label>
+                    <textarea id="dn-letter-ppjkAlamat" class="form-control" rows="4" data-dn="ppjkAlamat"></textarea>
+                  </div>
+                  <div class="s6 sb-serta" data-dn-when="Power of Attorney for Customs Declaration">
+                    <label class="form-label" data-en="Statement of Invoice Validity" for="dn-letter-sertaKeabsahan">Surat Pernyataan Keabsahan Invoice</label>
+                    <select id="dn-letter-sertaKeabsahan" class="form-select" data-dn="sertaKeabsahan">
+                      <option value="" selected data-en="Include on the next page (one document)">Sertakan di halaman berikutnya (satu dokumen)</option>
+                      <option value="tidak" data-en="Do not include">Tidak disertakan</option>
+                    </select>
+                  </div>
+                  <div class="s6 sb-serta" data-dn-when="Power of Attorney for Customs Declaration">
+                    <label class="form-label" data-en="Statement of Insurance Value" for="dn-letter-sertaAsuransi">Surat Pernyataan Nilai Asuransi</label>
+                    <!-- Bawaan DISERTAKAN (19 Des 2026): Customs Declaration sekali buat --
+                         Surat Kuasa + Keabsahan Invoice + Nilai Asuransi. Nilai tersimpan tetap:
+                         "ya" = disertakan, kosong = tidak (surat lama tidak berubah). -->
+                    <select id="dn-letter-sertaAsuransi" class="form-select" data-dn="sertaAsuransi">
+                      <option value="ya" selected data-en="Include on the next page (one document)">Sertakan di halaman berikutnya (satu dokumen)</option>
+                      <option value="" data-en="Do not include">Tidak disertakan</option>
+                    </select>
+                  </div>
+
+                  <!-- 5. PERNYATAAN NILAI ASURANSI -- kiriman CIF / CIP: suratnya sendiri,
+                       atau Surat Kuasa yang menyertakannya (sertaAsuransi "ya"). Syarat
+                       kedua itu dipasang suratSelaraskanAsuransi (surat-bc.js), sesudah
+                       data-dn-when. Nilai Asuransi = 0,5% Nilai CFR, dihitung ulang
+                       selama tidak diketik sendiri (suratSegarkanAsuransi). -->
+                  <div class="s12 sb-asuransi" data-dn-when="Power of Attorney for Customs Declaration|Statement of Insurance Value">
+                    <div class="dn-sub"><i class="bi bi-umbrella" aria-hidden="true"></i> <span data-en="Insurance Value Statement">Pernyataan Nilai Asuransi</span><span class="dn-sub-note" data-en="Included in the Customs Declaration">ikut Pemberitahuan Pabean</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="Explains the insurance value on the PIB: 0.5% of the CFR (Cost and Freight) value.">Menjelaskan nilai asuransi di PIB: 0,5% dari Nilai CFR (Cost and Freight).</span><span class="ck-daftar"><span class="ck-butir" data-en="&lt;b&gt;CFR Value&lt;/b&gt; = the linked schedule's total invoice amount + freight (an invoice that already includes freight is not added to); &lt;b&gt;Insurance Value&lt;/b&gt; is calculated from it — type over it if the PIB states another amount."><b>Nilai CFR</b> = total amount invoice jadwal yang ditautkan + freight (invoice yang sudah memuat ongkos angkut tidak ditambah lagi); <b>Nilai Asuransi</b> dihitung darinya — ketik sendiri bila di PIB tertulis lain.</span><span class="ck-butir" data-en="&lt;b&gt;PIB Date&lt;/b&gt;: the registered PIB date on the schedule, otherwise the date in the aju number."><b>Tanggal PIB</b>: tanggal PIB terdaftar di jadwal, selain itu tanggal di nomor aju.</span><span class="ck-butir" data-en="A &lt;b&gt;Customs Declaration&lt;/b&gt; includes this statement by default (Power of Attorney + Invoice Validity + Insurance Value in one document)."><b>Pemberitahuan Pabean</b> menyertakan pernyataan ini secara bawaan (Surat Kuasa + Keabsahan Invoice + Nilai Asuransi dalam satu dokumen).</span></span></span></span></div>
+                  </div>
+                  <!-- Tanggal PIB selebar tanggalnya, Nilai CFR & Nilai Asuransi
+                       berbagi sisa baris (.fl-bertanggal) -- dulu Tanggal PIB
+                       di sel seperempat baris: celah lebar sebelum Nilai CFR. -->
+                  <div class="s12 sb-asuransi fl-bertanggal" data-dn-when="Power of Attorney for Customs Declaration|Statement of Insurance Value">
+                    <div>
+                      <label class="form-label" data-en="PIB Date" for="dn-letter-tglPib">Tanggal PIB</label>
+                      <input id="dn-letter-tglPib" type="date" class="form-control" data-dn="tglPib" />
+                    </div>
+                    <div>
+                      <label class="form-label" data-en="CFR Value" for="dn-letter-nilaiCfr">Nilai CFR</label>
+                      <input id="dn-letter-nilaiCfr" type="text" class="form-control" data-dn="nilaiCfr" autocomplete="off" placeholder="mis. USD 13,120" data-en-ph="e.g. USD 13,120" />
+                    </div>
+                    <div>
+                      <label class="form-label" data-en="Insurance Value (0.5% of CFR)" for="dn-letter-nilaiAsuransi">Nilai Asuransi (0,5% CFR)</label>
+                      <input id="dn-letter-nilaiAsuransi" type="text" class="form-control" data-dn="nilaiAsuransi" autocomplete="off" />
+                      <div class="form-text-note" id="suratAsuransiKet" aria-live="polite"></div>
+                    </div>
+                  </div>
+
+                  <!-- 6. NAMA & FUNGSI BARANG -- Surat Fungsi Barang (surat-bc.js renderSuratBarang) -->
                   <div class="s12 tabel-isian" data-dn-when="Certificate of Function and Use of Goods">
-                    <label class="form-label" data-en="Goods, Function &amp; Photo">Barang, Fungsi &amp; Foto</label>
+                    <div class="dn-sub"><i class="bi bi-list-check" aria-hidden="true"></i> <span data-en="Goods &amp; Their Function">Nama &amp; Fungsi Barang</span></div>
                     <div class="sb-wrap">
                       <table class="sb-tabel">
                         <thead><tr>
                           <th class="sb-no">No.</th>
-                          <th data-en="Item / HS Code">Barang / HS Code</th>
-                          <th data-en="Function &amp; Use">Fungsi &amp; Kegunaan</th>
-                          <th data-en="Photo">Foto</th>
-                          <th></th>
+                          <th data-en="Item / HS Code">Nama Barang / HS Code</th>
+                          <th data-en="Function of Goods">Fungsi Barang</th>
+                          <th class="sb-aksi"></th>
                         </tr></thead>
                         <tbody id="suratBarangBody"></tbody>
                       </table>
                     </div>
                     <button type="button" class="btn-quiet mt-2" id="btnSuratTambahBarang">
-                      <i class="bi bi-plus-lg"></i>
+                      <i class="bi bi-plus-lg" aria-hidden="true"></i>
                       <span data-en="Add Item">Tambah Barang</span>
                     </button>
+                  </div>
+
+                  <!-- 7. LAMPIRAN FOTO -- Surat Fungsi Barang. Foto TIDAK masuk database:
+                       diperkecil lalu diunggah ke Supabase Storage saat nomor terbit /
+                       disimpan (surat-bc-foto.js). Seluruh kotak ini area seret-lepas. -->
+                  <div class="s12 sb-lampiran" id="suratLampiranZona" data-dn-when="Certificate of Function and Use of Goods">
+                    <div class="dn-sub"><i class="bi bi-images" aria-hidden="true"></i> <span data-en="Photo Attachments">Lampiran Foto</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="Photos are printed under the LAMPIRAN section, two per row, each with its caption (e.g. 2.1 Spring Plug).">Foto tercetak di bagian LAMPIRAN, dua per baris, masing-masing dengan keterangannya (mis. 2.1 Spring Plug).</span><span class="ck-daftar"><span class="ck-butir" data-en="Not stored in the database: photos are shrunk automatically (±200 KB) and kept in Supabase file storage.">Tidak disimpan di database: foto diperkecil otomatis (±200 KB) lalu disimpan di penyimpanan berkas Supabase.</span><span class="ck-butir" data-en="Uploaded when the number is issued / the change is saved; removed photos are deleted too.">Diunggah saat nomor diterbitkan / perubahan disimpan; foto yang dilepas ikut dihapus.</span><span class="ck-butir" data-en="Add several at once, drag photos onto this box, and reorder them with the arrows.">Tambah beberapa sekaligus, seret foto ke kotak ini, dan atur urutannya dengan tombol panah.</span></span></span></span></div>
+                    <div class="sl-daftar" id="suratLampiranList"></div>
+                    <label class="btn-quiet sl-tambah">
+                      <i class="bi bi-plus-lg" aria-hidden="true"></i>
+                      <span data-en="Add Photos">Tambah Foto</span>
+                      <input type="file" id="suratFotoInput" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp" multiple class="visually-hidden" />
+                    </label>
+                  </div>
+
+                  <!-- 8. PRATINJAU sebelum nomor terbit (nomornya perkiraan) -->
+                  <div class="s12 sb-pratinjau">
+                    <button type="button" class="btn-quiet" id="btnSuratPratinjau">
+                      <i class="bi bi-eye" aria-hidden="true"></i>
+                      <span data-en="Preview Letter">Pratinjau Surat</span>
+                    </button>
+                    <span class="form-text-note" data-en="The preview uses the expected next number.">Pratinjau memakai perkiraan nomor berikutnya.</span>
                   </div>
                 </div>
               </div>
@@ -3763,6 +4213,12 @@ Kode Pos: 45193</textarea>
                 <div class="docnum-result-baris">
                   <div class="docnum-result-number" id="docNumResultNumber">&mdash;</div>
                   <button type="button" class="docnum-salin" id="btnCopyDocNum" title="Salin nomor" data-en-title="Copy number" aria-label="Salin nomor" data-en-aria="Copy number"><i class="bi bi-clipboard" aria-hidden="true"></i></button>
+                </div>
+                <!-- Surat bea cukai yang baru terbit: langsung Cetak / Word
+                     (suratTawarkanCetak, surat-bc-unduh.js) -->
+                <div class="docnum-result-aksi" id="dnSuratHasilAksi" hidden>
+                  <button type="button" class="docnum-result-tombol" data-surat-hasil="cetak"><i class="bi bi-printer" aria-hidden="true"></i> <span data-en="Print">Cetak</span></button>
+                  <button type="button" class="docnum-result-tombol" data-surat-hasil="word"><i class="bi bi-file-earmark-word" aria-hidden="true"></i> <span data-en="Word">Word</span></button>
                 </div>
               </div>
 
@@ -3924,8 +4380,11 @@ Kode Pos: 45193</textarea>
 
             <div class="docnum-history">
               <div class="docnum-history-head">
+                <!-- Judul riwayat lengkap (bukan rel "Terakhir Terbit" di samping
+                     form). Di ponsel disembunyikan: tombol Riwayat & tab jenis
+                     dokumen di atasnya sudah menyebut isinya. -->
                 <span
-                   data-en="<i class=&quot;bi bi-clock-history&quot;></i> Recently Issued Numbers"><i class="bi bi-clock-history"></i> Nomor Terakhir
+                   data-en="<i class=&quot;bi bi-clock-history&quot;></i> Issued Number History"><i class="bi bi-clock-history"></i> Riwayat Nomor
                   Terbit</span
                 >
                 <div class="docnum-history-aksi">
@@ -4008,6 +4467,9 @@ Kode Pos: 45193</textarea>
                    dropdown di form supaya riwayat Lokal bisa ditelusuri
                    tanpa mengubah form yang sedang diisi. -->
               <div class="docnum-subtabs d-none" id="docNumSubTabs"></div>
+              <!-- Surat yang dicentang di riwayat Surat: unduh Word sekaligus
+                   (js/features/surat-bc-unduh.js) -->
+              <div class="dn-pilih-bar" id="dnSuratPilihBar" role="region" aria-live="polite" aria-label="Surat yang dipilih" data-en-aria="Selected letters" hidden></div>
               <div id="docNumHistory"></div>
               <div id="docNumPagination"></div>
             </div>

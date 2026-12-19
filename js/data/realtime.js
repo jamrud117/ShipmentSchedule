@@ -519,10 +519,9 @@ function rtSegarkanTampilanJadwal(berubah, penuh) {
     else if (typeof jadwalkanNotif === "function") jadwalkanNotif();
   }
   if (halaman === "overview" && typeof renderOverview === "function") renderOverview();
-  // Halaman Nomor Dokumen: daftar pilihan jadwal (Surat Jalan, CIPL) & No. AJU (Surat BC)
+  // Halaman Nomor Dokumen: daftar pilihan jadwal Export (Surat Jalan, CIPL) & Import (Surat BC)
   if (halaman === "docnum") {
     if (typeof isiPilihanJadwal === "function") isiPilihanJadwal();
-    if (typeof isiPilihanAju === "function") isiPilihanAju();
   }
   // Name Plate & Berat: barang / Netto-Bruto jadwal yang ditautkan berubah (name-plate-view.js)
   if (halaman === "nameplate" && typeof npJadwalBerubah === "function") npJadwalBerubah(berubah, penuh);
@@ -579,6 +578,16 @@ const RT_PENGATURAN = [
   {
     kunci: () => (typeof INV_CUSTOMER_KUNCI !== "undefined" ? INV_CUSTOMER_KUNCI : null),
     muat: () => rtDiDocNum() && typeof invCustomerMuat === "function" && invCustomerMuat(),
+  },
+  // Daftar PPJK Surat Kuasa (surat-bc.js)
+  {
+    kunci: () => (typeof SURAT_PPJK_KUNCI !== "undefined" ? SURAT_PPJK_KUNCI : null),
+    muat: () => rtDiDocNum() && typeof suratPpjkMuat === "function" && suratPpjkMuat(),
+  },
+  // Pengaturan Cetak CIPL tersimpan (cipl-atur.js)
+  {
+    kunci: () => (typeof CIPL_ATUR_KUNCI !== "undefined" ? CIPL_ATUR_KUNCI : null),
+    muat: () => rtDiDocNum() && typeof ciplAturMuat === "function" && ciplAturMuat(),
   },
   // Rekening bawaan per vendor, dialog Export Pengajuan Dana (fund-export-groupware.js)
   {

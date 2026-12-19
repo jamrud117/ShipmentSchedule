@@ -197,6 +197,8 @@ function clKumpulkanRujukan(jadwal, nomorDokumen) {
   (nomorDokumen || []).forEach((r) => {
     const p = json(r.payload) || {};
     if (p.paidProof) tambah(p.paidProof, [tt("Pengajuan Dana", "Fund Request"), r.doc_number].filter(Boolean).join(" "));
+    // Foto lampiran Surat bea cukai (surat-bc-foto.js) -- di bucket yang sama
+    if (Array.isArray(p.lampiran)) tambah(p.lampiran.map((l) => l && l.foto).filter((f) => f && f.path), [tt("Surat", "Letter"), r.doc_number].filter(Boolean).join(" "));
   });
   return [...peta.values()].sort((a, b) => a.path.localeCompare(b.path));
 }

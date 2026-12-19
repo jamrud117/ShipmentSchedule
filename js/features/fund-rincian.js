@@ -9,6 +9,9 @@
      Storage         "Payment Request - Invoice Wide Storage Charge Import ..."
      Tax Advance     "Payment Request - Invoice Wide Tax Advance Export ..."
      Lainnya/kosong  "Payment Request - Invoice <Vendor> <Import/Export>"
+     Trucking        "Payment Request - Invoice PT Global Bati Ekspresindo
+                     Trucking Charges (Mold Delivery to GTI)" -- vendor dari
+                     Dibayarkan Kepada, tujuan dari isian Customer (18 Des 2026)
    Import / Export dari Jenis Transaksi (Trucking ditulis apa
    adanya); nama barang dari jadwal yang BL/AWB-nya (Master / House)
    cocok dengan isian BL/AWB.
@@ -45,10 +48,19 @@ function fundArahTransaksi(jenis) {
   return m ? m[1].charAt(0).toUpperCase() + m[1].slice(1).toLowerCase() : j;
 }
 
-/* isian: { expenseType, transactionType, payee, barang } */
+/* isian: { expenseType, transactionType, payee, customer, barang } */
 function fundRincianBawaan(isian) {
   const x = isian || {};
   const arah = fundArahTransaksi(x.transactionType);
+  /* TRUCKING: antar mold ke customer -- "Payment Request - Invoice <Vendor>
+     Trucking Charges (Mold Delivery to <Customer>)"; customer kosong: tanpa "to". */
+  if (arah === "Trucking" && x.expenseType !== "Billing" && !danaJenisSptnp(x.expenseType)) {
+    const vendor = String(x.payee || "").trim();
+    const customer = String(x.customer || "").replace(/\s+/g, " ").trim();
+    return ["Payment Request - Invoice", vendor && fundKataJudul(vendor), `Trucking Charges (Mold Delivery${customer ? ` to ${customer}` : ""})`]
+      .filter(Boolean)
+      .join(" ");
+  }
   // Billing (pajak impor/ekspor ke kas negara): "Billing Tax", lalu barang BL/AWB-nya seperti tagihan lain
   if (x.expenseType === "Billing")
     return ["Payment Request - Billing Tax", arah === "Export" ? "Export" : "Import", x.barang].filter(Boolean).join(" ");
@@ -95,6 +107,7 @@ function fundSelaraskanRincian(panel) {
     expenseType: nilai("expenseType"),
     transactionType: nilai("transactionType"),
     payee: nilai("payee"),
+    customer: nilai("customer"),
     barang: fundBarangDariAwb(nilai("blAwb")),
   });
   el.value = bawaan;
@@ -219,6 +232,11 @@ document.addEventListener("change", (e) => {
 
 document.addEventListener("change", (e) => {
   if (e.target.closest && e.target.closest('[data-docnum-panel="fund"] [data-dn="blAwb"]')) fundIsiDariAwb(e.target.closest("[data-docnum-panel]"));
-  const el = e.target.closest(["transactionType", "payee", "blAwb"].map((k) => `[data-docnum-panel="fund"] [data-dn="${k}"]`).join(", "));
+  const el = e.target.closest(["transactionType", "payee", "blAwb", "customer"].map((k) => `[data-docnum-panel="fund"] [data-dn="${k}"]`).join(", "));
+  if (el) fundSelaraskanRincian(el.closest("[data-docnum-panel]"));
+});
+// Customer diketik (Trucking: "... Mold Delivery to <Customer>") -- Rincian bawaan ikut selagi mengetik
+document.addEventListener("input", (e) => {
+  const el = e.target.closest && e.target.closest('[data-docnum-panel="fund"] [data-dn="customer"]');
   if (el) fundSelaraskanRincian(el.closest("[data-docnum-panel]"));
 });

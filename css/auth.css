@@ -351,17 +351,19 @@ body.is-viewer .counter-box,
 body.is-viewer .dn-pengaturan-tombol {
   display: none !important;
 }
-/* PURCHASING & ENGINEERING (body.hanya-popr, session.js): Nomor Dokumen
-   hanya tab PO & PR -- tab jenis lain disembunyikan, dan form PO & PR
-   beserta tombol Ajukan-nya TETAP terbuka walau mereka .is-viewer. Atur
-   Nomor Urut & hapus nomor tetap tersembunyi (khusus EXIM).
-   Form PO terbuka HANYA di tampilan Ajukan: di Riwayat ia ikut
-   disembunyikan seperti form peran lain (dulu !important-nya menang atas
+/* PURCHASING, ENGINEERING & PPIC (body.hanya-popr, session.js): Nomor
+   Dokumen hanya tab PR & PO -- tab jenis lain disembunyikan, dan form PR /
+   PO beserta tombol Ajukan-nya TETAP terbuka walau mereka .is-viewer. Atur
+   Nomor Urut & hapus nomor tetap tersembunyi (khusus EXIM). Tab yang tidak
+   boleh diajukan perannya (PO bagi PPIC) dipaksa ke tampilan Riwayat
+   (dnSelaraskanHakTampilan), jadi formnya tidak pernah tampil.
+   Form terbuka HANYA di tampilan Ajukan: di Riwayat ia ikut disembunyikan
+   seperti form peran lain (dulu !important-nya menang atas
    .dn-lihat-riwayat, dan form PO tertumpuk di atas riwayatnya). */
-body.hanya-popr .docnum-tab:not([data-docnum-tab="po"]) {
+body.hanya-popr .docnum-tab:not([data-docnum-tab="po"]):not([data-docnum-tab="pr"]) {
   display: none !important;
 }
-body.hanya-popr #viewDocNum:not(.dn-lihat-riwayat) [data-docnum-panel="po"].active {
+body.hanya-popr #viewDocNum:not(.dn-lihat-riwayat) :is([data-docnum-panel="po"], [data-docnum-panel="pr"]).active {
   display: block !important;
 }
 body.hanya-popr .docnum-actions {
@@ -586,6 +588,12 @@ body.is-viewer .status-select {
 .user-chip-avatar.is-engineering {
   background: var(--w-bg-f3eefe);
   color: var(--w-teks-6a3fc2);
+}
+.acct-avatar.is-ppic,
+.acct-legend-peran.is-ppic,
+.user-chip-avatar.is-ppic {
+  background: var(--w-bg-fde7e4);
+  color: var(--w-teks-9a3412);
 }
 /* Hitungan akun nonaktif di kepala halaman Akun: warna peringatan --
    akun yang belum dibuka EXIM bisa saja didaftarkan orang luar. */

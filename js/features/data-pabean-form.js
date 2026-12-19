@@ -115,8 +115,9 @@ function dpbDatalist(id, opsi) {
   }
   return id;
 }
-const dpbTeksPilihan = (k, n) => (k === n ? n : `${k} - ${n}`);
-const dpbDaftarPilihan = (pilihan) => dpbDatalist(`dpbDaftar-${pilihan}`, () => dpbDaftar(pilihan).map(([k, n]) => dpbTeksPilihan(k, n)));
+// Teks pilihan: "kode - NAMA"; daftar bernomor sendiri (Status "1 - KOPERASI") membawa teksnya di elemen ke-3
+const dpbTeksPilihan = (k, n, tampil) => tampil || (k === n ? n : `${k} - ${n}`);
+const dpbDaftarPilihan = (pilihan) => dpbDatalist(`dpbDaftar-${pilihan}`, () => dpbDaftar(pilihan).map(([k, n, tampil]) => dpbTeksPilihan(k, n, tampil)));
 const dpbDaftarSaran = (saran) => dpbDatalist(`dpbSaran-${saran}`, () => (DP_SARAN[saran] ? DP_SARAN[saran]() : []));
 // Angka tersimpan -> isi kotak; 0 tetap "0" (tarif 0% bukan kosong)
 const dpbAngkaKotak = (v) => (!dpAda(v) ? "" : Number(v) === 0 ? "0" : formatNumberValue(v));
@@ -134,7 +135,7 @@ function dpbKotakHtml(o) {
       kotak = `<input type="text" class="form-control" id="${id}" ${o.alamat} data-dpb-pilihan="${o.pilihan}" list="${dpbDaftarPilihan(o.pilihan)}"
         value="${dpbEsc(tampil)}" title="${dpbEsc(tampil)}" autocomplete="off" spellcheck="false" placeholder="${dpbEsc(tt("Ketik kode atau nama", "Type a code or name"))}">`;
     } else {
-      const opsi = [["", "—"]].concat(daftar.map(([k, n]) => [k, dpbTeksPilihan(k, n)]));
+      const opsi = [["", "—"]].concat(daftar.map(([k, n, teks]) => [k, dpbTeksPilihan(k, n, teks)]));
       if (v && !daftar.some(([k]) => k === v)) opsi.push([v, v]);
       kotak = `<select class="form-select" id="${id}" ${o.alamat} data-dpb-pilihan="${o.pilihan}" title="${dpbEsc(tampil)}">${opsi
         .map(([k, n]) => `<option value="${dpbEsc(k)}"${k === v ? " selected" : ""}>${dpbEsc(n)}</option>`).join("")}</select>`;

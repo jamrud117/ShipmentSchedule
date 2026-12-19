@@ -38,8 +38,8 @@ const FEX_GB_NAVY = "#002060";
 const FEX_GB_PX_PT = 96 / 72;
 // Ukuran lembar Excel pada zoom 100% (pt)
 const FEX_GB_PT = { judul: 30, kepala: 42, barisMin: 40.5, barisTeks: 20.25, total: 30, huruf: 14, hurufTotal: 11 };
-/* Judul kolom yang di GAMBAR dipersingkat (lembar Excel tetap seperti Dummy):
-   "Invoice / Debit Note Number" -> "Invoice / Debit Note". */
+/* Judul kolom yang di GAMBAR dipersingkat. Sejak 18 Des 2026 lembar Excel
+   (FEX_GW_KOLOM) juga "Invoice / Debit Note"; nama lamanya tetap dipetakan. */
 const FEX_GB_JUDUL = { "Invoice / Debit Note Number": "Invoice / Debit Note" };
 
 // Lebar kolom Excel (satuan lebar) -> piksel pada zoom 100%: Calibri 11, 7 px per angka + 5 px ruang

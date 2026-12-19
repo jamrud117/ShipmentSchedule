@@ -225,7 +225,8 @@ function ciplVnTata(jenis, row, shipment) {
     rinciSatuBaris: ["Vessel / Flight", "Port of Loading", "Port of Discharge", "Final Destination"],
     tabel: {
       kolom: [[0, 0], [1, 3.5], [4, 4], [5, 5], [6, 6], [7, 7]],
-      kepala: [["Marks & No. PKGS"], ["Goods Description", "Description info : PTN, SIZE, MOLD NO"], ["Qty"], ["Unit"],
+      // Sub-judul info mold hanya untuk barang Mold (Pengaturan Cetak CIPL, cipl-atur.js)
+      kepala: [["Marks & No. PKGS"], ciplKepalaBarangCetak(row), ["Qty"], ["Unit"],
         [ci ? "Unit Price" : "Net Wt."], [ci ? "Amount" : "Gross Wt."]],
       baris: baris.map((b) => [
         { teks: [b.marks] },
@@ -244,18 +245,20 @@ function ciplVnTata(jenis, row, shipment) {
       ],
       // Amount = Qty x Unit Price: rumus di Excel (cetakan tidak membacanya)
       kali: ci ? { 5: [2, 4] } : null,
-      // GOODS DESCRIPTION rata kiri di baris barang (kepala tetap di tengah)
-      rataKiri: [1],
+      // GOODS DESCRIPTION RATA TENGAH berjarak lega (seperti lembar Dynamic Design, CIPL_LEGA_BARANG)
+      lega: CIPL_LEGA_BARANG,
       padBaris: ttPx(6),
     },
     kiriBawah: [
-      // Jenis kemasan hanya di Packing details PL, bukan di CI
-      // Titik dua sejajar; baris tanpa label = lanjutan isi di atasnya (nama cabang, SWIFT, nama rekening)
-      ci ? { judul: "Other references", baris: CIPL_VN_BANK.map((tx) => [tx, false]), sejajar: true, lanjutan: true }
-        : { judul: "Packing details", baris: kemasan },
+      // Jenis kemasan hanya di Packing details PL, bukan di CI.
+      /* CI: Other references dari Pengaturan Cetak CIPL (Banker & Account No.),
+         hanya bila diisi & Commercial Invoice; pengajuan lama tanpa isian itu =
+         rekening Dynamic Design Korea (CIPL_VN_BANK). Titik dua sejajar; baris
+         tanpa label = lanjutan isi di atasnya (nama cabang, SWIFT, nama rekening). */
+      ...(ci ? ciplKotakRefLain(row, CIPL_VN_BANK) : [{ judul: "Packing details", baris: kemasan }]),
       { judul: "Shipping marks", baris: penanda.map((tx, i) => [tx, i === 0]) },
     ],
-    // Tanda tangan sama dengan lembar Dynamic Design (CIPL_TTD, cipl-print.js)
-    ttd: CIPL_TTD,
+    // Tanda tangan sama dengan lembar Dynamic Design (nama PT dari Pengaturan Cetak CIPL)
+    ttd: ciplTtdCetak(row),
   });
 }

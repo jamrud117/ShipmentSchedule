@@ -25,19 +25,24 @@ const authState = { user: null, profile: null, siap: false };
                   dengan marketing.
      purchasing / engineering
                -- hanya MELIHAT Ringkasan, Jadwal, HS Code & Masterlist; di
-                  Nomor Dokumen HANYA tab PO & PR yang terbuka, dan di sana
-                  mereka MEMBUAT & MENGUBAH PO / PR (`poPr`, bolehPoPr).
-                  Menghapus nomor & Atur Nomor Urut tetap khusus EXIM. Di
-                  database dijaga migration-po-pr.sql (RLS doc_type 'po' &
-                  fungsi next_po_number).
+                  Nomor Dokumen HANYA tab PR & PO yang terbuka, dan di sana
+                  mereka MEMBUAT & MENGUBAH PR dan PO (`poPr`, bolehPoPr /
+                  bolehPr). Menghapus nomor & Atur Nomor Urut tetap khusus
+                  EXIM. Di database dijaga migration-po-pr.sql (RLS doc_type
+                  'po' & fungsi next_po_number) dan migration-ppic-pr.sql
+                  (doc_type 'pr' & fungsi next_pr_number).
+     ppic      -- (19 Des 2026) sama dengan viewer -- hanya melihat, boleh
+                  mengatur Tanggal Dibutuhkan di Pabrik -- DITAMBAH tab PR &
+                  PO di Nomor Dokumen: MEMBUAT & MENGUBAH PR (`pr`, bolehPr);
+                  PO hanya dilihat. Di database: migration-ppic-pr.sql.
      viewer    -- hanya melihat; Nomor Dokumen tidak terbuka sama sekali --
                   kecuali SATU isian jadwal: Tanggal Dibutuhkan di Pabrik
                   (Import, `aturTanggalPabrik`), dari panel Detail. Orang
                   produksi yang tahu timeline produksinya.
 
    `docnum` = tab Nomor Dokumen yang terbuka bagi peran itu (tanpa isian
-   = semua tab): Finance hanya Invoice & Pengajuan Dana, Purchasing &
-   Engineering hanya PO & PR. Tab yang tidak boleh DIAJUKAN peran itu
+   = semua tab): Finance hanya Invoice & Pengajuan Dana, Purchasing,
+   Engineering & PPIC hanya PR & PO. Tab yang tidak boleh DIAJUKAN peran itu
    (bolehUbahDocNum, docnum-view.js) langsung tampil sebagai Riwayat --
    tanpa tombol Ajukan.
 
@@ -82,16 +87,27 @@ const PERAN = {
     ubah: false,
     poPr: true,
     halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
-    docnum: ["po"],
-    get ket() { return tt("lihat saja + buat & ubah PO/PR", "view only + create & edit PO/PR"); },
+    docnum: ["pr", "po"],
+    get ket() { return tt("lihat saja + buat & ubah PR/PO", "view only + create & edit PR/PO"); },
   },
   engineering: {
     label: "Engineering",
     ubah: false,
     poPr: true,
     halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
-    docnum: ["po"],
-    get ket() { return tt("lihat saja + buat & ubah PO/PR", "view only + create & edit PO/PR"); },
+    docnum: ["pr", "po"],
+    get ket() { return tt("lihat saja + buat & ubah PR/PO", "view only + create & edit PR/PO"); },
+  },
+  /* PPIC (19 Des 2026): seperti Viewer (lihat saja + Tanggal Dibutuhkan di
+     Pabrik), ditambah halaman PR & PO -- membuat & mengubah PR, PO dilihat. */
+  ppic: {
+    label: "PPIC",
+    ubah: false,
+    pr: true,
+    aturTanggalPabrik: true,
+    halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
+    docnum: ["pr", "po"],
+    get ket() { return tt("seperti Viewer + buka PR/PO & buat PR", "like Viewer + open PR/PO & create PR"); },
   },
   viewer: {
     label: "Viewer",
@@ -145,16 +161,21 @@ function bolehAturTanggalPabrik() {
   const a = aturanPeran();
   return !!(a.ubah || a.aturTanggalPabrik);
 }
-/* PO & PR (tab Nomor Dokumen) boleh diajukan & diubah: EXIM, Purchasing,
-   Engineering. hanyaPoPr = peran yang di Nomor Dokumen HANYA membuka tab
-   itu (Purchasing & Engineering) -- tab lain disembunyikan. */
+/* PO (tab Nomor Dokumen) boleh diajukan & diubah: EXIM, Purchasing,
+   Engineering. PR: mereka DAN PPIC (bolehPr). hanyaPoPr = peran yang di
+   Nomor Dokumen HANYA membuka tab PR & PO (Purchasing, Engineering,
+   PPIC) -- tab lain disembunyikan. */
 function bolehPoPr() {
   const a = aturanPeran();
   return !!(a.ubah || a.poPr);
 }
+function bolehPr() {
+  const a = aturanPeran();
+  return !!(a.ubah || a.poPr || a.pr);
+}
 function hanyaPoPr() {
   const a = aturanPeran();
-  return !!(a.poPr && !a.ubah);
+  return !!((a.poPr || a.pr) && !a.ubah);
 }
 /* Tab Nomor Dokumen yang boleh DIBUKA peran ini (`docnum` di PERAN;
    tanpa daftar = semua tab). Membuka, bukan mengajukan. */
@@ -416,9 +437,10 @@ function lockInputs() {
      membuka halaman itu untuk membaca, dan kotak cari riwayat serta
      penyaring tab Summary justru alat membacanya; dulu seluruh
      #viewDocNum dikunci, dan kotak cari ikut mati. */
-  /* Panel PO & PR tetap terbuka bagi yang boleh mengisinya (Purchasing,
-     Engineering -- bolehPoPr). */
-  const panel = bolehPoPr() ? '[data-docnum-panel]:not([data-docnum-panel="po"])' : "[data-docnum-panel]";
+  /* Panel PO & PR tetap terbuka bagi yang boleh mengisinya: PO -- Purchasing,
+     Engineering (bolehPoPr); PR -- mereka & PPIC (bolehPr). */
+  const terbuka = [bolehPoPr() && "po", bolehPr() && "pr"].filter(Boolean);
+  const panel = "[data-docnum-panel]" + terbuka.map((k) => `:not([data-docnum-panel="${k}"])`).join("");
   document
     .querySelectorAll(
       "#cardContainer input, #cardContainer select, #cardContainer textarea," +

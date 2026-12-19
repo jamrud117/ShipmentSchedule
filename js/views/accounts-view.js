@@ -48,7 +48,7 @@ async function loadAccounts(opsi) {
 
 /* URUTAN DAFTAR AKUN: dikelompokkan per peran -- hak paling luas di
    atas (urutan yang sama dengan keterangan "Hak Tiap Peran": Exim,
-   Engineering, Purchasing, Marketing, Finance, Viewer, Nonaktif) --
+   Engineering, Purchasing, PPIC, Marketing, Finance, Viewer, Nonaktif) --
    lalu abjad nama di dalam tiap peran. Nama kosong memakai username /
    email. Database cukup mengirim apa adanya; urutan email dari
    .order() tidak lagi dipakai karena orang mencari NAMA, bukan email. */
@@ -184,8 +184,10 @@ function peranAkun(r) {
    Fungsi, bukan nilai tetap: session.js (pemilik PERAN) dimuat SETELAH
    berkas ini. */
 function urutanPilihanPeran() {
-  const dikenal = ["nonaktif", "viewer", "finance", "marketing", "exim"];
-  return ["nonaktif", "viewer", "finance", "marketing"]
+  // Hak paling sempit dulu; PPIC (lihat saja + buat PR) di bawah Purchasing / Engineering (PR & PO)
+  const dikenal = ["nonaktif", "viewer", "finance", "marketing", "ppic", "exim"];
+  return ["nonaktif", "viewer", "finance", "marketing", "ppic"]
+    .filter((p) => Object.prototype.hasOwnProperty.call(PERAN, p))
     .concat(Object.keys(PERAN).filter((p) => dikenal.indexOf(p) < 0))
     .concat(["exim"]);
 }

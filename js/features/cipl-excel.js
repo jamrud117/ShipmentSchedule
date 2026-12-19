@@ -724,8 +724,9 @@ function ciplBukuKerja(row, shipment) {
   wb.calcProperties.fullCalcOnLoad = true;
   const lebarAngka = ttExcelHurufNormal(wb);
   ciplDaftarTata(row, shipment).forEach((T) => ciplXlLembar(wb, T, lebarAngka));
-  // Kumho: lembar NAME PLATE (4 copy per box) begitu tabel beratnya pernah diisi (name-plate.js)
+  // Lembar NAME PLATE begitu tabel beratnya pernah diisi, & NAME PLATE 2 (label karton) -- menurut sakelar Pengaturan Cetak CIPL (name-plate.js)
   if (typeof npXlLembar === "function") npXlLembar(wb, row, shipment, lebarAngka);
+  if (typeof np2XlLembar === "function") np2XlLembar(wb, row, shipment, lebarAngka);
   return wb;
 }
 

@@ -68,6 +68,16 @@
   padding: 22px var(--dn-pad-x) var(--dn-pad-b);
   min-width: 0;
 }
+/* Ponsel (kartu halaman <= 480px): jarak dalam 16px -- 24px di dalam kartu
+   yang sudah berjarak dari tepi layar menyisakan isian & kartu riwayat
+   hanya ±80% lebar layar. */
+@container dn-shell (max-width: 480px) {
+  .docnum-panels {
+    --dn-pad-x: 16px;
+    --dn-pad-b: 16px;
+    padding-top: 18px;
+  }
+}
 
 /* PAGINASI RIWAYAT = KAKI KARTU, seperti di HS Code.
 
@@ -535,6 +545,7 @@ table.fund-lines select {
      kiri, tidak terdorong sendirian ke kanan. Berawalan .docnum-panel
      supaya menang atas aturan dasarnya yang ditulis lebih bawah. */
   .docnum-panel .docnum-panel-head .dn-dari-invoice,
+  .docnum-panel .docnum-panel-head .po-seri,
   .docnum-panel .docnum-panel-head .dn-impor-grup {
     margin-left: 0;
   }
@@ -576,6 +587,111 @@ table.fund-lines select {
   }
   .dnd-dialog .dnd-tarif-kecil {
     display: block;
+  }
+  /* Daftar barang PO / PR di ponsel: tiap barang satu blok bertumpuk,
+     bernomor menggantung di kiri --
+       1  Nama produk
+          Spesifikasi (redup)
+          QTY      UNIT PRICE      AMOUNT
+          1 SET    1,250           1,250
+          Catatan / Supplier
+     Tanpa tabel yang harus digeser ke samping; TOTAL satu baris penuh
+     (label kiri, angka kanan) di bawahnya. Label tiap angka dari
+     data-label sel (docnum-detail.js). */
+  .dnd-dialog .dnd-tabel--po,
+  .dnd-dialog .dnd-tabel--po tbody,
+  .dnd-dialog .dnd-tabel--po tfoot {
+    display: block;
+  }
+  .dnd-dialog .dnd-tabel--po thead {
+    display: none;
+  }
+  .dnd-dialog .dnd-tabel--po tbody tr {
+    display: grid;
+    grid-template-columns: 20px minmax(min-content, 1fr) minmax(min-content, 1fr) minmax(min-content, 1.2fr);
+    column-gap: 12px;
+    row-gap: 4px;
+    padding: 12px 14px;
+  }
+  .dnd-dialog .dnd-tabel--po tbody tr + tr {
+    border-top: 1px solid var(--n-100);
+  }
+  .dnd-dialog .dnd-tabel--po tbody td {
+    padding: 0;
+    border-top: 0;
+  }
+  .dnd-dialog .dnd-tabel--po td.dnd-no {
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+    width: auto;
+    padding-top: 1px;
+    text-align: left;
+    font-size: var(--t-xs);
+  }
+  .dnd-dialog .dnd-tabel--po td:is(.dnd-k-produk, .dnd-k-nama) {
+    grid-column: 2 / -1;
+    font-weight: 600;
+  }
+  .dnd-dialog .dnd-tabel--po td.dnd-k-spek {
+    grid-column: 2 / -1;
+    color: var(--n-600);
+    font-size: var(--t-xs);
+  }
+  .dnd-dialog .dnd-tabel--po td.dnd-k-spek:empty {
+    display: none;
+  }
+  .dnd-dialog .dnd-tabel--po td:is(.dnd-k-qty, .dnd-k-harga, .dnd-k-jumlah) {
+    width: auto;
+    margin-top: 6px;
+    text-align: left;
+  }
+  .dnd-dialog .dnd-tabel--po td.dnd-k-qty {
+    grid-column: 2;
+  }
+  .dnd-dialog .dnd-tabel--po td.dnd-k-harga {
+    grid-column: 3;
+  }
+  .dnd-dialog .dnd-tabel--po td.dnd-k-jumlah {
+    grid-column: 4;
+    text-align: right;
+    font-weight: 600;
+  }
+  .dnd-dialog .dnd-tabel--po td:is(.dnd-k-pemasok, .dnd-k-catatan) {
+    grid-column: 2 / -1;
+    margin-top: 6px;
+  }
+  .dnd-dialog .dnd-tabel--po td:is(.dnd-k-pemasok, .dnd-k-catatan):empty {
+    display: none;
+  }
+  .dnd-dialog .dnd-tabel--po td:is(.dnd-k-qty, .dnd-k-harga, .dnd-k-jumlah, .dnd-k-pemasok, .dnd-k-catatan)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 2px;
+    font-family: var(--font-body);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--n-500);
+  }
+  .dnd-dialog .dnd-tabel--po tfoot tr {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    background: var(--n-50);
+  }
+  .dnd-dialog .dnd-tabel--po tfoot :is(th, td) {
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .dnd-dialog .dnd-tabel--po tfoot td:not(.dnd-po-total) {
+    display: none;
   }
 }
 
@@ -688,7 +804,30 @@ table.fund-lines select {
 .docnum-panel-head .dn-dari-invoice {
   margin-left: auto;
   height: 34px;
+  min-height: 34px; /* tombol "Isi dari PR" (.btn-import-excel 38px) setinggi tombol kepala lain */
   padding: 0 12px;
+}
+/* Seri Nomor PO (deret per role) di kepala panel PO: label sebaris,
+   kotak setinggi tombol kepala panel lain (34px) -- tinggi kepala tetap
+   sama di semua panel. */
+.docnum-panel-head .po-seri {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.docnum-panel-head .po-seri .form-label {
+  margin: 0;
+  font-size: 0.78rem;
+  white-space: nowrap;
+}
+.docnum-panel .docnum-panel-head .po-seri .form-select {
+  width: auto;
+  min-width: 9.5rem;
+  height: 34px;
+  min-height: 34px; /* lantai 40px isian form (form.css) tidak berlaku di kepala panel */
+  padding-top: 0;
+  padding-bottom: 0;
 }
 .docnum-panel-head h6 {
   margin: 0;
@@ -1034,9 +1173,23 @@ table.fund-lines select {
   .fgrid:has(> .dn-total:not(.d-none)) > .dn-alamat {
     grid-column: span 9;
   }
-  .fgrid:has(> .sb-tanpabayar.d-none) > .sb-negara,
-  .fgrid:has(> .sb-tanpabayar.d-none) > .sb-tiba {
+  /* Surat bea cukai (surat-bc.js): Nama / Jenis Barang menutup baris
+     terakhir Data Kiriman -- Fungsi Barang di samping Negara Asal (9
+     lajur), Tanpa Bukti Bayar di samping Flight & Tanggal Bayar (6). */
+  .dn-surat-bc:has(> .sb-consignee:not(.d-none)) > .sb-nama {
+    grid-column: span 9;
+  }
+  .dn-surat-bc:has(> .sb-tglbayar:not(.d-none)) > .sb-nama {
     grid-column: span 6;
+  }
+  /* Permohonan Temporary Export: Alamat perusahaan berbagi baris dengan
+     Telp / Fax; Alamat PPJK setinggi satu baris (tanpa pilihan Keabsahan
+     & Asuransi di sebelahnya, ruangnya tidak kosong) */
+  .sb-lipat-isi:has(> .sb-telp:not(.d-none)) > .sb-alamat {
+    grid-column: span 9;
+  }
+  .dn-surat-bc:has(> .sb-serta.d-none) > .sb-ppjk-alamat {
+    grid-row: auto;
   }
   /* Pengaturan di bawah form: tiga kotak SEBARIS (tab Pengajuan Dana).
      Sejajar atas, jadi jarak atas kotak berikutnya disamakan dengan yang
@@ -1061,13 +1214,14 @@ table.fund-lines select {
   .fgrid.po-rapat--umum {
     grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr) minmax(8rem, 9rem);
   }
-  /* Kepala PR, dua baris:
-       No. Pembelian | Nama Produk (.po-r2) | Pemasok | Kategori | Mata Uang
-       Tujuan (.po-r2) | Tgl. Permintaan | Tgl. Barang Masuk | Tenggat | Tgl. Kirim
+  /* Kepala PR, dua baris (19 Des 2026: Tanggal Permintaan & Mata Uang
+     Perkiraan di baris atas panel PR):
+       No. Pembelian | Nama Produk (.po-r2) | Pemasok | Kategori
+       Tujuan (.po-r2) | Tgl. Barang Masuk | Tenggat | Tgl. Kirim
      No. Pembelian cukup untuk "DDI-MPD-301026-39"; lajur sempit 8-9rem
-     memuat tanggal, "Sub Material", "19 Hari" & kode mata uang. */
+     memuat tanggal, "Sub Material" & "19 Hari". */
   .fgrid.po-rapat--pr {
-    grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) repeat(4, minmax(8rem, 9rem));
+    grid-template-columns: minmax(9rem, 13rem) minmax(0, 1fr) repeat(3, minmax(8rem, 9rem));
   }
   /* Kotak tanggal di lajur sempit kepala PR selebar lajurnya (paling 9rem,
      hanya sedikit di atas lebar tanggalnya sendiri) -- tepinya sejajar
@@ -1567,7 +1721,8 @@ table.fund-lines select {
   .docnum-table tbody tr:nth-child(even) td.dn-act {
     background: var(--n-50);
   }
-  .docnum-table tbody tr:hover td.dn-act {
+  .docnum-table tbody tr:hover td.dn-act,
+  .docnum-table tbody tr:has(.dn-centang:checked) td.dn-act {
     background: var(--p-50);
   }
   .docnum-table thead th.dn-act {
@@ -1837,6 +1992,16 @@ table.fund-lines select {
 .dnd-mono {
   font-family: var(--font-mono);
   font-size: var(--t-xs);
+}
+/* Contoh warna Name Plate 2 di Detail (Pengaturan Cetak CIPL) */
+.dnd-warna {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: -2px;
+  border: 1px solid var(--n-300);
+  border-radius: 3px;
 }
 /* Butir berderet dalam satu isian: nomor PO + tanggalnya, invoice /
    debit note tambahan. */
@@ -3068,10 +3233,6 @@ button.dn-bayar--lunas:hover {
   padding-top: 13px;
   text-align: center;
 }
-.sb-tabel .sb-pilih-foto {
-  height: 34px;
-  cursor: pointer;
-}
 .sb-tabel .sb-no {
   width: 40px;
   text-align: center;
@@ -3079,18 +3240,588 @@ button.dn-bayar--lunas:hover {
 .sb-tabel td.sb-barang {
   width: 26%;
 }
-.sb-tabel .sb-foto {
-  width: 170px;
-}
-.sb-tabel .sb-foto img {
-  display: block;
-  max-width: 150px;
-  max-height: 110px;
-  margin-bottom: 4px;
-  border-radius: 4px;
-}
 .sb-tabel .sb-aksi {
   width: 46px;
+}
+/* Barang Permohonan Temporary Export: Nama | Serial Number | Jumlah,
+   satu kotak per sel (sebaris, bukan bertumpuk seperti Fungsi Barang) */
+.st-tabel {
+  min-width: 560px;
+}
+.st-tabel .st-sn {
+  width: 30%;
+}
+.st-tabel .st-jumlah {
+  width: 18%;
+}
+.st-tabel td.sb-no {
+  padding-top: 14px;
+}
+.st-tabel td.sb-aksi {
+  padding-top: 9px;
+}
+
+/* ==================================================================
+   SURAT BEA CUKAI -- form tab Surat (js/features/surat-bc.js)
+================================================================== */
+/* Tombol Ambil Ulang dari Jadwal: di ujung kanan judul bagian Jadwal
+   Impor Ditautkan (Nomor Aju 26 karakter tetap utuh di kotaknya) */
+.dn-sub .sb-ambil-ulang {
+  margin-left: auto;
+  height: 30px;
+  padding: 0 10px;
+  font-family: var(--font-body);
+  font-size: var(--t-sm);
+  letter-spacing: 0;
+  text-transform: none;
+}
+.dn-sub .sb-ambil-ulang:disabled {
+  opacity: 0.5;
+}
+/* Nama PPJK + tombol buang dari daftar sebaris */
+.sb-ppjk-baris {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.sb-ppjk-baris > select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.sb-ppjk-baris > .icon-btn {
+  flex: 0 0 auto;
+  border-radius: var(--r-md);
+}
+.sb-ppjk-baris > .icon-btn:hover:not(:disabled) {
+  background: var(--s-danger-bg);
+  color: var(--ts-danger);
+  border-color: var(--s-danger-line);
+}
+.sb-ppjk-baris > .icon-btn:disabled {
+  opacity: 0.45;
+}
+/* POL / POD: dua kotak pendek dipisah garis miring */
+.sb-polpod-baris {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+}
+.sb-polpod-baris > span {
+  color: var(--n-500);
+}
+/* Daftar invoice: [nomor][tanggal]( x ) -- kolom tanggal lurus ke bawah */
+.si-daftar {
+  display: grid;
+  gap: 6px;
+}
+.si-baris {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 6px;
+  align-items: center;
+}
+.si-daftar.ada-extra > .si-baris {
+  grid-template-columns: minmax(0, 1fr) max-content 30px;
+}
+.si-baris > input {
+  min-width: 0;
+}
+/* Perusahaan penanda tangan: dilipat, ringkasannya di judul */
+.sb-lipat {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.sb-lipat > summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 10px 14px;
+  cursor: pointer;
+  list-style: none;
+}
+.sb-lipat > summary::-webkit-details-marker {
+  display: none;
+}
+.sb-lipat > summary::before {
+  content: "\F285"; /* bi-chevron-right */
+  font-family: "bootstrap-icons";
+  font-size: 0.75rem;
+  color: var(--n-500);
+  transition: transform var(--dur-1) var(--ease);
+}
+.sb-lipat[open] > summary::before {
+  transform: rotate(90deg);
+}
+.sb-lipat-judul {
+  font-weight: 700;
+  color: var(--ink);
+}
+.sb-lipat-ringkas {
+  flex: 1 1 260px;
+  min-width: 0;
+  color: var(--text-subtle);
+  font-size: var(--t-sm);
+}
+.sb-lipat-ubah {
+  color: var(--tp-600);
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.sb-lipat[open] .sb-lipat-ubah {
+  display: none;
+}
+.sb-lipat-isi {
+  padding: 4px 14px 14px;
+  border-top: 1px solid var(--border);
+  padding-top: 14px;
+}
+/* LAMPIRAN FOTO: kartu foto + keterangan, dua per baris di layar lebar */
+.sb-lampiran {
+  border-radius: var(--r-lg);
+}
+.sl-daftar {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 12px;
+  margin: 4px 0 10px;
+}
+.sl-daftar.is-kosong {
+  display: block;
+}
+.sl-kosong {
+  padding: 18px;
+  border: 1px dashed var(--border-control);
+  border-radius: var(--r-md);
+  color: var(--text-subtle);
+  text-align: center;
+  background: var(--n-50);
+}
+.sl-kartu {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--surface);
+}
+.sl-kartu.is-invalid {
+  border-color: var(--s-danger-line);
+  box-shadow: 0 0 0 2px var(--s-danger-bg);
+}
+.sl-gambar {
+  display: grid;
+  place-items: center;
+  width: 112px;
+  height: 112px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--n-50);
+  cursor: pointer;
+}
+.sl-gambar:hover {
+  border-color: var(--p-300);
+}
+.sl-gambar:focus-within {
+  outline: 2px solid var(--p-300);
+  outline-offset: 2px;
+}
+.sl-gambar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sl-gambar.is-gagal::after {
+  content: "\F33A"; /* bi-image-alt */
+  font-family: "bootstrap-icons";
+  color: var(--n-400);
+  font-size: 1.6rem;
+}
+.sl-tanpa {
+  display: grid;
+  place-items: center;
+  gap: 4px;
+  padding: 6px;
+  color: var(--n-500);
+  font-size: var(--t-xs);
+  text-align: center;
+}
+.sl-tanpa .bi {
+  font-size: 1.5rem;
+}
+.sl-kartu.is-tanpa-foto .sl-gambar {
+  border-style: dashed;
+}
+.sl-isi {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.sl-kepala {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sl-nomor {
+  font-size: var(--t-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--n-500);
+}
+.sl-aksi {
+  display: inline-flex;
+  gap: 4px;
+}
+.sl-aksi .icon-btn {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: 0.8rem;
+}
+.sl-aksi .icon-btn:disabled {
+  opacity: 0.35;
+}
+.sl-info {
+  color: var(--text-subtle);
+  font-size: var(--t-xs);
+}
+.sl-tambah {
+  cursor: pointer;
+}
+.sl-tambah:focus-within {
+  outline: 2px solid var(--p-300);
+  outline-offset: 2px;
+}
+.sb-pratinjau {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+}
+.sb-pratinjau .form-text-note {
+  margin: 0;
+}
+/* Ponsel (< 768px): kartu lampiran foto satu per baris -- di blok ambang
+   767.98px bersama di bawah. */
+
+/* Kotak "Nomor berhasil diterbitkan" surat bea cukai: Cetak & Word
+   langsung (surat-bc-unduh.js). Di tiket navy: garis putih. */
+.docnum-result-aksi {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+.docnum-result-aksi[hidden] {
+  display: none;
+}
+.docnum-result-tombol {
+  flex: 1 1 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
+  border: 1px solid var(--border-control);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  font-size: var(--t-sm);
+  cursor: pointer;
+}
+.docnum-result-tombol:hover {
+  background: var(--n-50);
+}
+.dn-tiket .docnum-result-tombol {
+  border-color: rgba(255, 255, 255, 0.55);
+  background: transparent;
+  color: #fff;
+}
+.dn-tiket .docnum-result-tombol:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.docnum-result-tombol:focus-visible {
+  outline: 2px solid var(--p-300);
+  outline-offset: 2px;
+}
+
+/* RIWAYAT SURAT: centang untuk mencetak / mengunduh beberapa surat sekaligus
+   (js/features/surat-bc-unduh.js).
+
+   KOTAK CENTANG .dn-centang -- digambar sendiri, bukan kotak bawaan
+   peramban yang kecil & pucat: 18 px, garis netral yang jelas (3:1),
+   sudut 5 px; dicentang = isi navy + centang putih, sebagian =
+   garis putih (pilih semua yang belum lengkap); arah kursor menebalkan
+   garisnya; fokus papan ketik = cincin lembut. Kotak NONAKTIF (surat
+   tanpa cetakan) abu-abu muda + kursor larangan. Tepat di tengah
+   kolomnya, kepala & baris segaris. */
+.docnum-table .dn-col-pilih {
+  width: 44px;
+  min-width: 44px;
+  padding-left: 12px;
+  padding-right: 4px;
+  text-align: center;
+  vertical-align: middle;
+}
+.dn-centang {
+  appearance: none;
+  -webkit-appearance: none;
+  display: inline-grid;
+  place-content: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  border: 1.5px solid var(--n-400);
+  border-radius: 5px;
+  background: var(--surface);
+  vertical-align: middle;
+  cursor: pointer;
+  transition:
+    background-color var(--dur-1, 0.12s) ease,
+    border-color var(--dur-1, 0.12s) ease,
+    box-shadow var(--dur-2, 0.18s) ease;
+}
+.dn-centang::before {
+  content: "";
+  width: 10px;
+  height: 8px;
+  /* tanda centang: putih di kotak navy (mode terang = --surface) */
+  background: var(--surface);
+  clip-path: polygon(0 52%, 14% 38%, 38% 62%, 86% 0, 100% 14%, 38% 92%);
+  transform: scale(0);
+  transition: transform 0.1s ease-out;
+}
+.dn-centang:hover:not(:disabled) {
+  border-color: var(--n-600);
+}
+.dn-centang:checked,
+.dn-centang:indeterminate {
+  border-color: var(--navy);
+  background: var(--navy);
+}
+.dn-centang:checked::before {
+  transform: scale(1);
+}
+.dn-centang:indeterminate::before {
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  clip-path: none;
+  transform: scale(1);
+}
+.dn-centang:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--p-500) 28%, transparent);
+}
+.dn-centang:disabled {
+  border-color: var(--n-200);
+  background: var(--n-50);
+  cursor: not-allowed;
+}
+:root[data-tema="gelap"] .dn-centang:checked,
+:root[data-tema="gelap"] .dn-centang:indeterminate {
+  border-color: var(--p-500);
+  background: var(--p-500);
+}
+/* Mode gelap: --surface gelap -- tanda centangnya memakai warna teks (terang) */
+:root[data-tema="gelap"] .dn-centang::before {
+  background: var(--ink);
+}
+/* Baris yang dipilih: latar biru muda + garis navy di tepi kirinya */
+.docnum-table tbody tr:has(.dn-centang:checked) > td {
+  background: var(--p-50);
+}
+.docnum-table tbody tr:has(.dn-centang:checked) > td:first-child {
+  box-shadow: inset 3px 0 0 var(--navy);
+}
+
+/* BILAH PILIHAN: muncul selama ada surat dipilih, menempel di atas tabel
+   saat digulir. Kiri: jumlah (angka di lingkaran navy). Kanan: Cetak
+   (utama), Unduh Word, dan tombol ikon x untuk melepas pilihan. */
+.dn-pilih-bar {
+  position: sticky;
+  /* Di bawah bilah atas ponsel & tablet (--topbar-h; 0 di desktop) */
+  top: calc(var(--topbar-h, 0px) + 8px);
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin: 0 0 10px;
+  padding: 8px 8px 8px 12px;
+  border: 1px solid var(--p-200);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: 0 6px 18px rgba(10, 27, 51, 0.1);
+}
+.dn-pilih-bar[hidden] {
+  display: none;
+}
+.dn-pilih-jumlah {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--ink);
+}
+.dn-pilih-angka {
+  display: inline-grid;
+  place-content: center;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--navy);
+  color: #fff;
+  font-size: var(--t-xs);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-tema="gelap"] .dn-pilih-angka {
+  background: var(--p-500);
+}
+.dn-pilih-aksi {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.dn-pilih-aksi .btn-sm,
+.dn-pilih-aksi .btn-quiet {
+  height: 34px;
+}
+.dn-pilih-aksi .dn-pilih-lepas {
+  width: 34px;
+  height: 34px;
+}
+/* PENGATURAN CETAK CIPL -- form Invoice (js/features/cipl-atur.js).
+   Kepala bagian: judul di kiri, pengaturan tersimpan (pilih / buang /
+   simpan) di ujung kanan; di layar sempit turun ke baris sendiri. Sakelar
+   halaman sebaris berbungkus; warna Name Plate 2 redup selama Name Plate 2
+   tidak ikut dicetak. */
+.cipl-atur-kepala {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.cipl-preset {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.cipl-preset .form-select {
+  width: auto;
+  min-width: 220px;
+  max-width: 320px;
+}
+.cipl-preset .btn-quiet,
+.cipl-preset .icon-btn {
+  height: 32px;
+}
+.cipl-warna-baris {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.cipl-warna-baris .form-control-color {
+  flex: 0 0 56px;
+  width: 56px;
+  height: var(--ctl-h, 38px);
+  padding: 4px;
+}
+.cipl-warna.is-redup {
+  opacity: 0.55;
+}
+.cipl-saklar-daftar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+}
+.cipl-saklar-butir {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  font-size: var(--t-sm);
+  color: var(--ink);
+  cursor: pointer;
+}
+.cipl-saklar-butir .form-check-input {
+  width: 2.25em;
+  height: 1.25em;
+  margin: 0;
+  flex: 0 0 auto;
+  border-radius: 2em;
+  cursor: pointer;
+  background-position: left center;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='rgba%280, 0, 0, 0.25%29'/%3e%3c/svg%3e");
+  transition: background-position 0.15s ease-in-out;
+}
+.cipl-saklar-butir .form-check-input:checked {
+  background-position: right center;
+  background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='-4 -4 8 8'%3e%3ccircle r='3' fill='%23fff'/%3e%3c/svg%3e");
+  background-color: var(--navy);
+  border-color: var(--navy);
+}
+.cipl-saklar-butir small {
+  margin-left: 2px;
+  color: var(--n-500);
+  font-size: var(--t-xs);
+}
+/* Name Plate: keterangan menurut ada / tidaknya tabel berat (cipl-atur.js ciplAturKunciNp) */
+.cipl-saklar-butir .cipl-np-kosong,
+.cipl-saklar-butir.is-tanpa-berat .cipl-np-ada,
+.cipl-saklar-butir .cipl-np2-ikut {
+  display: none;
+}
+.cipl-saklar-butir.is-tanpa-berat .cipl-np-kosong,
+.cipl-saklar-butir.is-ikut-np .cipl-np2-ikut {
+  display: inline;
+}
+.cipl-saklar-butir.is-tanpa-berat {
+  cursor: default;
+}
+.cipl-saklar-butir.is-tanpa-berat .form-check-input {
+  cursor: not-allowed;
+}
+
+/* Detail: lampiran foto surat */
+.dnd-foto-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+}
+.dnd-foto-grid .dnd-foto {
+  margin: 0;
+}
+.dnd-foto-grid .dnd-foto img {
+  max-width: 100%;
+  max-height: 160px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.dnd-foto-grid figcaption {
+  margin-top: 4px;
+  font-size: var(--t-sm);
+  color: var(--text-subtle);
 }
 
 /* Pengajuan Dana: invoice / debit note tambahan & judul kelompok rincian */
@@ -3214,6 +3945,11 @@ button.dn-bayar--lunas:hover {
    baris dengan panah di ujung kanan -- sama dengan kotak pilihan di
    bawahnya -- bukan menggantung sesudah teks dengan ruang kosong. */
 @container dn-riwayat (max-width: 560px) {
+  /* Judul "Riwayat Nomor Terbit": tombol Riwayat & tab jenis dokumen di
+     atasnya sudah menyebutnya -- di ponsel saringan langsung di bawah tab */
+  .docnum-history-head > span {
+    display: none;
+  }
   .docnum-history-aksi .dn-saring-grup,
   .docnum-history-aksi .dn-saring-bayar,
   .docnum-history-aksi .dn-cari-grup {
@@ -3230,11 +3966,38 @@ button.dn-bayar--lunas:hover {
   }
 }
 
-/* RIWAYAT DI PONSEL (riwayat di bawah 560px): tiap nomor jadi KARTU --
-   nomornya judul, isian lain berlabel dua kolom (label dari data-label
-   tiap sel), tombol aksi sebaris di bawahnya. Tabel lebar yang digeser
-   menyembunyikan justru yang dicari -- tanggal, penerima, status bayar --
-   dan tombol aksinya baru terlihat sesudah digeser jauh ke kanan.
+/* Tulisan singkat tombol aksi riwayat (dnAksiHtml): hanya di kartu ponsel */
+.docnum-table .dn-act-teks {
+  display: none;
+}
+/* Nomor bertanda hubung di teks ringkas riwayat tidak dipatahkan di
+   tanda hubungnya ("Inv DD-" | "DI26121101") -- dnTeksUtuh. */
+.docnum-table .dn-utuh {
+  white-space: nowrap;
+}
+
+/* RIWAYAT DI PONSEL (riwayat di bawah 560px): tiap nomor jadi KARTU.
+   Tabel lebar yang digeser menyembunyikan justru yang dicari -- tanggal,
+   penerima, status bayar -- dan tombol aksinya baru terlihat sesudah
+   digeser jauh ke kanan.
+
+   19 Des 2026 (dirancang ulang -- SATU susunan untuk semua jenis):
+     kepala   : nomor dokumen sebagai judul (tanpa label) + status di
+                pojok kanan atas -- lencana bayar (Pengajuan Dana), Doc No
+                (PO), centang unduh (Surat)
+     pihak    : siapa / apa dokumennya, tanpa label -- vendor, customer,
+                penerima, perihal, supplier PO, barang PR
+     sekunder : keterangan kecil abu-abu berikon -- tujuan akhir invoice,
+                barang PO, pemasok PR
+     pasangan : angka & tanggal berlabel dua lajur; kiri rata kiri, kanan
+                rata kanan (Nilai sejajar Billing/Invoice-nya, Jatuh Tempo
+                sejajar Tanggal Terbit)
+     pembuat  : baris kecil berikon orang -- nama + departemen
+     aksi     : bilah tombol BERTULISAN selebar kartu di dasar kartu
+                (Detail | Cetak | Lainnya), dipisah garis tipis -- tombol
+                ikon 44px sebaris pembuat menyisakan pembuatnya dua baris
+   Dulu tiap isian berlabel bertumpuk satu per baris (kartu PO ±460px),
+   barang PO menjorok ke tengah, chip departemen turun sendirian.
    Pemilihnya diawali .docnum-history-wrap: system.css (dimuat sesudah
    berkas ini) ikut mengatur sel aksi. */
 @container dn-riwayat (max-width: 559.98px) {
@@ -3254,12 +4017,15 @@ button.dn-bayar--lunas:hover {
   .docnum-history-wrap .docnum-table thead {
     display: none;
   }
+  /* Kartu dua lajur: kiri 3/5 (nomor tagihan, tanggal), kanan 2/5 -- tidak
+     lebih sempit dari isinya (lencana, nilai, tiga tombol aksi) */
   .docnum-history-wrap .docnum-table tbody tr {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px 14px;
+    grid-template-columns: minmax(0, 3fr) minmax(min-content, 2fr);
+    column-gap: 14px;
+    row-gap: 0;
     margin-bottom: 10px;
-    padding: 12px 14px;
+    padding: 14px 16px 0;
     border: 1px solid var(--border);
     border-radius: var(--r-md);
     background: var(--surface);
@@ -3267,7 +4033,12 @@ button.dn-bayar--lunas:hover {
   .docnum-history-wrap .docnum-table tbody tr:last-child {
     margin-bottom: 0;
   }
+  /* Kartu bergantian putih & abu-abu tidak berarti apa-apa: semua putih */
+  .docnum-history-wrap .docnum-table tbody tr:nth-child(n) {
+    background: var(--surface);
+  }
   .docnum-history-wrap .docnum-table td {
+    width: auto;
     min-width: 0;
     padding: 0;
     border: 0;
@@ -3275,73 +4046,344 @@ button.dn-bayar--lunas:hover {
     text-align: left;
     white-space: normal;
     overflow-wrap: anywhere;
+    font-size: 13.5px;
+    line-height: 1.4;
+    color: var(--n-800);
   }
-  /* Tanggal tetap utuh ("02-11-" / "2026"): setengah kartu selalu cukup */
-  .docnum-history-wrap .docnum-table td:is(.dn-col-tgl, .dn-col-tglinv, .dn-col-jatuh) {
-    white-space: nowrap;
-    overflow-wrap: normal;
-  }
+  /* Label pasangan: kecil, tenang, satu baris */
   .docnum-history-wrap .docnum-table td[data-label]::before {
     content: attr(data-label);
     display: block;
     margin-bottom: 2px;
     font-family: var(--font-body);
-    font-size: var(--t-xs);
-    font-weight: 700;
-    letter-spacing: 0.03em;
+    font-size: 10.5px;
+    font-weight: 650;
+    line-height: 1.35;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
+    white-space: nowrap;
     color: var(--n-500);
   }
-  .docnum-history-wrap .docnum-table td {
-    width: auto;
-  }
-  /* Kartu ringkas: yang dipindai sekilas saja -- selebihnya lewat tombol
-     Detail. Pengajuan dana: nomor, terbit, jatuh tempo, vendor, nomor
-     tagihan, nilai, status bayar. Invoice: nomor, tanggal, customer,
-     tujuan akhir, nilai. */
-  .docnum-history-wrap .docnum-table--dana td:is(.dn-col-tglinv, .dn-col-transaksi, .dn-col-blawb, .dn-col-ket, .dn-col-pemohon),
-  .docnum-history-wrap .docnum-table--invoice td:is(.dn-col-pemohon, .dn-inv-terms, .dn-inv-bayar, .dn-inv-carrier) {
+  /* Yang dipindai sekilas saja -- selebihnya lewat tombol Detail */
+  .docnum-history-wrap .docnum-table td.dn-col-no,
+  .docnum-history-wrap .docnum-table--dana td:is(.dn-col-tglinv, .dn-col-transaksi, .dn-col-blawb, .dn-col-ket),
+  .docnum-history-wrap .docnum-table--invoice td:is(.dn-inv-terms, .dn-inv-bayar, .dn-inv-carrier) {
     display: none;
   }
-  /* Invoice: tanggal & nilai sebaris tepat di bawah nomornya */
-  .docnum-history-wrap .docnum-table--invoice td.dn-num {
-    order: -2;
+
+  /* ---- Susunan per jenis ---- */
+  .docnum-history-wrap .docnum-table--dana tbody tr {
+    grid-template-areas: "nomor status" "pihak pihak" "kiri1 kanan1" "kiri2 kanan2" "pemohon pemohon" "aksi aksi";
   }
-  .docnum-history-wrap .docnum-table--invoice td:is(.dn-col-tgl, .dn-col-nilai) {
-    order: -1;
+  /* PO: No. PR selebar kartu (nomor PR tertaut panjang, kanannya kosong) */
+  .docnum-history-wrap .docnum-table--po tbody tr {
+    grid-template-areas: "nomor status" "pihak pihak" "sekunder sekunder" "kiri1 kanan1" "kiri2 kiri2" "pemohon pemohon" "aksi aksi";
   }
-  /* Kartu bergantian putih & abu-abu tidak berarti apa-apa: semua putih */
-  .docnum-history-wrap .docnum-table tbody tr:nth-child(n) {
-    background: var(--surface);
+  .docnum-history-wrap .docnum-table--pr tbody tr {
+    grid-template-areas: "nomor nomor" "pihak pihak" "sekunder sekunder" "kiri1 kanan1" "kiri2 kanan2" "pemohon pemohon" "aksi aksi";
   }
-  /* Nomor urut cukup di label nomornya; nomor dokumen jadi judul kartu */
-  .docnum-history-wrap .docnum-table td.dn-col-no {
+  .docnum-history-wrap .docnum-table--invoice tbody tr {
+    grid-template-areas: "nomor nomor" "pihak pihak" "sekunder sekunder" "kiri1 kanan1" "pemohon pemohon" "aksi aksi";
+  }
+  .docnum-history-wrap .docnum-table--do tbody tr {
+    grid-template-areas: "nomor nomor" "pihak pihak" "kiri1 kanan1" "pemohon pemohon" "aksi aksi";
+  }
+  /* Surat: nomor selebar kartu, centang menumpang di pojok kanannya */
+  .docnum-history-wrap .docnum-table--letter tbody tr {
+    grid-template-areas: "nomor nomor" "pihak pihak" "kiri1 kanan1" "pemohon pemohon" "aksi aksi";
+  }
+
+  /* KEPALA: nomor dokumen = judul kartu */
+  .docnum-history-wrap .docnum-table td.dn-num:not(.dn-col-billing, .dn-col-rujukan) {
+    grid-area: nomor;
+    align-self: center;
+    font-size: 15px;
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    color: var(--tp-700);
+  }
+  .docnum-history-wrap .docnum-table td.dn-num:not(.dn-col-billing, .dn-col-rujukan)::before {
     display: none;
   }
-  .docnum-history-wrap .docnum-table td.dn-num:first-of-type,
-  .docnum-history-wrap .docnum-table td.dn-col-no + td.dn-num {
-    grid-column: 1 / -1;
-    font-size: var(--t-base);
+  /* Pengajuan Dana & PO: nomor SATU baris di kiri status -- tidak terpotong
+     di tengah angka (riwayat yang terlalu sempit: lihat di bawah) */
+  .docnum-history-wrap :is(.docnum-table--dana, .docnum-table--po) td.dn-num:not(.dn-col-billing, .dn-col-rujukan) {
+    white-space: nowrap;
+    overflow-wrap: normal;
   }
-  .docnum-history-wrap .docnum-table td.dn-col-utama,
-  .docnum-history-wrap .docnum-table td.dn-col-vendor,
-  .docnum-history-wrap .docnum-table td.dn-col-ket,
-  .docnum-history-wrap .docnum-table td.dn-col-bayar {
-    grid-column: 1 / -1;
+  .docnum-history-wrap .docnum-table--letter td.dn-num:not(.dn-col-billing, .dn-col-rujukan) {
+    padding-right: 32px;
   }
-  .docnum-history-wrap .docnum-table td.dn-act {
-    grid-column: 1 / -1;
+  /* Status di pojok kanan atas */
+  .docnum-history-wrap :is(.docnum-table--dana td.dn-col-bayar, .docnum-table--po td.dn-col-docno) {
+    grid-area: status;
+    justify-self: end;
+    align-self: start;
+    text-align: right;
+    white-space: nowrap;
+  }
+  .docnum-history-wrap .docnum-table--dana td.dn-col-bayar::before {
+    display: none;
+  }
+  .docnum-history-wrap .docnum-table--dana td.dn-col-bayar .dn-bayar {
+    gap: 4px;
+    padding: 3px 9px;
+    font-size: 11.5px;
+  }
+  /* Doc No PO: labelnya sebaris di depan isinya ("DOC NO  Pending") */
+  .docnum-history-wrap .docnum-table--po td.dn-col-docno {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 1px;
+  }
+  .docnum-history-wrap .docnum-table--po td.dn-col-docno::before {
+    display: inline;
+    margin: 0;
+  }
+  .docnum-history-wrap .docnum-table--po td.dn-col-docno .dn-po-docno {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--n-50);
+    border: 1px solid var(--border);
+    font-size: 11.5px;
+  }
+  .docnum-history-wrap .docnum-table--letter td.dn-col-pilih {
+    grid-area: 1 / 2 / 2 / 3;
+    justify-self: end;
+    align-self: start;
+    z-index: 1;
     width: auto;
     min-width: 0;
-    padding-top: 10px;
+    padding: 1px 0 0;
+  }
+  .docnum-history-wrap .docnum-table--letter td.dn-col-pilih::before {
+    display: none;
+  }
+
+  /* PIHAK: siapa / apa dokumennya -- tanpa label */
+  .docnum-history-wrap :is(.docnum-table--dana td.dn-col-vendor, .docnum-table--po td.dn-col-vendor, .docnum-table--pr td.dn-col-ket, :is(.docnum-table--invoice, .docnum-table--do, .docnum-table--letter) td.dn-col-utama) {
+    grid-area: pihak;
+    margin-top: 3px;
+    font-size: 14px;
+    font-weight: 600;
+    line-height: 1.35;
+    color: var(--n-800);
+  }
+  .docnum-history-wrap :is(.docnum-table--dana td.dn-col-vendor, .docnum-table--po td.dn-col-vendor, .docnum-table--pr td.dn-col-ket, :is(.docnum-table--invoice, .docnum-table--do, .docnum-table--letter) td.dn-col-utama)::before {
+    display: none;
+  }
+  /* Surat: perihal panjang -- tebal biasa, tidak berteriak */
+  .docnum-history-wrap .docnum-table--letter td.dn-col-utama {
+    font-weight: 500;
+  }
+
+  /* SEKUNDER: keterangan kecil berikon (ikon Bootstrap Icons, tanpa label) */
+  .docnum-history-wrap :is(.docnum-table--invoice td.dn-inv-tujuan, .docnum-table--po td.dn-col-ket, .docnum-table--pr td.dn-col-vendor) {
+    grid-area: sekunder;
+    margin-top: 2px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--n-500);
+  }
+  .docnum-history-wrap :is(.docnum-table--invoice td.dn-inv-tujuan, .docnum-table--po td.dn-col-ket, .docnum-table--pr td.dn-col-vendor)::before {
+    display: inline-block;
+    margin: 0 6px 0 0;
+    font-family: "bootstrap-icons";
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    vertical-align: -1px;
+    color: var(--n-400);
+  }
+  .docnum-history-wrap .docnum-table--invoice td.dn-inv-tujuan::before {
+    content: "\F3E8"; /* bi-geo-alt: tujuan akhir */
+  }
+  .docnum-history-wrap .docnum-table--po td.dn-col-ket::before {
+    content: "\F1C7"; /* bi-box-seam: barang */
+  }
+  .docnum-history-wrap .docnum-table--pr td.dn-col-vendor::before {
+    content: "\F1DD"; /* bi-building: pemasok */
+  }
+  /* Barang PO / PR: sebaris dengan ikonnya -- tidak lagi menjorok ke tengah
+     (lebar & margin otomatis .dn-ket-isi milik tabel desktop) */
+  .docnum-history-wrap .docnum-table td.dn-col-ket .dn-ket-isi {
+    display: inline;
+    min-width: 0;
+    max-width: none;
+    margin: 0;
+  }
+  .docnum-history-wrap .docnum-table td .dn-dept {
+    margin-left: 6px;
+    vertical-align: 1px;
+  }
+
+  /* PASANGAN: kiri rata kiri, kanan rata kanan */
+  .docnum-history-wrap :is(.docnum-table--dana td.dn-col-billing:not(.dn-col-blawb), :is(.docnum-table--invoice, .docnum-table--do, .docnum-table--letter, .docnum-table--po, .docnum-table--pr) td.dn-col-tgl) {
+    grid-area: kiri1;
+    margin-top: 12px;
+  }
+  .docnum-history-wrap :is(.docnum-table--dana, .docnum-table--invoice, .docnum-table--po, .docnum-table--pr) td.dn-col-nilai,
+  .docnum-history-wrap .docnum-table--do td.dn-do-inv {
+    grid-area: kanan1;
+    margin-top: 12px;
+    text-align: right;
+  }
+  .docnum-history-wrap :is(.docnum-table--dana td.dn-col-tgl, .docnum-table--po td.dn-col-prno, .docnum-table--pr td.dn-col-tglinv) {
+    grid-area: kiri2;
+    margin-top: 10px;
+  }
+  .docnum-history-wrap :is(.docnum-table--dana td.dn-col-jatuh, .docnum-table--pr td.dn-col-prno) {
+    grid-area: kanan2;
+    margin-top: 10px;
+    text-align: right;
+  }
+  /* Angka & tanggal: utuh satu baris, angka sejajar (tabular) */
+  .docnum-history-wrap .docnum-table td:is(.dn-col-tgl, .dn-col-tglinv, .dn-col-jatuh, .dn-col-nilai) {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    font-variant-numeric: tabular-nums;
+  }
+  .docnum-history-wrap .docnum-table td.dn-col-nilai {
+    font-weight: 650;
+    color: var(--n-900);
+  }
+  /* Nomor rujukan (Billing/Invoice, No. PR, No. Invoice Surat Jalan): huruf
+     mono yang sama dengan judul, sedikit lebih kecil */
+  .docnum-history-wrap .docnum-table td:is(.dn-col-billing, .dn-col-rujukan).dn-num {
+    font-size: 13px;
+    color: var(--n-800);
+  }
+  /* Label tanggal Pengajuan Dana boleh dua baris di kartu yang sempit
+     ("Tanggal / Terbit"), tanggalnya tetap utuh */
+  .docnum-history-wrap .docnum-table--dana td:is(.dn-col-tgl, .dn-col-jatuh)::before {
+    white-space: normal;
+  }
+
+  /* PEMBUAT: baris kecil berikon orang -- nama + departemen sebaris */
+  .docnum-history-wrap .docnum-table td.dn-col-pemohon {
+    grid-area: pemohon;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    margin-top: 12px;
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--n-600);
+  }
+  .docnum-history-wrap .docnum-table td.dn-col-pemohon::before {
+    content: "\F4E1"; /* bi-person */
+    display: inline-block;
+    margin: 0;
+    font-family: "bootstrap-icons";
+    font-size: 12.5px;
+    font-weight: 400;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--n-400);
+  }
+  .docnum-history-wrap .docnum-table td.dn-col-pemohon .dn-dept {
+    margin-left: 0;
+    vertical-align: baseline;
+  }
+  /* BILAH AKSI: selebar kartu, menempel di dasarnya; tombol sama lebar,
+     ikon + tulisan singkat, dipisah garis tipis. Tinggi 44px = sasaran
+     sentuh yang nyaman. */
+  .docnum-history-wrap .docnum-table td.dn-act {
+    grid-area: aksi;
+    width: auto;
+    min-width: 0;
+    margin: 12px -16px 0;
+    padding: 0;
     border-top: 1px solid var(--border);
   }
   .docnum-history-wrap .docnum-table td.dn-act .dn-act-tombol {
-    justify-content: flex-start;
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  /* Garis pemisah lewat bayangan dalam: aturan .icon-btn di atas meniadakan garis tepinya */
+  .docnum-history-wrap .docnum-table td.dn-act .dn-act-tombol > * + * {
+    box-shadow: inset 1px 0 0 var(--border);
+  }
+  .docnum-history-wrap .docnum-table td.dn-act .dn-aksi-lain {
+    display: flex;
   }
   .docnum-history-wrap .docnum-table td.dn-act .icon-btn {
-    width: 36px;
-    height: 36px;
+    width: 100%;
+    min-width: 0;
+    height: 44px;
+    gap: 6px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--n-700);
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 1;
+  }
+  .docnum-history-wrap .docnum-table td.dn-act .icon-btn .bi {
+    font-size: 14px;
+    color: var(--n-500);
+  }
+  .docnum-history-wrap .docnum-table td.dn-act .icon-btn:hover:not(:disabled),
+  .docnum-history-wrap .docnum-table td.dn-act .icon-btn[aria-expanded="true"] {
+    background: var(--n-50);
+    color: var(--tp-700);
+  }
+  .docnum-history-wrap .docnum-table td.dn-act .dn-act-teks {
+    display: inline;
+  }
+  /* Sudut bawah bilah ikut sudut kartu */
+  .docnum-history-wrap .docnum-table td.dn-act .dn-act-tombol > :first-child,
+  .docnum-history-wrap .docnum-table td.dn-act .dn-act-tombol > :first-child .icon-btn {
+    border-bottom-left-radius: calc(var(--r-md) - 1px);
+  }
+  .docnum-history-wrap .docnum-table td.dn-act .dn-act-tombol > :last-child,
+  .docnum-history-wrap .docnum-table td.dn-act .dn-act-tombol > :last-child .icon-btn {
+    border-bottom-right-radius: calc(var(--r-md) - 1px);
+  }
+
+  /* Surat yang dipilih: KARTUNYA bersorot (latar biru muda, garis biru),
+     bukan tiap selnya */
+  .docnum-history-wrap .docnum-table tbody tr:has(.dn-centang:checked) {
+    border-color: var(--p-300);
+    background: var(--p-50);
+  }
+  .docnum-history-wrap .docnum-table tbody tr:has(.dn-centang:checked) > td {
+    background: none;
+    box-shadow: none;
+  }
+}
+
+/* Kartu di riwayat sempit (ponsel 360-375px): judul & lencana sedikit
+   dirapatkan supaya nomor Pengajuan Dana / PO tetap SEBARIS dengan statusnya */
+@container dn-riwayat (max-width: 339.98px) {
+  .docnum-history-wrap .docnum-table td.dn-num:not(.dn-col-billing, .dn-col-rujukan) {
+    font-size: 14px;
+  }
+  .docnum-history-wrap .docnum-table--dana td.dn-col-bayar .dn-bayar {
+    padding: 3px 8px;
+    font-size: 11px;
+  }
+}
+/* Kartu di riwayat yang SANGAT sempit (ponsel 320px): nomor Pengajuan Dana /
+   PO tidak muat sebaris dengan statusnya -> statusnya tetap di pojok kanan
+   atas, nomornya turun sebaris di bawahnya selebar kartu. */
+@container dn-riwayat (max-width: 289.98px) {
+  .docnum-history-wrap .docnum-table--dana tbody tr {
+    grid-template-areas: ". status" "nomor nomor" "pihak pihak" "kiri1 kanan1" "kiri2 kanan2" "pemohon pemohon" "aksi aksi";
+  }
+  .docnum-history-wrap .docnum-table--po tbody tr {
+    grid-template-areas: ". status" "nomor nomor" "pihak pihak" "sekunder sekunder" "kiri1 kanan1" "kiri2 kiri2" "pemohon pemohon" "aksi aksi";
+  }
+  .docnum-history-wrap :is(.docnum-table--dana, .docnum-table--po) td.dn-num:not(.dn-col-billing, .dn-col-rujukan) {
+    margin-top: 6px;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 }
 
@@ -3377,7 +4419,7 @@ button.dn-bayar--lunas:hover {
   .tabel-isian :is(table.fund-lines, .sb-tabel) > thead {
     display: none;
   }
-  .tabel-isian :is(table.fund-lines, .sb-tabel) > tbody > tr:is([data-fl], [data-dl], [data-sb]) {
+  .tabel-isian :is(table.fund-lines, .sb-tabel) > tbody > tr:is([data-fl], [data-dl], [data-sb], [data-st]) {
     display: grid;
     grid-template-columns: 22px minmax(0, 1fr) minmax(0, 1fr) 30px;
     gap: 8px;
@@ -3414,7 +4456,7 @@ button.dn-bayar--lunas:hover {
     align-self: center;
     text-align: center;
   }
-  .tabel-isian td:is(.fl-desc, .sb-barang) {
+  .tabel-isian td:is(.fl-desc, .sb-barang, .st-nama) {
     grid-column: 2 / 4;
     grid-row: 1;
   }
@@ -3425,13 +4467,13 @@ button.dn-bayar--lunas:hover {
   }
   /* Isian berikutnya selebar kartu, atau berpasangan (PPN & PPN Rp,
      Qty & Satuan) */
-  .tabel-isian td:is(.fl-awb, .fl-amt, .fl-ket, .sb-fungsi, .sb-foto) {
+  .tabel-isian td:is(.fl-awb, .fl-amt, .fl-ket, .sb-fungsi) {
     grid-column: 2 / -1;
   }
-  .tabel-isian td.fl-rate {
+  .tabel-isian td:is(.fl-rate, .st-sn) {
     grid-column: 2;
   }
-  .tabel-isian td:is(.fl-ppn, .fl-sat) {
+  .tabel-isian td:is(.fl-ppn, .fl-sat, .st-jumlah) {
     grid-column: 3 / -1;
   }
   /* Angka PPN (Rp) setinggi kotak pilihan PPN di sebelahnya */
@@ -3501,12 +4543,6 @@ button.dn-bayar--lunas:hover {
     line-height: 34px;
   }
   .tabel-isian table.po-lines td.pl-jumlah:empty {
-    display: none;
-  }
-  .po-langkah {
-    flex-wrap: wrap;
-  }
-  .po-langkah-panah {
     display: none;
   }
 }
@@ -3664,14 +4700,21 @@ button.dn-bayar--lunas:hover {
 /* Kartu selebar tablet: isian di bawah uraian / nama barang sebaris,
    bukan bertumpuk satu per baris -- kartunya tidak setinggi di ponsel. */
 @container tabel-isian (min-width: 560px) and (max-width: 859.98px) {
-  .tabel-isian :is(table.fund-lines, .sb-tabel) > tbody > tr:is([data-fl], [data-dl], [data-sb]) {
+  .tabel-isian :is(table.fund-lines, .sb-tabel) > tbody > tr:is([data-fl], [data-dl], [data-sb], [data-st]) {
     grid-template-columns: 22px repeat(4, minmax(0, 1fr)) 30px;
   }
-  .tabel-isian tr:is([data-fl], [data-dl], [data-sb]) > td:is(.fl-desc, .sb-barang) {
+  .tabel-isian tr:is([data-fl], [data-dl], [data-sb], [data-st]) > td:is(.fl-desc, .sb-barang, .st-nama) {
     grid-column: 2 / 6;
   }
-  .tabel-isian tr:is([data-fl], [data-dl], [data-sb]) > td:is(.fl-act, .sb-aksi) {
+  .tabel-isian tr:is([data-fl], [data-dl], [data-sb], [data-st]) > td:is(.fl-act, .sb-aksi) {
     grid-column: 6;
+  }
+  /* Temporary Export: Serial Number | Jumlah sebaris di bawah nama barang */
+  .tabel-isian tr[data-st] > td.st-sn {
+    grid-column: 2 / 4;
+  }
+  .tabel-isian tr[data-st] > td.st-jumlah {
+    grid-column: 4 / 6;
   }
   /* Rincian biaya: [BL/AWB] Nilai | PPN | PPN (Rp) */
   .tabel-isian tr[data-fl] > td.fl-awb {
@@ -3699,13 +4742,8 @@ button.dn-bayar--lunas:hover {
   .tabel-isian tr[data-dl] > td.fl-ket {
     grid-column: 4 / 6;
   }
-  /* Surat Fungsi: Fungsi & Kegunaan | Foto */
-  .tabel-isian tr[data-sb] > td.sb-fungsi {
-    grid-column: 2 / 5;
-  }
-  .tabel-isian tr[data-sb] > td.sb-foto {
-    grid-column: 5 / -1;
-  }
+  /* Surat Fungsi: Fungsi Barang selebar kartu -- fotonya kini lampiran
+     tersendiri di bawah tabel (surat-bc.js), bukan kolom */
 }
 /* Invoice / debit note tambahan di ponsel: jenis, nomor & tombol hapus
    sebaris, tanggalnya di bawah nomor -- empat kotak sebaris tidak muat
@@ -4296,8 +5334,34 @@ button.dn-bayar--lunas:hover {
      sentuh 44px, dashboard.css).
    - Baris tagihan Pengajuan Dana (.dn-tagihan-baris): tiap isian selebar
      baris lagi (.fl-bertanggal); Nama Bank & No. Resi berdampingan, Mata
-     Uang, Incoterms & Lampiran berdampingan. */
+     Uang, Incoterms & Lampiran berdampingan.
+   - Form Nomor Dokumen satu isian per baris (audit tampilan 19 Des 2026):
+     kotak tanggal SELEBAR BARIS seperti isian lain (Tanggal PO, Tanggal
+     Permintaan, Tgl. Barang Masuk / Pengiriman, Tanggal Disusun -- dulu
+     selebar tanggalnya, tepi kanannya bergerigi di antara isian penuh);
+     penanda tangan surat jalan selebar baris (dulu dipatok 260px). Pemilih
+     "Seri Nomor" PO di kepala panel tetap selebar isinya. */
 @media (max-width: 767.98px) {
+  .docnum-panel .fgrid input[data-kotak-tanggal].kt-nilai {
+    width: 100%;
+    field-sizing: fixed;
+  }
+  /* Berawalan .docnum-panel: aturan dasarnya (.dn-do .dn-ttd-isian,
+     dipatok 200-260px) ditulis LEBIH BAWAH di berkas ini */
+  .docnum-panel.dn-do .dn-ttd-isian {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  /* Surat bea cukai: kartu lampiran foto satu per baris, gambar 88px */
+  .sl-daftar {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sl-kartu {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  .sl-gambar {
+    width: 88px;
+    height: 88px;
+  }
   .fex-saring .login-input,
   .fex-gw-bank .login-input {
     height: 44px;
@@ -5148,7 +6212,7 @@ html[data-halaman="nameplate"] .fab-top {
   margin-left: 0;
   padding: 0;
 }
-/* Layar sempit: "(PDF / scan)" (tombol Isi dari PR di form PO) disembunyikan supaya tombolnya tetap satu baris */
+/* Layar sempit: "(PDF / scan)" (tombol Isi dari PR di form PR) disembunyikan supaya tombolnya tetap satu baris */
 @container dn-shell (max-width: 520px) {
   .dn-impor-ekor {
     display: none;
@@ -5404,6 +6468,16 @@ html[data-halaman="nameplate"] .fab-top {
 .dr-bidang.dr-lebar {
   grid-column: span 2;
 }
+/* Tanggal & Jatuh Tempo SELEBAR KOLOMNYA di pop-up tinjau: kotak tanggal
+   yang selebar isinya (date-input.css) menyisakan celah lebar sebelum
+   BL/AWB di sebelahnya -- kini jaraknya sama dengan antarkolom lain. */
+.dr-bidang input[data-kotak-tanggal].kt-nilai,
+.dr-bidang input[type="date"] {
+  align-self: stretch;
+  width: 100%;
+  max-width: none;
+  field-sizing: fixed;
+}
 .dr-bidang.dr-penuh {
   grid-column: 1 / -1;
 }
@@ -5568,87 +6642,64 @@ html[data-halaman="nameplate"] .fab-top {
 
 
 /* ==================================================================
-   PO & PR (js/features/po-form.js)
+   PR & PO (js/features/po-form.js)
 
-   Dua bagian bertab di dalam form -- PR (sumber) lalu PO -- bergaya
-   langkah: nomor bulat, judul + keterangan, jumlah barang terisi.
-   Tabel barangnya memakai gaya Rincian Biaya (table.fund-lines) dengan
-   kolomnya sendiri (.pl-*); di bawah 860px tiap baris jadi kartu.
+   Sejak 19 Des 2026 dua tab terpisah: PR diajukan sendiri, PO memilih
+   PR-nya di kotak LINKED PR (.po-taut) -- barang & supplier PR tersalin
+   ke PO. Tabel barangnya memakai gaya Rincian Biaya (table.fund-lines)
+   dengan kolomnya sendiri (.pl-*); di bawah 860px tiap baris jadi kartu.
 ================================================================== */
-.po-langkah {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
+.fgrid.po-taut-kisi {
   margin: 22px 0 18px;
-  padding: 6px;
+}
+.po-taut {
+  padding: 14px 16px;
   border: 1px solid var(--border);
   border-radius: 14px;
   background: var(--w-bg-f7fafd);
 }
-.po-langkah-tab {
-  flex: 1 1 0;
-  min-width: 0;
+.po-taut-kepala {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.po-taut-kepala .form-label {
+  margin: 0;
+}
+.po-taut-ket {
+  font-size: var(--t-xs);
+  color: var(--n-500);
+}
+.po-taut-baris {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 9px 12px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: transparent;
+  gap: 8px;
+}
+.po-taut-baris .form-select {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 640px;
+}
+.po-taut-ringkas:empty {
+  display: none;
+}
+.po-taut-ringkas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
+  margin-top: 10px;
+  font-size: var(--t-sm);
   color: var(--n-600);
-  text-align: left;
-  cursor: pointer;
-  transition: background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
-.po-langkah-tab:hover {
-  background: var(--surface);
+.po-taut-ringkas b {
+  color: var(--ink);
 }
-.po-langkah-tab.is-aktif {
-  background: var(--surface);
-  border-color: rgba(20, 73, 122, 0.32);
-  box-shadow: 0 8px 20px -14px rgba(20, 73, 122, 0.6);
-  color: var(--tp-700);
-}
-.po-langkah-no {
-  flex-shrink: 0;
-  display: inline-grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
-  border-radius: 999px;
-  background: rgba(100, 116, 139, 0.16);
-  font-family: var(--font-display);
-  font-size: var(--t-xs);
-  font-weight: 700;
-}
-.po-langkah-tab.is-aktif .po-langkah-no {
-  background: linear-gradient(135deg, var(--ocean), var(--navy));
-  color: #fff;
-}
-.po-langkah-teks {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  line-height: 1.25;
-}
-.po-langkah-teks b {
-  font-size: 0.86rem;
-}
-.po-langkah-teks small {
-  font-size: 0.72rem;
-  color: var(--muted);
-}
-.po-langkah-hitung {
-  margin-left: auto;
-  font-size: var(--t-xs);
+.po-taut-ringkas .po-taut-peringatan {
+  color: var(--s-warn);
   font-weight: 600;
-  color: var(--tp-600);
-  white-space: nowrap;
-}
-.po-langkah-panah {
-  display: flex;
-  align-items: center;
-  color: var(--n-400);
 }
 /* KISI RAPAT PO & PR (.po-rapat): lajurnya sendiri hanya di layar lebar
    (blok min-width: 1080px di atas). Di layar sedang & ponsel kisi
@@ -5851,6 +6902,12 @@ html[data-halaman="nameplate"] .fab-top {
    setengah panel. */
 .dn-do .dn-ttd-isian {
   grid-template-columns: repeat(auto-fill, minmax(200px, 260px));
+}
+
+/* Baris atas PR lalu kepala PR (kisi terpisah): jarak antarbaris yang sama
+   dengan jarak baris di dalam kisi (16px) -- dulu menempel. */
+.po-rapat--umum + .po-bagian {
+  margin-top: 16px;
 }
 
 /* JUDUL BAGIAN + TOMBOL di kanannya ("Simpan penanda tangan",

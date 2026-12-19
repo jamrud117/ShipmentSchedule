@@ -354,16 +354,23 @@ function drVendorDatalist() {
   return `<datalist id="drVendorDaftar">${[...new Set(nama)].map((n) => `<option value="${escapeAttr(n)}"></option>`).join("")}</datalist>`;
 }
 
-/* Rincian bawaan seperti kotak Rincian form (fund-rincian.js) */
+/* Rincian bawaan seperti kotak Rincian form (fund-rincian.js). Customer
+   (Trucking: "... Mold Delivery to <Customer>") dari invoice yang dibaca,
+   atau kotak Customer form yang sedang diisi. */
 function drRincianBawaan(h) {
   if (typeof fundRincianBawaan !== "function") return "";
+  const panel = typeof docNumPanelEl === "function" ? docNumPanelEl("fund") : null;
+  const kotakCustomer = panel && panel.querySelector('[data-dn="customer"]');
   return fundRincianBawaan({
     expenseType: h.expenseType,
     transactionType: h.transactionType,
     payee: h.payee,
+    customer: h.customer || (kotakCustomer ? kotakCustomer.value : ""),
     barang: typeof fundBarangDariAwb === "function" ? fundBarangDariAwb(h.blAwb) : "",
   });
 }
+// Label BL/AWB: "DO" untuk Trucking (nomor DO / Surat Jalan), seperti form
+const drLabelAwb = (h) => (typeof fundTanpaPecahAwb === "function" && fundTanpaPecahAwb({ transactionType: h.transactionType }) ? "DO" : "BL/AWB");
 
 function drIsianHtml(butir) {
   const h = butir.h;
@@ -387,7 +394,7 @@ function drIsianHtml(butir) {
         : bidang("invoiceNo", h.debitNote ? tt("No. Debit Note", "Debit Note No.") : tt("No. Invoice", "Invoice No."), teks("invoiceNo", h.invoiceNo, "", nomorKosong))}
       ${bidang("invoiceDate", tt("Tanggal", "Date"), tanggal("invoiceDate", h.invoiceDate))}
       ${bidang("invoiceDueDate", tt("Jatuh Tempo", "Due Date"), tanggal("invoiceDueDate", h.invoiceDueDate))}
-      ${bidang("blAwb", "BL/AWB", teks("blAwb", h.blAwb))}
+      ${bidang("blAwb", drLabelAwb(h), teks("blAwb", h.blAwb))}
       ${bidang("transactionType", tt("Jenis Transaksi", "Transaction Type"), pilih("transactionType", h.transactionType))}
       ${bidang("expenseType", tt("Jenis Pengeluaran", "Expense Type"), pilih("expenseType", h.expenseType))}
       ${bidang("notes", tt("Rincian (Subject surat)", "Details (letter subject)"), teks("notes", rincian), "dr-penuh")}
@@ -820,6 +827,10 @@ function drSetelahUbahIsian(k) {
   if (!butir.rincianSendiri && ["payee", "expenseType", "transactionType", "blAwb"].includes(k)) {
     const el = drEl("drF-notes");
     if (el) el.value = drRincianBawaan(butir.h);
+  }
+  if (k === "transactionType") {
+    const label = document.querySelector('label[for="drF-blAwb"]');
+    if (label) label.textContent = drLabelAwb(butir.h);
   }
   drGambarKepala();
   drGambarLangkah();

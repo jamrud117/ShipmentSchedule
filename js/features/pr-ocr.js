@@ -1,8 +1,8 @@
 "use strict";
 
 /* ==================================================================
-   ISI PO & PR DARI PDF / SCAN PR -- tombol "Isi dari PR (PDF / scan)"
-   di tab PO & PR, atau seret berkasnya ke form itu.
+   ISI PR DARI PDF / SCAN PR -- tombol "Isi dari PR (PDF / scan)" di tab
+   PR, atau seret berkasnya ke form itu.
 
    Formulir Pengajuan Pembelian (CF-702-03) adalah FORMULIR TETAP: letak
    setiap isian selalu sama. Maka pembacanya membaca LETAK, bukan hanya
@@ -32,8 +32,9 @@
    terlalu lebar untuk jumlah hurufnya (bayangan garis terbaca "Cb", "CL")
    dibuang menurut ukurannya (prKataSah).
 
-   Hasilnya mengisi bagian PR, lalu PO terbentuk otomatis darinya
-   (po-form.js). Selalu diingatkan untuk mencocokkan dengan PR aslinya.
+   Hasilnya mengisi form PR (po-form.js); PO-nya dibuat di tab PO dengan
+   memilih PR ini di Linked PR. Selalu diingatkan untuk mencocokkan dengan
+   PR aslinya.
 ================================================================== */
 
 const PR_LEBAR_ACUAN = 2480; // A4 300 dpi -- ukuran kata dibakukan ke lebar ini
@@ -369,16 +370,19 @@ function bacaPrDariHalaman(halaman) {
 const PR_ISIAN = ["prNo", "prProduk", "prPemasok", "prKategori", "prTujuan", "prTanggal", "prTglMasuk", "prTenggat", "prTglKirim",
   "prDepartemen", "prKepalaDept", "prPenanggungJawab", "prDisusun", "prDisusunTgl", "prDisesuaikan", "prDiperiksa", "prDisetujui", "prCatatan"];
 
+// Form PR sudah berisi (barang, atau isian PR yang diketik sendiri)?
 function prAdaIsi() {
-  const panel = poPanel();
+  const panel = prPanel();
   return !!panel && (poBarisBersih("pr", poBaris.pr).length > 0 || PR_ISIAN.some((k) => {
     const el = panel.querySelector(`[data-dn="${k}"]`);
-    return el && el.value.trim() && k !== "prTanggal" && !el.dataset.autoFill;
+    return el && el.value.trim() && !el.dataset.autoFill;
   }));
 }
 
+/* Hasil baca mengisi form PR. Tanggal Permintaan PR = tanggal PR (isian
+   docDate, menentukan nomornya); tanpa tanggal terbaca: hari ini. */
 function prIsiForm(h) {
-  const panel = poPanel();
+  const panel = prPanel();
   if (!panel) return;
   PR_ISIAN.forEach((k) => {
     const el = panel.querySelector(`[data-dn="${k}"]`);
@@ -387,17 +391,16 @@ function prIsiForm(h) {
     el.classList.remove("is-invalid");
     delete el.dataset.autoFill;
   });
-  if (!h.prTanggal) panel.querySelector('[data-dn="prTanggal"]').value = todayISO();
+  const tgl = panel.querySelector('[data-dn="docDate"]');
+  if (tgl) {
+    tgl.value = h.prTanggal || todayISO();
+    tgl.classList.remove("is-invalid");
+    // Tanggal berganti = nomor PR berikutnya ikut tanggalnya
+    if (typeof refreshDocNumPreview === "function" && typeof dnUbahSesi !== "undefined" && !dnUbahSesi) refreshDocNumPreview("pr");
+  }
   poHitungTenggat();
   poBaris.pr = h.items.length ? h.items.map((b) => Object.assign(poBarisBaru("pr"), b)) : [poBarisBaru("pr")];
   poGambar("pr");
-  /* PO terbentuk dari PR ini -- kecuali daftar PO yang sudah diubah sendiri:
-     itu dibiarkan (tombol "Salin ulang dari PR" untuk menimpanya). */
-  const poSendiri = poManual && poBarisBersih("po", poBaris.po).length > 0;
-  if (!poSendiri) poSelaraskanDariPr({ paksa: true });
-  else poGambarStatus();
-  poTampilBagian("pr");
-  return { poSendiri };
 }
 
 async function prDariBerkas(berkas) {
@@ -422,19 +425,16 @@ async function prDariBerkas(berkas) {
       return;
     }
     const isi = () => {
-      const hasil = prIsiForm(h);
+      prIsiForm(h);
       const n = h.items.length;
       const ragu = baca.ocr && baca.kepercayaan && baca.kepercayaan < 70 ? tt(" Hasil scan kurang jelas — periksa teliti.", " The scan is not very clear — check carefully.") : "";
-      const po = hasil && hasil.poSendiri
-        ? tt(" Daftar PO tidak diubah karena sudah diubah sendiri — pakai \"Salin ulang dari PR\" bila perlu.", " The PO list was kept because it was edited by hand — use \"Copy again from PR\" if needed.")
-        : tt(" PO terisi otomatis dari PR ini.", " The PO was filled in from this PR.");
       showToast(
-        tt(`PR ${h.prNo || ""} terbaca: ${n} barang.${po} Cocokkan dengan PR aslinya sebelum mengajukan.${ragu}`,
-          `PR ${h.prNo || ""} read: ${n} item${n === 1 ? "" : "s"}.${po} Check it against the original PR before submitting.${ragu}`).replace(/\s+/g, " "),
+        tt(`PR ${h.prNo || ""} terbaca: ${n} barang. Cocokkan dengan PR aslinya sebelum mengajukan — PO-nya dibuat di tab PO lewat Linked PR.${ragu}`,
+          `PR ${h.prNo || ""} read: ${n} item${n === 1 ? "" : "s"}. Check it against the original PR before submitting — create its PO in the PO tab via Linked PR.${ragu}`).replace(/\s+/g, " "),
         ragu ? "warning" : "success",
         { judul: tt("Isi dari PR", "Filled from PR") },
       );
-      const pertama = poPanel() && poPanel().querySelector('[data-dn="prNo"]');
+      const pertama = prPanel() && prPanel().querySelector('[data-dn="prNo"]');
       if (pertama) fokuskan(pertama, { tanpaGulir: false });
     };
     if (prAdaIsi()) {
@@ -459,14 +459,14 @@ async function prDariBerkas(berkas) {
 (function pasangImporPr() {
   const tombol = document.getElementById("btnPoDariPr");
   const input = document.getElementById("inpPoDariPr");
-  const panel = poPanel();
+  const panel = prPanel();
   if (!tombol || !input || !panel) return;
   // Mesin OCR disiapkan selagi pengguna memilih / menyeret berkas (ocrPanaskan)
   const panaskan = () => {
     if (typeof ocrPanaskan === "function") ocrPanaskan();
   };
   tombol.addEventListener("click", () => {
-    if (typeof bolehUbahDocNum === "function" && !bolehUbahDocNum("po")) return;
+    if (typeof bolehUbahDocNum === "function" && !bolehUbahDocNum("pr")) return;
     panaskan();
     input.value = "";
     input.click();
@@ -474,11 +474,11 @@ async function prDariBerkas(berkas) {
   input.addEventListener("change", () => {
     if (input.files && input.files[0]) prDariBerkas(input.files[0]);
   });
-  /* SERET & LEPAS berkas PR ke form PO & PR -- sorotan yang sama dengan
-     form Pengajuan Dana (pasangZonaLepas, ui/dom.js); hanya berkas pertama. */
+  /* SERET & LEPAS berkas PR ke form PR -- sorotan yang sama dengan form
+     Pengajuan Dana (pasangZonaLepas, ui/dom.js); hanya berkas pertama. */
   pasangZonaLepas(panel, {
     teks: () => tt("Lepas PDF / gambar PR di sini", "Drop the PR PDF / image here"),
-    boleh: () => typeof bolehUbahDocNum !== "function" || bolehUbahDocNum("po"),
+    boleh: () => typeof bolehUbahDocNum !== "function" || bolehUbahDocNum("pr"),
     mulai: panaskan,
     lepas: (daftar) => prDariBerkas(daftar[0]),
   });
