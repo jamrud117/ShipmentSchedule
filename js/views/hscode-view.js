@@ -197,6 +197,17 @@ function chipCooHs(v) {
   return `<span class="hs-coo hs-coo--${k}" title="${escapeAttr(labelCooHs(k))}">${escapeHtml(k === "na" ? "N/A" : labelCooHs(k))}</span>`;
 }
 
+/* TARIF PREFERENSI PER JENIS COO (Tabel Tarif Preferensi, tarif-hs.js) di
+   kolom COO: ringkasannya ("ACFTA 5% · AKFTA 0%") di bawah chip COO.
+   Yang boleh mengubah data: ringkasan itu tombol yang membuka kotak
+   Tarif Preferensi HS ini (belum ada tarif: tombol ikon % saja). */
+function tarifPrefHsHtml(r) {
+  const ringkas = typeof ringkasTarifPreferensiHs === "function" ? ringkasTarifPreferensiHs(r.hs_code) : "";
+  if (typeof canEdit !== "function" || !canEdit()) return ringkas ? `<span class="hs-pref">${escapeHtml(ringkas)}</span>` : "";
+  const judul = tt("Tarif preferensi BM per jenis COO untuk HS ini", "Preferential duty rate per COO type for this HS");
+  return `<button type="button" class="hs-pref hs-pref-btn${ringkas ? "" : " is-kosong"}" data-tarif-pref-hs="${escapeAttr(r.hs_code)}" data-tarif-pref-nama="${escapeAttr(r.item_name || "")}" title="${escapeAttr(judul)}" aria-label="${escapeAttr(ringkas ? `${judul}: ${ringkas}` : judul)}"><i class="bi bi-percent" aria-hidden="true"></i>${ringkas ? `<span>${escapeHtml(ringkas)}</span>` : ""}</button>`;
+}
+
 function chipLartasHtml(lartas) {
   const daftar = rapikanLartas(lartas);
   return daftar.length
@@ -224,6 +235,11 @@ async function loadHsCodes() {
     return;
   }
   renderHsCodes();
+  // Tarif preferensi per jenis COO (kolom COO) -- tabelnya dimuat sekali, lalu digambar ulang
+  if (typeof tarifPrefSiap === "function" && tarifPrefKeadaan !== "siap")
+    tarifPrefSiap().then((ok) => {
+      if (ok && $("#hsCodeList")) renderHsCodes();
+    });
 }
 
 /* Memuat ulang TANPA mengosongkan layar dulu.
@@ -374,7 +390,7 @@ function renderHsCodes() {
               </button>
             </td>
             <td class="hs-kol-tarif${angkaTarifBm(r.tarif_bm) == null ? " hs-tanpa-tarif" : ""}" data-label="${escapeAttr(tt("Tarif BM", "Duty Rate"))}">${teksTarifHs(r.tarif_bm)}</td>
-            <td class="hs-kol-coo${cooHs(r.coo) ? "" : " hs-tanpa-coo"}" data-label="COO">${chipCooHs(r.coo)}</td>
+            <td class="hs-kol-coo${cooHs(r.coo) || ringkasTarifPreferensiHs(r.hs_code) ? "" : " hs-tanpa-coo"}" data-label="COO"><div class="hs-coo-isi">${chipCooHs(r.coo)}${tarifPrefHsHtml(r)}</div></td>
             <td class="hs-kol-lartas${rapikanLartas(r.lartas).length ? "" : " hs-tanpa-lartas"}" data-label="${escapeAttr(tt("Lartas", "Restrictions"))}">${chipLartasHtml(r.lartas)}</td>
             <td class="hs-kol-catatan${r.notes ? "" : " hs-tanpa-catatan"}">${r.notes ? escapeHtml(r.notes) : "\u2014"}</td>
             <td class="hs-kol-aksi">
@@ -812,5 +828,7 @@ if (hsCodeListEl) {
     if (editBtn) return editHsCode(editBtn.dataset.editHscode);
     const delBtn = e.target.closest("[data-del-hscode]");
     if (delBtn) return deleteHsCode(delBtn.dataset.delHscode);
+    const prefBtn = e.target.closest("[data-tarif-pref-hs]");
+    if (prefBtn && typeof bukaTarifPreferensiHs === "function") return bukaTarifPreferensiHs(prefBtn.dataset.tarifPrefHs, prefBtn.dataset.tarifPrefNama);
   });
 }

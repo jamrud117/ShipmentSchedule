@@ -1538,6 +1538,7 @@ tr.item-fac-row td {
 }
 .item-fac-skb-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 7px;
   margin-bottom: 7px;
@@ -1557,6 +1558,12 @@ tr.item-fac-row td {
 }
 .item-fac-skb-row input.skb-lainnya {
   flex: 1 1 100px;
+}
+/* Jenis COO (Form D / ATIGA, Form E / ACFTA, ...): selebar labelnya */
+.item-fac-skb-row select.skb-skema-coo {
+  flex: 1 1 190px;
+  min-width: 160px;
+  max-width: 260px;
 }
 .item-fac-skb-row input[data-fac="nomor"] {
   flex: 1 1 140px;
@@ -2504,9 +2511,19 @@ table.item-table input.tarif-otomatis {
   background: var(--s-ok-bg);
   color: var(--ts-ok);
 }
-/* Barang ber-COO: tarif BM terkunci 0% (tarif-hs.js) */
-table.item-table input.tarif-coo {
-  cursor: default;
+/* Barang ber-COO: kotaknya berisi TARIF PREFERENSI jenis COO-nya
+   (tarif-hs.js) -- biru (diketik / tersimpan), hijau (otomatis dari Tabel
+   Tarif Preferensi / riwayat, .tarif-otomatis di atas), kuning bila
+   belum diketahui (dihitung 0%). */
+table.item-table input.tarif-coo:not(.tarif-otomatis):not(.tarif-coo-kosong) {
+  border-color: var(--s-info-line);
+  background: var(--s-info-bg);
+  color: var(--ts-info);
+}
+table.item-table input.tarif-coo-kosong {
+  border-color: var(--s-warn-line);
+  background: var(--s-warn-bg);
+  color: var(--s-warn-ink);
 }
 
 @container barang-isi (min-width: 0px) {

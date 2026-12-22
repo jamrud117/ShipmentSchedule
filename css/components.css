@@ -202,13 +202,34 @@
   margin-bottom: 2px;
 }
 /* Kartu jadwal yang lebar: cap waktu di kolom kiri, catatannya di kanan
-   -- kronologi terbaca menurun seperti log. Panel detail tetap
-   bertumpuk (wadahnya sempit). */
+   -- kronologi terbaca menurun seperti log. Kolom cap waktu SELEBAR cap
+   waktu terpanjang, catatannya langsung di sampingnya (21 Des 2026:
+   lebar tetap 9.5rem menyisakan celah lebar). Semua baris berbagi kolom
+   yang sama lewat subgrid, jadi awal teksnya tetap lurus walau nama
+   bulannya beda lebar (Mei / Agu / Des). Cap waktu yang luar biasa
+   panjang ("catatan lama (tanpa waktu)") terlipat, tidak melebarkan
+   kolom catatan lain -- kecuali ia satu-satunya catatan (tidak ada
+   baris lain yang perlu lurus). Panel detail tetap bertumpuk (wadahnya
+   sempit). */
 @media (min-width: 768px) {
+  .ship-card .card-notes-list {
+    display: grid;
+    grid-template-columns: fit-content(8rem) minmax(0, 1fr);
+    column-gap: 10px;
+    row-gap: 6px;
+  }
+  .ship-card .card-notes-list:has(> :only-child) {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+  .ship-card .card-notes-list > * {
+    grid-column: 1 / -1;
+  }
   .ship-card .card-note {
     display: grid;
-    grid-template-columns: 9.5rem minmax(0, 1fr);
-    gap: 12px;
+    /* Peramban tanpa subgrid: lebar tetap secukupnya */
+    grid-template-columns: 7.5rem minmax(0, 1fr);
+    grid-template-columns: subgrid;
+    column-gap: 10px;
     align-items: baseline;
   }
   .ship-card .card-note-stamp {

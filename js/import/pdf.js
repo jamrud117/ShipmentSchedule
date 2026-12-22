@@ -761,8 +761,9 @@ function parsePibPdfText(text, pagesItems) {
        - dokumen yang disebut kolom 33 sebuah barang -> barang itu saja;
        - tidak disebut barang mana pun -> semua barang (Masterlist, SKB
          PPN/PPh memang berlaku umum), KECUALI COO: COO selalu per barang
-         dan berarti BM 0% (barangPakaiCoo), jadi tidak dipasang ke barang
-         mana pun -- catatan meminta memasangnya sendiri.
+         dan menentukan tarif BM-nya (tarif preferensi, tarifBmBarangBerlaku),
+         jadi tidak dipasang ke barang mana pun -- catatan meminta
+         memasangnya sendiri.
      Kolom 33 tidak terbaca (jumlah pita tidak sama dengan jumlah barang,
      atau hanya teks tanpa koordinat): semua dokumen dianggap tidak
      tertaut -- kecuali PIB SATU barang, yang dokumennya pasti untuk barang

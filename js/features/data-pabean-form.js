@@ -411,8 +411,9 @@ function dpbTabBarang(c) {
   if (!barang.length) return dpbBagian(tt("Barang", "Items"), `<p class="dpb-kosong">${tt("Belum ada barang di tab Daftar Barang.", "No items on the Item List tab yet.")}</p>`, { mentah: true });
   const tarifJadwal = c.jadwal.tarif == null ? TARIF_BM_BAWAAN : c.jadwal.tarif;
   const persen = (v, cadangan) => (dpAda(v) ? `${formatNumberValue(v) || "0"}%` : `<span class="dpb-redup" title="${dpbEsc(c.jadwal.tarif == null ? tt("Tarif bawaan", "Default rate") : tt("Tarif jadwal", "Schedule rate"))}">${formatNumberValue(cadangan) || "0"}%</span>`);
-  // Barang ber-COO: BM 0% (tarif preferensi), apa pun yang tersimpan (barangPakaiCoo, core/customs.js)
-  const persenBm = (it, dp) => (barangPakaiCoo(it) ? `<span title="${dpbEsc(judulTarifBmCoo())}">0%</span>` : persen(dp.tarifBm, tarifJadwal));
+  // Barang ber-COO: tarif preferensi jenis COO-nya (tarifBmBarangBerlaku, core/customs.js; belum diketahui = 0%)
+  const persenBm = (it, dp) =>
+    barangPakaiCoo(it) ? `<span title="${dpbEsc(judulTarifBmCoo(it))}">${formatNumberValue(tarifBmBarangBerlaku(it, tarifJadwal).tarif) || "0"}%</span>` : persen(dp.tarifBm, tarifJadwal);
   const kepala = c.pib
     ? [tt("Seri", "Serial"), tt("Pos Tarif / HS", "HS Code"), tt("Uraian Barang", "Description"), tt("Jumlah Satuan", "Quantity"), tt("Nilai (USD)", "Value (USD)"), tt("Fasilitas", "Facility"), "BM", "PPh", ""]
     : [tt("Seri", "Serial"), tt("Pos Tarif / HS", "HS Code"), tt("Uraian Barang", "Description"), tt("Jumlah Satuan", "Quantity"), tt("Nilai (USD)", "Value (USD)"), tt("Jenis Ekspor", "Export Type"), tt("Daerah Asal", "Region of Origin"), ""];
@@ -446,7 +447,7 @@ function dpbTabBarang(c) {
         tt("Uraian, HS, jumlah, harga & fasilitas diisi di tab Daftar Barang.", "Description, HS, quantity, price & facilities are filled in on the Item List tab."),
         tt("<b>Tombol pena</b> — tarif BM & PPh, metode penentuan nilai, perbedaan harga & voluntary declaration per barang.", "<b>Pencil button</b> — BM & PPh rates, valuation method, price difference & voluntary declaration per item."),
         tt("<b>Tarif kelabu</b> = Tarif (%) jadwal untuk BM, 2,5% untuk PPh.", "<b>Grey rates</b> = the schedule's Rate (%) for BM, 2.5% for PPh."),
-        tt("Barang yang memakai COO bertarif BM 0%.", "An item that uses a COO has a 0% BM rate."),
+        tt("Barang yang memakai COO bertarif preferensi jenis COO-nya untuk HS Code barang itu (mis. 0% atau 5%) — diisi di kolom Tarif Daftar Barang; belum diketahui = 0%.", "An item that uses a COO has the preferential rate of its COO type for the item's HS Code (e.g. 0% or 5%) — set in the Item List's Tariff column; unknown = 0%."),
       ]
       : [
         tt("Uraian, HS, jumlah & harga diisi di tab Daftar Barang.", "Description, HS, quantity & price are filled in on the Item List tab."),
@@ -472,7 +473,7 @@ function dpbTabPungutan(c) {
       ckDaftar([
         tt("<b>BM &amp; PPh</b> — tarif tiap barang (tab Barang), atau Tarif (%) jadwal.", "<b>BM &amp; PPh</b> — each item's rate (Items tab), or the schedule's Rate (%)."),
         tt("<b>PPN</b> — 12% × DPP 11/12.", "<b>PPN</b> — 12% × 11/12 base."),
-        tt("Barang yang memakai COO bertarif BM 0%.", "An item that uses a COO has a 0% BM rate."),
+        tt("Barang yang memakai COO bertarif preferensi jenis COO-nya untuk HS Code barang itu (mis. 0% atau 5%) — diisi di kolom Tarif Daftar Barang; belum diketahui = 0%.", "An item that uses a COO has the preferential rate of its COO type for the item's HS Code (e.g. 0% or 5%) — set in the Item List's Tariff column; unknown = 0%."),
       ]),
       ckJudul(tt("Kolom", "Columns")),
       ckDaftar([

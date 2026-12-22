@@ -81,11 +81,15 @@ function itemTotals(shipmentLike) {
       atau Tarif (%) jadwal (kosong = 5%). TOTAL BM dibulatkan KE ATAS ke
       ribuan rupiah (Rp1.506.882,069 -> Rp1.507.000).
       BARANG YANG MEMAKAI COO (fasilitas COO di Daftar Barang, tersimpan
-      "E-COO") bertarif preferensi: BM 0%, apa pun tarif yang tersimpan
-      di barangnya (barangPakaiCoo). Bukan "dibebaskan": tarifnya nol,
-      jadi BM-nya 0 di kolom Dibayar -- seperti BARANGTARIF draft CEISA
-      yang bertarif BM 0 berfasilitas "Dibayar". PPN & PPh barang itu
-      dihitung dari Nilai Pabean tanpa BM.
+      "E-COO") bertarif PREFERENSI skema COO-nya untuk HS Code barang itu
+      (tarifBmBarangBerlaku): 0% untuk banyak pos tarif, tetapi bisa juga
+      mis. 5% dari MFN 15% -- tarifnya dicatat di COO barang (sk.tarif,
+      dicarikan tarif-hs.js dari Tabel Tarif Preferensi). Tarif umum (MFN)
+      yang lebih rendah menang (ketentuan PMK tiap skema). COO yang tarif
+      preferensinya belum diketahui tetap 0% seperti aturan lama. Bukan
+      "dibebaskan": BM-nya masuk kolom Dibayar menurut tarif itu -- seperti
+      BARANGTARIF draft CEISA berfasilitas "Dibayar". PPN & PPh dihitung
+      dari Nilai Pabean + BM-nya.
    4. Fasilitas barang di jadwal (item.skb) adalah patokannya: SKB BM &
       Masterlist -> BM DIBEBASKAN, SKB PPN -> PPN dibebaskan, SKB PPh ->
       PPh dibebaskan. Yang dibebaskan masuk kolom Dibebaskan, sisanya
@@ -170,9 +174,55 @@ function fasilitasPungutanBarang(it) {
    (data lama & hasil impor memakainya; item-table.js menampilkannya
    "COO"). Satu-satunya tempat yang menentukannya -- hitungan pungutan,
    kotak Tarif BM, editor barang, dan Cek PIB/PEB semuanya bertanya ke
-   sini, jadi "COO -> BM 0%" tidak bisa berbeda antar-layar. */
+   sini, jadi tarif barang ber-COO tidak bisa berbeda antar-layar. */
+function cooBarang(it) {
+  return ((it && it.skb) || []).find((sk) => sk && sk.jenis === "E-COO") || null;
+}
 function barangPakaiCoo(it) {
-  return ((it && it.skb) || []).some((sk) => sk && sk.jenis === "E-COO");
+  return !!cooBarang(it);
+}
+
+/* Angka tarif (persen) atau null: kosong / bukan angka / di luar 0-100.
+   Ketat -- huruf salah ketik tidak menjadi 0% (sama dengan angkaTarifBm,
+   tarif-hs.js; yang ini milik inti hitung). */
+function angkaTarifPersen(v) {
+  if (v === "" || v == null) return null;
+  let n;
+  if (typeof v === "number") n = v;
+  else {
+    const teks = String(v).replace("%", "").trim().replace(",", ".");
+    if (!/^\d+(\.\d+)?$/.test(teks)) return null;
+    n = Number(teks);
+  }
+  return isFinite(n) && n >= 0 && n <= 100 ? n : null;
+}
+
+// Tarif preferensi yang tercatat di COO barang (null = belum diketahui)
+function tarifPreferensiCoo(it) {
+  const c = cooBarang(it);
+  return c ? angkaTarifPersen(c.tarif) : null;
+}
+
+/* TARIF BM YANG BERLAKU UNTUK SATU BARANG -> { tarif, asal }. Satu aturan
+   untuk hitungan pungutan, kotak Tarif BM, Data PIB, salinan & Cek PIB/PEB.
+     coo         barang ber-COO: tarif preferensi skemanya
+     coo-mfn     tarif umum barangnya (MFN) LEBIH RENDAH dari tarif
+                 preferensinya -> MFN yang berlaku
+     coo-kosong  COO tanpa tarif preferensi yang diketahui -> 0% (aturan
+                 lama: jadwal ber-COO yang tersimpan tidak berubah)
+     barang      tarif BM barangnya sendiri (item.dataPabean.tarifBm)
+     cadangan    tarif jadwal lama / bawaan 5% (`cadangan`)
+   `abaikanCoo`: hitungan sebelum aturan COO (initAutoDutyFlags). */
+function tarifBmBarangBerlaku(it, cadangan, opsi) {
+  const sendiri = angkaTarifPersen(it && it.dataPabean ? it.dataPabean.tarifBm : null);
+  if (!(opsi && opsi.abaikanCoo) && barangPakaiCoo(it)) {
+    const pref = tarifPreferensiCoo(it);
+    if (pref == null) return { tarif: 0, asal: "coo-kosong" };
+    if (sendiri != null && sendiri < pref) return { tarif: sendiri, asal: "coo-mfn" };
+    return { tarif: pref, asal: "coo" };
+  }
+  if (sendiri != null) return { tarif: sendiri, asal: "barang" };
+  return { tarif: cadangan == null ? 5 : cadangan, asal: "cadangan" };
 }
 
 const adaAngkaPungutan = (v) => v != null && v !== "" && isFinite(Number(v));
@@ -206,7 +256,7 @@ function hitungPungutanFasilitas(o) {
     const dp = it.dataPabean || {};
     const np = totalBarang ? (nilaiPabean * nilai[i]) / totalBarang : 0;
     const coo = !o.abaikanCoo && barangPakaiCoo(it);
-    const tarifBm = coo ? 0 : angka(dp.tarifBm) != null ? angka(dp.tarifBm) : o.tarifBm == null ? 5 : o.tarifBm;
+    const tarifBm = tarifBmBarangBerlaku(it, o.tarifBm == null ? 5 : o.tarifBm, { abaikanCoo: o.abaikanCoo }).tarif;
     const tarifPph = angka(dp.tarifPph) != null ? angka(dp.tarifPph) : TARIF_PPH_IMPOR;
     return { nilaiUsd: nilai[i], nilaiPabean: np, tarifBm, tarifPph, coo, bebas: fasilitasPungutanBarang(it), bm: (np * tarifBm) / 100 };
   });

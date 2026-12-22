@@ -22,11 +22,17 @@
      ciplNamePlate2  Name Plate 2 (label karton, otomatis dari jadwal) --
                      hanya ikut bila Name Plate berisi (npNp2Ikut)
      ciplSi          Shipping Instruction ikut tercetak
+     ciplStempel     stempel perusahaan di tanda tangan CI, PL & SI
+                     (cipl-stempel.js, 21 Des 2026) -- CI & PL hanya bila
+                     nama PT tanda tangannya PT. DYNAMIC DESIGN INDONESIA
      ciplWarnaNp2    warna latar Name Plate 2 (pemilih warna), bawaan
                      #F2DCDB -- "Red, Accent 2, Lighter 80%" lembar contoh
    Sakelar = kotak centang ber-data-dn: readDocNumForm menulis "ya" /
    "tidak". Pengajuan lama tanpa isian ini tercetak dengan bawaan (semua
-   On); Kumho lama tanpa isian Banker tetap memakai rekening bawaannya.
+   On) -- KECUALI Stempel: invoice yang terbit sebelum sakelarnya ada
+   tercetak tanpa stempel seperti dulu (Off sampai dinyalakan di Ubah,
+   ciplAturStempelLama); invoice baru bawaannya On. Kumho lama tanpa
+   isian Banker tetap memakai rekening bawaannya.
 
    PENGATURAN TERSIMPAN ("Simpan Pengaturan"): report_settings
    CIPL_ATUR_KUNCI = { preset: [{ nama, isian }], bawaan } -- untuk semua
@@ -47,6 +53,7 @@ const CIPL_ATUR_BAWAAN = {
   ciplNamePlate: "ya",
   ciplNamePlate2: "ya",
   ciplSi: "ya",
+  ciplStempel: "ya",
   ciplWarnaNp2: CIPL_NP2_WARNA.toLowerCase(),
 };
 const CIPL_ATUR_ISIAN = Object.keys(CIPL_ATUR_BAWAAN);
@@ -79,6 +86,8 @@ function ciplAtur(row) {
     namePlate: on(p.ciplNamePlate),
     namePlate2: on(p.ciplNamePlate2),
     si: on(p.ciplSi),
+    // Stempel: hanya bila dinyalakan -- pengajuan lama (tanpa isian ini) tetap tanpa stempel
+    stempel: p.ciplStempel === "ya",
     warnaNp2: /^#[0-9a-f]{6}$/i.test(warna) ? warna.toUpperCase() : CIPL_NP2_WARNA,
     komersial: !/non/i.test(String(p.invoiceKind || "")),
   };
@@ -103,9 +112,18 @@ function ciplKepalaBarang(row) {
   return ciplAtur(row).mold ? ["Goods Description", "Description info : PTN, SIZE, MOLD NO"] : ["Goods Description"];
 }
 
-// Tanda tangan CI / PL: "For and on behalf of" + nama perusahaan pilihan pengajuan ini
+/* Tanda tangan CI / PL: "For and on behalf of" + nama perusahaan pilihan
+   pengajuan ini; `stempel` = stempel perusahaan di ruang tanda tangannya
+   (sakelar On & penanda tangannya PT. DYNAMIC DESIGN INDONESIA). */
 function ciplTtdUntuk(row) {
-  return { atas: ["For and on behalf of", ciplAtur(row).ttdPt] };
+  const a = ciplAtur(row);
+  const ttd = { atas: ["For and on behalf of", a.ttdPt] };
+  if (a.stempel && typeof stempelSpek === "function" && stempelPtDdi(a.ttdPt)) ttd.stempel = stempelSpek(STEMPEL_CIPL_MM, "tengah");
+  return ttd;
+}
+// Stempel di atas "SIGN & STAMP" Shipping Instruction (surat berkop PT DDI: ikut sakelarnya saja); null = tanpa
+function ciplStempelSi(row) {
+  return ciplAtur(row).stempel && typeof stempelSpek === "function" ? stempelSpek(STEMPEL_SI_MM, "kiri") : null;
 }
 
 /* ---------------- FORM ---------------- */
@@ -168,7 +186,39 @@ function ciplAturSelaraskan(panel) {
   // Warna Name Plate 2 redup selama Name Plate 2 tidak dicetak
   const np2 = ciplAturKotak(p, "ciplNamePlate2");
   p.querySelectorAll(".cipl-warna").forEach((el) => el.classList.toggle("is-redup", !!np2 && (!np2.checked || tanpaBerat)));
+  ciplAturStempelUi(p);
   ciplAturGambarPreset();
+}
+
+/* SAKELAR STEMPEL: contoh kecil stempelnya di samping sakelar (gambarnya
+   dari cipl-stempel.js, bukan disalin ke index.html), redup selama Off;
+   nama PT tanda tangan selain PT. DYNAMIC DESIGN INDONESIA -> catatan "CI
+   & PL tanpa stempel" (SI tetap berstempel: suratnya berkop PT DDI). */
+function ciplAturStempelUi(panel) {
+  const el = ciplAturKotak(panel, "ciplStempel");
+  const butir = el && el.closest(".cipl-saklar-butir");
+  if (!butir) return;
+  const contoh = butir.querySelector(".cipl-stempel-contoh");
+  if (contoh && typeof STEMPEL_DDI_SRC !== "undefined" && contoh.getAttribute("src") !== STEMPEL_DDI_SRC) contoh.setAttribute("src", STEMPEL_DDI_SRC);
+  const pt = String((ciplAturKotak(panel, "ciplTtdPt") || {}).value || "").trim() || CIPL_ATUR_BAWAAN.ciplTtdPt;
+  butir.classList.toggle("is-pt-lain", typeof stempelPtDdi === "function" && !stempelPtDdi(pt));
+  butir.classList.toggle("is-mati", !el.checked);
+}
+
+/* Membuka invoice LAMA untuk diubah (mulaiUbahDocNum): yang terbit sebelum
+   sakelar Stempel ada tercetak tanpa stempel -- sakelarnya ikut Off, bukan
+   bawaan On form baru (isiannya memang tidak ada di payload, jadi isi()
+   tidak menyentuhnya). Dipanggil sesudah form dikosongkan, sebelum isian
+   diisi. */
+function ciplAturStempelLama(panel, row) {
+  const p = panel || ciplAturPanel();
+  const el = p && ciplAturKotak(p, "ciplStempel");
+  if (!el || !row) return;
+  if (!("ciplStempel" in ((row && row.payload) || {}))) {
+    if (typeof dnTulisSaklar === "function") dnTulisSaklar(el, false);
+    else el.checked = false;
+  }
+  ciplAturStempelUi(p);
 }
 
 /* NAME PLATE ON BILA BERATNYA DIISI (19 Des 2026). Halaman Name Plate
@@ -329,8 +379,8 @@ function ciplAturSimpanPreset() {
     title: tt("Simpan Pengaturan Cetak CIPL", "Save CIPL Print Setting"),
     icon: "bi-bookmark-plus",
     desc: tt(
-      "Jenis barang, nama PT tanda tangan, Other references, sakelar halaman & warna Name Plate 2 tersimpan untuk semua pengguna. Nama yang sama dengan customer diterapkan sendiri saat customer itu dipilih.",
-      "Goods type, signing company, Other references, page switches & the Name Plate 2 colour are saved for everyone. A name equal to a customer is applied automatically when that customer is chosen.",
+      "Jenis barang, nama PT tanda tangan, Other references, sakelar halaman & stempel, serta warna Name Plate 2 tersimpan untuk semua pengguna. Nama yang sama dengan customer diterapkan sendiri saat customer itu dipilih.",
+      "Goods type, signing company, Other references, page & stamp switches and the Name Plate 2 colour are saved for everyone. A name equal to a customer is applied automatically when that customer is chosen.",
     ),
     okText: tt("Simpan", "Save"),
     fields: [
@@ -406,7 +456,13 @@ function ciplAturHapusPreset() {
     }
     if (!dalam(el)) return;
     if (el.matches('[data-dn="invoiceKind"], [data-dn="ciplNamePlate2"]')) ciplAturSelaraskan(el.closest("[data-docnum-panel]"));
+    if (el.matches('[data-dn="ciplStempel"], [data-dn="ciplTtdPt"]')) ciplAturStempelUi(el.closest("[data-docnum-panel]"));
     if (el.matches('[data-dn="customer"]')) ciplAturUntukCustomer(el.closest("[data-docnum-panel]"), el.value);
+  });
+  // Nama PT tanda tangan diketik: catatan "CI & PL tanpa stempel" langsung mengikuti
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (dalam(el) && el.matches('[data-dn="ciplTtdPt"]')) ciplAturStempelUi(el.closest("[data-docnum-panel]"));
   });
   document.addEventListener("click", (e) => {
     if (e.target.closest("#btnCiplPresetSimpan")) ciplAturSimpanPreset();

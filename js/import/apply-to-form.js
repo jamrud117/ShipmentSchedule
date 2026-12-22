@@ -895,6 +895,11 @@ function applyImportedBcData(parsed) {
     if (progres) notes.push(progres);
   }
 
+  /* Tarif preferensi COO dari draft Excel CEISA (excel-bc.js) dicatat ke
+     Tabel Tarif Preferensi bersama -- di latar (tarif-hs.js). */
+  if (src === "excel" && parsed.modeHint === "import" && typeof catatTarifPreferensiDraft === "function")
+    catatTarifPreferensiDraft(draftItems, { noAju: f.noAju, tanggal: f.docDate });
+
   applyTransportLabels();
   renderItemTable();
   if (typeof renderDataPabeanForm === "function") renderDataPabeanForm();

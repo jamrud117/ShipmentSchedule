@@ -1199,14 +1199,21 @@ function cekBarisKodeBarang(no, it, kd, sumber, isPib) {
    yang sama terbaca sama; No. Urut (seri dokumen di sheet DOKUMEN) di
    catatan, bukan di nilainya. Dokumen yang ada di draft tetapi tidak
    ditautkan ke barang ini disebut: fasilitasnya tidak berlaku untuk
-   barang itu. */
+   barang itu.
+   21 Des 2026 (permintaan pengguna): nilainya NOMOR SKB / COO SAJA
+   ("KET-00001/PPUT-CT/KPP.2211/2026", bukan "PPH KET-00001/..." -- jenisnya
+   tetap di catatan No. Urut), dan dokumen draft yang BELUM BERNOMOR
+   (COO / SKB PPh belum diinput di CEISA) selalu BEDA -- juga bila jadwalnya
+   sama-sama tanpa nomor, supaya tidak pernah lolos tanpa disadari. */
 function cekBarisFasilitasBarang(no, it, bc, sumber) {
   if (!bc || !bc.fasilitasBarang) return [];
   const seri = kunciSeri(no);
   const dok = (bc.fasilitasBarang.find((x) => x.seri === seri) || {}).dokumen || [];
   const jadwal = (it.skb || []).filter((sk) => sk && sk.jenis);
   if (!dok.length && !jadwal.length) return [];
+  // Catatan menyebut jenisnya ("PPH KET-00001/..."); nilai kedua sisi nomornya saja (tampilNomor)
   const label = (sk) => [skbEntryLabel(sk), String(sk.nomor || "").trim()].filter(Boolean).join(" ");
+  const tampilNomor = (sk) => String(sk.nomor || "").trim() || tt("Tanpa nomor", "No number");
   const samaJenis = (a, b) => a.jenis === b.jenis && (a.jenis !== "Lainnya" || cekKunci(a.jenisLainnya) === cekKunci(b.jenisLainnya));
   const cocok = (sk, d) => samaJenis(sk, d) && kunciAlnum(sk.nomor) === kunciAlnum(d.nomor);
   const pasangan = jadwal.map(() => -1);
@@ -1232,6 +1239,12 @@ function cekBarisFasilitasBarang(no, it, bc, sumber) {
   const urutDraft = pasangan.filter((j) => j >= 0).map((j) => dok[j]).concat(lebih);
   const semua = [].concat(...bc.fasilitasBarang.map((x) => x.dokumen), bc.fasilitasUmum || []);
   const catatan = [];
+  // Dokumen draft barang ini tanpa nomor: COO / SKB belum diinput di CEISA -- disebut PALING DULU
+  const draftKosong = dok.filter((d) => !kunciAlnum(d.nomor));
+  if (draftKosong.length) {
+    const rinci = draftKosong.map((d) => `${skbEntryLabel(d)} (No. Urut ${d.noUrut})`).join(", ");
+    catatan.push(tt(`Nomor ${rinci} belum diisi di draft CEISA — isi nomornya di CEISA sebelum PIB dikirim.`, `The ${rinci} number is not filled in in the CEISA draft — fill it in in CEISA before the PIB is sent.`));
+  }
   if (tanpaNomor.length) {
     const rinci = tanpaNomor.map(label).join("; ");
     catatan.push(tt(`Nomor belum diisi di jadwal — di draft: ${rinci}.`, `Number not filled in on the schedule — in the draft: ${rinci}.`));
@@ -1248,10 +1261,10 @@ function cekBarisFasilitasBarang(no, it, bc, sumber) {
     const urut = urutDraft.map((d) => `${skbEntryLabel(d)} ${d.noUrut}`).join(", ");
     catatan.push(tt(`No. Urut di draft: ${urut}.`, `Seq. No. in the draft: ${urut}.`));
   }
-  const status = kurang.length || lebih.length || tanpaNomor.length ? "MISMATCH" : "MATCH";
+  const status = kurang.length || lebih.length || tanpaNomor.length || draftKosong.length ? "MISMATCH" : "MATCH";
   const tanpa = tt("Tanpa fasilitas", "No facility");
-  const kiri = jadwal.map(label).join("; ");
-  const kanan = urutDraft.map(label).join("; ");
+  const kiri = jadwal.map(tampilNomor).join("; ");
+  const kanan = urutDraft.map(tampilNomor).join("; ");
   return [
     {
       section: "ITEM",
@@ -1538,10 +1551,12 @@ function cekBarisDataPabean(s, bc, isPeb, decl) {
    di jadwal. Draft yang tarif BM-nya lebih rendah menyebut dokumen tarif
    preferensinya (cekPreferensiTarifDraft).
 
-   Barang yang memakai COO (PIB) bertarif BM 0% menurut jadwal -- aturan
-   inti hitung (barangPakaiCoo), apa pun isian tarif lamanya -- jadi
-   itulah tarif jadwalnya. Draft yang masih memungut BM = MISMATCH (tarif
-   & pungutan BM). */
+   Barang yang memakai COO (PIB) bertarif preferensi jenis COO-nya menurut
+   jadwal -- aturan inti hitung (tarifBmBarangBerlaku): tarif preferensi
+   yang tercatat (MFN yang lebih rendah menang), atau 0% bila belum
+   diketahui -- jadi itulah tarif jadwalnya. Draft yang berbeda = MISMATCH
+   (tarif & pungutan BM), catatannya menyebut jenis COO jadwal & dokumen
+   preferensi draft. */
 function cekBarisDataPabeanBarang(no, it, bc, sumber, isPib) {
   if (!bc || !bc.lembar) return [];
   const mode = isPib ? "import" : "export";
@@ -1554,7 +1569,8 @@ function cekBarisDataPabeanBarang(no, it, bc, sumber, isPib) {
   const bawaanBarang = DP_BARANG_BAWAAN[dpDok(mode)] || {};
   const hanyaBawaan = (k, draft) => k in bawaanBarang && !dpAda(tersimpan[k]) && !dpAda(draft);
   const coo = isPib && barangPakaiCoo(it);
-  if (coo) a.tarifBm = 0;
+  const cooBerlaku = coo ? tarifBmBarangBerlaku(it, TARIF_BM_BAWAAN) : null;
+  if (coo) a.tarifBm = cooBerlaku.tarif;
   const b = cekDpDraft(bc, mode).perSeri.get(kunciSeri(no)) || {};
   const rows = [];
   const BERLAKU = isPib
@@ -1577,8 +1593,19 @@ function cekBarisDataPabeanBarang(no, it, bc, sumber, isPib) {
       const r = rows[n];
       const pref = r && r.status === "MISMATCH" ? preferensi(a[f.k]) : "";
       if (pref) r.expected_note = [r.expected_note, pref].filter(Boolean).join(" ");
-      if (coo && f.k === "tarifBm" && r && r.status === "MISMATCH")
-        r.expected_note = [r.expected_note, tt("Barang ini memakai COO di jadwal, jadi BM 0%.", "This item uses a COO on the schedule, so its BM is 0%.")].filter(Boolean).join(" ");
+      if (coo && f.k === "tarifBm" && r && r.status === "MISMATCH") {
+        const c = cooBarang(it);
+        const nama = ["COO", c && labelSkemaCoo(c.skema)].filter(Boolean).join(" ");
+        const n = `${cekAngka(cooBerlaku.tarif)}%`;
+        const teks =
+          cooBerlaku.asal === "coo-kosong"
+            ? tt(`Barang ini memakai ${nama} di jadwal tanpa tarif preferensi yang diketahui, jadi BM 0%. Isi tarif preferensinya di kolom Tarif Daftar Barang bila tarif draft yang benar.`,
+                `This item uses a ${nama} on the schedule without a known preferential rate, so its BM is 0%. Fill in the preferential rate in the Item List's Tariff column if the draft's rate is right.`)
+            : cooBerlaku.asal === "coo-mfn"
+              ? tt(`Barang ini memakai ${nama} di jadwal, tetapi tarif umumnya (MFN) ${n} lebih rendah dari tarif preferensinya, jadi BM ${n}.`, `This item uses a ${nama} on the schedule, but its general (MFN) rate of ${n} is lower than the preferential rate, so its BM is ${n}.`)
+              : tt(`Barang ini memakai ${nama} di jadwal: tarif preferensi ${n}.`, `This item uses a ${nama} on the schedule: preferential rate ${n}.`);
+        r.expected_note = [r.expected_note, teks].filter(Boolean).join(" ");
+      }
       // Jadwal memakai nilai bawaan barang yang berbeda dengan draft: sebut asalnya & cara mengubahnya
       if (r && r.status === "MISMATCH" && !dpAda(tersimpan[f.k]) && dpAda(a[f.k]))
         r.expected_note = [r.expected_note, tt("Jadwal memakai nilai bawaan (belum diisi). Ubah di tombol pena barang ini bila nilai draft yang benar.",
@@ -1593,26 +1620,29 @@ function cekBarisDataPabeanBarang(no, it, bc, sumber, isPib) {
   return rows;
 }
 
-/* Dokumen tarif preferensi (FTA: AKFTA, ATIGA, IK-CEPA, ...) yang
+/* Dokumen tarif preferensi (FTA: AKFTA, ATIGA, IK-CEPA, RCEP, ...) yang
    ditautkan ke Seri Barang ini di draft: BARANGDOKUMEN -> baris DOKUMEN
-   ber-KODE FASILITAS yang namanya "PREFERENSI TARIF" (Referensi CEISA).
-   Hasil: ["PREFERENSI TARIF IMPORTASI ASEAN-KOREA (AKFTA), No. Urut 5"]. */
+   yang KODE FASILITAS-nya kode skema COO (SKEMA_COO lartas.js: 06, 54,
+   55, ... 69, 72, 74, 76 -- nama referensinya tidak selalu berbunyi
+   "PREFERENSI TARIF": "ATIGA", "IKCEPA", "RCEP"). Hasil:
+   ["PREFERENSI TARIF IMPORTASI ASEAN-KOREA (AKFTA), No. Urut 5"]. */
 function cekPreferensiTarifDraft(bc, no) {
   const L = (bc && bc.lembar) || {};
   const seri = kunciSeri(no);
   const teks = (v) => String(v == null ? "" : v).trim();
-  const fasilitas = (kode) => ((typeof REF_CEISA !== "undefined" && REF_CEISA.fasilitas) || []).find(([k]) => k === teks(kode));
+  const fasilitas = (kode) => ((typeof REF_CEISA !== "undefined" && REF_CEISA.fasilitas) || []).find(([k]) => Number(k) === Number(teks(kode)));
+  const skemaPref = (kode) => teks(kode) !== "" && SKEMA_COO.some((s) => Number(s.fasilitas) === Number(teks(kode)));
   return (L.barangDokumen || [])
     .filter((x) => kunciSeri(x["SERI BARANG"]) === seri)
     .map((x) => kunciSeri(x["SERI DOKUMEN"]))
     .map((n) => (L.dokumen || []).find((d) => kunciSeri(d["SERI"] != null ? d["SERI"] : d["SERI DOKUMEN"]) === n))
     .filter(Boolean)
-    .map((d) => ({ f: fasilitas(d["KODE FASILITAS"]), d }))
-    .filter((x) => x.f && /PREFERENSI\s+TARIF|TARIF\s+PREFERENSI/i.test(x.f[1]))
-    .map(({ f, d }) => {
+    .filter((d) => skemaPref(d["KODE FASILITAS"]) || /PREFERENSI\s+TARIF|TARIF\s+PREFERENSI/i.test((fasilitas(d["KODE FASILITAS"]) || [])[1] || ""))
+    .map((d) => {
+      const f = fasilitas(d["KODE FASILITAS"]);
       const urut = kunciSeri(d["SERI"] != null ? d["SERI"] : d["SERI DOKUMEN"]);
       const nomor = teks(d["NOMOR DOKUMEN"]);
-      return `${f[1]}${nomor ? ` ${nomor}` : ""}, No. Urut ${urut}`;
+      return `${f ? f[1] : `${tt("Fasilitas", "Facility")} ${teks(d["KODE FASILITAS"])}`}${nomor ? ` ${nomor}` : ""}, No. Urut ${urut}`;
     });
 }
 
@@ -2390,12 +2420,15 @@ function cekBarisRupiah(s, bc, isPeb) {
   const tabelJadwal = cekPungutanJadwal(s).tabel;
 
   const dasar = tt("Dari isian jadwal (Bea & Pajak Impor), tidak dihitung ulang.", "Taken from the schedule's entries (Import Duties & Taxes), not recalculated.");
-  // Dua hal di jadwal yang paling sering menjelaskan BM yang berbeda: barang ber-COO (BM 0%) & tarif BM yang belum diisi (bawaan)
+  // Dua hal di jadwal yang paling sering menjelaskan BM yang berbeda: barang ber-COO (tarif preferensi) & tarif BM yang belum diisi (bawaan)
   const barang = s.items || [];
   const coo = barang.filter((it) => barangPakaiCoo(it)).length;
+  // COO yang tarif preferensinya belum diketahui dihitung 0% (tarifBmBarangBerlaku)
+  const cooKosong = barang.filter((it) => barangPakaiCoo(it) && tarifPreferensiCoo(it) == null).length;
   const bawaan = barang.filter((it) => !barangPakaiCoo(it) && tarifBmBarang(it) == null).length;
   const catatanBm = [
-    coo ? tt(`${coo} barang memakai COO, BM-nya 0%.`, `${coo} ${coo === 1 ? "item uses" : "items use"} a COO, so ${coo === 1 ? "its" : "their"} BM is 0%.`) : "",
+    coo ? tt(`${coo} barang memakai COO (tarif preferensi).`, `${coo} ${coo === 1 ? "item uses" : "items use"} a COO (preferential rate).`) : "",
+    cooKosong ? tt(`Tarif preferensi ${cooKosong} barang ber-COO belum diketahui di jadwal (dihitung 0%).`, `The preferential rate of ${cooKosong} COO ${cooKosong === 1 ? "item is" : "items are"} not known on the schedule (0% used).`) : "",
     bawaan ? tt(`Tarif BM ${bawaan} barang belum diisi di jadwal (bawaan ${cekAngka(tarifBmBerlaku(null, s))}%).`, `The BM rate of ${bawaan} ${bawaan === 1 ? "item is" : "items are"} not filled in on the schedule (default ${cekAngka(tarifBmBerlaku(null, s))}%).`) : "",
   ].filter(Boolean).join(" ");
 
@@ -2694,13 +2727,22 @@ function cekBarisFasilitas(s, decl) {
     if (tanggal) rows.push(baris(fieldTanggal, ...tanggal));
   });
 
-  // Fasilitas barang (SKB / Masterlist / COO) di jadwal vs dokumen fasilitas di draft
+  /* Fasilitas barang (SKB / Masterlist / COO) di jadwal vs dokumen fasilitas di draft.
+     Dokumen draft TANPA NOMOR (COO / SKB belum diinput di CEISA) selalu BEDA
+     -- juga bila jadwalnya belum ditandai atau sama-sama tanpa nomor
+     (21 Des 2026: dulu "sejalan" / INFO, jadi bisa lolos tanpa disadari). */
   const entri = [].concat(...(s.items || []).map((it) => it.skb || []));
   kunci = "fasilitas";
+  const nomorDraft = (docs) => docs.map((d) => String(d.number || "").trim() || tt("Tanpa nomor", "No number")).join(", ");
   CEK_FASILITAS.forEach((fas) => {
     const milikJadwal = entri.filter((sk) => sk.jenis === fas.jenis);
     const docs = cekDokumenKode(decl, fas.kode);
     if (!milikJadwal.length && !docs.length) return;
+    const draftKosong = docs.filter((d) => !kunciAlnum(d.number)).length;
+    const catatanDraftKosong = draftKosong
+      ? tt(`Nomor ${fas.label} belum diisi di draft CEISA${docs.length > 1 ? ` (${draftKosong} dari ${docs.length} dokumen)` : ""} — isi nomornya di CEISA sebelum PIB dikirim.`,
+        `The ${fas.label} number is not filled in in the CEISA draft${docs.length > 1 ? ` (${draftKosong} of ${docs.length} documents)` : ""} — fill it in in CEISA before the PIB is sent.`)
+      : "";
     const nomorJadwal = [...new Set(milikJadwal.map((sk) => String(sk.nomor || "").trim()).filter(Boolean))];
     // Barang yang ditandai berfasilitas ini tanpa nomor dokumennya
     const tanpaNomor = milikJadwal.filter((sk) => !kunciAlnum(sk.nomor)).length;
@@ -2708,7 +2750,10 @@ function cekBarisFasilitas(s, decl) {
       [nomorJadwal.join(", "), tanpaNomor && nomorJadwal.length ? tt(`+ ${tanpaNomor} barang tanpa nomor`, `+ ${tanpaNomor} item${tanpaNomor === 1 ? "" : "s"} without a number`) : ""].filter(Boolean).join(" ") ||
       (milikJadwal.length ? tt("Ditandai (tanpa nomor)", "Marked (no number)") : "");
     const field = tt(`Fasilitas ${fas.label}`, `Facility ${fas.label}`);
-    if (!milikJadwal.length) return rows.push(baris(field, "INFO", "", daftarNomor(docs), tt(`Draft memuat dokumen ${fas.label} (kode ${fas.kode.join("/")}), tetapi belum ada barang jadwal yang ditandai berfasilitas ini.`, `The draft holds a ${fas.label} document (code ${fas.kode.join("/")}), but no item on the schedule is marked with this facility.`)));
+    if (!milikJadwal.length) {
+      const belumDitandai = tt(`Draft memuat dokumen ${fas.label} (kode ${fas.kode.join("/")}), tetapi belum ada barang jadwal yang ditandai berfasilitas ini.`, `The draft holds a ${fas.label} document (code ${fas.kode.join("/")}), but no item on the schedule is marked with this facility.`);
+      return rows.push(baris(field, draftKosong ? "MISMATCH" : "INFO", "", nomorDraft(docs), [catatanDraftKosong, belumDitandai].filter(Boolean).join(" ")));
+    }
     if (!docs.length) return rows.push(baris(field, "MISMATCH", kiri, "", tt(`Barang jadwal berfasilitas ${fas.label}, tetapi dokumennya (kode ${fas.kode.join("/")}) tidak ada di draft. Fasilitasnya tidak akan berlaku.`, `Items on the schedule carry the ${fas.label} facility, but its document (code ${fas.kode.join("/")}) is not in the draft. The facility will not apply.`)));
     const kurang = nomorJadwal.filter((n) => !docs.some((d) => kunciAlnum(d.number) === kunciAlnum(n)));
     /* Nomor kosong di jadwal TIDAK sama dengan dokumen bernomor di draft
@@ -2717,6 +2762,7 @@ function cekBarisFasilitas(s, decl) {
     const draftBernomor = docs.some((d) => kunciAlnum(d.number));
     const kosongBeda = tanpaNomor > 0 && draftBernomor;
     const catatan = [
+      catatanDraftKosong,
       kurang.length ? tt(`Nomor yang tidak ada di draft: ${kurang.join(", ")}.`, `Numbers not in the draft: ${kurang.join(", ")}.`) : "",
       kosongBeda
         ? tt(`Nomor ${fas.label} belum diisi di jadwal untuk ${tanpaNomor} barang, sedangkan draft mencantumkan ${daftarNomor(docs)} — isi nomornya di jadwal.`,
@@ -2725,7 +2771,7 @@ function cekBarisFasilitas(s, decl) {
       tanpaNomor && !draftBernomor ? tt("Nomornya belum diisi di jadwal maupun di draft.", "The number is filled in neither on the schedule nor in the draft.") : "",
     ].filter(Boolean);
     rows.push(
-      baris(field, kurang.length || kosongBeda ? "MISMATCH" : "MATCH", kiri, daftarNomor(docs),
+      baris(field, kurang.length || kosongBeda || draftKosong ? "MISMATCH" : "MATCH", kiri, nomorDraft(docs),
         catatan.length ? catatan.join(" ") : tt(`Kode dokumen ${fas.kode.join("/")}.`, `Document code ${fas.kode.join("/")}.`)),
     );
   });

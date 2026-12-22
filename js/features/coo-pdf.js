@@ -17,6 +17,12 @@
    Fasilitas): COO lama di barang yang sama DIGANTI (satu barang satu
    COO), fasilitas lain (SKB PPh dst.) tidak disentuh. Beberapa PDF
    sekaligus: satu kotak pilihan per COO, berurutan.
+
+   JENIS COO (buku Import): skema tarif preferensinya -- dari isian FTA
+   e-COO ("AKFTA"), nama Form ("FORM D"), atau nama perjanjiannya
+   (skemaCooDari, lartas.js; RCEP menurut negara penerbitnya) -- bisa
+   dibetulkan di kotaknya. Bersama HS Code barangnya ia menentukan tarif
+   BM barang itu (tarif preferensi, tarif-hs.js).
 ================================================================== */
 
 /* Daftar barang COO -> indeks barang jadwal yang namanya cocok */
@@ -39,25 +45,39 @@ function cooBarangCocok(barangCoo, items) {
   return hasil;
 }
 
-/* Pasang COO ke barang terpilih -> { baru, ganti } */
-function cooPasangKeBarang(nomor, tanggal, indeks) {
+/* Pasang COO ke barang terpilih -> { baru, ganti }. `skema`: jenis COO
+   (kosong = jenis yang sudah ada di barang itu tetap). Jenis berganti ->
+   tarif preferensi lamanya dilepas, dicari ulang untuk jenis barunya. */
+function cooPasangKeBarang(nomor, tanggal, indeks, skema) {
   let baru = 0;
   let ganti = 0;
+  const jenis = typeof skemaCooBaku === "function" ? skemaCooBaku(skema) : "";
   indeks.forEach((i) => {
     const it = draftItems[i];
     if (!it) return;
     it.skb = Array.isArray(it.skb) ? it.skb : [];
     const entri = { jenis: "E-COO", jenisLainnya: "", nomor, tanggal };
+    if (jenis) entri.skema = jenis;
     const j = it.skb.findIndex((sk) => sk && sk.jenis === "E-COO");
     if (j >= 0) {
-      if (it.skb[j].nomor !== nomor || it.skb[j].tanggal !== tanggal) ganti++;
-      it.skb[j] = Object.assign({}, it.skb[j], entri);
+      const lama = it.skb[j];
+      if (lama.nomor !== nomor || lama.tanggal !== tanggal || (jenis && lama.skema !== jenis)) ganti++;
+      const gabung = Object.assign({}, lama, entri);
+      if (jenis && lama.skema !== jenis) {
+        delete gabung.tarif;
+        delete it._tarifPrefOtomatis;
+      }
+      it.skb[j] = gabung;
     } else {
       it.skb.push(entri);
       baru++;
     }
   });
-  if (baru || ganti) renderItemTable();
+  if (baru || ganti) {
+    renderItemTable();
+    // Tabel Tarif Preferensi belum termuat: dimuat, lalu tarifnya dicari ulang
+    if (jenis && typeof tarifPrefSiap === "function") tarifPrefSiap().then((ok) => ok && segarkanTarifPreferensiForm());
+  }
   return { baru, ganti };
 }
 
@@ -87,6 +107,9 @@ function cooPilihBarang(coo, namaBerkas) {
       return { value: String(i), label: cooLabelBarang(it, i), hint };
     });
     const ringkas = [coo.fta, coo.barang.length ? tt(`${coo.barang.length} barang di COO`, `${coo.barang.length} item(s) on the COO`) : ""].filter(Boolean).join(" · ");
+    // Jenis COO (buku Import): dari FTA / Form / perjanjiannya, RCEP menurut negara penerbit
+    const pakaiSkema = activeMode !== "export" && typeof SKEMA_COO !== "undefined";
+    const skemaAwal = pakaiSkema ? skemaCooDari(coo.fta, coo.negara) || skemaCooDari(coo.form, coo.negara) : "";
     let dipasang = false;
     showPrompt({
       title: tt("COO dari PDF", "COO from PDF"),
@@ -96,6 +119,20 @@ function cooPilihBarang(coo, namaBerkas) {
       fields: [
         { key: "nomor", label: tt("Nomor COO", "COO Number"), value: coo.nomor, lebar: "setengah" },
         { key: "tanggal", label: tt("Tanggal COO", "COO Date"), type: "date", value: coo.tanggal, lebar: "setengah" },
+        ...(pakaiSkema
+          ? [
+              {
+                key: "skema",
+                label: tt("Jenis COO", "COO Type"),
+                type: "select",
+                value: skemaAwal,
+                options: [{ value: "", label: tt("— Pilih jenis COO —", "— Select COO type —") }].concat(SKEMA_COO.map((s) => ({ value: s.kode, label: labelSkemaCoo(s.kode, true) }))),
+                hint: skemaAwal
+                  ? tt("Terbaca dari COO-nya. Menentukan tarif preferensi BM barangnya bersama HS Code.", "Read from the COO. Sets the items' preferential duty rate together with their HS Code.")
+                  : tt("Tidak terbaca dari COO-nya — pilih supaya tarif preferensi BM barangnya dicari.", "Not readable from the COO — pick one so the items' preferential duty rate can be looked up."),
+              },
+            ]
+          : []),
         {
           key: "barang",
           type: "checks",
@@ -111,7 +148,7 @@ function cooPilihBarang(coo, namaBerkas) {
         const nomor = String(v.nomor || "").trim();
         if (!nomor) return tt("Nomor COO harus diisi.", "The COO number is required.");
         if (!v.barang.length) return tt("Pilih sedikitnya satu barang.", "Pick at least one item.");
-        const h = cooPasangKeBarang(nomor, v.tanggal || "", v.barang.map(Number));
+        const h = cooPasangKeBarang(nomor, v.tanggal || "", v.barang.map(Number), v.skema || "");
         dipasang = true;
         showToast(
           tt(`COO ${nomor} dipasang ke ${v.barang.length} barang${h.ganti ? ` (${h.ganti} mengganti COO lama)` : ""}.`, `COO ${nomor} applied to ${v.barang.length} item(s)${h.ganti ? ` (${h.ganti} replacing an older COO)` : ""}.`),

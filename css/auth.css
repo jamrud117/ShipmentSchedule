@@ -298,6 +298,7 @@ body.is-viewer #btnHsCodeAdd,
 body.is-viewer .hs-kol-aksi,
 body.is-viewer [data-edit-hscode],
 body.is-viewer [data-del-hscode],
+body.is-viewer [data-tarif-pref-hs],
 /* Masterlist: semua yang mencatat / mengubah membawa kelas .mst-ubah. */
 body.is-viewer .mst-ubah,
 body.is-viewer .btn-note-send,
@@ -914,6 +915,41 @@ body.is-viewer .status-select {
   text-align: center;
   white-space: nowrap;
 }
+/* Chip COO + tarif preferensi per jenis COO di bawahnya (tarifPrefHsHtml) */
+.hs-coo-isi {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+}
+.hs-pref {
+  max-width: 240px;
+  font-size: var(--t-xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--n-600);
+  white-space: normal;
+  line-height: 1.35;
+  text-align: center;
+}
+.hs-pref-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid transparent;
+  border-radius: var(--r-xs);
+  background: none;
+  cursor: pointer;
+}
+.hs-pref-btn:hover,
+.hs-pref-btn:focus-visible {
+  border-color: var(--p-200);
+  background: var(--p-50);
+  color: var(--tp-600);
+}
+.hs-pref-btn.is-kosong {
+  color: var(--text-subtle);
+}
 .hs-coo {
   display: inline-block;
   padding: 2px 8px;
@@ -1079,6 +1115,8 @@ body.is-viewer .status-select {
   .hs-tabel td.hs-kol-lartas { width: auto; }
   .hs-tabel td.hs-kol-tarif { width: auto; text-align: left; }
   .hs-tabel td.hs-kol-coo { width: auto; }
+  .hs-tabel .hs-coo-isi { flex-direction: row; flex-wrap: wrap; }
+  .hs-tabel .hs-pref { text-align: left; }
   .hs-tabel td.hs-kol-tarif::before { content: attr(data-label) " "; color: var(--text-subtle); font-size: var(--t-xs); }
   .hs-tabel td.hs-tanpa-catatan,
   .hs-tabel td.hs-tanpa-lartas,
@@ -1278,6 +1316,26 @@ body.is-viewer .status-select {
   #promptFields > .prompt-field--third {
     grid-column: 1 / -1;
   }
+  /* Kotak Tarif Preferensi (tarif-hs.js): 24 jenis COO -- dua per baris */
+  .prompt-dialog--tarif-pref #promptFields > .prompt-field--third {
+    grid-column: span 3;
+  }
+}
+/* Kotak Tarif Preferensi: baris Buka INSW selebar kotak; angka hasil tempelan ditandai */
+#promptFields > .tp-insw {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.tp-insw-ket {
+  font-size: var(--t-xs);
+  color: var(--text-subtle);
+}
+.prompt-dialog--tarif-pref .login-input.is-tempel {
+  border-color: var(--s-ok-line);
+  background: var(--s-ok-bg);
 }
 .prompt-label {
   display: block;

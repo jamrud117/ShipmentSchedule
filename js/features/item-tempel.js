@@ -92,10 +92,17 @@ function pasangSelTempel(it, f, nilai) {
       delete it._hsOtomatis;
       return true;
     case "tarifBm": {
-      if (typeof barangPakaiCoo === "function" && barangPakaiCoo(it)) return false;
-      delete it._tarifOtomatis;
       const n = v === "" ? null : typeof angkaTarifBm === "function" ? angkaTarifBm(v) : parseLooseNumber(v);
       if (v !== "" && n == null) return false;
+      // Barang ber-COO: kotak Tarif berisi tarif preferensi COO-nya (tarif-hs.js) -- tempelan mengisinya
+      const coo = typeof cooBarang === "function" ? cooBarang(it) : null;
+      if (coo) {
+        delete it._tarifPrefOtomatis;
+        if (n == null) delete coo.tarif;
+        else coo.tarif = n;
+        return true;
+      }
+      delete it._tarifOtomatis;
       if (typeof pasangTarifBmBarang === "function") pasangTarifBmBarang(it, n);
       return true;
     }

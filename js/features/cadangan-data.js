@@ -76,6 +76,8 @@ const CADANGAN_TABEL = {
   masterlist_items: { kunci: ["id"], urut: ["list_id", "no"], lembar: () => tt("Masterlist - Baris", "Masterlist Lines") },
   masterlist_usages: { kunci: ["id"], urut: ["created_at"], lembar: () => tt("Masterlist - Realisasi", "Masterlist Usage") },
   hs_code_master: { kunci: ["id"], urut: ["item_name"], lembar: () => "HS Code" },
+  // Tarif preferensi per HS Code & jenis COO (migration-tarif-preferensi.sql; belum ada = dilewati)
+  hs_tarif_preferensi: { kunci: ["id"], urut: ["hs_code", "skema"], lembar: () => tt("HS Code - Tarif Preferensi", "HS Code - Preferential Tariff") },
   profiles: { kunci: ["id"], urut: ["role", "email"], lembar: () => tt("Akun", "Accounts") },
 };
 
@@ -83,7 +85,7 @@ const CADANGAN_TABEL = {
    dulu: Masterlist sebelum barisnya, jadwal sebelum barangnya). Lembar
    di berkas mengikuti urutan halaman aplikasi (CADANGAN_URUT_LEMBAR). */
 const CADANGAN_GRUP = [
-  { kunci: "hscode", nama: () => "HS Code", tabel: ["hs_code_master"] },
+  { kunci: "hscode", nama: () => "HS Code", tabel: ["hs_code_master", "hs_tarif_preferensi"] },
   { kunci: "pengaturan", nama: () => tt("Pengaturan", "Settings"), tabel: ["report_settings"] },
   { kunci: "masterlist", nama: () => "Masterlist", tabel: ["masterlists", "masterlist_items", "masterlist_usages"] },
   { kunci: "jadwal", nama: () => tt("Jadwal", "Schedule"), tabel: ["shipments", "shipment_items", "shipment_route_stops"] },
@@ -101,6 +103,7 @@ const CADANGAN_URUT_LEMBAR = [
   "masterlist_items",
   "masterlist_usages",
   "hs_code_master",
+  "hs_tarif_preferensi",
   "profiles",
 ];
 
@@ -1016,7 +1019,11 @@ function cadanganRingkasGrup(cad, g) {
     docnum: () => [j("document_numbers", "nomor", "number", "numbers"), j("document_number_counters", "nomor urut", "counter", "counters")],
     masterlist: () => [j("masterlists", "dokumen", "document", "documents"), j("masterlist_items", "baris", "line", "lines"), j("masterlist_usages", "realisasi", "usage", "usages")],
     pengaturan: () => [j("report_settings", "pengaturan", "setting", "settings")],
-    hscode: () => [j("hs_code_master", "HS Code", "HS Code", "HS Codes")],
+    // Cadangan lama tanpa lembar tarif preferensi: tidak disebut "0 tarif preferensi"
+    hscode: () =>
+      [j("hs_code_master", "HS Code", "HS Code", "HS Codes")].concat(
+        cad.tabel.hs_tarif_preferensi && cad.tabel.hs_tarif_preferensi.lembarAda ? [j("hs_tarif_preferensi", "tarif preferensi", "preferential rate", "preferential rates")] : [],
+      ),
   }[g.kunci];
   return bagian ? bagian().join(" · ") : "";
 }

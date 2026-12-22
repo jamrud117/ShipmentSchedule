@@ -3799,6 +3799,35 @@ button.dn-bayar--lunas:hover {
 .cipl-saklar-butir.is-tanpa-berat {
   cursor: default;
 }
+/* Stempel Perusahaan: contoh kecil stempelnya (cipl-atur.js ciplAturStempelUi),
+   redup selama Off; catatan bila penanda tangannya bukan PT DDI */
+.cipl-saklar-butir .cipl-stempel-contoh {
+  flex: 0 0 auto;
+  height: 30px;
+  width: auto;
+  margin-left: 2px;
+  transition: opacity 0.15s ease, filter 0.15s ease;
+}
+.cipl-saklar-butir .cipl-stempel-contoh:not([src]) {
+  display: none;
+}
+.cipl-saklar-butir.is-mati .cipl-stempel-contoh {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+/* Mode gelap: stempelnya di atas "kertas" putih kecil -- teks abunya tetap terbaca */
+:root[data-tema="gelap"] .cipl-saklar-butir .cipl-stempel-contoh {
+  padding: 2px 3px;
+  border-radius: 4px;
+  background: #fff;
+}
+.cipl-saklar-butir .cipl-stempel-pt-lain {
+  display: none;
+  color: var(--s-warn-ink);
+}
+.cipl-saklar-butir.is-pt-lain .cipl-stempel-pt-lain {
+  display: inline;
+}
 .cipl-saklar-butir.is-tanpa-berat .form-check-input {
   cursor: not-allowed;
 }

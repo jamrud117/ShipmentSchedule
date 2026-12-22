@@ -1608,6 +1608,8 @@ function mulaiUbahDocNum(id) {
      diisi (cipl-atur.js) -- SEBELUM isian diisi, supaya pilihan tersimpan
      masuk ke sakelar (atau ke pilihannya, selama terkunci). */
   if (tabKey === "invoice" && typeof ciplAturBeratNp === "function") ciplAturBeratNp(panel, r);
+  // Invoice yang terbit sebelum sakelar Stempel ada: Off (tercetak tanpa stempel seperti dulu)
+  if (tabKey === "invoice" && typeof ciplAturStempelLama === "function") ciplAturStempelLama(panel, r);
 
   /* Sub-jenis dikembalikan ke pilihan semula. resetDocNumForm sengaja
      tidak menyentuhnya, tapi ia juga tidak tahu nomor mana yang sedang
@@ -1679,6 +1681,10 @@ function mulaiUbahDocNum(id) {
      lebih awal, ia membaca dropdown yang masih kosong dan menyembunyikan
      isian yang justru berisi data. */
   syncDocNumConditional(panel);
+  /* Pengaturan Cetak CIPL menurut isian yang baru dimuat (syncDocNumConditional
+     berhenti lebih awal untuk form invoice): Other references hanya untuk
+     Commercial, keterangan & contoh sakelar Stempel / Name Plate. */
+  if (tabKey === "invoice" && typeof ciplAturSelaraskan === "function") ciplAturSelaraskan(panel);
   /* Pihak invoice: pasangan yang sama jadi ikutan; pengajuan LAMA tanpa
      isian pihak dilengkapi dari profil customernya (invoice-pihak.js). */
   if (tabKey === "invoice" && typeof invPihakSegarkan === "function") invPihakSegarkan({ lengkapi: true });

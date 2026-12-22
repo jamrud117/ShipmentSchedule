@@ -92,6 +92,24 @@ function piBarangHtml(it, idx) {
    mengikuti apa yang benar-benar tampil saat itu — termasuk sesudah
    Import CEISA yang baris BARANG-nya sudah diurutkan numerik menurut
    Seri Barang aslinya (lihat excel-bc.js). */
+/* JENIS COO (fasilitas "E-COO"): skema tarif preferensinya -- Form D /
+   ATIGA, Form E / ACFTA, ... (SKEMA_COO, lartas.js). Menentukan tarif BM
+   barang ini bersama HS Code-nya (tarif-hs.js). Kode yang tidak dikenal
+   lagi tetap tampil sebagai pilihan sendiri, tidak diam-diam dilepas. */
+function pilihanSkemaCooHtml(it, sk, idx, skIdx) {
+  const kini = String(sk.skema || "").trim();
+  const opsi = (daftar) => daftar.map((kode) => `<option value="${escapeAttr(kode)}"${kode === kini ? " selected" : ""}>${escapeHtml(labelSkemaCoo(kode, true) || kode)}</option>`).join("");
+  // Jenis COO untuk negara asal barang ini di atas (skemaCooNegara), sisanya di bawah
+  const negara = kodeNegara(it && it.negaraAsal) || "";
+  const cocok = negara && negara !== "ID" ? skemaCooNegara(negara) : [];
+  const lain = SKEMA_COO.map((s) => s.kode).filter((k) => cocok.indexOf(k) < 0);
+  if (kini && !SKEMA_COO_PER_KODE.has(kini)) lain.push(kini);
+  const isi = cocok.length
+    ? `<optgroup label="${escapeAttr(tt(`Negara asal ${negara}`, `Origin ${negara}`))}">${opsi(cocok)}</optgroup><optgroup label="${escapeAttr(tt("Lainnya", "Others"))}">${opsi(lain)}</optgroup>`
+    : opsi(lain);
+  return `<select class="skb-skema-coo" data-fac="skema" data-idx="${idx}" data-skidx="${skIdx}" aria-label="${escapeAttr(tt("Jenis COO (skema tarif preferensi)", "COO type (preferential tariff scheme)"))}" title="${escapeAttr(tt("Jenis COO menentukan tarif preferensi BM barang ini bersama HS Code-nya.", "The COO type sets this item's preferential duty rate together with its HS Code."))}"><option value=""${kini ? "" : " selected"}>${escapeHtml(tt("— Jenis COO —", "— COO type —"))}</option>${isi}</select>`;
+}
+
 function facilitiesPanelHtml(it, idx) {
   const skbList = it.skb || [];
   const skbRowsHtml = skbList.length
@@ -105,7 +123,9 @@ function facilitiesPanelHtml(it, idx) {
           ${
             sk.jenis === "Lainnya"
               ? `<input type="text" class="skb-lainnya" data-fac="jenisLainnya" data-idx="${idx}" data-skidx="${skIdx}" value="${escapeAttr(sk.jenisLainnya)}" placeholder="${tt("Sebutkan jenisnya", "Specify the type")}">`
-              : ""
+              : sk.jenis === "E-COO" && activeMode !== "export"
+                ? pilihanSkemaCooHtml(it, sk, idx, skIdx)
+                : ""
           }
           <input type="text" data-fac="nomor" data-idx="${idx}" data-skidx="${skIdx}" value="${escapeAttr(sk.nomor)}" placeholder="${sk.jenis === "E-COO" ? tt("Nomor COO", "COO number") : tt("Nomor SKB", "SKB number")}">
           <input type="date" data-fac="tanggal" data-idx="${idx}" data-skidx="${skIdx}" value="${escapeAttr(sk.tanggal)}">
@@ -440,7 +460,13 @@ function renderItemTable() {
   }, 0);
   // Tarif BM per barang mengikuti HS Code-nya (tarif-hs.js): hasil impor, pilihan pencarian, penyamaan
   const idJadwal = idJadwalForm();
-  draftItems.forEach((it) => segarkanTarifOtomatis(it, idJadwal));
+  draftItems.forEach((it) => {
+    segarkanTarifOtomatis(it, idJadwal);
+    // Barang ber-COO: tarif preferensi menurut HS Code + jenis COO-nya
+    segarkanTarifPreferensi(it, idJadwal);
+  });
+  // Tabel Tarif Preferensi dimuat sekali begitu ada barang ber-COO berjenis (lalu dicari ulang)
+  muatTarifPrefUntukForm();
   // Negara Asal yang masih kosong = negara tab Dokumen (Import; barang baru, tempelan, impor)
   isiNegaraKosongDariDokumen();
   const kolom = kolomIsianBarang();
@@ -781,11 +807,33 @@ $("#itemTableBody").addEventListener("change", (e) => {
     if (typeof tawarkanSamakan === "function") tawarkanSamakan("piNomor", idx);
     return;
   }
+  /* Jenis COO dipilih: tarif preferensinya dicari ulang (HS Code + skema,
+     tarif-hs.js) -- tarif yang terisi otomatis untuk jenis lama dilepas,
+     yang diketik sendiri tetap. Tabel barang digambar ulang (kotak Tarif BM
+     & pungutan ikut). */
+  if (fac === "skema") {
+    const it = draftItems[idx];
+    const entry = it && it.skb[Number(e.target.dataset.skidx)];
+    if (!entry) return;
+    entry.skema = skemaCooBaku(e.target.value);
+    renderItemTable();
+    if (entry.skema && typeof tarifPrefSiap === "function") tarifPrefSiap().then((ok) => ok && segarkanTarifPreferensiForm());
+    return;
+  }
   if (fac === "jenis") {
     const skIdx = Number(e.target.dataset.skidx);
     const entry = draftItems[idx].skb[skIdx];
     if (!entry) return;
     entry.jenis = e.target.value;
+    // Bukan COO lagi: jenis & tarif preferensinya tidak ikut tersimpan
+    if (entry.jenis !== "E-COO") {
+      delete entry.skema;
+      delete entry.tarif;
+    } else if (!entry.skema && activeMode !== "export") {
+      // Negara asal barang hanya punya SATU jenis COO (mis. IN -> AIFTA): langsung dipilih
+      const calon = skemaCooNegara(draftItems[idx].negaraAsal);
+      if (calon.length === 1) entry.skema = calon[0];
+    }
     renderItemTable();
     if (entry.jenis === "Lainnya" || entry.jenis === "E-COO") {
       const focusField = entry.jenis === "Lainnya" ? "jenisLainnya" : "nomor";

@@ -30,7 +30,8 @@ const CIPL_PERUSAHAAN = {
    pembeli mana pun: "For and on behalf of / PT. DYNAMIC DESIGN INDONESIA",
    ruang stempel 50 mm, garis + "Authorized Signature". Lembar Kumho dulu
    bertuliskan "Signed by" saja. Spek lembar yang tidak menyebut `ttd`
-   memakai ini juga (cetak & Excel). */
+   memakai ini juga (cetak & Excel). `ttd.stempel` (ciplTtdUntuk,
+   cipl-atur.js) = stempel perusahaan di ruang itu (cipl-stempel.js). */
 const CIPL_TTD = { atas: ["For and on behalf of", CIPL_PERUSAHAAN.nama] };
 
 /* PENGATURAN CETAK per pengajuan (cipl-atur.js, form Invoice): nama PT
@@ -1151,7 +1152,9 @@ function ciplTataFormalRapat(spek, R) {
   const sudah = T.baris.slice(rAkhirAtas).reduce((a, b) => a + b, 0);
   const rRuang = tambah(Math.max(ttPx(10), ttPt(CIPL_TTD_MM) - sudah - ttTinggiIsi(ttdBawah), kotakKiri.length ? 0 : ttTinggiIsi(ttdAtas)));
   const rTtd = tambah(ttTinggiIsi(ttdBawah));
-  ttSel(T, rAkhirAtas, cKanan1, rRuang, cKanan2, ttdAtas, { ha: "center" });
+  const sTtd = ttSel(T, rAkhirAtas, cKanan1, rRuang, cKanan2, ttdAtas, { ha: "center" });
+  // Stempel perusahaan (sakelar Pengaturan Cetak CIPL): di ruang kosong di bawah nama PT, di atas garis tanda tangan
+  if ((spek.ttd || CIPL_TTD).stempel) sTtd.stempel = (spek.ttd || CIPL_TTD).stempel;
   ttSel(T, rTtd, cKanan1, rTtd, cKanan2, ttdBawah, { ha: "center" });
   ttGaris(T, rTtd, cKanan1, rTtd, cKanan2, "atas", { warna: W.teks });
 
@@ -1373,6 +1376,8 @@ function ciplSiData(row, shipment, baris) {
     angka: { gw: baris.reduce((s, b) => s + b.bruto, 0), nw: baris.reduce((s, b) => s + b.netto, 0), koli },
     hs: (baris.find((b) => b.hs) || {}).hs || "",
     tanggal: ciplTanggalId(row.doc_date),
+    // Stempel perusahaan di atas "SIGN & STAMP" (sakelar Pengaturan Cetak CIPL, cipl-stempel.js); null = tanpa
+    stempel: typeof ciplStempelSi === "function" ? ciplStempelSi(row) : null,
     payload: p,
     shipment: shipment,
   };
@@ -1489,7 +1494,9 @@ function ciplSiTata(row, shipment, baris) {
   tambah(ttPx(12));
   teks(tambah(10.5 * lh), [ttBaris(`Cirebon, ${d.tanggal}`, hBiasa, 10.5 * lh)]);
   teks(tambah(10.5 * lh), [ttBaris("Regards,", hBiasa, 10.5 * lh)]);
-  tambah(ttPx(84));
+  // Ruang tanda tangan -- stempel perusahaan di sini, rata kiri sejajar teks surat (d.stempel)
+  const rRuangTtd = tambah(ttPx(84));
+  if (d.stempel) teks(rRuangTtd, []).stempel = d.stempel;
   teks(tambah(10.5 * lh), [ttBaris("SIGN & STAMP", H(10.5, { b: true, u: true }), 10.5 * lh)]);
   const rPengisi = tambah(0);
   const rAkhir = tambah(ttPx(22) + ttPx(1));

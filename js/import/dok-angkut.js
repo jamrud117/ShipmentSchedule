@@ -1432,6 +1432,8 @@ async function dkBacaEcoo(file) {
     tanggal: v("tanggal") || v("berangkat") || "",
     fta: v("perjanjian") || "",
     form: v("form") || "",
+    // Negara penerbit COO ("KOREA") -- varian RCEP jenis COO-nya (skemaCooDari, lartas.js)
+    negara: v("diterbitkan") || "",
     barang: (v("barang") || []).map((b) => ({ no: b.no, uraian: b.uraian, hs: b.hs, jumlah: b.jumlah != null ? b.jumlah : b.kemasan && b.kemasan.jumlah, satuan: b.satuan || "", invoice: b.invoice || "" })),
     ecoo: !!r.ecoo,
   };

@@ -52,6 +52,8 @@ const MODUL_TUNDA = [
   "js/features/do-lines.js",
   "js/features/fund-request-print.js",
   "js/features/po-print.js",
+  // Stempel perusahaan (vektor + PNG untuk Excel) di tanda tangan CI, PL & SI -- sakelar Pengaturan Cetak CIPL
+  "js/features/cipl-stempel.js",
   "js/features/cipl-tata.js",
   "js/features/cipl-vn-print.js",
   "js/features/cipl-print.js",

@@ -328,6 +328,26 @@ function ttGayaGaris(g) {
   return g ? `${g.w}px ${g.gaya === "dotted" ? "dotted" : "solid"} ${g.warna}` : "0";
 }
 
+/* STEMPEL DI SEL (tanda tangan CIPL, cipl-stempel.js): s.stempel = { src,
+   hMm, wMm, letak }. Gambarnya MELAYANG di ruang kosong sel di bawah baris
+   teksnya -- tidak menggeser isi apa pun: rata tengah (kotak tanda tangan
+   CI / PL) atau rata kiri sejajar awal teks (SI, letak "kiri"), tegak di
+   tengah ruang kosong itu. Ruang yang lebih pendek dari stempelnya (+ 1 mm
+   di atas & bawah) mengecilkannya; kurang dari 8 pt = tidak dicetak. */
+function ttStempelHtml(T, s) {
+  const st = s.stempel;
+  if (!st || !st.src || !(st.hMm > 0)) return "";
+  let tinggiSel = 0;
+  for (let r = s.r1; r <= s.r2; r++) tinggiSel += T.baris[r] || 0;
+  const teks = (s.isi || []).reduce((n, b) => n + (b.pitch || 0), 0);
+  const h = Math.min(ttPt(st.hMm), tinggiSel - teks - 2 * ttPt(1));
+  if (!(h >= 8)) return "";
+  const w = h * ((st.wMm || st.hMm) / st.hMm);
+  const atas = teks + (tinggiSel - teks - h) / 2;
+  const kiri = st.letak === "kiri" ? `left:${ttN(s.padL || 0)}pt` : `left:50%;margin-left:${ttN(-w / 2)}pt`;
+  return `<img class="tt-stempel" src="${st.src}" alt="" style="position:absolute;${kiri};top:${ttN(atas)}pt;width:${ttN(w)}pt;height:${ttN(h)}pt">`;
+}
+
 /* `kaki` (opsional): teks kecil di kiri bawah halaman -- "Classified as
    Confidential" cetakan CIPL (permintaan pengguna, 12 Des 2026). Duduk di
    margin bawah, 2 mm di bawah bidang cetak, sejajar tepi kiri bingkai
@@ -356,6 +376,8 @@ function ttHtml(T, kaki) {
       `padding:0 ${ttN(s.padR || 0)}pt 0 ${ttN(s.padL || 0)}pt`,
     ];
     if (s.fill) gaya.push(`background:${s.fill}`);
+    // Sel berstempel: pegangan letak gambar stempelnya (ttStempelHtml)
+    if (s.stempel) gaya.push("position:relative");
     const potongan = (r) => `<span style="${ttGayaHuruf(r.h)}${r.samar ? "visibility:hidden;" : ""}${
       r.lebar ? `display:inline-block;width:${ttN(r.lebar)}pt;` : ""}">${ttEsc(r.t)}</span>`;
     /* Baris `sebar`: potongan pertama & sisanya masing-masing dibungkus span
@@ -374,7 +396,7 @@ function ttHtml(T, kaki) {
        penampil itu memutus kata di spasi & "/". */
     const isi = (s.isi || []).map((b) => `<div class="tt-l" style="height:${ttN(b.pitch)}pt;line-height:${ttN(b.pitch)}pt` +
       `${b.sebar ? ";display:flex;justify-content:space-between" : ""}${s.pilih ? ";position:relative" : ""}">${isiBaris(b)}</div>`).join("");
-    return `<td${span} style="${gaya.join(";")}">${isi}</td>`;
+    return `<td${span} style="${gaya.join(";")}">${isi}${s.stempel ? ttStempelHtml(T, s) : ""}</td>`;
   };
   let isiTabel = "";
   for (let r = 0; r < nR; r++) {

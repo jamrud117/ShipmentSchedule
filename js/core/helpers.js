@@ -1093,17 +1093,27 @@ function skbTextToEntries(raw) {
     });
 }
 
-// Bersihkan 1 entri SKB (dipakai baik untuk draft di form maupun hasil baca dari Supabase)
+/* Bersihkan 1 entri SKB (dipakai baik untuk draft di form maupun hasil baca dari Supabase).
+   COO ("E-COO") membawa jenis COO-nya (`skema`, SKEMA_COO lartas.js) &
+   tarif preferensinya (`tarif`, %) -- hanya bila terisi, jadi entri lain
+   dan COO lama tersimpan persis seperti dulu. */
 function sanitizeSkbEntry(sk) {
   const jenis = SKB_TYPE_OPTIONS.includes(sk && sk.jenis)
     ? sk.jenis
     : "Lainnya";
-  return {
+  const hasil = {
     jenis,
     jenisLainnya: (sk && sk.jenisLainnya) || "",
     nomor: (sk && sk.nomor) || "",
     tanggal: (sk && sk.tanggal) || "",
   };
+  if (jenis === "E-COO" && sk) {
+    const skema = typeof skemaCooBaku === "function" ? skemaCooBaku(sk.skema) : "";
+    if (skema) hasil.skema = skema;
+    const tarif = typeof angkaTarifPersen === "function" ? angkaTarifPersen(sk.tarif) : null;
+    if (tarif != null) hasil.tarif = tarif;
+  }
+  return hasil;
 }
 
 function sanitizeSkbList(list) {

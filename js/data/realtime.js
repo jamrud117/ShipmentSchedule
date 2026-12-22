@@ -61,7 +61,12 @@ const RT_TABEL = [
   "masterlist_usages",
   "hs_code_master",
   "profiles",
+  // Tarif preferensi per HS Code & jenis COO (tarif-hs.js) -- didaftarkan migrasinya sendiri
+  "hs_tarif_preferensi",
 ];
+/* Tabel yang masuk publikasi realtime lewat migrasinya SENDIRI, bukan
+   migration-realtime.sql (migration-tarif-preferensi.sql). */
+const RT_TABEL_MIGRASI_SENDIRI = ["hs_tarif_preferensi"];
 /* Jeda (ms). Objek, bukan konstanta lepas, supaya uji bisa memendekkannya. */
 const RT_JEDA = {
   umum: 500, //            kabar beruntun digabung jadi satu penyegaran

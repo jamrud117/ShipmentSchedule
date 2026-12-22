@@ -450,9 +450,15 @@ function parseBcExcelWorkbook(wb) {
   );
   const isiDokumen = (r) => ({ kode: excelStr(r["KODE DOKUMEN"]), nomor: nomorDokumen(r), tanggal: tanggalDokumen(r) });
   // Untuk Cek PIB/PEB (fasilitasBarang): No. Urut = seri dokumennya di sheet DOKUMEN, dan kodenya
+  /* COO: KODE FASILITAS dokumennya = skema tarif preferensinya (55 AKFTA,
+     54 ACFTA, 06 ATIGA, 69 RCEP, ...; skemaCooDariFasilitas, lartas.js) --
+     disimpan dulu, dipetakan ke jenis COO barangnya di bawah (RCEP per
+     negara asal barang). */
   const entriFasilitas = (r, kenal) => {
     const d = isiDokumen(r);
-    return { jenis: kenal.jenis, jenisLainnya: kenal.jenisLainnya || "", nomor: d.nomor, tanggal: d.tanggal, noUrut: seriDokumenDari(r), kode: d.kode };
+    const e = { jenis: kenal.jenis, jenisLainnya: kenal.jenisLainnya || "", nomor: d.nomor, tanggal: d.tanggal, noUrut: seriDokumenDari(r), kode: d.kode };
+    if (kenal.jenis === "E-COO") e.kodeFasilitas = excelStr(r["KODE FASILITAS"]);
+    return e;
   };
   const skbBySeriBarang = new Map();
   const piBySeriBarang = new Map();
@@ -507,9 +513,9 @@ function parseBcExcelWorkbook(wb) {
      dipasang ke SEMUA barang -- wajar untuk Masterlist & SKB PPN/PPh yang
      memang berlaku umum. COO TIDAK: COO selalu per barang (di draft CEISA
      ia hanya tertaut ke barang yang memakainya, lewat BARANGDOKUMEN) dan
-     kini berarti tarif BM 0% (barangPakaiCoo, core/customs.js), jadi COO
-     yang tak tertaut ke barang mana pun tidak boleh membuat SEMUA barang
-     ber-BM 0%. Ia tidak dipasang ke barang & diberi catatan; tetap ikut di
+     menentukan tarif BM barangnya (tarif preferensi, tarifBmBarangBerlaku
+     core/customs.js), jadi COO yang tak tertaut ke barang mana pun tidak
+     boleh membuat SEMUA barang bertarif preferensi. Ia tidak dipasang ke barang & diberi catatan; tetap ikut di
      `fasilitasUmum` hasil parse (bahan Cek PIB/PEB, yang membandingkan
      dokumen draft apa adanya). */
   const fasilitasUmumSemuaBarang = fasilitasUmum.filter((sk) => sk.jenis !== "E-COO");
@@ -596,8 +602,13 @@ function parseBcExcelWorkbook(wb) {
           (sk, i, semua) =>
             semua.findIndex((x) => x.jenis === sk.jenis && x.nomor === sk.nomor) === i,
         )
-        // Isian fasilitas form saja (No. Urut & kode dokumen hanya untuk Cek PIB/PEB)
-        .map((sk) => ({ jenis: sk.jenis, jenisLainnya: sk.jenisLainnya, nomor: sk.nomor, tanggal: sk.tanggal })),
+        // Isian fasilitas form saja (No. Urut & kode dokumen hanya untuk Cek PIB/PEB); COO + jenisnya
+        .map((sk) => {
+          const e = { jenis: sk.jenis, jenisLainnya: sk.jenisLainnya, nomor: sk.nomor, tanggal: sk.tanggal };
+          const skema = sk.jenis === "E-COO" && typeof skemaCooDariFasilitas === "function" ? skemaCooDariFasilitas(sk.kodeFasilitas, rest.negaraAsal) : "";
+          if (skema) e.skema = skema;
+          return e;
+        }),
     };
   });
 
@@ -619,7 +630,19 @@ function parseBcExcelWorkbook(wb) {
   const pabean = ceisaDataPabean(lembar, modeHint);
   fields.dataPabean = pabean.jadwal;
   items.forEach((it, i) => {
-    if (Object.keys(pabean.barang[i] || {}).length) it.dataPabean = pabean.barang[i];
+    const dp = Object.assign({}, pabean.barang[i] || {});
+    /* Barang ber-COO (Import): TARIF BM barisnya di BARANGTARIF adalah tarif
+       PREFERENSI yang dihitung CEISA -- dicatat di COO-nya (sk.tarif, ikut
+       Tabel Tarif Preferensi: catatTarifPreferensiDraft, tarif-hs.js), BUKAN
+       sebagai tarif BM (MFN) barang, yang tetap dari Database HS Code. */
+    const coo = modeHint === "import" ? (it.skb || []).find((sk) => sk.jenis === "E-COO") : null;
+    if (coo && dp.tarifBm != null && dp.tarifBm !== "") {
+      coo.tarif = Number(dp.tarifBm);
+      delete dp.tarifBm;
+      // Penanda layar: tarif ini dari draft (judul kotak Tarif BM; dicatat ke tabel sesudah diterapkan)
+      if (coo.skema && typeof kunciTarifPref === "function") it._tarifPrefOtomatis = { kunci: kunciTarifPref(it.hsCode, coo.skema), sumber: "draft" };
+    }
+    if (Object.keys(dp).length) it.dataPabean = dp;
   });
 
   if (skbBySeriBarang.size) {

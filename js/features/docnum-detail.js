@@ -145,6 +145,7 @@ const DN_LABEL_FIELD = {
   get ciplNamePlate() { return "Name Plate"; },
   get ciplNamePlate2() { return "Name Plate 2"; },
   get ciplSi() { return "Shipping Instruction"; },
+  get ciplStempel() { return tt("Stempel Perusahaan", "Company Stamp"); },
   get ciplWarnaNp2() { return tt("Warna Name Plate 2", "Name Plate 2 Color"); },
   // Pihak invoice (invoice-pihak.js)
   get polaPihak() { return tt("Skema Invoice", "Invoice Scheme"); },
@@ -268,7 +269,7 @@ const DN_DETAIL_SUSUNAN = {
       judul: () => tt("Pengaturan Cetak CIPL", "CIPL Print Settings"),
       isian: [
         "ciplJenis", { k: "ciplTtdPt", lebar: 2 }, { k: "ciplBanker", lebar: 2 }, { k: "ciplRekening", lebar: 2 },
-        "ciplNamePlate", "ciplNamePlate2", "ciplSi", "ciplRef", "ciplWarnaNp2",
+        "ciplStempel", "ciplNamePlate", "ciplNamePlate2", "ciplSi", "ciplRef", "ciplWarnaNp2",
       ],
     },
   ],
@@ -532,6 +533,16 @@ function dndNilai(k, r) {
       return "Off" + redup(k === "ciplNamePlate" ? tt("(berat belum diisi)", "(weights not filled in)") : tt("(hanya bersama Name Plate)", "(only with the Name Plate)"));
     }
     return escapeHtml(v === "tidak" ? "Off" : "On");
+  }
+  /* Stempel (cipl-stempel.js): On hanya bila dinyalakan -- invoice lama tanpa
+     isian ini tercetak tanpa stempel (tidak ditampilkan). On dengan penanda
+     tangan selain PT DDI: CI & PL tanpa stempel, SI tetap berstempel. */
+  if (k === "ciplStempel") {
+    if (v !== "ya") return dndKosong(v) ? "" : "Off";
+    const pt = String(p.ciplTtdPt || "").trim();
+    return pt && typeof stempelPtDdi === "function" && !stempelPtDdi(pt)
+      ? `On <span class="dnd-redup">${escapeHtml(tt("(SI saja — penanda tangan CI & PL bukan PT DDI)", "(SI only — the CI & PL signer is not PT DDI)"))}</span>`
+      : "On";
   }
   // Pengaturan Cetak CIPL: saklar "ya" / "tidak" -> On / Off (kosong = data lama, bawaan On -- tidak ditampilkan)
   if (["ciplNamePlate", "ciplNamePlate2", "ciplSi", "ciplRef"].includes(k)) return dndKosong(v) ? "" : escapeHtml(v === "tidak" ? "Off" : "On");

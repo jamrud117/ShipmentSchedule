@@ -21,8 +21,12 @@ function itemFacilitiesCellHtml(it, mode) {
   const lines = (it.skb || []).map((sk) => {
     const isEcoo = sk.jenis === "E-COO";
     const bits = [skbEntryLabel(sk)];
+    // COO: jenisnya (Form E · ACFTA, ...) & tarif preferensi BM-nya (buku Import)
+    if (isEcoo && typeof labelSkemaCoo === "function" && labelSkemaCoo(sk.skema)) bits.push(labelSkemaCoo(sk.skema));
     if (hasMeaningfulValue(sk.nomor)) bits.push(sk.nomor);
     if (sk.tanggal) bits.push(fmtDate(sk.tanggal));
+    if (isEcoo && mode !== "export" && typeof angkaTarifPersen === "function" && angkaTarifPersen(sk.tarif) != null)
+      bits.push(`BM ${formatNumberValue(angkaTarifPersen(sk.tarif)) || "0"}%`);
     const icon = isEcoo ? "bi-patch-check-fill" : "bi-shield-check";
     return `<div class="detail-fac-line"><i class="bi ${icon}"></i> ${escapeHtml(bits.join(" · "))}</div>`;
   });

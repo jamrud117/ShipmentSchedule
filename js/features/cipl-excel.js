@@ -121,6 +121,37 @@ function ciplXlSel(ws, r1, c1, r2, c2, nilai, gaya) {
   return sel;
 }
 
+/* STEMPEL PERUSAHAAN (cipl-stempel.js) sebagai gambar lembar kerja --
+   PNG-nya (ExcelJS hanya menerima PNG / JPEG), ukuran & letak sama dengan
+   cetakan: di ruang kosong setinggi `ruangPt` yang mulai `atasPt` di bawah
+   tepi atas baris r1, rata tengah kolom c1..c2 (letak "tengah") atau
+   `kiriPt` dari tepi kiri kolom c1 (letak "kiri"), tegak di tengah ruang
+   itu; ruang yang lebih pendek mengecilkannya (sisa 1 mm atas & bawah).
+   Jangkarnya sel tempat sudut kiri atas gambar jatuh + geseran EMU
+   (1 pt = 12700 EMU), sama dengan logo kop SI. tinggi(r) / lebar(c) =
+   tinggi baris & lebar kolom Excel (pt). */
+function ciplXlStempel(wb, ws, st, o) {
+  if (!st || !st.png) return false;
+  const h = Math.min(ttPt(st.hMm), o.ruangPt - 2 * ttPt(1));
+  if (!(h >= 8)) return false;
+  const w = h * ((st.wMm || st.hMm) / st.hMm);
+  let lebarSemua = 0;
+  for (let c = o.c1; c <= o.c2; c++) lebarSemua += o.lebar(c);
+  let x = st.letak === "kiri" ? o.kiriPt || 0 : Math.max(0, (lebarSemua - w) / 2);
+  let y = o.atasPt + (o.ruangPt - h) / 2;
+  let c = o.c1;
+  while (c < o.c2 && x >= o.lebar(c)) x -= o.lebar(c++);
+  let r = o.r1;
+  while (y >= o.tinggi(r) && o.tinggi(r + 1) > 0) y -= o.tinggi(r++);
+  const id = wb.addImage({ base64: st.png, extension: "png" });
+  ws.addImage(id, {
+    tl: { nativeCol: c - 1, nativeColOff: Math.round(x * 12700), nativeRow: r - 1, nativeRowOff: Math.round(y * 12700) },
+    ext: { width: w / 0.75, height: h / 0.75 },
+    editAs: "oneCell",
+  });
+  return true;
+}
+
 /* Garis di sisi rentang -- dipasang di SETIAP sel tepinya (sel gabungan
    juga), jadi garisnya utuh walau gabungannya kelak dilepas.
    sisi: "atas" | "bawah" | "kiri" | "kanan" (boleh beberapa).
@@ -565,6 +596,19 @@ function ciplXlFormal(wb, spek, mdw) {
   for (let r = rAkhirAtas; r <= P.akhir; r++) sudah += P.tinggi[r];
   if (sudah < ruangTtd) P.baris(ruangTtd - sudah); // ruang stempel di bawah nama penanda tangan
   ciplXlSel(ws, rAkhirAtas, KA[0], P.akhir, KA[1], ciplXlTeksKaya(atas), { ha: "center", wrap: true });
+  /* Stempel perusahaan (sakelar Pengaturan Cetak CIPL) di ruang kosong di
+     bawah nama PT, di atas garis tanda tangan -- seperti cetakan. */
+  const stempel = (spek.ttd || CIPL_TTD).stempel;
+  if (stempel) {
+    const tinggiBaris = (r) => (r >= rAkhirAtas && r <= P.akhir ? ciplXlTinggi(P.tinggi[r]) : 0);
+    let tinggiSel = 0;
+    for (let r = rAkhirAtas; r <= P.akhir; r++) tinggiSel += tinggiBaris(r);
+    const tinggiNama = ciplXlTinggiTeks(atas.map(([, h]) => h.size));
+    ciplXlStempel(wb, ws, stempel, {
+      r1: rAkhirAtas, c1: KA[0], c2: KA[1], tinggi: tinggiBaris, lebar: (c) => lebarPt(c, c),
+      atasPt: tinggiNama, ruangPt: tinggiSel - tinggiNama,
+    });
+  }
   const rTtd = P.baris(tinggiTtd);
   ciplXlSel(ws, rTtd, KA[0], rTtd, KA[1], "Authorized Signature", { font: A(8), ha: "center", va: "bottom" });
   ciplXlGaris(ws, rTtd, KA[0], rTtd, KA[1], "atas", { warna: W.teks });
@@ -700,7 +744,14 @@ function ciplXlSi(wb, d, mdw) {
   const salam = satu("Regards,", 10.5);
   teksPenuh(0, salam, { font: salam.font });
   const ttd = satu("SIGN & STAMP", 10.5, { b: true, u: true });
-  teksPenuh(ttPx(84), ttd, { font: ttd.font });
+  const rTtd = teksPenuh(ttPx(84), ttd, { font: ttd.font });
+  // Stempel perusahaan di ruang 84 px di atas "SIGN & STAMP" (teks rata bawah), sejajar awal teks surat
+  if (d.stempel) {
+    ciplXlStempel(wb, ws, d.stempel, {
+      r1: rTtd, c1: 1, c2: nK, tinggi: (r) => (r === rTtd ? ciplXlTinggi(P.tinggi[r]) : 0), lebar: (c) => lebarPt(c, c),
+      atasPt: 0, ruangPt: ttPx(84), kiriPt: CIPL_XL_TEPI,
+    });
+  }
 
   ciplXlTutup(ws, P, nK);
   return ws;

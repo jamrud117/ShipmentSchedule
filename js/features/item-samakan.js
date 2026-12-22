@@ -133,11 +133,20 @@ const bukuImport = () => activeMode !== "export";
 const bukuExport = () => activeMode === "export";
 const adaPiBarang = () => !!ML().showDuty;
 
-// Daftar fasilitas (SKB & COO) satu barang, dalam bentuk yang dibandingkan
+// Daftar fasilitas (SKB & COO) satu barang, dalam bentuk yang dibandingkan -- jenis COO ikut, tarif preferensinya tidak (milik HS barangnya)
 function kunciFasilitasSamakan(it) {
   const daftar = sanitizeSkbList(it.skb);
-  return daftar.length ? JSON.stringify(daftar.map((sk) => [sk.jenis, samakanTeksBaku(sk.jenisLainnya), String(sk.nomor).trim(), sk.tanggal])) : "";
+  return daftar.length ? JSON.stringify(daftar.map((sk) => [sk.jenis, samakanTeksBaku(sk.jenisLainnya), String(sk.nomor).trim(), sk.tanggal, sk.skema || ""])) : "";
 }
+/* Fasilitas yang disalin ke baris lain: tarif preferensi COO TIDAK ikut --
+   tarif itu milik HS Code baris sumbernya; baris tujuan mencarinya sendiri
+   menurut HS Code-nya + jenis COO yang sama (tarif-hs.js). */
+const salinFasilitasSamakan = (it) =>
+  sanitizeSkbList(it.skb).map((sk) => {
+    const salinan = Object.assign({}, sk);
+    delete salinan.tarif;
+    return salinan;
+  });
 
 /* SEMUA isian barang, urut kolom tabel (urutan menu "Samakan baris 1").
    Tiap kolom tahu:
@@ -176,26 +185,46 @@ const SAMAKAN_KOLOM = {
         else it[k] = lama[k];
       }),
   },
-  // Tarif BM per barang (tarif-hs.js, item.dataPabean.tarifBm): disamakan = isian sendiri
+  /* Tarif BM per barang (tarif-hs.js, item.dataPabean.tarifBm): disamakan =
+     isian sendiri. Angka yang disalin = isi kotak Tarif-nya (barang ber-COO:
+     tarif preferensi COO-nya, angkaKotakTarifBm); di baris tujuan ber-COO ia
+     mengisi tarif preferensinya, selain itu tarif BM-nya. */
   tarifBm: {
     label: () => tt("Tarif", "Tariff"),
     otomatis: false,
     ada: bukuImport,
     kunci: (it) => {
-      const n = tarifBmBarang(it);
+      const n = angkaKotakTarifBm(it);
       return n == null ? "" : String(n);
     },
-    salin: (it) => tarifBmBarang(it),
-    tampil: (it) => `${formatNumberValue(tarifBmBarang(it)) || "0"}%`,
+    salin: (it) => angkaKotakTarifBm(it),
+    tampil: (it) => `${formatNumberValue(angkaKotakTarifBm(it)) || "0"}%`,
     pasang: (it, v) => {
+      const coo = cooBarang(it);
+      if (coo) {
+        if (v == null) delete coo.tarif;
+        else coo.tarif = v;
+        delete it._tarifPrefOtomatis;
+        return;
+      }
       pasangTarifBmBarang(it, v);
       delete it._tarifOtomatis;
     },
-    simpan: (it) => ({ tarif: tarifBmBarang(it), auto: it._tarifOtomatis }),
+    simpan: (it) => {
+      const coo = cooBarang(it);
+      return { tarif: tarifBmBarang(it), auto: it._tarifOtomatis, pref: coo ? coo.tarif : undefined, prefAuto: it._tarifPrefOtomatis };
+    },
     pulihkan: (it, lama) => {
       pasangTarifBmBarang(it, lama.tarif);
       if (lama.auto === undefined) delete it._tarifOtomatis;
       else it._tarifOtomatis = lama.auto;
+      const coo = cooBarang(it);
+      if (coo) {
+        if (lama.pref === undefined) delete coo.tarif;
+        else coo.tarif = lama.pref;
+      }
+      if (lama.prefAuto === undefined) delete it._tarifPrefOtomatis;
+      else it._tarifPrefOtomatis = lama.prefAuto;
     },
   },
   kodeBarang: kolomTeksSamakan("kodeBarang", () => tt("Kode Barang", "Item Code"), "pintar"),
@@ -247,7 +276,7 @@ const SAMAKAN_KOLOM = {
     label: () => tt("Fasilitas (SKB & COO)", "Facilities (SKB & COO)"),
     otomatis: false,
     kunci: kunciFasilitasSamakan,
-    salin: (it) => sanitizeSkbList(it.skb),
+    salin: salinFasilitasSamakan,
     tampil: (it) =>
       sanitizeSkbList(it.skb)
         .map((sk) => [skbEntryLabel(sk), String(sk.nomor).trim()].filter(Boolean).join(" "))

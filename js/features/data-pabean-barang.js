@@ -151,10 +151,14 @@ function dpbbFasilitasSelHtml(jenis) {
   const dasar = sk.map((x) => [dpbNamaFasilitas(x), String(x.nomor || "").trim()].filter(Boolean).join(" ")).join("; ");
   const pilih = String(dpbbIsi[FASILITAS_PUNGUTAN_KUNCI[jenis]] || "").toUpperCase();
   const ket = [];
-  // COO: tarif preferensi BM 0% (barangPakaiCoo, core/customs.js)
+  // COO: tarif preferensi jenis COO-nya (tarifBmBarangBerlaku, core/customs.js)
   if (jenis === "BM" && coo) {
-    const nomor = (it.skb || []).filter((x) => x && x.jenis === "E-COO").map((x) => String(x.nomor || "").trim()).filter(Boolean).join("; ");
-    ket.push(`${tt("Tarif preferensi", "Preferential rate")} 0% · COO${nomor ? ` ${nomor}` : ""}`);
+    const c = cooBarang(it);
+    const nomor = String((c && c.nomor) || "").trim();
+    const skema = c && skemaCooBaku(c.skema) ? labelSkemaCoo(c.skema) : "";
+    const berlaku = tarifBmBarangBerlaku(it, TARIF_BM_BAWAAN);
+    const tarif = berlaku.asal === "coo-kosong" ? tt("belum diketahui (0%)", "not known yet (0%)") : `${formatNumberValue(berlaku.tarif) || "0"}%${berlaku.asal === "coo-mfn" ? " (MFN)" : ""}`;
+    ket.push(`${tt("Tarif preferensi", "Preferential rate")} ${tarif} · ${["COO", skema, nomor].filter(Boolean).join(" ")}`);
   }
   if (dasar) ket.push(dasar);
   if (pilih === "DIBEBASKAN" && !dariSkb[jenis]) ket.push(tt("SKEP / pembebasan tanpa entri SKB", "SKEP / exemption without an SKB entry"));
@@ -182,11 +186,15 @@ function dpbbIsianTarif(k, placeholder) {
   return `<input type="text" inputmode="decimal" class="form-control dpb-angka" id="dpbb-${k}" data-dpbb="${k}" data-dpb-jenis="angka" data-num
     value="${dpbEsc(dpbAngkaKotak(dpbbIsi[k]))}" placeholder="${dpbEsc(placeholder)}" aria-label="${dpbEsc(dpLabel(dpbbDef(k).label))}">`;
 }
-/* Tarif BM barang ber-COO: 0%, terkunci. Tanpa data-dpbb, jadi tidak pernah
-   menulis ke isian editor (tarif tersimpannya tidak disentuh). */
+/* Tarif BM barang ber-COO: tarif preferensi jenis COO-nya, terkunci di
+   sini -- diisi di kotak Tarif kolom Daftar Barang (tarif-hs.js). Tanpa
+   data-dpbb, jadi tidak pernah menulis ke isian editor (tarif BM / MFN
+   tersimpannya tidak disentuh). */
 function dpbbTarifCoo() {
-  const judul = typeof judulTarifBmCoo === "function" ? judulTarifBmCoo() : "";
-  return `<input type="text" class="form-control dpb-angka" id="dpbb-tarifBm" value="0" readonly title="${dpbEsc(judul)}" aria-label="${dpbEsc(dpLabel(dpbbDef("tarifBm").label))}">`;
+  const it = draftItems[dpbbIdx];
+  const judul = typeof judulTarifBmCoo === "function" ? judulTarifBmCoo(it) : "";
+  const tarif = tarifBmBarangBerlaku(it, TARIF_BM_BAWAAN).tarif;
+  return `<input type="text" class="form-control dpb-angka" id="dpbb-tarifBm" value="${dpbEsc(formatNumberValue(tarif) || "0")}" readonly title="${dpbEsc(judul)}" aria-label="${dpbEsc(dpLabel(dpbbDef("tarifBm").label))}">`;
 }
 
 // Angka pungutan & nilai pabean ikut tarif yang sedang diketik, tanpa menggambar ulang kotaknya
@@ -246,7 +254,7 @@ function dpbbRender() {
           tt("<b>Tarif kosong</b> = Tarif (%) jadwal untuk BM, 2,5% untuk PPh.", "<b>Empty rate</b> = the schedule's Rate (%) for BM, 2.5% for PPh."),
           tt("<b>Dibayar / Dibebaskan</b> — bawaannya mengikuti fasilitas barang di Daftar Barang (SKB BM, Masterlist, PPN, PPh).", "<b>Paid / Exempted</b> — defaults to the item's facilities on the Item List (BM SKB, Masterlist, VAT, Income Tax)."),
           tt("Pilih <b>Dibebaskan</b> bila ada SKEP yang membebaskan pungutan itu (mis. SKEP BM jadi 0).", "Choose <b>Exempted</b> when an SKEP exempts that levy (e.g. an SKEP setting BM to 0)."),
-          tt("Barang yang memakai COO bertarif BM 0%.", "An item that uses a COO has a 0% BM rate."),
+          tt("Barang yang memakai COO bertarif preferensi jenis COO-nya untuk HS Code barang itu (mis. 0% atau 5%) — diisi di kolom Tarif Daftar Barang; belum diketahui = 0%.", "An item that uses a COO has the preferential rate of its COO type for the item's HS Code (e.g. 0% or 5%) — set in the Item List's Tariff column; unknown = 0%."),
         ]),
       })
       + dpbBagian(tt("Voluntary Declaration", "Voluntary Declaration"), dpbbIsian("jenisVd", "s6") + dpbbIsian("nilaiVd") + dpbbIsian("jatuhTempo"));
