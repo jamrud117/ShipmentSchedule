@@ -300,11 +300,6 @@ button.site-nav-link {
 .notif-baca-semua:hover {
   background: var(--pl-biru-muda);
 }
-@media (pointer: coarse) {
-  .notif-baca-semua {
-    min-height: 36px;
-  }
-}
 .notif-tutup {
   display: grid;
   place-items: center;
@@ -315,6 +310,13 @@ button.site-nav-link {
   border-radius: 8px;
   background: transparent;
   color: var(--pl-arus);
+}
+@media (pointer: coarse) {
+  .notif-baca-semua,
+  .notif-tutup {
+    min-width: 36px;
+    min-height: 36px;
+  }
 }
 .notif-tutup:hover {
   background: var(--pl-kabut);
@@ -576,7 +578,7 @@ button.site-nav-link {
   flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
   padding: var(--sp-2) var(--sp-3) var(--sp-3);
 }
 .sb-ciut {
@@ -751,9 +753,9 @@ button.site-nav-link {
   gap: 2px;
 }
 
-/* Sakelar buku Ringkasan (.board-aside): di kanan kepala papan sebelum
-   kartu tanggal bila kepalanya lebar; lebih sempit, di bawah kalimat
-   ringkas (kisi .board-head di bawah). */
+/* Sakelar buku Ringkasan (.board-aside): di kanan kepala papan bila
+   kepalanya lebar; lebih sempit, di bawah kalimat ringkas (kisi
+   .board-head di bawah). */
 .board-aside {
   display: flex;
   align-items: center;
@@ -804,27 +806,17 @@ button.site-nav-link {
      di laptop 1.024-1.279px ia bisa selebar tablet bila sidebar dibuka penuh. */
   container: papan / inline-size;
 }
-/* KEPALA PAPAN: kisi bersel nama yang susunannya beda per ukuran, karena
-   ruangnya beda (tampilan tanggalnya: .board-today, css/desain.css).
-   Ambangnya lebar kepala (@container papan):
-     sempit  (< 560px, ponsel)        satu kolom: tanggal (baris kecil) /
-                                      judul / kalimat ringkas / sakelar buku
-     sedang  (560-819px, tablet,      judul + kalimat ringkas di kiri, kartu
-              laptop bersidebar)      tanggal di KANAN; sakelar buku
-                                      Ringkasan turun ke bawah kalimat
-                                      ringkas (kalau ikut ke kanan, judulnya
-                                      terjepit jadi dua-tiga baris)
-     lebar   (>= 820px, desktop)      ruang kanan: sakelar buku lalu kartu
-                                      tanggal, tengah-tengah tinggi kepala
-   Pembungkus judul (anak pertama) display: contents -- tanggal, judul &
-   kalimat ringkas jadi sel kisi ini langsung tanpa mengubah urutan DOM.
-   Kolom judul minmax(0, 1fr): judul & kalimat ringkasnya yang MENYUSUT
-   dulu (kalimatnya membungkus), bukan sisi kanan yang terlempar ke bawah. */
+/* KEPALA PAPAN: judul & kalimat ringkas, sakelar buku Ringkasan di bawahnya;
+   kepala selebar >= 620px (@container papan): sakelarnya di KANAN,
+   tengah-tengah tinggi kepala.
+   Pembungkus judul (anak pertama) display: contents -- judul & kalimat
+   ringkas jadi sel kisi ini langsung. Kolom judul minmax(0, 1fr): ia yang
+   MENYUSUT dulu (kalimatnya membungkus), bukan sakelarnya yang terlempar
+   ke bawah. */
 .board-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   grid-template-areas:
-    "tanggal"
     "judul"
     "sub"
     "aside";
@@ -832,9 +824,6 @@ button.site-nav-link {
 }
 .board-head > :first-child {
   display: contents;
-}
-.board-head .board-today {
-  grid-area: tanggal;
 }
 .board-head .board-title {
   grid-area: judul;
@@ -847,26 +836,13 @@ button.site-nav-link {
   justify-self: start;
   margin-top: var(--sp-5);
 }
-
-@container papan (min-width: 560px) {
+@container papan (min-width: 620px) {
   .board-head {
     grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "judul tanggal"
-      "sub tanggal"
-      "aside aside";
+      "judul aside"
+      "sub aside";
     column-gap: var(--sp-6);
-  }
-  .board-head .board-aside {
-    margin-top: var(--sp-4);
-  }
-}
-@container papan (min-width: 820px) {
-  .board-head {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas:
-      "judul aside tanggal"
-      "sub aside tanggal";
   }
   .board-head .board-aside {
     margin-top: 0;

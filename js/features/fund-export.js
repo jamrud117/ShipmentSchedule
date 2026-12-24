@@ -109,8 +109,6 @@ const FEX_INVSUM_KOLOM = [
    dibaca rumus). Ikut tabel, jadi tetap benar walau tabelnya diurutkan /
    disaring di Excel; kolom A-K tetap sejajar lembar aslinya. */
 const FEX_INVSUM_MATA_UANG = { judul: "CURRENCY", lebar: 12.43 };
-// Mata uang: rupiah dulu, lainnya abjad
-const fexUrutMataUang = (daftar) => [...new Set(daftar)].sort((a, b) => (a === "IDR" ? -1 : b === "IDR" ? 1 : a.localeCompare(b)));
 
 // Lembar CATEGORY: pilihan kolom J & K (urutan seperti lembar contohnya)
 const FEX_INVSUM_DAFTAR = [
@@ -475,7 +473,7 @@ function fexFormatBiaya(mataUang) {
    1, 2, 3 ... walau tabelnya diurutkan ulang di Excel (lembar aslinya juga
    memakai rumus ROW). */
 function fexInvsumIsi(b, n) {
-  if (typeof invsumSel !== "function") throw new Error(tt("Modul Invoice Summary belum dimuat.", "The Invoice Summary module is not loaded."));
+  if (typeof invsumSel !== "function") throw new Error(tt("Invoice Summary belum siap. Muat ulang halaman ini.", "The Invoice Summary is not ready. Reload this page."));
   const sel = invsumSel(b.asli || { payload: {} });
   const tgl = (c) => fexTanggalExcel(fexIso(c && c.v));
   const teks = (c) => (c && String(c.v || "").trim()) || null;
@@ -506,8 +504,8 @@ function fexInvsumRekap(ws, baris, isi, tahun, kolomTabel, kolomMataUang) {
   const akhir = Math.max(baris.length + 1, 2);
   const tglBayar = (j) => isi[j] && isi[j][3];
   const diTahun = (j) => !!tglBayar(j) && tglBayar(j).getUTCFullYear() === th;
-  const dibayar = fexUrutMataUang(baris.filter((b, j) => diTahun(j)).map((b) => b.mataUang));
-  const tabel = fexUrutMataUang(baris.map((b) => b.mataUang));
+  const dibayar = urutMataUang(baris.filter((b, j) => diTahun(j)).map((b) => b.mataUang));
+  const tabel = urutMataUang(baris.map((b) => b.mataUang));
   const daftar = dibayar.length ? dibayar : [tabel.length === 1 ? tabel[0] : "IDR"];
   const berlabel = daftar.length > 1;
   const garis = { style: "thin", color: { argb: FEX_INVSUM_TEPI } };
@@ -577,7 +575,7 @@ function fexSusunInvoiceSummary(baris, opsi) {
   const kat = wb.addWorksheet("CATEGORY");
   const isi = baris.map((b, n) => fexInvsumIsi(b, n));
   // Mata uang campuran: kolom CURRENCY di ujung tabel (lihat FEX_INVSUM_MATA_UANG)
-  const campur = fexUrutMataUang(baris.map((b) => b.mataUang)).length > 1;
+  const campur = urutMataUang(baris.map((b) => b.mataUang)).length > 1;
   const kolom = campur ? FEX_INVSUM_KOLOM.concat([FEX_INVSUM_MATA_UANG]) : FEX_INVSUM_KOLOM;
   kolom.forEach((k, i) => (ws.getColumn(i + 1).width = k.lebar));
   ws.addTable({
@@ -728,6 +726,16 @@ function fexGwDokumen(p) {
   return [{ nomor: utama, nilai: fexBulat(total, mata), ppn: 0, pph: 0 }];
 }
 
+/* Baris yang diekspor beserta dokumen & syaratnya: [{ b, dok, syarat }].
+   Dipakai lembar Excel, tabel Groupware & gambarnya -- isinya tidak bisa
+   berbeda. Pengajuan tanpa dokumen tetap satu baris kosong. */
+const fexGwIsi = (baris) =>
+  (baris || []).map((b) => {
+    const p = (b.asli && b.asli.payload) || {};
+    const dok = fexGwDokumen(p);
+    return { b, dok: dok.length ? dok : [{ nomor: "", nilai: 0, ppn: 0, pph: 0 }], syarat: fexGwSyarat(p) };
+  });
+
 /* Rumus Total Payment PERSIS cara lembar contohnya:
      satu dokumen    (G7+H7)-I7
      dua dokumen     (G5+G6+H5+H6)-(I5+I6) */
@@ -837,11 +845,7 @@ function fexSusunGroupware(baris) {
   const rata = (bungkus, datar) => Object.assign({ horizontal: datar || "center", vertical: "middle" }, bungkus ? { wrapText: true } : {});
   const garis = () => ({ style: "thin", color: { indexed: 64 } });
   const tepi = () => ({ top: garis(), left: garis(), bottom: garis(), right: garis() });
-  const isi = baris.map((b) => {
-    const p = (b.asli && b.asli.payload) || {};
-    const dok = fexGwDokumen(p);
-    return { b, dok: dok.length ? dok : [{ nomor: "", nilai: 0, ppn: 0, pph: 0 }], syarat: fexGwSyarat(p) };
-  });
+  const isi = fexGwIsi(baris);
 
   /* Gaya kolom (seperti <col style> lembar contohnya): baris yang diketik
      sendiri di bawah tabel ikut Abadi 11 rata tengah, kolom uang ikut format Rp. */
@@ -904,12 +908,12 @@ function fexSusunGroupware(baris) {
       const selisih = typeof frNilai === "function" ? frNilai(Math.abs(sen(b.nominal) - tertulis) / 100, b.mataUang) : String(Math.abs(sen(b.nominal) - tertulis) / 100);
       total.note = b.totalManual
         ? tt(
-          `Total Payment = GRAND TOTAL yang disesuaikan manual di Pengajuan Dana (mengikuti TOTAL invoice / hitungan finance, sama dengan surat pengajuannya) -- berselisih ${selisih} dari Value + PPN - PPH23 yang tertulis.`,
-          `Total Payment = the GRAND TOTAL adjusted manually in the fund request (following the invoice TOTAL / finance, same as the request letter) -- ${selisih} away from Value + VAT - PPH23 as written.`,
+          `Total Payment memakai GRAND TOTAL yang disesuaikan manual di Pengajuan Dana, jadi berselisih ${selisih} dari Value + PPN - PPH23.`,
+          `Total Payment uses the GRAND TOTAL adjusted by hand in the fund request, so it differs by ${selisih} from Value + VAT - PPH23.`,
         )
         : tt(
-          `Total Payment = TOTAL invoice vendor (sama dengan surat Pengajuan Dana). Vendor menghitung PPN & PPH 23 tepat (bersen), lalu TOTAL-nya dibulatkan ke atas -- karena itu berselisih ${selisih} dari Value + PPN - PPH23 yang tertulis.`,
-          `Total Payment = the vendor's invoice TOTAL (same as the fund request letter). The vendor works out VAT & PPH 23 exactly (with cents), then rounds the TOTAL up -- hence ${selisih} away from Value + VAT - PPH23 as written.`,
+          `Total Payment = TOTAL di invoice vendor. Vendor membulatkan totalnya, jadi berselisih ${selisih} dari Value + PPN - PPH23.`,
+          `Total Payment = the TOTAL on the vendor's invoice. The vendor rounds it, so it differs by ${selisih} from Value + VAT - PPH23.`,
         );
     }
     if (!selTotal.has(b.mataUang)) selTotal.set(b.mataUang, []);
@@ -933,7 +937,7 @@ function fexSusunGroupware(baris) {
      Satu mata uang: =SUM(J5:J<akhir>) seperti lembar itu; campuran: satu
      TOTAL per mata uang (rupiah dulu) yang menjumlah selnya sendiri. */
   const akhirIsi = r - 1;
-  const mataUang = fexUrutMataUang([...selTotal.keys()]);
+  const mataUang = urutMataUang([...selTotal.keys()]);
   mataUang.forEach((m) => {
     const daftar = selTotal.get(m);
     const nilai = fexBulat(daftar.reduce((x, d) => x + (Number(d.nilai) || 0), 0), m);
@@ -1017,7 +1021,7 @@ function fexTeksKolom() {
   const format = fexFormatSah(fexFormatPilih);
   const kolom = FEX_FORMAT[format].kolom().join(", ");
   const tambahan = format === "invoiceSummary"
-    ? tt(" Ada USD di antaranya: ditambah kolom CURRENCY.", " If some are in USD, a CURRENCY column is added.")
+    ? tt(" Karena ada USD, kolom CURRENCY ikut ditambahkan.", " Because some are in USD, a CURRENCY column is added.")
     : "";
   return tt(`Pilih pengajuan yang diekspor. Kolom: ${kolom}.`, `Choose the requests to export. Columns: ${kolom}.`) + tambahan;
 }
@@ -1048,8 +1052,8 @@ function fexIsiDialogHtml() {
             <select class="login-input fex-tahun" id="fexTahun" data-fex="tahun"></select>
           </div>
           <div class="prompt-hint fex-petunjuk-tahun${denganTahun ? "" : " d-none"}">${escapeHtml(tt(
-            "Rekap total per bulan (Januari–Desember) di kanan tabel, menurut Paid Date — seperti lembar INVOICE SUMMARY. Ada USD: rekap Rupiah & USD dipisah.",
-            "Monthly totals (January–December) to the right of the table, by Paid Date — as in the INVOICE SUMMARY sheet. With USD: separate Rupiah & USD recaps."))}</div>
+            "Menambahkan total per bulan (Januari–Desember) di kanan tabel, menurut Paid Date. Rupiah dan USD dipisah.",
+            "Adds monthly totals (January–December) to the right of the table, by Paid Date. Rupiah and USD are kept separate."))}</div>
           <div class="prompt-hint fex-petunjuk-gw${denganGw ? "" : " d-none"}" id="fexPetunjukGw"></div>
         </div>
         <div class="prompt-field">
@@ -1088,7 +1092,7 @@ function fexIsiDialogHtml() {
           title="${escapeAttr(tt("Salin gambar tabel Price Details", "Copy the Price Details table image"))}"
           aria-label="${escapeAttr(tt("Salin gambar tabel Price Details", "Copy the Price Details table image"))}"><i class="bi bi-image" aria-hidden="true"></i></button>
         <button type="button" class="btn-quiet fex-salin-gw" data-fex-salin-gw disabled
-          title="${escapeAttr(tt("Kode HTML Invoice Payment Report untuk ditempel di Groupware", "Invoice Payment Report HTML code to paste into Groupware"))}"><i class="bi bi-code-slash" aria-hidden="true"></i> ${escapeHtml(tt("Salin Groupware", "Copy Groupware"))}</button>
+          title="${escapeAttr(tt("Kode laporan pembayaran untuk ditempel di Groupware", "Payment report code to paste into Groupware"))}"><i class="bi bi-code-slash" aria-hidden="true"></i> ${escapeHtml(tt("Salin Groupware", "Copy Groupware"))}</button>
       </span>
       <button type="button" class="btn-primary-navy fex-unduh" id="danaEksporUnduh" data-fex-unduh disabled><i class="bi bi-download"></i> ${escapeHtml(tt("Unduh Excel", "Download Excel"))} <span class="fex-unduh-n"></span></button>
     </div>`;
@@ -1125,13 +1129,13 @@ function fexIsiPetunjukGw() {
   const hasil = fexHasil();
   const judul = hasil.length ? fexGwJudul(hasil) : "";
   const baris = tt(
-    "Invoice & debit note satu pengajuan masing-masing satu baris (Value, PPN, PPH23); Total Payment = yang harus dibayar, TOTAL di bawahnya. Salin Groupware = kode HTML laporan pembayarannya.",
-    "Each invoice & debit note of a request gets its own row (Value, VAT, PPH23); Total Payment = the amount to pay, with the TOTAL below. Copy Groupware = the payment report's HTML code.");
+    "Invoice dan debit note ditulis di baris masing-masing. Total Payment = jumlah yang harus dibayar.",
+    "Invoices and debit notes get a row each. Total Payment = the amount to pay.");
   let kepala;
-  if (!judul) kepala = escapeHtml(tt("Judul mengikuti vendor yang dipilih: INVOICE SUMMARY <VENDOR>.", "The title follows the chosen vendor: INVOICE SUMMARY <VENDOR>."));
+  if (!judul) kepala = escapeHtml(tt("Judulnya mengikuti vendor yang dipilih: INVOICE SUMMARY <VENDOR>.", "The title follows the chosen vendor: INVOICE SUMMARY <VENDOR>."));
   else if (judul === "INVOICE SUMMARY") kepala = tt(
-    `Judul: <b>${escapeHtml(judul)}</b> — pilih Vendor supaya namanya ikut di judul.`,
-    `Title: <b>${escapeHtml(judul)}</b> — choose a Vendor to put its name in the title.`);
+    `Judul: <b>${escapeHtml(judul)}</b>. Pilih Vendor supaya namanya ikut di judul.`,
+    `Title: <b>${escapeHtml(judul)}</b>. Choose a Vendor to add its name to the title.`);
   else kepala = tt(`Judul: <b>${escapeHtml(judul)}</b>.`, `Title: <b>${escapeHtml(judul)}</b>.`);
   el.innerHTML = `${kepala} ${escapeHtml(baris)}`;
 }
@@ -1142,7 +1146,7 @@ function fexGambarPratinjau() {
   if (!box) return;
   const hasil = fexHasil();
   if (fexGalat) {
-    box.innerHTML = `<div class="fex-pesan fex-pesan--galat"><i class="bi bi-exclamation-triangle"></i> ${escapeHtml(tt("Data Pengajuan Dana gagal dimuat.", "The fund requests could not be loaded."))}
+    box.innerHTML = `<div class="fex-pesan fex-pesan--galat"><i class="bi bi-exclamation-triangle"></i> ${escapeHtml(tt("Data Pengajuan Dana gagal dimuat. Coba lagi.", "The fund requests could not be loaded. Try again."))}
       <button type="button" class="btn-quiet fex-ulang" data-fex-ulang>${escapeHtml(tt("Coba lagi", "Try again"))}</button></div>`;
   } else if (!fexSemua) {
     box.innerHTML = `<div class="fex-pesan"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> ${escapeHtml(tt("Memuat Pengajuan Dana…", "Loading fund requests…"))}</div>`;
@@ -1201,7 +1205,7 @@ function fexGambarDaftar() {
     </tr>`;
         })
         .join("")
-    : `<tr><td colspan="4" class="fex-kosong">${escapeHtml(tt("Tidak ada pengajuan yang cocok dengan pencarian.", "No request matches the search."))}</td></tr>`;
+    : `<tr><td colspan="4" class="fex-kosong">${escapeHtml(tt("Tidak ada pengajuan yang cocok dengan pencarian ini.", "No requests match this search."))}</td></tr>`;
   fexPerbaruiPilihan();
 }
 
@@ -1219,12 +1223,12 @@ function fexPerbaruiPilihan() {
   const ringkas = document.getElementById("fexRingkas");
   if (ringkas) {
     ringkas.innerHTML = !dipilih.length
-      ? escapeHtml(tt(`Belum ada yang dipilih dari ${hasil.length} pengajuan — centang yang akan diekspor.`, `Nothing selected from ${hasil.length} request${hasil.length === 1 ? "" : "s"} — tick the ones to export.`))
+      ? escapeHtml(tt(`Belum ada yang dipilih dari ${hasil.length} pengajuan. Centang yang akan diekspor.`, `Nothing is selected from ${hasil.length} request(s). Tick the ones to export.`))
       : dipilih.length === hasil.length
         ? tt(`<b>${hasil.length}</b> pengajuan · Total <b>${fexTeksTotal(hasil)}</b>`,
             `<b>${hasil.length}</b> request${hasil.length === 1 ? "" : "s"} · Total <b>${fexTeksTotal(hasil)}</b>`)
         : tt(`<b>${dipilih.length}</b> dari ${hasil.length} pengajuan dipilih · Total <b>${fexTeksTotal(dipilih)}</b>`,
-            `<b>${dipilih.length}</b> of ${hasil.length} requests selected · Total <b>${fexTeksTotal(dipilih)}</b>`);
+            `<b>${dipilih.length}</b> of ${hasil.length} request(s) selected · Total <b>${fexTeksTotal(dipilih)}</b>`);
   }
   const semua = document.querySelector("[data-fex-semua]");
   if (semua) {

@@ -8,10 +8,8 @@
 
 #viewChecker {
   --cek-sama: var(--w-teks-1e7a4d);
-  --cek-sama-bg: var(--w-bg-edf7f1);
   --cek-sama-line: var(--w-garis-bfe0cc);
   --cek-info: var(--ts-info);
-  --cek-info-bg: var(--w-bg-eff2fb);
   --cek-info-line: var(--w-garis-c9d3f0);
 }
 #viewChecker .panel + .panel,
@@ -221,9 +219,21 @@
 .cek-bl-isian {
   min-width: 0;
 }
+/* Setinggi kotak tanggal di sampingnya */
+.cek-bl-isian > :is(.form-control, .form-select) {
+  height: 38px;
+}
+/* Sama dengan isian halaman lain; layar sentuh tetap 16px (iOS memperbesar halaman bila kurang) */
+@media (pointer: fine) {
+  .cek-bl-isian > :is(.form-control, .form-select) {
+    font-size: var(--t-base);
+  }
+}
+.cek-bl-sumber:empty {
+  display: none;
+}
 .cek-bl-sumber {
   display: block;
-  min-height: 1.1em;
   margin-top: 3px;
   font-size: var(--t-xs);
   font-weight: 600;
@@ -579,9 +589,6 @@
 .cek-tabel tr:last-child td {
   border-bottom: 0;
 }
-.cek-tabel tr.is-beda td {
-  background: var(--w-bg-fffafa);
-}
 .cek-kol-isian {
   width: 34%;
 }
@@ -624,7 +631,7 @@
   padding: 0;
   border: 0;
   background: none;
-  color: var(--s-info);
+  color: var(--ts-info);
   font-size: var(--t-xs);
   line-height: 1.45;
   text-align: left;
@@ -817,28 +824,68 @@
   .cek-grup-pil {
     justify-content: flex-start;
   }
-  /* Baris tabel jadi kartu bertumpuk: label kolom dari data-label. */
+  /* Baris tabel jadi kartu: nama isian selebar kartu dengan hasilnya di
+     kanan atas, di bawahnya kedua nilai BERDAMPINGAN (label kolom dari
+     data-label) -- yang dibandingkan terlihat sekaligus. Latar merahnya
+     milik barisnya, bukan tiap sel, dan teksnya berjarak dari tepinya. */
   .cek-tabel thead {
     display: none;
   }
   .cek-tabel,
-  .cek-tabel tbody,
-  .cek-tabel tr,
-  .cek-tabel td {
+  .cek-tabel tbody {
     display: block;
     width: 100%;
   }
   .cek-tabel tr {
-    padding: 10px var(--sp-3);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px 14px;
+    padding: 12px var(--sp-4);
     border-bottom: 1px solid var(--n-100);
   }
   .cek-tabel tr:last-child {
     border-bottom: 0;
   }
   .cek-tabel td {
-    padding: 2px 0;
+    display: block;
+    width: auto;
+    padding: 0;
     border-bottom: 0;
     text-align: left;
+  }
+  .cek-tabel td.cek-kol-isian,
+  .cek-tabel td.cek-kol-hasil {
+    grid-area: 1 / 1 / auto / -1;
+  }
+  .cek-tabel td.cek-kol-hasil {
+    display: flex;
+    flex-direction: row-reverse;
+    align-items: center;
+    align-self: start;
+    justify-self: end;
+    gap: 8px;
+  }
+  .cek-kol-hasil .cek-selisih {
+    margin: 0;
+  }
+  .cek-kol-isian .cek-isian {
+    min-height: 26px;
+    padding-right: 108px;
+  }
+  .cek-tabel tr:has(.cek-selisih) .cek-isian {
+    padding-right: 204px;
+  }
+  /* Tab dokumen: tombol pensil di samping lencananya; baris yang sedang
+     dibetulkan: isiannya selebar kartu, tombolnya paling bawah */
+  .cdv-tabel .cek-isian {
+    padding-right: 150px;
+  }
+  .cek-tabel tr.cdv-ubah .cek-isian {
+    padding-right: 0;
+  }
+  .cek-tabel tr.cdv-ubah td:not(.cek-kol-isian) {
+    grid-area: auto / 1 / auto / -1;
+    justify-self: stretch;
   }
   .cek-tabel td.cek-kol-nilai::before {
     content: attr(data-label);
@@ -848,9 +895,6 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
     color: var(--text-subtle);
-  }
-  .cek-kol-hasil {
-    margin-top: 4px;
   }
   .cek-saran li {
     flex-wrap: wrap;
@@ -1101,10 +1145,10 @@
 .cek-grup.has-konfirmasi {
   border-color: color-mix(in srgb, var(--pl-oranye, #f05020) 40%, var(--pl-garis, var(--n-200)));
 }
-.cdv-tabel tr.is-konfirmasi td {
+.cdv-tabel tr.is-konfirmasi {
   background: color-mix(in srgb, var(--pl-oranye, #f05020) 7%, transparent);
 }
-.cdv-tabel tr.is-kurang td {
+.cdv-tabel tr.is-kurang {
   background: color-mix(in srgb, var(--pl-navy, #0b1d33) 5%, transparent);
 }
 /* Stabilo beda (.cek-tanda, css/peta-laut.css) & vonis Perlu Konfirmasi
@@ -1153,8 +1197,9 @@ tr:hover .cdv-pensil,
   background: var(--pl-kabut-2, var(--n-50));
   color: var(--pl-navy, var(--tp-700));
 }
-.cdv-ubah td {
-  background: var(--pl-air-muda, #f1f7f9) !important;
+/* Menang atas latar barisnya sendiri (tidak cocok, belum lengkap) */
+.cek-tabel.cdv-tabel tr.cdv-ubah {
+  background: var(--pl-air-muda, #f1f7f9);
 }
 .cdv-ubah-isi {
   min-width: 0;

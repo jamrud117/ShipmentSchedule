@@ -673,25 +673,24 @@ function carrierDatalistHtml(mode) {
     .join("");
 }
 
-/* Diisi ulang setelah data dimuat (saran dari riwayat kapal). */
 function refreshCarrierDatalists() {
+  carrierDatalistBasi = false;
   const laut = typeof document !== "undefined" && document.getElementById("carrierListLaut");
   const udara = typeof document !== "undefined" && document.getElementById("carrierListUdara");
   if (laut) laut.innerHTML = carrierDatalistHtml("laut");
   if (udara) udara.innerHTML = carrierDatalistHtml("udara");
 }
-/* Dijadwalkan saat SENGGANG (paling lambat 1,5 detik), sekali walau
-   diminta berkali-kali: daftarnya hanya dipakai kotak Nama Kapal /
-   Pesawat di form, jadi tidak perlu menahan papan yang sedang digambar
-   (saat aplikasi dibuka & tiap jadwal dimuat ulang / tersimpan). */
-let carrierDatalistTunda = null;
-function jadwalkanDatalistCarrier() {
-  if (carrierDatalistTunda != null) return;
-  const jalan = () => {
-    carrierDatalistTunda = null;
-    refreshCarrierDatalists();
-  };
-  carrierDatalistTunda = typeof requestIdleCallback === "function" ? requestIdleCallback(jalan, { timeout: 1500 }) : setTimeout(jalan, 200);
+/* Diisi saat kotak Nama Kapal / Pesawat difokuskan, bukan saat aplikasi
+   dibuka: ratusan pilihan + saran dari riwayat hanya dipakai di sana. Jadwal
+   dimuat / tersimpan -> riwayatnya berubah, fokus berikutnya mengisi ulang. */
+let carrierDatalistBasi = true;
+function tandaiDatalistCarrierBasi() {
+  carrierDatalistBasi = true;
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => {
+    if (carrierDatalistBasi && e.target.list && e.target.list.id.startsWith("carrierList")) refreshCarrierDatalists();
+  });
 }
 
 /* ------------------------------------------------------------------

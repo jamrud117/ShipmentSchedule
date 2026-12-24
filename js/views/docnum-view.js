@@ -45,6 +45,42 @@ const DOCNUM_SUBTYPES = {
       get label() { return tt("Surat Jalan Lokal", "Local Delivery Note"); },
       pattern: "{SEQ}/EXIM-LOG/{ROM}/{YYYY}",
     },
+    /* PER PERAN (23 Des 2026): semua peran kecuali Viewer membuat surat
+       jalan -- masing-masing satu deret & riwayat sendiri, dipakai untuk
+       format Export maupun Lokal (isian Jenis DO, payload.doKind). Peran
+       selain EXIM terkunci ke deretnya; EXIM memilih di "Seri Nomor"
+       (do-lines.js doTerapkanSeri). Nomornya diterbitkan next_sj_number
+       (migration-surat-jalan-peran.sql). */
+    Purchasing: {
+      key: "do_purchasing",
+      peran: "purchasing",
+      get label() { return tt("Surat Jalan Purchasing", "Purchasing Delivery Note"); },
+      pattern: "{SEQ}/PRC/{ROM}/{YYYY}",
+    },
+    Engineering: {
+      key: "do_engineering",
+      peran: "engineering",
+      get label() { return tt("Surat Jalan Engineering", "Engineering Delivery Note"); },
+      pattern: "{SEQ}/ENG/{ROM}/{YYYY}",
+    },
+    PPIC: {
+      key: "do_ppic",
+      peran: "ppic",
+      get label() { return tt("Surat Jalan PPIC", "PPIC Delivery Note"); },
+      pattern: "{SEQ}/PPIC/{ROM}/{YYYY}",
+    },
+    Marketing: {
+      key: "do_marketing",
+      peran: "marketing",
+      get label() { return tt("Surat Jalan Marketing", "Marketing Delivery Note"); },
+      pattern: "{SEQ}/MKT/{ROM}/{YYYY}",
+    },
+    Finance: {
+      key: "do_finance",
+      peran: "finance",
+      get label() { return tt("Surat Jalan Finance", "Finance Delivery Note"); },
+      pattern: "{SEQ}/FIN/{ROM}/{YYYY}",
+    },
   },
   /* PO BERNOMOR PER ROLE (19 Des 2026): EXIM, Purchasing & Engineering
      masing-masing punya deret sendiri -- format & nomor awalnya diatur
@@ -65,6 +101,42 @@ const DOCNUM_SUBTYPES = {
    mengikuti sub-jenis di form. */
 const DOCNUM_SUBTYPES_SEMUA = new Set(["po"]);
 // Deret PO (po, po_purchasing, po_engineering)
+// Semua deret Surat Jalan (do, do_lokal, do_<peran>)
+const dnJenisSj = (k) => /^do(_|$)/.test(String(k || ""));
+/* RIWAYAT SURAT JALAN: DUA TINGKAT (23 Des 2026). Tab pertama hanya
+   Export | Lokal; di dalamnya All | EXIM | Purchasing | ... = deret
+   nomornya. Satu deret peran dipakai untuk Export maupun Lokal, jadi yang
+   memisahkannya isian Jenis DO (payload.doKind); deret EXIM sudah terpisah
+   dari doc_type-nya (do / do_lokal).
+   docNumHistorySub: "Lokal/Purchasing"; "Lokal" = All; null = Jenis DO di
+   form. */
+function dnTabSj() {
+  const [pilih, seri = ""] = String(docNumHistorySub || "").split("/");
+  const panel = docNumPanelEl("do");
+  const isian = panel && panel.querySelector("[data-dn-subtype]");
+  return { jenis: (pilih || (isian && isian.value)) === "Lokal" ? "Lokal" : "Export", seri };
+}
+/* Deret yang riwayatnya boleh dibuka peran ini: EXIM semuanya; peran lain
+   deretnya sendiri -- Marketing juga deret EXIM (sejak dulu melihat
+   dokumennya). */
+function dnDeretSj(jenis) {
+  const subs = DOCNUM_SUBTYPES.do;
+  const semua = typeof canEdit !== "function" || canEdit();
+  const peran = semua ? "" : peranSaya();
+  return Object.keys(subs)
+    .filter((k) => (subs[k].peran ? semua || subs[k].peran === peran : k === jenis && (semua || peran === "marketing")))
+    .map((k) => ({ label: subs[k].peran ? k : "EXIM", key: subs[k].key }));
+}
+/* Surat Jalan deret peran memuat Export & Lokal sekaligus: disaring isian
+   Jenis DO-nya. Tab All = deret EXIM jenis itu ATAU deret peran berjenis itu. */
+function dnSaringSj(kueri) {
+  if (docNumActiveTab !== "do") return kueri;
+  const { jenis } = dnTabSj();
+  const exim = DOCNUM_SUBTYPES.do[jenis].key;
+  const deret = docNumHistoryJenis();
+  if (!deret.includes(exim)) return kueri.filter("payload->>doKind", "eq", jenis);
+  return deret.length > 1 ? kueri.or(`doc_type.eq.${exim},payload->>doKind.eq.${jenis}`) : kueri;
+}
 const dnJenisPo = (k) => /^po(_|$)/.test(String(k || ""));
 
 const DOCNUM_TYPES = {
@@ -138,7 +210,9 @@ function bacaDocNumTabTersimpan() {
 const dnTabBoleh = (v) =>
   !!v && !!DOCNUM_TYPES[v] && (typeof bolehBukaTabDocNum !== "function" || bolehBukaTabDocNum(v));
 const dnTabBawaan = () =>
-  dnTabBoleh(DOCNUM_DEFAULT_TAB) ? DOCNUM_DEFAULT_TAB : Object.keys(DOCNUM_TYPES).find(dnTabBoleh) || DOCNUM_DEFAULT_TAB;
+  // Peran bertab terbatas: urutan `docnum`-nya (Purchasing dst. tetap mulai dari PR)
+  (typeof aturanPeran === "function" && (aturanPeran().docnum || []).find(dnTabBoleh)) ||
+  (dnTabBoleh(DOCNUM_DEFAULT_TAB) ? DOCNUM_DEFAULT_TAB : Object.keys(DOCNUM_TYPES).find(dnTabBoleh) || DOCNUM_DEFAULT_TAB);
 
 let docNumActiveTab = bacaDocNumTabTersimpan();
 /* Sub-jenis yang sedang DITELUSURI di riwayat. null = ikut pilihan di
@@ -156,9 +230,17 @@ function docNumHistoryKey() {
   return docNumHistoryJenis().join(",");
 }
 /* doc_type yang dibaca riwayat: satu sub-jenis, atau -- tab "All" jenis
-   ber-DOCNUM_SUBTYPES_SEMUA (PO) tanpa tab sub-jenis terpilih -- semuanya. */
+   ber-DOCNUM_SUBTYPES_SEMUA (PO) tanpa tab sub-jenis terpilih, dan tab All
+   Surat Jalan -- semua deretnya. */
 function docNumHistoryJenis() {
   const subs = DOCNUM_SUBTYPES[docNumActiveTab];
+  if (docNumActiveTab === "do") {
+    const { jenis, seri } = dnTabSj();
+    const deret = dnDeretSj(jenis);
+    const pilih = deret.filter((d) => d.label === seri);
+    const kunci = (pilih.length ? pilih : deret).map((d) => d.key);
+    return kunci.length ? kunci : [subs[jenis].key];
+  }
   if (subs && docNumHistorySub && subs[docNumHistorySub]) return [subs[docNumHistorySub].key];
   if (subs && DOCNUM_SUBTYPES_SEMUA.has(docNumActiveTab)) return Object.values(subs).map((s) => s.key);
   return [resolveDocNumType(docNumActiveTab).key];
@@ -302,7 +384,7 @@ const DN_KOLOM_CARI = [
   "doc_number", "requester", "department",
   "payload->>payee", "payload->>customer", "payload->>receiver",
   "payload->>recipient", "payload->>subject", "payload->>notes",
-  "payload->>invoiceNo", "payload->>billingNo", "payload->>poNo",
+  "payload->>invoiceNo", "payload->>billingNo", "payload->>poNo", "payload->>reference",
   "payload->>blAwb", "payload->>docNo",
   "payload->>termsDelivery", "payload->>termPayment",
   "payload->>finalDestination", "payload->>carrier",
@@ -495,6 +577,19 @@ function renderDocNumSubTabs() {
 
   const subs = DOCNUM_SUBTYPES[docNumActiveTab];
   const saring = DOCNUM_HISTORY_FILTERS[docNumActiveTab];
+  const tombol = (nilai, teks, aktif) =>
+    `<button type="button" class="docnum-subtab${aktif ? " active" : ""}" data-dn-subtab="${escapeAttr(nilai)}">${escapeHtml(teks)}</button>`;
+  // Tingkat kedua (deret nomor) hanya milik Surat Jalan, dan hanya bila ada pilihannya
+  const dalam = document.getElementById("docNumSeriTabs");
+  const sj = docNumActiveTab === "do" ? dnTabSj() : null;
+  const deretSj = sj ? dnDeretSj(sj.jenis) : [];
+  if (dalam) {
+    dalam.classList.toggle("d-none", deretSj.length < 2);
+    dalam.innerHTML = deretSj.length < 2 ? "" : [["", "All"], ...deretSj.map((d) => [d.label, d.label])]
+      .map(([seri, teks]) => tombol(seri ? `${sj.jenis}/${seri}` : sj.jenis, teks, seri === sj.seri))
+      .join("");
+    if (deretSj.length > 1) dnTabAktifTerlihat(dalam);
+  }
   if (!subs && !saring) {
     box.classList.add("d-none");
     box.innerHTML = "";
@@ -502,18 +597,16 @@ function renderDocNumSubTabs() {
   }
   box.classList.remove("d-none");
 
+  if (sj) {
+    box.innerHTML = tombol("Export", "Export", sj.jenis === "Export") + tombol("Lokal", tt("Lokal", "Local"), sj.jenis === "Lokal");
+    dnTabAktifTerlihat(box);
+    return;
+  }
   if (subs) {
     const aktif = docNumHistoryKey();
     // Tab "All" (PO): seluruh deret, aktif selama tidak ada sub-jenis yang dipilih
-    const semua = DOCNUM_SUBTYPES_SEMUA.has(docNumActiveTab)
-      ? `<button type="button" class="docnum-subtab${docNumHistorySub && subs[docNumHistorySub] ? "" : " active"}" data-dn-subtab="">${escapeHtml(tt("All", "All"))}</button>`
-      : "";
-    box.innerHTML = semua + Object.keys(subs)
-      .map(
-        (label) =>
-          `<button type="button" class="docnum-subtab${subs[label].key === aktif ? " active" : ""}" data-dn-subtab="${escapeAttr(label)}">${escapeHtml(label === "Lokal" ? tt("Lokal", "Local") : label)}</button>`,
-      )
-      .join("");
+    const semua = DOCNUM_SUBTYPES_SEMUA.has(docNumActiveTab) ? tombol("", "All", !(docNumHistorySub && subs[docNumHistorySub])) : "";
+    box.innerHTML = semua + Object.keys(subs).map((label) => tombol(label, label, subs[label].key === aktif)).join("");
     dnTabAktifTerlihat(box);
     return;
   }
@@ -524,8 +617,7 @@ function renderDocNumSubTabs() {
       const nilai = label === null ? "" : label;
       // Nilai tab tetap nilai tersimpan; hanya teksnya yang diterjemahkan.
       const teks = label === null ? semua : label === "Lainnya" ? tt("Lainnya", "Other") : label;
-      const aktif = (docNumHistorySub || "") === nilai;
-      return `<button type="button" class="docnum-subtab${aktif ? " active" : ""}" data-dn-subtab="${escapeAttr(nilai)}">${escapeHtml(teks)}</button>`;
+      return tombol(nilai, teks, (docNumHistorySub || "") === nilai);
     })
     /* Tab Summary: seluruh pengajuan dana dalam satu tabel + pivot.
        Nilainya penanda khusus, bukan jenis pengeluaran -- ia tidak
@@ -587,12 +679,12 @@ function dnTandaiTepiTab(baris) {
   baris.classList.toggle("luber-kiri", baris.scrollLeft > 1);
   baris.classList.toggle("luber-kanan", baris.scrollWidth - baris.clientWidth - baris.scrollLeft > 1);
 }
-(function pasangTepiTab() {
-  const baris = document.getElementById("docNumSubTabs");
+["docNumSubTabs", "docNumSeriTabs"].forEach((id) => {
+  const baris = document.getElementById(id);
   if (!baris) return;
   baris.addEventListener("scroll", () => dnTandaiTepiTab(baris), { passive: true });
   window.addEventListener("resize", () => dnTandaiTepiTab(baris), { passive: true });
-})();
+});
 
 function resolveDocNumType(tabKey) {
   const base = DOCNUM_TYPES[tabKey] || {};
@@ -601,7 +693,9 @@ function resolveDocNumType(tabKey) {
   if (subs) {
     const panel = docNumPanelEl(tabKey);
     const el = panel && panel.querySelector("[data-dn-subtype]");
-    const hit = el && subs[el.value];
+    // Surat Jalan: "Seri Nomor" peran menang atas Jenis DO (satu deret untuk Export & Lokal)
+    const seri = tabKey === "do" && typeof doSeriTerpilih === "function" ? doSeriTerpilih() : "";
+    const hit = subs[seri] || (el && subs[el.value]);
     if (hit) {
       // `pattern` WAJIB ikut diteruskan
       jenis = {
@@ -752,7 +846,8 @@ function readDocNumForm(typeKey) {
       if (semua.slice(1).some((m) => m.sopir)) out.driverExtra = semua.slice(1).map((m) => m.sopir);
     }
   }
-  if (typeof doLines !== "undefined" && typeKey === "do" && out.doKind === "Lokal") {
+  if (typeKey === "do" && out.itemManual !== "ya") delete out.itemManual;
+  if (typeof doLines !== "undefined" && typeKey === "do" && (out.doKind === "Lokal" || out.itemManual === "ya")) {
     const bersih = doLinesBersih(doLines);
     if (bersih.length) out.items = bersih;
   }
@@ -790,13 +885,16 @@ function validateDocNumForm(typeKey) {
      diam-diam kurang. */
   if (typeKey === "fund" && typeof fundLinesRumusGagal === "function" && fundLinesRumusGagal(fundLines)) {
     errors.push(tt(
-      "Ada rumus di Rincian Biaya yang belum valid (kotak bertanda merah).",
-      "A formula in the Cost Breakdown is not valid yet (red box).",
+      "Ada rumus yang salah di Rincian Biaya (kotak bertanda merah).",
+      "The Cost Breakdown has an invalid formula (red box).",
     ));
   }
   // PO: sedikitnya satu barang PO (atau PR tertaut berbarang); PR: sedikitnya satu barang PR
   if (typeKey === "po" && typeof poValidasi === "function") errors.push(...poValidasi());
   if (typeKey === "pr" && typeof prValidasi === "function") errors.push(...prValidasi());
+  // Surat Jalan Export berbarang manual: sedikitnya satu barang
+  if (typeKey === "do" && typeof doManual === "function" && doManual() && !doLinesBersih(doLines).length)
+    errors.push(tt("Isi sedikitnya satu barang di Daftar Barang.", "Fill in at least one item in the Item List."));
   // Surat Fungsi Barang: lampiran berketerangan yang belum ada fotonya (surat-bc.js)
   if (typeKey === "letter" && typeof suratValidasi === "function") errors.push(...suratValidasi(panel));
   /* Baris yang ditautkan ke BL/AWB yang sudah dihapus dari isian BL/AWB:
@@ -811,8 +909,8 @@ function validateDocNumForm(typeKey) {
     const hilang = pakaiRinci && !darat && fundDaftarAwb(nilaiAwb).length > 1 ? fundTautanAwbHilang(fundLines, nilaiAwb) : [];
     if (hilang.length) {
       errors.push(tt(
-        `Baris ${hilang.join(", ")} di Rincian Biaya ditautkan ke BL/AWB yang sudah tidak ada di isian BL/AWB — pilih ulang BL/AWB-nya.`,
-        `Cost line(s) ${hilang.join(", ")} are linked to a BL/AWB that is no longer in the BL/AWB field — choose it again.`,
+        `Baris ${hilang.join(", ")} di Rincian Biaya memakai BL/AWB yang sudah tidak ada di isian BL/AWB. Pilih ulang BL/AWB-nya.`,
+        `Line ${hilang.join(", ")} in Cost Breakdown uses a BL/AWB that is no longer in the BL/AWB field. Choose its BL/AWB again.`,
       ));
     }
   }
@@ -826,8 +924,8 @@ function validateDocNumForm(typeKey) {
     if (kotakInvoice && !kotakInvoice.disabled && fundNoInvoiceMasihBawaan(kotakInvoice)) {
       const bawaan = kotakInvoice.value.trim();
       errors.push(tt(
-        `No. Invoice masih berisi nomor bawaan ${bawaan} — ganti 00000 dengan nomor urut di invoice vendor.`,
-        `Invoice No still holds the default number ${bawaan} — replace 00000 with the sequence number on the vendor's invoice.`,
+        `No. Invoice masih memakai nomor bawaan ${bawaan}. Ganti 00000 dengan nomor urut di invoice vendornya.`,
+        `The Invoice No. still has the default number ${bawaan}. Replace 00000 with the sequence on the vendor's invoice.`,
       ));
       kotakInvoice.classList.add("is-invalid");
     }
@@ -1070,7 +1168,10 @@ $("#btnCounterReset")?.addEventListener("click", () => {
   const jenis = resolveDocNumType(docNumActiveTab);
   const satu = String(1).padStart(pad, "0");
   showConfirm(
-    t("w.mulai.ulang.penomoran", { jenis: jenis.label, satu }),
+    {
+      teks: tt(`Nomor ${jenis.label} berikutnya dimulai dari ${satu}.`, `The next ${jenis.label} number starts from ${satu}.`),
+      catatan: tt("Nomor yang sudah terbit tidak dihapus. Semuanya tetap ada di riwayat.", "Numbers already issued are not deleted. They stay in the history."),
+    },
     async () => {
       try {
         const { data, error } = await supabaseClient.rpc(
@@ -1094,6 +1195,7 @@ $("#btnCounterReset")?.addEventListener("click", () => {
         );
       }
     },
+    { title: tt(`Mulai Ulang Penomoran ${jenis.label}?`, `Restart ${jenis.label} Numbering?`), confirmText: tt("Mulai Ulang", "Restart"), tone: "warning", icon: "bi-arrow-counterclockwise" },
   );
 });
 
@@ -1119,6 +1221,8 @@ let dnEditingId = null;
 function bolehUbahDocNum(tab) {
   if (typeof canEdit !== "function" || canEdit()) return true;
   if (dnJenisPo(tab)) return typeof bolehPoPr === "function" && bolehPoPr();
+  // Surat Jalan: hanya deret peran sendiri ("do" = tabnya, boleh mengajukan)
+  if (dnJenisSj(tab)) return typeof bolehSj === "function" && bolehSj() && (tab === "do" || tab === `do_${peranSaya()}`);
   return tab === "pr" && typeof bolehPr === "function" && bolehPr();
 }
 // Tombol Ajukan / Simpan: penjaga hak yang sama, dengan pesan bila ditolak
@@ -1248,8 +1352,8 @@ async function dnSetelBayar(id, tanggal, bukti) {
     const berkas = daftarBukti.length ? BERKAS_MIGRASI_BUKTI_BAYAR : "migration-finance-tanda-bayar.sql";
     throw new Error(
       tt(
-        `Menandai status bayar sebagai Finance butuh pembaruan database: minta admin menjalankan ${berkas} di Supabase.`,
-        `Marking the payment status as Finance needs a database update: ask an admin to run ${berkas} in Supabase.`,
+        `Finance belum bisa menandai status bayar. Minta admin menjalankan ${berkas} di Supabase.`,
+        `Finance can't mark payments yet. Ask the admin to run ${berkas} in Supabase.`,
       ),
     );
   } else throw error;
@@ -1265,8 +1369,8 @@ function dnPesanGalatBukti(e) {
   const pesan = String((e && (e.message || e.error)) || e || "");
   if (!bolehUbahDocNum() && !(e && e.pesanPengguna) && /row-level security|policy|unauthori[sz]ed|403/i.test(pesan))
     return tt(
-      `Unggah bukti bayar sebagai Finance butuh pembaruan database: minta admin menjalankan ${BERKAS_MIGRASI_BUKTI_BAYAR} di Supabase.`,
-      `Uploading a payment proof as Finance needs a database update: ask an admin to run ${BERKAS_MIGRASI_BUKTI_BAYAR} in Supabase.`,
+      `Finance belum bisa mengunggah bukti bayar. Minta admin menjalankan ${BERKAS_MIGRASI_BUKTI_BAYAR} di Supabase.`,
+      `Finance can't upload payment proof yet. Ask the admin to run ${BERKAS_MIGRASI_BUKTI_BAYAR} in Supabase.`,
     );
   return pesanGalatLampiran(e);
 }
@@ -1316,8 +1420,13 @@ function dnKlikBayar(id) {
        dihapus dari tempat lampiran SESUDAH pembatalannya tersimpan. */
     const bukti = dnBuktiBayar(r);
     showConfirm(
-      tt(`Batalkan status lunas ${r.doc_number}?`, `Undo the paid status of ${r.doc_number}?`) +
-        (bukti.length ? tt(` Bukti bayarnya (${bukti.length} berkas) ikut dihapus.`, ` Its payment proof (${bukti.length} file(s)) is deleted too.`) : ""),
+      {
+        teks: tt("Pengajuan ini kembali ditandai belum lunas.", "This request goes back to unpaid."),
+        rincian: [
+          [tt("Nomor", "Number"), r.doc_number],
+          [tt("Bukti Bayar", "Payment Proof"), bukti.length ? tt(`${bukti.length} berkas ikut dihapus`, `${bukti.length} file(s) deleted too`) : ""],
+        ],
+      },
       async () => {
         try {
           await dnSetelBayar(id, null);
@@ -1330,7 +1439,7 @@ function dnKlikBayar(id) {
           showToast(dnPesanGagalBayar(err), "danger");
         }
       },
-      { confirmText: tt("Ya, batalkan", "Yes, undo"), tone: "primary", icon: "bi-arrow-counterclockwise" },
+      { title: tt("Batalkan Status Lunas?", "Undo the Paid Status?"), confirmText: tt("Tandai Belum Lunas", "Mark as Unpaid"), cancelText: tt("Tetap Lunas", "Keep as Paid"), tone: "primary", icon: "bi-arrow-counterclockwise" },
     );
     return;
   }
@@ -1456,9 +1565,9 @@ let dnUbahSesi = null; // { tab, panel, ganjal, draf, kunciSub, asal } selama pa
    nama pemohonnya tanpa ada yang terlihat berubah. */
 function dnSetelIsian(el, nilai) {
   if (!el || nilai == null) return;
-  // Sakelar tersimpan "ya" / "tidak" (lihat readDocNumForm); sakelar terkunci menyimpan pilihannya
+  // Sakelar tersimpan "ya" / "tidak" (lihat readDocNumForm)
   if (el.type === "checkbox") {
-    dnTulisSaklar(el, nilai !== "tidak" && nilai !== false);
+    el.checked = nilai !== "tidak" && nilai !== false;
     return;
   }
   if (el.tagName === "SELECT" && nilai !== "" && !dnPunyaPilihan(el, nilai)) {
@@ -1476,20 +1585,6 @@ function dnSetelIsian(el, nilai) {
   el.value = nilai;
 }
 
-/* SAKELAR TERKUNCI ATURAN (data-kunci="1" -- Name Plate selama tabel
-   beratnya kosong, cipl-atur.js): tampil Off, nonaktif (tidak tersimpan
-   readDocNumForm), dan PILIHAN penggunanya disimpan di data-pilihan --
-   kembali begitu kuncinya dibuka. Semua yang menulis / membaca sakelar
-   form (isi ulang, kosongkan, draf, preset) lewat dua fungsi ini. */
-function dnBacaSaklar(el) {
-  if (el.dataset.kunci === "1") return el.dataset.pilihan === "tidak" ? "tidak" : "ya";
-  return el.checked ? "ya" : "tidak";
-}
-function dnTulisSaklar(el, nyala) {
-  if (el.dataset.kunci === "1") el.dataset.pilihan = nyala ? "ya" : "tidak";
-  else el.checked = !!nyala;
-}
-
 /* Foto seluruh isi form yang sedang diisi: isian ber-data-dn, kotak
    ketik pemilih jadwal, nomor PO tambahan, tabel-tabel rinciannya, dan
    catatan isian otomatis. Elemennya sendiri tidak pernah dibuat ulang
@@ -1501,7 +1596,7 @@ function dnFotoDraf(panel, tab) {
     return el && panel.contains(el) ? el : null;
   };
   return {
-    isian: [...panel.querySelectorAll("[data-dn]")].map((el) => ({ el, nilai: el.type === "checkbox" ? dnBacaSaklar(el) : el.value, otomatis: el.dataset.autoFill })),
+    isian: [...panel.querySelectorAll("[data-dn]")].map((el) => ({ el, nilai: el.type === "checkbox" ? (el.checked ? "ya" : "tidak") : el.value, otomatis: el.dataset.autoFill })),
     cari: DN_PEMILIH_JADWAL.map((pas) => dalam(pas.cari))
       .filter(Boolean)
       .map((el) => ({ el, nilai: el.value })),
@@ -1533,9 +1628,7 @@ function dnPulihkanDraf(panel, tab, draf) {
   // Sesudah id tersembunyinya: teks yang setengah diketik ikut kembali
   draf.cari.forEach((x) => {
     x.el.value = x.nilai;
-    const teks = String(x.nilai || "").trim();
-    const pas = DN_PEMILIH_JADWAL.find((p) => x.el.matches(p.cari));
-    x.el.classList.toggle("is-invalid", !!teks && !dnPetaUntuk(pas).get(teks));
+    x.el.classList.toggle("is-invalid", !!String(x.nilai || "").trim() && !idTertautJadwal(x.el));
   });
   if (draf.po) setPoNoExtra(draf.po.no, draf.po.tgl);
   if (draf.kendaraan) setKendaraanExtra(draf.kendaraan);
@@ -1568,7 +1661,10 @@ function dnTulisHint(pesan, galat) {
 function mulaiUbahDocNum(id) {
   const r = (docNumHistoryRows || []).find((x) => String(x.id) === String(id));
   if (!r) return;
-  if (!bolehUbahDocNum(docNumTabKeyFor(r.doc_type || docNumActiveTab))) {
+  const tabHak = docNumTabKeyFor(r.doc_type || docNumActiveTab);
+  // Surat Jalan: hak menurut DERETNYA -- milik EXIM hanya diubah EXIM
+  const jenisHak = tabHak !== "do" ? tabHak : r.doc_type === "do" ? "do_exim" : r.doc_type || tabHak;
+  if (!bolehUbahDocNum(jenisHak)) {
     showToast(t("m.akun.viewer.tidak.bisa.mengubah.data"), "danger", { judul: tt("Tidak diizinkan", "Not allowed") });
     return;
   }
@@ -1604,12 +1700,15 @@ function mulaiUbahDocNum(id) {
 
   resetDocNumForm(tabKey);
   dnIsianOtomatis = {};
-  /* Name Plate: sakelarnya terbuka hanya bila tabel berat nomor ini sudah
-     diisi (cipl-atur.js) -- SEBELUM isian diisi, supaya pilihan tersimpan
-     masuk ke sakelar (atau ke pilihannya, selama terkunci). */
-  if (tabKey === "invoice" && typeof ciplAturBeratNp === "function") ciplAturBeratNp(panel, r);
   // Invoice yang terbit sebelum sakelar Stempel ada: Off (tercetak tanpa stempel seperti dulu)
   if (tabKey === "invoice" && typeof ciplAturStempelLama === "function") ciplAturStempelLama(panel, r);
+  /* Isian yang TIDAK ADA di pengajuan lama memakai nilai lamanya
+     (data-dn-lama), bukan bawaan form baru -- mis. sakelar Stempel surat
+     jalan Lokal: DO lama tercetak tanpa stempel. Yang ada di payload diisi
+     isi() di bawah seperti biasa. */
+  panel.querySelectorAll("[data-dn][data-dn-lama]").forEach((el) => {
+    if (!(el.dataset.dn in ((r && r.payload) || {}))) dnSetelIsian(el, el.dataset.dnLama);
+  });
 
   /* Sub-jenis dikembalikan ke pilihan semula. resetDocNumForm sengaja
      tidak menyentuhnya, tapi ia juga tidak tahu nomor mana yang sedang
@@ -1617,7 +1716,8 @@ function mulaiUbahDocNum(id) {
      dropdown menunjuk Commercial. */
   const subLabel = docNumSubtypeLabelFor(r.doc_type);
   const elSub = panel.querySelector("[data-dn-subtype]");
-  if (elSub && subLabel) elSub.value = subLabel;
+  // Deret Surat Jalan peran: Jenis DO-nya dari payload (doKind), diisi di bawah
+  if (elSub && subLabel && dnPunyaPilihan(elSub, subLabel)) elSub.value = subLabel;
 
   const isi = (nama, nilai) => dnSetelIsian(panel.querySelector(`[data-dn="${nama}"]`), nilai);
   isi("docDate", r.doc_date);
@@ -1659,9 +1759,7 @@ function mulaiUbahDocNum(id) {
     const jenisTtd = String(r.doc_type || "").startsWith("do") ? "do" : r.doc_type;
     if (TTD_BAWAAN_ISIAN[jenisTtd]) ttdBawaanSegarkan(jenisTtd);
   }
-  if (typeof setDoLines === "function" && String(r.doc_type || "").startsWith("do")) {
-    setDoLines((r.payload && r.payload.items) || []);
-  }
+  if (typeof doMuatPayload === "function" && String(r.doc_type || "").startsWith("do")) doMuatPayload(r.payload || {});
   if (typeof setFundLines === "function" && r.doc_type === "fund") {
     // Dokumen dulu: pengelompokan baris rincian bergantung padanya
     if (typeof setFundDokumen === "function") setFundDokumen((r.payload && r.payload.dokumen) || []);
@@ -1698,8 +1796,8 @@ function mulaiUbahDocNum(id) {
   const kunciSub = !!(elSub && !elSub.disabled);
   if (kunciSub) {
     elSub.disabled = true;
-    elSub.title = tt("Jenis ini menentukan deret nomornya, jadi tidak bisa diganti di sini.",
-      "This type sets the number series, so it cannot be changed here.");
+    elSub.title = tt("Jenis ini menentukan nomornya, jadi tidak bisa diganti di sini.",
+      "This type sets the number, so it can't be changed here.");
   }
 
   dnEditingId = r.id;
@@ -2013,38 +2111,41 @@ function dnTagihanGandaLokal(form, rows, kecualiId) {
   return null;
 }
 
+// Nomor tagihan yang sedang terisi di form Pengajuan Dana, sebentuk payload-nya
+function dnFormTagihan(panel) {
+  // Isian yang tersembunyi (Nomor Billing / No. Invoice lawannya) dinonaktifkan -- tidak ikut
+  const form = {};
+  DN_NOMOR_TAGIHAN.forEach((j) => {
+    const el = panel.querySelector(`[data-dn="${j.field}"]`);
+    form[j.field] = el && !el.disabled ? el.value.trim() : "";
+  });
+  // Vendornya ikut menentukan: No. Invoice JNE tidak diperiksa (dnTagihanBolehSama)
+  const kotakVendor = panel.querySelector('[data-dn="payee"]');
+  form.payee = kotakVendor ? kotakVendor.value : "";
+  /* Invoice / debit note tambahan -- hanya bila ikut tersimpan
+     (readDocNumForm: format rinci, bukan Billing) dan No. Invoice-nya
+     memang diperiksa (kotaknya tidak tersembunyi). */
+  const jenisBiaya = (panel.querySelector('[data-dn="expenseType"]') || {}).value;
+  const kotakInvoice = panel.querySelector('[data-dn="invoiceNo"]');
+  if (jenisBiaya && !danaJenisBilling(jenisBiaya) && kotakInvoice && !kotakInvoice.disabled && typeof fundDokumenBersih === "function") {
+    form.dokumen = fundDokumenBersih();
+  }
+  return form;
+}
+
 let dnGandaJeda = null;
-let dnGandaUrutan = 0;
 /* Pemeriksaan tanpa memuat (penggambaran ulang daftar dokumen, ganti
    bahasa, pembaruan realtime) TIDAK menunda pemeriksaan yang sudah
-   menunggu -- yang menunggu itu membaca isian terbaru saat berjalan, dan
-   permintaan memuatnya (ketikan) tetap terbawa. Hanya ketikan yang
-   menggeser jedanya. */
+   menunggu, dan tidak membatalkan yang sedang memuat daftarnya: isian
+   dibaca SESUDAH daftarnya ada, jadi yang mana pun selesai belakangan
+   menilai isian terbaru. Hanya ketikan yang menggeser jedanya. */
 function dnPeriksaTagihanGandaLangsung(panel, muat) {
   if (!panel || typeof bkAmbilDana !== "function") return;
   if (!muat && dnGandaJeda) return;
   clearTimeout(dnGandaJeda);
   dnGandaJeda = setTimeout(async () => {
     dnGandaJeda = null;
-    const urutan = ++dnGandaUrutan;
-    // Isian yang tersembunyi (Nomor Billing / No. Invoice lawannya) dinonaktifkan -- tidak ikut
-    const form = {};
-    DN_NOMOR_TAGIHAN.forEach((j) => {
-      const el = panel.querySelector(`[data-dn="${j.field}"]`);
-      form[j.field] = el && !el.disabled ? el.value.trim() : "";
-    });
-    // Vendornya ikut menentukan: No. Invoice JNE tidak diperiksa (dnTagihanBolehSama)
-    const kotakVendor = panel.querySelector('[data-dn="payee"]');
-    form.payee = kotakVendor ? kotakVendor.value : "";
-    /* Invoice / debit note tambahan -- hanya bila ikut tersimpan
-       (readDocNumForm: format rinci, bukan Billing) dan No. Invoice-nya
-       memang diperiksa (kotaknya tidak tersembunyi). */
-    const jenisBiaya = (panel.querySelector('[data-dn="expenseType"]') || {}).value;
-    const kotakInvoice = panel.querySelector('[data-dn="invoiceNo"]');
-    if (jenisBiaya && !danaJenisBilling(jenisBiaya) && kotakInvoice && !kotakInvoice.disabled && typeof fundDokumenBersih === "function") {
-      form.dokumen = fundDokumenBersih();
-    }
-    if (!dnJenisTagihan(form)) {
+    if (!dnJenisTagihan(dnFormTagihan(panel))) {
       dnTandaiTagihanGanda(panel, null);
       return;
     }
@@ -2055,8 +2156,7 @@ function dnPeriksaTagihanGandaLangsung(panel, muat) {
       rows = null;
     }
     if (!rows) return; // tanpa daftar: pemeriksaan saat Simpan yang menjaga
-    if (urutan !== dnGandaUrutan) return; // sudah ada ketikan yang lebih baru
-    dnTandaiTagihanGanda(panel, dnTagihanGandaLokal(form, rows, dnEditingId));
+    dnTandaiTagihanGanda(panel, dnTagihanGandaLokal(dnFormTagihan(panel), rows, dnEditingId));
   }, 300);
 }
 
@@ -2091,8 +2191,8 @@ function dnGalatInvoiceSama(err, form) {
   if (!kembar || !dnTagihanDikecualikan(form, "invoiceNo")) return err;
   return new Error(
     tt(
-      "database belum memakai aturan No. Invoice yang terbaru — jalankan migration-tagihan-ganda-dokumen.sql di Supabase (SQL Editor), lalu coba lagi.",
-      "the database does not use the latest Invoice No rule yet — run migration-tagihan-ganda-dokumen.sql in Supabase (SQL Editor), then try again.",
+      "database belum memakai aturan No. Invoice terbaru. Jalankan migration-tagihan-ganda-dokumen.sql di Supabase, lalu coba lagi.",
+      "the database does not use the latest Invoice No. rule yet. Run migration-tagihan-ganda-dokumen.sql in Supabase, then try again.",
     ),
   );
 }
@@ -2100,13 +2200,16 @@ function dnGalatInvoiceSama(err, form) {
 /* Saat Simpan: pop-up singkat + isiannya ditandai. */
 function dnTolakTagihanGanda(temuan) {
   const r = temuan.baris;
-  const di = dnRujukanTagihanGanda(r);
   const label = dnLabelTemuan(temuan);
   dnTandaiTagihanGanda(docNumPanelEl("fund"), temuan);
   dnTulisHint(tt(`${label} ${temuan.nomor} sudah diajukan di ${r.doc_number}.`,
     `${label} ${temuan.nomor} was already submitted in ${r.doc_number}.`), true);
   showConfirm(
-    tt(`${label} ${temuan.nomor} sudah diajukan di ${di}.`, `${label} ${temuan.nomor} was already submitted in ${di}.`),
+    {
+      teks: tt("Pengajuan ini belum disimpan. Satu tagihan hanya diajukan sekali supaya tidak terbayar dua kali.",
+        "This request was not saved. A bill is submitted only once so it is not paid twice."),
+      rincian: [[label, temuan.nomor], [tt("Sudah Diajukan di", "Already Submitted in"), [r.doc_number, [r.doc_date ? fmtDate(r.doc_date) : "", String((r.payload || {}).payee || "").trim()].filter(Boolean).join(" · ")]]],
+    },
     null,
     {
       title: temuan.jenis.field === "billingNo"
@@ -2152,7 +2255,7 @@ async function simpanUbahDocNum() {
   docNumBusy = true;
   if (btn) {
     btn.disabled = true;
-    btn.innerHTML = `<i class="bi bi-arrow-repeat spin"></i> ${tt("Menyimpan...", "Saving...")}`;
+    btn.innerHTML = `<i class="bi bi-arrow-repeat spin"></i> ${tt("Menyimpan…", "Saving…")}`;
   }
   try {
     if (typeKey === "fund") {
@@ -2251,13 +2354,16 @@ async function simpanUbahDocNum() {
    sebagai "Database perlu diperbarui"): PR & deret PO per role (Des 2026)
    -> migration-ppic-pr.sql; PO deret lama -> migration-po-pr.sql. */
 function dnGalatMigrasiPo(err, typeKey, docType) {
-  if ((typeKey !== "po" && typeKey !== "pr") || (typeof canEdit === "function" && canEdit())) return err;
+  if (["po", "pr", "do"].indexOf(typeKey) < 0 || (typeof canEdit === "function" && canEdit())) return err;
   const pesan = String((err && err.message) || "");
   const kode = String((err && err.code) || "");
-  if (/next_po_number|next_po_pr_number|row-level security|permission denied|42501|PGRST202|42883/i.test(pesan + " " + kode)) {
+  if (/next_po_number|next_po_pr_number|next_sj_number|row-level security|permission denied|42501|PGRST202|42883/i.test(pesan + " " + kode)) {
+    if (typeKey === "do")
+      return new Error(tt("peran Anda belum diizinkan membuat Surat Jalan. Jalankan migration-surat-jalan-peran.sql di Supabase.",
+        "your role is not allowed to create delivery notes yet. Run migration-surat-jalan-peran.sql in Supabase."));
     const berkas = docType === "po" ? "migration-po-pr.sql" : "migration-ppic-pr.sql";
-    return new Error(tt(`database belum mengizinkan Purchasing / Engineering / PPIC — jalankan ${berkas} di Supabase.`,
-      `the database does not allow Purchasing / Engineering / PPIC yet — run ${berkas} in Supabase.`));
+    return new Error(tt(`Purchasing, Engineering, dan PPIC belum diizinkan database. Jalankan ${berkas} di Supabase.`,
+      `The database does not allow Purchasing, Engineering and PPIC yet. Run ${berkas} in Supabase.`));
   }
   return err;
 }
@@ -2311,7 +2417,7 @@ async function submitDocNumRequest(opsi) {
   const htmlAsli = btn.innerHTML;
   docNumBusy = true;
   btn.disabled = true;
-  btn.innerHTML = `<i class="bi bi-arrow-repeat spin"></i> ${tt("Menerbitkan...", "Issuing...")}`;
+  btn.innerHTML = `<i class="bi bi-arrow-repeat spin"></i> ${tt("Menerbitkan…", "Issuing…")}`;
   let fotoSuratBaru = []; // path foto surat yang terunggah oleh pengajuan ini
 
   try {
@@ -2366,8 +2472,9 @@ async function submitDocNumRequest(opsi) {
          -> next_po_pr_number (migration-ppic-pr.sql, menolak deret yang
          bukan milik role-nya); deret PO lama "po" -> next_po_number
          (migration-po-pr.sql). EXIM tetap lewat jalur lama. */
-      const lewatFungsi = (typeKey === "po" || typeKey === "pr") && !canEdit();
-      const fungsiNomor = !lewatFungsi ? "next_document_number" : jenis.key === "po" ? "next_po_number" : "next_po_pr_number";
+      const lewatFungsi = (typeKey === "po" || typeKey === "pr" || typeKey === "do") && !canEdit();
+      // Surat Jalan per peran -> next_sj_number (migration-surat-jalan-peran.sql)
+      const fungsiNomor = !lewatFungsi ? "next_document_number" : typeKey === "do" ? "next_sj_number" : jenis.key === "po" ? "next_po_number" : "next_po_pr_number";
       const { data: hasil, error: errSeq } = await supabaseClient.rpc(
         fungsiNomor,
         fungsiNomor === "next_po_number"
@@ -2406,8 +2513,8 @@ async function submitDocNumRequest(opsi) {
       }
       if (!dnTolakanNomorKembar(errInsert)) throw dnGalatMigrasiPo(errInsert, typeKey, jenis.key);
       if (coba >= DN_COBA_NOMOR) {
-        throw new Error(tt("nomor-nomor urut berikutnya sudah terpakai — periksa Atur Nomor Urut.",
-          "the next sequence numbers are already taken — check Set Sequence Number."));
+        throw new Error(tt("nomor urut berikutnya sudah terpakai. Periksa Atur Nomor Urut.",
+          "the next sequence numbers are already taken. Check Set Sequence Number."));
       }
     }
 
@@ -2433,8 +2540,8 @@ async function submitDocNumRequest(opsi) {
     if (typeof suratTawarkanCetak === "function")
       suratTawarkanCetak(typeKey === "letter" ? { id: `terbit-${baris.out_number}`, doc_type: "letter", doc_number: baris.out_number, doc_date: form.docDate || null, payload } : null);
     if (perkiraan && perkiraan !== baris.out_number) {
-      dnTulisHint(tt(`Nomor ${perkiraan} sudah lebih dulu dipakai pengajuan lain — pengajuan ini mendapat ${baris.out_number}.`,
-        `Number ${perkiraan} was taken by another request first — this request got ${baris.out_number}.`));
+      dnTulisHint(tt(`Nomor ${perkiraan} sudah lebih dulu dipakai pengajuan lain, jadi pengajuan ini mendapat ${baris.out_number}.`,
+        `Another request took number ${perkiraan} first, so this request got ${baris.out_number}.`));
     }
     /* Langkah berikutnya hampir selalu menyalin nomornya: tombol Salin
        langsung difokus -- Enter menyalin. */
@@ -2554,14 +2661,16 @@ let dnLabelPerIdImpor = new Map();
 // Jadwal EXPORT berlabel AWB / B/L (kotak Jadwal Export di Permohonan Temporary Export)
 let dnPetaJadwalEksporAwb = new Map();
 let dnLabelPerIdEksporAwb = new Map();
-const dnPetaUntuk = (pas) =>
-  pas && pas.mode === "import" ? dnPetaJadwalImpor : pas && pas.mode === "export-awb" ? dnPetaJadwalEksporAwb : dnPetaJadwal;
-const dnJadwalUntuk = (pas) => (pas && pas.mode === "import" ? data.import : data.export) || [];
+const dnLabelUntuk = (mode) => (mode === "import" ? dnLabelPerIdImpor : mode === "export-awb" ? dnLabelPerIdEksporAwb : dnLabelPerId);
+const dnPetaUntuk = (mode) => (mode === "import" ? dnPetaJadwalImpor : mode === "export-awb" ? dnPetaJadwalEksporAwb : dnPetaJadwal);
 
 /* Label yang ditulis di daftar saran. Harus UNIK: dua jadwal dengan
    nomor invoice & buyer yang sama akan saling menimpa di peta, dan
    pengguna memilih satu tapi mendapat yang lain — tanpa ada tanda apa
-   pun. Yang bentrok dibedakan dengan tanggal ETD-nya. */
+   pun. Yang bentrok dibedakan dengan tanggalnya, lalu -- satu AWB untuk
+   dua supplier tiba di hari yang sama -- nama pihak & No. Invoice-nya.
+   SEMUANYA dibedakan, bukan hanya yang kedua: nomor polosnya tidak boleh
+   diam-diam berarti jadwal yang pertama. */
 function dnLabelJadwal(s) {
   return [dispVal(s.invoice), dispVal(s.party)]
     .filter((v) => v && v !== "—")
@@ -2573,11 +2682,7 @@ function dnLabelJadwal(s) {
    kosong Master -- nomor yang tertulis di suratnya, bukan No. Invoice
    (permintaan pengguna, Des 2026). */
 function dnAwbJadwal(s) {
-  const bersih = (v) => {
-    const x = String(v == null ? "" : v).replace(/\s+/g, " ").trim();
-    return x === "-" || x === "—" ? "" : x;
-  };
-  return bersih(s && s.houseBL) || bersih(s && s.masterBL);
+  return teksIsi(s && s.houseBL) || teksIsi(s && s.masterBL);
 }
 const dnLabelJadwalImpor = (s) => dnAwbJadwal(s);
 
@@ -2585,12 +2690,18 @@ function dnSusunPetaJadwal(daftar, kolomTgl, labelTgl, labelFn) {
   const peta = new Map();
   const perId = new Map();
   const buatLabel = labelFn || dnLabelJadwal;
-  (daftar || []).forEach((s) => {
-    let label = buatLabel(s) || (labelFn ? tt("(tanpa AWB / B/L)", "(no AWB / B/L)") : tt("(tanpa nomor)", "(no number)"));
-    if (peta.has(label)) {
-      const beda = s[kolomTgl] ? fmtDate(s[kolomTgl]) : String(s.id).slice(0, 6);
-      label = `${label} · ${labelTgl} ${beda}`;
-    }
+  const semua = (daftar || []).map((s) => ({ s, label: buatLabel(s) || (labelFn ? tt("(tanpa AWB / B/L)", "(no AWB / B/L)") : tt("(tanpa nomor)", "(no number)")) }));
+  const pembeda = [(s) => `${labelTgl} ${s[kolomTgl] ? fmtDate(s[kolomTgl]) : String(s.id).slice(0, 6)}`, (s) => teksIsi(s.party), (s) => teksIsi(s.invoice)];
+  for (const beda of pembeda) {
+    const jumlah = new Map();
+    semua.forEach((x) => jumlah.set(x.label, (jumlah.get(x.label) || 0) + 1));
+    if (jumlah.size === semua.length) break;
+    semua.filter((x) => jumlah.get(x.label) > 1).forEach((x) => {
+      const teks = beda(x.s);
+      if (teks && !x.label.includes(teks)) x.label += ` · ${teks}`;
+    });
+  }
+  semua.forEach(({ s, label }) => {
     /* Masih bentrok juga — dibubuhi id supaya tetap bisa dipilih.
        Jelek dibaca, tapi jauh lebih baik daripada dua baris identik
        yang salah satunya tidak pernah bisa terpilih. */
@@ -2629,18 +2740,25 @@ function dnSegarkanLabelPemilih(pas) {
   const elCari = $(pas.cari);
   if (!elId || !elCari || document.activeElement === elCari) return;
   if (!elId.value) return;
-  const s = dnJadwalUntuk(pas).find((x) => String(x.id) === String(elId.value));
-  if (!s) return;                       // jadwalnya terhapus — biarkan apa adanya
-  for (const [label, id] of dnPetaUntuk(pas)) {
-    if (String(id) === String(s.id)) {
-      elCari.value = label;
-      return;
-    }
-  }
+  // Jadwalnya terhapus: labelnya tidak ada lagi — biarkan apa adanya
+  const label = dnLabelUntuk(pas.mode).get(String(elId.value));
+  if (label) elCari.value = label;
 }
 
-/* Menerjemahkan yang diketik jadi id, lalu memberi tahu pendengar yang
-   sudah ada lewat event `change` pada kotak tersembunyi. */
+/* Menerjemahkan isi kotak jadi id jadwal, lalu memberi tahu pendengar yang
+   sudah ada lewat event `change` pada kotak tersembunyi.
+
+   SELAGI DIKETIK (kotak berfokus, kejadian input) jadwal TIDAK ditautkan,
+   walau nomornya sudah lengkap: daftar saran di bawah kotaknya
+   (saran-jadwal.js) menampilkan jadwal bernomor itu untuk dipilih. Dulu
+   nomor yang lengkap langsung menautkan & mengisi seluruh form, dan
+   daftarnya kembali ke 5 jadwal terbaru -- jadwal yang dicari tidak pernah
+   terlihat. Tautan lama lepas begitu isinya bukan labelnya lagi.
+
+   SELESAI DIKETIK: sarannya dipilih, atau kotaknya ditinggalkan (change)
+   dengan nomor milik tepat SATU jadwal (saranJadwalId) -- tertaut, dan
+   kotaknya memuat label jadwal itu. Isian yang dipasang tanpa diketik
+   (draf, dari nomor aju) dibaca seperti ini juga. */
 function dnPasangPemilihJadwal() {
   DN_PEMILIH_JADWAL.forEach((pas) => {
     const elCari = $(pas.cari);
@@ -2650,20 +2768,19 @@ function dnPasangPemilihJadwal() {
 
     const terapkan = (e) => {
       const teks = String(elCari.value || "").trim();
-      const idBaru = teks ? dnPetaUntuk(pas).get(teks) || "" : "";
+      const label = dnLabelUntuk(pas.mode);
+      const sedangDiketik = e.type === "input" && document.activeElement === elCari && !saranJadwalSesi.memilih;
+      const idBaru = !teks ? "" : elId.value && label.get(String(elId.value)) === teks ? elId.value : sedangDiketik ? "" : saranJadwalId(pas.mode, teks);
+      if (idBaru && !sedangDiketik) elCari.value = label.get(String(idBaru)) || elCari.value;
       /* Kotak yang diisi tapi tidak cocok ditandai merah, bukan
          diam-diam dianggap "tidak ditautkan" — salah ketik satu huruf
-         akan mencetak surat jalan tanpa daftar barang. SELAGI DIKETIK
-         (kotak berfokus, kejadian input) belum merah: daftar saran di
-         bawahnya sedang menuntun (saran-jadwal.js). Merahnya muncul saat
-         kotak ditinggalkan (change) atau diisi tanpa diketik (draf). */
-      const sedangDiketik = !!e && e.type === "input" && document.activeElement === elCari;
+         akan mencetak surat jalan tanpa daftar barang. Selagi diketik
+         belum merah: daftar sarannya sedang menuntun. */
       elCari.classList.toggle("is-invalid", !!teks && !idBaru && !sedangDiketik);
       if (String(elId.value) === String(idBaru)) return;
       elId.value = idBaru;
       elId.dispatchEvent(new Event("change", { bubbles: true }));
     };
-    // `input` supaya pilihan dari daftar saran langsung terbaca.
     elCari.addEventListener("input", terapkan);
     elCari.addEventListener("change", terapkan);
   });
@@ -2849,6 +2966,8 @@ function syncDocNumConditional(panel) {
   /* Surat: bagian Pernyataan Nilai Asuransi bersyarat dua -- jenisnya,
      atau Surat Kuasa yang menyertakannya (surat-bc.js) */
   if (typeof suratSelaraskanAsuransi === "function") suratSelaraskanAsuransi(panel);
+  // Surat Jalan Export: jadwal terkait, atau No. Invoice & barang manual (do-lines.js)
+  if (typeof doSelaraskan === "function" && panel.matches && panel.matches('[data-docnum-panel="do"]')) doSelaraskan(panel);
   // Invoice: Other references hanya untuk Commercial Invoice (cipl-atur.js)
   if (typeof ciplAturSelaraskan === "function") ciplAturSelaraskan(panel);
   // Doc No bawaan yang masih utuh ikut bulan berjalan; keterangannya ikut isi kotak
@@ -2896,8 +3015,8 @@ function resetDocNumForm(typeKey, opts) {
       const bawaan = [...el.options].find((o) => o.defaultSelected);
       el.value = bawaan ? bawaan.value : "";
     } else if (el.type === "checkbox") {
-      // Sakelar: kembali ke atribut checked di HTML (sakelar terkunci: pilihannya)
-      dnTulisSaklar(el, el.defaultChecked);
+      // Sakelar: kembali ke atribut checked di HTML
+      el.checked = el.defaultChecked;
     } else if (el.type === "hidden") {
       /* Kotak tersembunyi (id jadwal tertaut, moda kiriman): nilainya
          ADALAH atribut value-nya, jadi defaultValue ikut berubah setiap
@@ -2922,7 +3041,10 @@ function resetDocNumForm(typeKey, opts) {
   });
   if (typeof setPoNoExtra === "function") setPoNoExtra([], []);
   if (typeof setKendaraanExtra === "function" && typeKey === "do") setKendaraanExtra([]);
-  if (typeof setDoLines === "function" && typeKey === "do") setDoLines([]);
+  if (typeof setDoLines === "function" && typeKey === "do") {
+    setDoLines([]);
+    if (typeof doTerapkanSeri === "function") doTerapkanSeri(true);
+  }
   if (typeof setFundLines === "function" && typeKey === "fund") {
     if (typeof setFundDokumen === "function") setFundDokumen([]);
     setFundLines([]);
@@ -2969,16 +3091,25 @@ document.addEventListener("click", (e) => {
      memakai satu urutan. */
   const subs = DOCNUM_SUBTYPES[docNumActiveTab];
   if (!docNumHistorySub) docNumHistorySub = null; // tab "All"
-  if (subs && subs[docNumHistorySub]) {
-    const panel = docNumPanelEl(docNumActiveTab);
+  const panel = docNumPanelEl(docNumActiveTab);
+  let sub = docNumHistorySub;
+  let deretPindah = false;
+  if (docNumActiveTab === "do" && sub) {
+    // Surat Jalan: Jenis DO ikut tab Export / Lokal, Seri Nomor ikut tab deretnya ("All" membiarkannya)
+    const sj = dnTabSj();
+    sub = sj.jenis;
+    deretPindah = !!sj.seri && typeof doPilihSeri === "function" && doPilihSeri(sj.seri);
+  }
+  if (subs && subs[sub] && !subs[sub].peran) {
     const elSub = panel && panel.querySelector("[data-dn-subtype]");
     // Seri nomor PO yang terkunci ke role (Purchasing / Engineering, po-form.js) tidak ikut dipindah tab riwayat
-    if (elSub && !elSub.hasAttribute("data-seri-terkunci") && elSub.value !== docNumHistorySub) {
-      elSub.value = docNumHistorySub;
+    if (elSub && !elSub.hasAttribute("data-seri-terkunci") && elSub.value !== sub) {
+      elSub.value = sub;
       syncDocNumConditional(panel);
-      refreshDocNumPreview(docNumActiveTab);
+      deretPindah = true;
     }
   }
+  if (deretPindah) refreshDocNumPreview(docNumActiveTab);
   renderDocNumHistory();
 });
 document.addEventListener("input", (e) => {
@@ -3019,17 +3150,23 @@ function dnTeksUtuh(teks) {
     .join("");
 }
 
-function dnInvoiceDo(p) {
+function dnInvoiceDoDaftar(p) {
   const id = p && p.shipmentId;
   const s = id ? ((typeof data !== "undefined" && data.export) || []).find((x) => x.id === id) || ((typeof data !== "undefined" && data.import) || []).find((x) => x.id === id) : null;
   if (s) {
     const daftar = (typeof dokInvoiceJadwal === "function" ? dokInvoiceJadwal(s) : []).map((d) => String((d && d.nomor) || "").trim()).filter(Boolean);
-    if (daftar.length) return daftar.join(" / ");
-    if (s.invoice) return String(s.invoice);
+    if (daftar.length) return daftar;
+    if (s.invoice) return [String(s.invoice)];
   }
-  return String((p && p.reference) || "");
+  // Diketik sendiri (Lokal, Export manual): satu nomor per baris
+  if (p && p.reference) return pecahNomorInvoice(p.reference);
+  // Lokal sebelum 23 Des 2026: No. Invoice tiap barangnya
+  return [...new Set(((p && p.items) || []).map((it) => String((it && it.inv) || "").trim()).filter(Boolean))];
 }
-const dnPakaiKolomNo = (tab) => DN_TAB_KOLOM_NO.indexOf(tab) >= 0;
+function dnInvoiceDo(p) {
+  return dnInvoiceDoDaftar(p).join(" / ");
+}
+const dnPakaiKolomNo = (tab) => dnJenisSj(tab) || DN_TAB_KOLOM_NO.indexOf(tab) >= 0;
 // Judul kolom nomor dokumen riwayat: Invoice "No. Invoice", Surat "Nomor Surat", lainnya "Nomor"
 const dnJudulKolomNomor = (tab) =>
   tab === "invoice" ? tt("No. Invoice", "Invoice No.") : tab === "letter" ? tt("Nomor Surat", "Letter No.") : tt("Nomor", "Number");
@@ -3089,7 +3226,7 @@ function dnBarangPo(p) {
   const utama = p.prProduk || daftar.find(Boolean) || "";
   if (!utama) return "\u2014";
   const n = daftar.length;
-  return `${escapeHtml(utama)}${n > 1 ? ` <span class="dn-dept">${escapeHtml(tt(`${n} barang`, `${n} items`))}</span>` : ""}`;
+  return `${escapeHtml(utama)}${n > 1 ? ` <span class="dn-dept">${escapeHtml(tt(`${n} barang`, `${n} item(s)`))}</span>` : ""}`;
 }
 const DN_KOLOM_PO = [
   { kelas: "dn-col-no", judul: () => "No", isi: (r, p, x) => String(x.urut) },
@@ -3245,10 +3382,10 @@ function dnKueriDasar() {
     )
     .filter(...dnSaringJenis())
     .filter(...docNumPayloadFilter());
-  return dnTerapkanSaringTanggal(dnTerapkanSaringBayar(kueri));
+  return dnTerapkanSaringTanggal(dnTerapkanSaringBayar(dnSaringSj(kueri)));
 }
 
-// Saringan doc_type riwayat: satu jenis (eq) atau tab "All" PO (in)
+// Saringan doc_type riwayat: satu jenis (eq) atau tab "All" PO & Surat Jalan (in)
 function dnSaringJenis() {
   const jenis = docNumHistoryJenis();
   return jenis.length > 1 ? ["doc_type", "in", `(${jenis.join(",")})`] : ["doc_type", "eq", jenis[0]];
@@ -3335,7 +3472,7 @@ function dnPrefetchLanjutan(total) {
     dnSubTabDiambil.add(tab);
     dnSaatSenggang(() => {
       if (docNumActiveTab !== tab) return;
-      document.querySelectorAll("#docNumSubTabs [data-dn-subtab]").forEach((el) => {
+      document.querySelectorAll("#docNumSubTabs [data-dn-subtab], #docNumSeriTabs [data-dn-subtab]").forEach((el) => {
         const sub = el.dataset.dnSubtab;
         // Summary & Report = seluruh pengajuan (berat): hanya saat kursor menyentuhnya
         if (!sub || (typeof FSUM_TAB !== "undefined" && sub === FSUM_TAB) || (typeof LAPORAN_TAB !== "undefined" && sub === LAPORAN_TAB)) return;
@@ -3507,6 +3644,14 @@ async function renderDocNumHistory(opsi) {
   }
 }
 
+// Nama jenis di pesan riwayat kosong. Surat Jalan: menurut tab riwayatnya, bukan deret di form
+function dnLabelRiwayat(jenis) {
+  if (DOCNUM_SUBTYPES_SEMUA.has(docNumActiveTab) && docNumHistoryJenis().length > 1) return docNumActiveTab.toUpperCase(); // tab All: "PO"
+  if (docNumActiveTab !== "do") return jenis.label;
+  const sj = dnTabSj();
+  return DOCNUM_SUBTYPES.do[sj.jenis].label + (sj.seri ? ` ${sj.seri}` : "");
+}
+
 /* Menggambar tabel riwayat dari baris yang sudah ada -- dari database
    atau dari simpanan. "ulang" = halaman terakhir ternyata kosong (data
    terhapus): halamannya diganti & riwayat digambar ulang. */
@@ -3556,7 +3701,7 @@ function dnGambarRiwayat(box, jenis, data, count, kunciIsi, kunci) {
               ? tt(`Tidak ada pengajuan berstatus ${teksBayar}.`, `No ${teksBayar.toLowerCase()} requests.`)
               : tt(`Tidak ada pengajuan dengan ${dasar} ${escapeHtml(teksRentang)}.`, `No requests with ${dasar} in ${escapeHtml(teksRentang)}.`)
           }</div>`
-        : `<div class="docnum-empty">${tt(`Belum ada nomor ${escapeHtml(jenis.label)} yang diterbitkan.`, `No ${escapeHtml(jenis.label)} numbers issued yet.`)}</div>`;
+        : `<div class="docnum-empty">${tt(`Belum ada nomor ${escapeHtml(dnLabelRiwayat(jenis))} yang diterbitkan.`, `No ${escapeHtml(dnLabelRiwayat(jenis))} numbers issued yet.`)}</div>`;
       // Paginasi tab sebelumnya tidak boleh tertinggal ("Menampilkan 1–1 dari 1" di tab yang kosong)
       renderDocNumPagination(0);
       return;
@@ -3570,18 +3715,18 @@ function dnGambarRiwayat(box, jenis, data, count, kunciIsi, kunci) {
     const surat = jenis.key === "letter" && typeof suratPilihSelHtml === "function";
     box.innerHTML = `
       <div class="docnum-history-wrap">
-      <table class="docnum-table docnum-table--${escapeAttr(dnJenisPo(jenis.key) ? "po" : jenis.key)}${dana ? " docnum-table--dana" : ""}">
+      <table class="docnum-table docnum-table--${escapeAttr(dnJenisPo(jenis.key) ? "po" : dnJenisSj(jenis.key) ? "do" : jenis.key)}${dana ? " docnum-table--dana" : ""}">
         <thead>
           <tr>${
             kolomKhusus
               ? kolomKhusus.map((k) => `<th class="${k.kelas}">${escapeHtml(k.judul())}</th>`).join("")
-              : `${surat ? suratPilihKepalaHtml() : ""}${dnPakaiKolomNo(jenis.key) ? `<th class="dn-col-no">No</th>` : ""}<th>${dnJudulKolomNomor(jenis.key)}</th><th class="dn-col-tgl">${tt("Tanggal", "Date")}</th><th class="dn-col-pemohon">${tt("Pemohon", "Requester")}</th><th>${escapeHtml(DN_KOLOM_UTAMA[jenis.key] || tt("Keterangan", "Notes"))}</th>${
+              : `${surat ? suratPilihKepalaHtml() : ""}${dnPakaiKolomNo(jenis.key) ? `<th class="dn-col-no">No</th>` : ""}<th>${dnJudulKolomNomor(jenis.key)}</th><th class="dn-col-tgl">${tt("Tanggal", "Date")}</th><th class="dn-col-pemohon">${tt("Pemohon", "Requester")}</th><th>${escapeHtml(DN_KOLOM_UTAMA[jenis.key] || (dnJenisSj(jenis.key) && DN_KOLOM_UTAMA.do) || tt("Keterangan", "Notes"))}</th>${
                   /* Invoice: syarat & tujuan pengiriman yang dicetak di CIPL,
                      supaya tiap invoice bisa dikenali tanpa membuka Detail. */
                   jenis.key === "invoice"
                     ? `<th class="dn-col-inv">Terms of Delivery</th><th class="dn-col-inv">Final Destination</th>` +
                       `<th class="dn-col-inv">Terms of Payment</th><th class="dn-col-inv">Carrier</th><th class="dn-col-nilai">Amount</th>`
-                    : jenis.key === "do"
+                    : dnJenisSj(jenis.key)
                     ? `<th class="dn-col-rujukan dn-do-inv">${tt("No. Invoice", "Invoice No.")}</th>`
                     : ""
                 }`
@@ -3626,7 +3771,7 @@ function dnGambarRiwayat(box, jenis, data, count, kunciIsi, kunci) {
                      hanya <th> membuat kolomnya bergeser, bukan hilang. -->
                 <td class="dn-col-tgl" data-label="${escapeAttr(tt("Tanggal", "Date"))}">${escapeHtml(fmtDate(r.doc_date))}</td>
                 <td class="dn-col-pemohon" data-label="${escapeAttr(tt("Pemohon", "Requester"))}">${escapeHtml(r.requester || "—")}${r.department ? ` <span class="dn-dept">${escapeHtml(r.department)}</span>` : ""}</td>
-                <td class="dn-col-utama" data-label="${escapeAttr(DN_KOLOM_UTAMA[jenis.key] || tt("Keterangan", "Notes"))}">${dnTeksUtuh(String(ringkas).slice(0, jenis.key === "letter" ? 90 : 60))}</td>
+                <td class="dn-col-utama" data-label="${escapeAttr(DN_KOLOM_UTAMA[jenis.key] || (dnJenisSj(jenis.key) && DN_KOLOM_UTAMA.do) || tt("Keterangan", "Notes"))}">${dnTeksUtuh(String(ringkas).slice(0, jenis.key === "letter" ? 90 : 60))}</td>
                 ${
                   jenis.key === "invoice"
                     ? [
@@ -3639,7 +3784,7 @@ function dnGambarRiwayat(box, jenis, data, count, kunciIsi, kunci) {
                         .join("") +
                       // Amount = baris Total di Commercial Invoice cetaknya.
                       `<td class="dn-col-nilai" data-label="Amount">${escapeHtml(dnTeksNilaiInvoice(r))}</td>`
-                    : jenis.key === "do"
+                    : dnJenisSj(jenis.key)
                     ? `<td class="dn-col-rujukan dn-do-inv dn-num" data-label="${escapeAttr(tt("No. Invoice", "Invoice No."))}">${escapeHtml(dnInvoiceDo(p) || "\u2014")}</td>`
                     : ""
                 }`
@@ -3665,7 +3810,8 @@ function dnGambarRiwayat(box, jenis, data, count, kunciIsi, kunci) {
    tombolnya tetap sama -- penangan klik #docNumHistory & yang lain tidak
    berubah. Kepala kolomnya "Aksi" / "Action". */
 function dnAksiHtml(r, jenis) {
-  const k = String(jenis.key || "");
+  // Surat Jalan: tab All memuat beberapa deret -- hak ubahnya menurut deret barisnya sendiri
+  const k = String((dnJenisSj(jenis.key) && r.doc_type) || jenis.key || "");
   /* Tulisan singkat (.dn-act-teks) hanya tampil di kartu riwayat ponsel --
      di sana tombolnya jadi bilah aksi bertulisan selebar kartu
      (css/docnum.css); di tabel tetap ikon saja. */
@@ -3684,10 +3830,10 @@ function dnAksiHtml(r, jenis) {
   const surat = typeof suratBcBolehCetak === "function" && suratBcBolehCetak(r);
   if (surat) utama.push(ikon(`data-print-surat="${r.id}"`, "bi-printer", tt("Cetak surat", "Print letter"), cetak));
   const cipl = /^invoice/.test(k) && ciplBolehCetak(r);
-  if (cipl) utama.push(ikon(`data-print-cipl="${r.id}"`, "bi-printer", tt("Cetak Commercial Invoice, Packing List & Shipping Instruction", "Print Commercial Invoice, Packing List & Shipping Instruction"), cetak));
+  if (cipl) utama.push(ikon(`data-print-cipl="${r.id}"`, "bi-printer", tt("Cetak Commercial Invoice, Packing List, dan Shipping Instruction", "Print the Commercial Invoice, Packing List and Shipping Instruction"), cetak));
   /* Edit hanya untuk isian permintaannya — NOMOR dan urutannya tidak
      ikut diubah: nomor yang sudah terbit sudah beredar di dokumen lain. */
-  if (bolehUbahDocNum(k)) lain.push(butir(`data-edit-num="${r.id}"`, "bi-pencil", tt("Perbaiki Isian", "Edit Fields")));
+  if (bolehUbahDocNum(k === "do" ? "do_exim" : k)) lain.push(butir(`data-edit-num="${r.id}"`, "bi-pencil", tt("Perbaiki Isian", "Edit Fields")));
   if (cipl) lain.push(butir(`data-xls-cipl="${r.id}"`, "bi-file-earmark-excel", tt("Unduh Excel (Invoice, PL, SI)", "Download Excel (Invoice, PL, SI)")));
   // Kumho: berat per box & name plate -- halaman tersendiri (name-plate-view.js)
   if (cipl && typeof npBolehDibuat === "function" && npBolehDibuat(r)) lain.push(butir(`data-name-plate="${r.id}"`, "bi-tags", tt("Berat per Box & Name Plate", "Weight per Box & Name Plate")));
@@ -3699,7 +3845,7 @@ function dnAksiHtml(r, jenis) {
   if (dnJenisPo(k)) lain.push(butir(`data-copy-po-groupware="${r.id}"`, "bi-code-slash", tt("Salin Groupware", "Copy Groupware")));
   // PR: langsung ke form PO dengan PR ini tertaut (po-form.js poBuatDariPr)
   if (k === "pr" && bolehUbahDocNum("po") && typeof poBuatDariPr === "function") lain.push(butir(`data-po-dari-pr="${r.id}"`, "bi-cart-plus", tt("Buat PO dari PR Ini", "Create PO From This PR")));
-  const hapus = `<li><hr class="dropdown-divider"></li><li><button type="button" class="dropdown-item dn-aksi-hapus" data-del-num="${r.id}" data-num-label="${escapeAttr(r.doc_number)}"><i class="bi bi-trash3" aria-hidden="true"></i> ${escapeHtml(tt("Hapus Nomor Ini", "Delete This Number"))}</button></li>`;
+  const hapus = `<li><hr class="dropdown-divider"></li><li><button type="button" class="dropdown-item is-hapus" data-del-num="${r.id}" data-num-label="${escapeAttr(r.doc_number)}"><i class="bi bi-trash3" aria-hidden="true"></i> ${escapeHtml(tt("Hapus Nomor Ini", "Delete This Number"))}</button></li>`;
   const judulLain = tt("Aksi lainnya", "More actions");
   return `<div class="dn-act-tombol">${utama.join("")}<div class="dropdown dn-aksi-lain">
       <button type="button" class="icon-btn" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="${escapeAttr(judulLain)}" aria-label="${escapeAttr(judulLain)}"><i class="bi bi-three-dots" aria-hidden="true"></i><span class="dn-act-teks" aria-hidden="true">${escapeHtml(tt("Lainnya", "More"))}</span></button>
@@ -3732,7 +3878,7 @@ function renderDocNumPagination(total) {
 
   bar.className = "pagination-bar pagination-bar--compact";
   bar.innerHTML = `
-    <div class="pagination-info">${tt(`Menampilkan <b>${awal}–${akhir}</b> dari <b>${total}</b> nomor`, `Showing <b>${awal}–${akhir}</b> of <b>${total}</b> numbers`)}</div>
+    <div class="pagination-info">${tt(`Menampilkan <b>${awal}–${akhir}</b> dari <b>${total}</b> nomor`, `Showing <b>${awal}–${akhir}</b> of <b>${total}</b> number(s)`)}</div>
     <div class="pagination-controls">
       <button type="button" class="page-nav" id="dnPagePrev" ${docNumPage <= 1 ? "disabled" : ""} title="${tt("Halaman sebelumnya", "Previous page")}" aria-label="${tt("Halaman sebelumnya", "Previous page")}"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
       <div class="page-numbers">${tombolHal}</div>
@@ -3850,7 +3996,12 @@ $("#docNumHistory")?.addEventListener("click", (e) => {
   const id = btn.dataset.delNum;
   const label = btn.dataset.numLabel || tt("nomor ini", "this number");
   showConfirm(
-    t("w.hapus.nomor", { label }),
+    {
+      teks: tt("Nomor ini dihapus beserta seluruh isiannya.", "This number is deleted together with everything filled in for it."),
+      rincian: [[tt("Nomor", "Number"), label]],
+      catatan: tt("Kalau ini nomor terakhir, nomornya dipakai lagi pada penerbitan berikutnya.", "If this is the latest number, the next one issued uses it again."),
+      permanen: true,
+    },
     async () => {
       btn.disabled = true;
       try {
@@ -3950,6 +4101,11 @@ function showDocNumTab(key) {
   if (active === "letter" && typeof suratPerbaruiLabelAngkut === "function") suratPerbaruiLabelAngkut(panel);
   // PO: seri nomor role-nya, Doc No bawaan bulan Tanggal PO, daftar PR untuk Linked PR
   if (active === "po" && typeof poSaatDibuka === "function") poSaatDibuka();
+  // Surat Jalan: deret nomor peran ini
+  if (active === "do" && typeof doTerapkanSeri === "function") {
+    doTerapkanSeri();
+    if (panel) syncDocNumConditional(panel);
+  }
   // PR: departemen role-nya, Tenggat dari tanggal
   if (active === "pr" && typeof prSaatDibuka === "function") prSaatDibuka();
   // Pilihan Drafter / Pemohon dari akun ber-hak ubah (pemohon-akun.js; dibaca sekali)
@@ -4024,14 +4180,6 @@ $("#btnCopyDocNum")?.addEventListener("click", async () => {
   showToast(ok ? t("z.nomor.disalin") : t("z.gagal.menyalin.nomor"), ok ? "success" : "danger");
 });
 
-/* Penanda halaman aktif di navbar. Dipanggil tiap kali router berpindah */
-function setActivePageNav(page) {
-  document.querySelectorAll("[data-page]").forEach((el) => {
-    el.classList.toggle("active", el.dataset.page === page);
-  });
-}
-
-
 /* Kotak Detail Pengajuan Nomor ("Lihat seluruh isian") ada di
    js/features/docnum-detail.js. */
 
@@ -4105,6 +4253,10 @@ function dnPintasanSimpan(e) {
       ? null
       : document.getElementById("btnDocNumSubmit");
   if (!tombol || tombol.disabled || docNumBusy) return;
+  /* Kotak jadwal / BL-AWB yang masih diketik diselesaikan dulu, seperti
+     ditinggalkan: nomornya baru dibaca saat itu (dnPasangPemilihJadwal). */
+  const kotak = document.activeElement;
+  if (kotak && kotak.closest(".saran-awb")) kotak.dispatchEvent(new Event("change", { bubbles: true }));
   tombol.click();
 }
 document.addEventListener("keydown", dnPintasanSimpan);
@@ -4245,13 +4397,16 @@ async function dnRtProses() {
   if (ubahan) {
     dnTulisHint(
       ubahan.baris
-        ? tt("Nomor ini baru saja diubah pengguna lain. Kalau disimpan, isian di sini yang dipakai — tutup lalu buka lagi untuk melihat versi terbarunya.",
-            "This number was just changed by another user. Saving keeps what is here — close and reopen to see the latest version.")
-        : tt("Nomor ini baru saja dihapus pengguna lain — perubahannya tidak bisa disimpan lagi.",
-            "This number was just deleted by another user — the changes can no longer be saved."),
+        ? tt("Nomor ini baru saja diubah pengguna lain. Kalau disimpan, isian Anda yang dipakai. Untuk melihat versi terbarunya, tutup lalu buka lagi.",
+            "Another user just changed this number. If you save, your entries are used. To see the latest version, close and reopen it.")
+        : tt("Nomor ini baru saja dihapus pengguna lain, jadi perubahannya tidak bisa disimpan.",
+            "Another user just deleted this number, so your changes can't be saved."),
       !ubahan.baris,
     );
   }
+
+  // Halaman Banding Quotation yang sedang tampil: harga vendornya ikut
+  if (kenaDana && typeof bqDanaBerubah === "function") bqDanaBerubah();
 
   // Halaman Name Plate & Berat yang sedang membuka nomor itu (name-plate-view.js)
   if (typeof npNomorBerubah === "function") terkena.forEach((x) => npNomorBerubah(x));

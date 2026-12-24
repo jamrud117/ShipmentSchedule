@@ -7,11 +7,13 @@
    menyimpan salinan terakhir di peramban, dan menyediakan pencarian &
    perbandingan per valuta.
 
-   DIPAKAI HANYA DI DUA TEMPAT, dan keduanya atas perintah pengguna:
+   DIPAKAI HANYA DI TIGA TEMPAT, semuanya atas perintah pengguna:
    1. Cek PIB/PEB (checker-view.js, cekBarisKurs): sisi "jadwal" baris
       NDPBM = kurs terbaru sheet ini.
-   2. Tombol "Sync kurs terbaru" di form jadwal (form-router.js,
-      syncKursKeForm) -- satu-satunya cara kurs sheet masuk ke jadwal.
+   2. Tombol "Sync" di form jadwal (kurs-sync.js, kursSyncTekan) --
+      satu-satunya cara kurs sheet masuk ke jadwal.
+   3. Kurs pajak di Hitung Biaya (hitung-biaya-view.js, hbKursPajak):
+      dasar nilai pabean kiriman yang baru diperkirakan.
 
    NDPBM yang tersimpan di jadwal TIDAK PERNAH berubah sendiri. Kurs
    bergerak tiap pekan; kalau jadwal ikut bergerak, Nilai Pabean serta
@@ -297,19 +299,6 @@ function kursSiarkan() {
 function kursPantau(fn) {
   kursKeadaan.pendengar.add(fn);
   return () => kursKeadaan.pendengar.delete(fn);
-}
-
-/* Pasang daftar kurs sebagai keadaan sekarang, tanpa unduhan -- pintu
-   masuk qa/dom-test.js & harness tangkapan layar (kurs tetap, bukan dari
-   Google Sheet). */
-function kursPasang(daftar, opsi) {
-  const o = opsi || {};
-  kursKeadaan.data = daftar && daftar.length
-    ? { daftar: kursRapikanDaftar(daftar), diambilPada: o.at || Date.now(), dariCache: !!o.dariCache, sumber: o.sumber || "manual" }
-    : null;
-  kursKeadaan.galat = "";
-  kursSiarkan();
-  return kursKeadaan.data;
 }
 
 /* Muat kurs. Hasil: { ok, dariCache, galat, data }.

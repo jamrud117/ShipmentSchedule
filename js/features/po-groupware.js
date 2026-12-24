@@ -226,7 +226,7 @@ async function salinPoGroupware(rowId) {
   const ok = await copyToClipboard(poGroupwareHtml(r));
   showToast(
     ok
-      ? tt(`Kode HTML Groupware PO ${r.doc_number} disalin. Tempel di mode HTML editor Groupware.`, `Groupware HTML code for PO ${r.doc_number} copied. Paste it into the Groupware editor's HTML mode.`)
+      ? tt(`Kode PO ${r.doc_number} disalin. Tempel di editor Groupware dalam mode HTML.`, `Code for PO ${r.doc_number} copied. Paste it into the Groupware editor in HTML mode.`)
       : tt("Gagal menyalin. Coba lagi.", "Could not copy. Try again."),
     ok ? "success" : "danger",
   );

@@ -8,14 +8,29 @@
    bukan salinan di tiap berkas. */
 const kunciAlnum = (v) => String(v == null ? "" : v).toUpperCase().replace(/[^A-Z0-9]/g, "");
 
+// Teks bebas jadwal, spasi dirapikan: "-" & "—" berarti belum diisi
+const teksIsi = (v) => {
+  const isi = String(v == null ? "" : v).replace(/\s+/g, " ").trim();
+  return isi === "-" || isi === "—" ? "" : isi;
+};
+
 function uid(p) {
   return (p || "s") + "_" + Math.random().toString(36).slice(2, 10);
 }
 
+/* "2026-12-23" -> tengah malam waktu setempat. Hasil bacaannya diingat per
+   teks: prediksi & papan membaca tanggal yang sama puluhan ribu kali. Yang
+   diberikan selalu objek Date BARU -- pemanggil boleh menggesernya. */
+const TANGGAL_MS = new Map();
 function parseLocalDate(d) {
   if (!d) return null;
-  const dt = new Date(d + "T00:00:00");
-  return isNaN(dt) ? null : dt;
+  let ms = TANGGAL_MS.get(d);
+  if (ms === undefined) {
+    ms = new Date(d + "T00:00:00").getTime();
+    if (TANGGAL_MS.size >= 4000) TANGGAL_MS.clear();
+    TANGGAL_MS.set(d, ms);
+  }
+  return Number.isNaN(ms) ? null : new Date(ms);
 }
 /* Tanggal + jam LOKAL, kalau jamnya ada — kalau tidak, jatuh ke tengah
    malam seperti parseLocalDate() biasa (isi jam OPSIONAL: banyak
@@ -315,21 +330,69 @@ function labelKondisiBarang(v) {
   return k ? `${k[0]} - ${tt(k[1], k[2])}` : kode;
 }
 
-/* PETI KEMAS DI ISIAN CONTAINER/SEAL NUMBER: satu kontainer per bagian
-   (dipisah koma), "NOMOR / UKURAN / TIPE" -- urutan isian "Nomor,
-   Ukuran, dan Tipe Peti Kemas" PIB. Ditulis begitu oleh impor draft
-   CEISA (teksKontainer) dan dibaca balik oleh Cek PIB/PEB; yang diketik
-   sendiri boleh lebih bebas ("TGHU1234567 40' FCL", "1x40HC ...").
+/* PETI KEMAS DI ISIAN CONTAINER: satu kontainer per bagian (dipisah
+   koma), "NOMOR / UKURAN / MUATAN" ("FFAU8190213 / 40 / FCL") -- urutan
+   isian "Nomor, Ukuran, dan Tipe Peti Kemas" PIB. Ditulis begitu oleh
+   impor draft CEISA (teksKontainer) dan dibaca balik oleh Cek PIB/PEB;
+   yang diketik sendiri boleh lebih bebas ("TGHU1234567 40' FCL",
+   "1x40HC ...").
      UKURAN : KODE UKURAN KONTAINER (20 / 40 / 45).
-     TIPE   : jenis muatan FCL / LCL (KODE JENIS KONTAINER F / L). */
-/* KODE JENIS KONTAINER: F / L, dan kode angka CEISA 8 = FCL (draft PIB
-   sungguhan berkode 8 tercetak "40 FCL" di PDF PIB-nya). Kode lain tidak
+     MUATAN : FCL / LCL / EMPTY (KODE JENIS KONTAINER, muatanDariKode).
+   Nomor segel di isian Seal sendiri dan tipe peti kemasnya (General/Dry
+   Cargo, Reefer, ...) di isian Tipe Kontainer (TIPE_KONTAINER) -- sejak
+   21 Des 2026; dulu satu isian "Container/Seal Number". */
+/* KODE JENIS KONTAINER CEISA: 8 = FCL, 7 = LCL, 4 = Empty (peti kemas
+   kosong) -- draft PIB sungguhan berkode 8 tercetak "40 FCL" di PDF
+   PIB-nya. Huruf F / L (format lama) juga dibaca. Kode lain tidak
    ditebak. */
 function muatanDariKode(v) {
   const s = String(v == null ? "" : v).trim().toUpperCase();
   if (s === "F" || s === "FCL" || s === "8") return "FCL";
-  if (s === "L" || s === "LCL") return "LCL";
+  if (s === "L" || s === "LCL" || s === "7") return "LCL";
+  if (s === "EMPTY" || s === "MTY" || s === "4") return "EMPTY";
   return "";
+}
+
+/* TIPE PETI KEMAS -- KODE TIPE KONTAINER CEISA (sheet KONTAINER, isian
+   "Tipe" peti kemas PIB/PEB). Isian Tipe Kontainer jadwal menyimpan
+   KODE-nya ("1", "5", "99"); kartu & detail menampilkan namanya. */
+const TIPE_KONTAINER = [
+  ["1", "General/Dry Cargo"],
+  ["2", "Tunnel Type"],
+  ["3", "Open Top Steel"],
+  ["4", "Flat Rack"],
+  ["5", "Reefer/Refrigerated"],
+  ["6", "Barge Container"],
+  ["7", "Bulk Container"],
+  ["8", "Isotank"],
+  ["99", "Lain-lain", "Others"],
+];
+
+// "1", "01", "1 - General/Dry Cargo", "GENERAL/DRY CARGO", "Reefer" -> "1" / "5"; kode lain apa adanya
+function kodeTipeKontainer(v) {
+  const s = String(v == null ? "" : v).trim().toUpperCase();
+  if (!s) return "";
+  const angka = /^0*(\d{1,2})(?![\d.,])/.exec(s);
+  if (angka) return angka[1];
+  const kunci = s.replace(/[^A-Z0-9]/g, "");
+  const tipe = TIPE_KONTAINER.find((x) => {
+    const k = x.slice(1).map((n) => n.toUpperCase().replace(/[^A-Z0-9]/g, ""));
+    return k.includes(kunci) || (kunci.length >= 4 && k.some((n) => n.startsWith(kunci)));
+  });
+  return tipe ? tipe[0] : s;
+}
+
+// Nama tipe dalam bahasa aktif ("General/Dry Cargo"); kode tak dikenal apa adanya
+function labelTipeKontainer(v) {
+  const kode = kodeTipeKontainer(v);
+  const tipe = TIPE_KONTAINER.find((x) => x[0] === kode);
+  return tipe ? tt(tipe[1], tipe[2] || tipe[1]) : kode;
+}
+// Kode + nama, seperti pilihan CEISA: "5 - Reefer/Refrigerated"; kode tak dikenal apa adanya
+function teksTipeKontainer(v) {
+  const kode = kodeTipeKontainer(v);
+  const nama = labelTipeKontainer(kode);
+  return kode && nama !== kode ? `${kode} - ${nama}` : kode;
 }
 
 /* Jenis muatan (FCL / LCL) & peti kemas hanya untuk kiriman LAUT --
@@ -340,6 +403,13 @@ function muatanKiriman(s) {
 }
 function kontainerKiriman(s) {
   return s && s.transport !== "udara" ? String(s.container || "") : "";
+}
+// Segel & tipe peti kemas: sama, hanya kiriman laut
+function segelKiriman(s) {
+  return s && s.transport !== "udara" ? String(s.seal || "") : "";
+}
+function tipeKontainerKiriman(s) {
+  return s && s.transport !== "udara" ? kodeTipeKontainer(s.containerType) : "";
 }
 
 function teksKontainer(k) {

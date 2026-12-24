@@ -64,9 +64,6 @@ const RT_TABEL = [
   // Tarif preferensi per HS Code & jenis COO (tarif-hs.js) -- didaftarkan migrasinya sendiri
   "hs_tarif_preferensi",
 ];
-/* Tabel yang masuk publikasi realtime lewat migrasinya SENDIRI, bukan
-   migration-realtime.sql (migration-tarif-preferensi.sql). */
-const RT_TABEL_MIGRASI_SENDIRI = ["hs_tarif_preferensi"];
 /* Jeda (ms). Objek, bukan konstanta lepas, supaya uji bisa memendekkannya. */
 const RT_JEDA = {
   umum: 500, //            kabar beruntun digabung jadi satu penyegaran
@@ -295,17 +292,17 @@ function rtGambarStatus() {
   const el = document.getElementById("rtStatus");
   if (el) {
     const TEKS = {
-      aktif: [tt("Aktif", "On"), tt("Simpanan pengguna lain langsung tampil, tanpa memuat ulang halaman.", "Other users' saves appear right away, without reloading the page.")],
+      aktif: [tt("Aktif", "On"), tt("Perubahan dari pengguna lain langsung tampil tanpa memuat ulang halaman.", "Other users' changes show right away, without reloading the page.")],
       sebagian: [
         tt("Aktif sebagian", "Partly on"),
-        tt(`Belum terdaftar realtime: ${k.belum.join(", ")}. Jalankan migration-realtime.sql di Supabase (aman diulang).`,
-          `Not registered for realtime yet: ${k.belum.join(", ")}. Run migration-realtime.sql in Supabase (safe to re-run).`),
+        tt(`Belum aktif untuk: ${k.belum.join(", ")}. Jalankan migration-realtime.sql di Supabase.`,
+          `Not on yet for: ${k.belum.join(", ")}. Run migration-realtime.sql in Supabase.`),
       ],
       "belum-aktif": [
         tt("Belum aktif", "Not enabled"),
-        tt("Jalankan migration-realtime.sql di Supabase (SQL Editor), lalu muat ulang halaman sekali.", "Run migration-realtime.sql in Supabase (SQL Editor), then reload the page once."),
+        tt("Jalankan migration-realtime.sql di Supabase, lalu muat ulang halaman ini.", "Run migration-realtime.sql in Supabase, then reload this page."),
       ],
-      menyambung: [tt("Menyambung…", "Connecting…"), tt("Sambungan pembaruan langsung sedang dibuka atau disambung ulang.", "The live-update connection is opening or reconnecting.")],
+      menyambung: [tt("Menyambung…", "Connecting…"), tt("Koneksi pembaruan langsung sedang disambungkan.", "The live-update connection is being set up.")],
       mati: [tt("Tidak aktif", "Off"), tt("Pembaruan langsung berjalan sesudah masuk.", "Live updates start after signing in.")],
     };
     const [teks, ket] = TEKS[k.kode];
@@ -319,8 +316,8 @@ function rtGambarStatus() {
   if (k.kode === "belum-aktif" && !rtPesanBelumAktif && typeof canEdit === "function" && canEdit() && typeof showToast === "function") {
     rtPesanBelumAktif = true;
     showToast(
-      tt("Pembaruan langsung belum aktif: jalankan migration-realtime.sql di Supabase (SQL Editor) sekali saja. Sampai itu, data pengguna lain baru terlihat sesudah memuat ulang halaman.",
-        "Live updates are not enabled yet: run migration-realtime.sql in Supabase (SQL Editor) once. Until then, other users' data only shows after reloading the page."),
+      tt("Pembaruan langsung belum aktif. Jalankan migration-realtime.sql di Supabase, cukup sekali. Sebelum itu, data dari pengguna lain baru terlihat setelah halaman dimuat ulang.",
+        "Live updates are not on yet. Run migration-realtime.sql in Supabase, just once. Until then, other users' changes only show after a reload."),
       "warning",
     );
   }
@@ -605,6 +602,8 @@ const RT_PENGATURAN = [
       typeof skbBawaanMuat === "function" &&
       Promise.resolve(skbBawaanMuat()).then(() => typeof jadwalkanNotif === "function" && jadwalkanNotif()),
   },
+  // Banding Quotation: kelompok tagihan & vendor yang dikecualikan (banding-view.js)
+  { cocok: (k) => /^banding-/.test(k), muat: () => typeof bqSetelanBerubah === "function" && bqSetelanBerubah() },
   // Anggaran Report per tahun ("anggaran-biaya-angkut-2026")
   { cocok: (k) => /^anggaran-biaya-angkut-/.test(k), muat: (k) => typeof lapSegarkanAnggaran === "function" && lapSegarkanAnggaran(k) },
 ];

@@ -167,7 +167,7 @@ function belajarBetulkan(h, peta) {
   const kunciBaris = lines.map((l) => {
     const ketemu = belajarCariUraian(v, l.desc);
     if (ketemu && ketemu.teks && ketemu.teks !== String(l.desc || "").trim()) {
-      catat.push({ jenis: "uraian", teks: tt(`Uraian "${l.desc}" → "${ketemu.teks}" (ejaan di pengajuan ${nama} sebelumnya).`, `Description "${l.desc}" → "${ketemu.teks}" (as spelled in earlier ${nama} requests).`) });
+      catat.push({ jenis: "uraian", teks: tt(`Uraian "${l.desc}" → "${ketemu.teks}" (seperti di pengajuan ${nama} sebelumnya).`, `Description "${l.desc}" → "${ketemu.teks}" (as in earlier ${nama} requests).`) });
       l.desc = ketemu.teks;
     }
     return ketemu ? ketemu.kunci : "";
@@ -189,8 +189,8 @@ function belajarBetulkan(h, peta) {
     if (calon.length === 1) {
       const c = calon[0];
       lines[c.i].amount = typeof lines[c.i].amount === "number" ? c.ke : String(c.ke);
-      catat.push({ jenis: "nilai", teks: tt(`Nilai ${lines[c.i].desc} ${uang(c.dari)} → ${uang(c.ke)}: nilai yang biasa di ${nama} dan membuat jumlahnya sama dengan TOTAL invoice.`,
-        `Amount of ${lines[c.i].desc} ${uang(c.dari)} → ${uang(c.ke)}: the usual ${nama} amount, and it makes the sum match the invoice TOTAL.`) });
+      catat.push({ jenis: "nilai", teks: tt(`Nilai ${lines[c.i].desc} ${uang(c.dari)} → ${uang(c.ke)}. Ini nilai yang biasa di ${nama}, dan jumlahnya jadi sama dengan TOTAL invoice.`,
+        `Amount of ${lines[c.i].desc} ${uang(c.dari)} → ${uang(c.ke)}. This is the usual ${nama} amount, and it makes the sum equal the invoice TOTAL.`) });
     }
   }
 
@@ -200,8 +200,8 @@ function belajarBetulkan(h, peta) {
       if (!kunciBaris[i] || (info[i] && info[i].yakin)) return;
       const t0 = belajarTerbanyak(v.uraian.get(kunciBaris[i]).tarif);
       if (t0.n < BELAJAR_MIN || t0.bagian < 1 || Number(l.ppnRate) === t0.nilai) return;
-      catat.push({ jenis: "tarif", teks: tt(`Tarif PPN ${l.desc} ${String(l.ppnRate).replace(".", ",")}% → ${String(t0.nilai).replace(".", ",")}% (selalu begitu di ${nama}).`,
-        `VAT rate of ${l.desc} ${l.ppnRate}% → ${t0.nilai}% (always so at ${nama}).`) });
+      catat.push({ jenis: "tarif", teks: tt(`Tarif PPN ${l.desc} ${String(l.ppnRate).replace(".", ",")}% → ${String(t0.nilai).replace(".", ",")}% (seperti biasanya di ${nama}).`,
+        `VAT rate of ${l.desc} ${l.ppnRate}% → ${t0.nilai}% (as usual at ${nama}).`) });
       l.ppnRate = t0.nilai;
     });
   }
@@ -231,7 +231,7 @@ function belajarBetulkan(h, peta) {
       const d = new Date(Date.parse(h.invoiceDate) + tempo.nilai * 86400000);
       if (!isNaN(d)) {
         h.invoiceDueDate = d.toISOString().slice(0, 10);
-        catat.push({ jenis: "tempo", teks: tt(`Jatuh tempo diisi ${tempo.nilai} hari sesudah tanggal invoice (tempo ${nama} yang biasa).`, `Due date set ${tempo.nilai} days after the invoice date (${nama}'s usual term).`) });
+        catat.push({ jenis: "tempo", teks: tt(`Jatuh tempo diisi ${tempo.nilai} hari setelah tanggal invoice, sesuai kebiasaan ${nama}.`, `The due date was set ${tempo.nilai} day(s) after the invoice date, as usual for ${nama}.`) });
       }
     }
   }
@@ -270,6 +270,6 @@ function belajarPesan(dokumen) {
   if (!semua.length) return "";
   const n = semua.reduce((x, h) => x + h.belajar.length, 0);
   const dari = Math.max(...semua.map((h) => h.belajarDari || 0));
-  return tt(`Dibetulkan dari ${dari} pengajuan sebelumnya (${n} perbaikan): ${semua.flatMap((h) => h.belajar.map((b) => b.teks)).join(" ")}`,
-    `Corrected using ${dari} earlier request${dari === 1 ? "" : "s"} (${n} fix${n === 1 ? "" : "es"}): ${semua.flatMap((h) => h.belajar.map((b) => b.teks)).join(" ")}`);
+  return tt(`Dibetulkan menurut ${dari} pengajuan sebelumnya (${n} perbaikan): ${semua.flatMap((h) => h.belajar.map((b) => b.teks)).join(" ")}`,
+    `Corrected from ${dari} earlier request(s) (${n} fix${n === 1 ? "" : "es"}): ${semua.flatMap((h) => h.belajar.map((b) => b.teks)).join(" ")}`);
 }

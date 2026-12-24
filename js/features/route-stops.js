@@ -61,7 +61,7 @@ function stopCardHtml(st, idx, total) {
       </div>
       ${
         isLast
-          ? `<div class="form-text-note mt-1"><i class="bi bi-arrow-return-right"></i> ${tt("Leg setelah terminal ini (menuju Pelabuhan Tujuan) memakai field Moda Transportasi/Vessel/Voyage di bagian atas form.", "The leg after this terminal (to the Port of Destination) uses the Transport Mode/Vessel/Voyage fields at the top of the form.")}</div>`
+          ? `<div class="form-text-note mt-1"><i class="bi bi-arrow-return-right"></i> ${tt("Perjalanan berikutnya, ke Pelabuhan Tujuan, memakai isian Moda Transportasi, Vessel, dan Voyage di atas.", "The next trip, to the Destination Port, uses the Transport Mode, Vessel and Voyage fields above.")}</div>`
           : ""
       }
     </div>`;
@@ -75,7 +75,7 @@ function renderRouteStopsUI() {
     ? draftStops
         .map((st, idx) => stopCardHtml(st, idx, draftStops.length))
         .join("")
-    : `<div class="form-text-note">${tt(`Belum ada terminal transit — klik "Tambah Terminal" di atas.`, `No transit terminals yet — click "Add Terminal" above.`)}</div>`;
+    : `<div class="form-text-note">${tt("Belum ada terminal transit. Klik \"Tambah Terminal\" di atas.", "No transit terminals yet. Click \"Add Terminal\" above.")}</div>`;
 }
 
 $("#routeStopsBody").addEventListener("input", (e) => {
@@ -122,7 +122,6 @@ $("#routeStopsBody").addEventListener("click", (e) => {
       ];
       renderRouteStopsUI();
     }
-    return;
   }
 });
 

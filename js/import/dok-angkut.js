@@ -142,7 +142,7 @@ function dkTempat(teks, moda) {
   const s = dkTeks(teks).replace(/\(u\)/gi, "").replace(/[.]+\s*$/, "").trim();
   if (!s || /\d{3,}/.test(s)) return null;
   const kodeDepan = /^([A-Z]{2}[A-Z0-9]{3})\s*\//.exec(s);
-  const cari = (x) => (typeof resolvePortEntryMode === "function" ? resolvePortEntryMode(x, moda) : null) || (typeof resolvePortEntry === "function" ? resolvePortEntry(x) : null);
+  const cari = (x) => pdfcEntriPelabuhan(x, moda);
   const e = (kodeDepan && cari(kodeDepan[1])) || cari(s) || cari(s.replace(/\./g, ","));
   if (!e) return null;
   const ejaan = !kodeDepan && typeof portSalahKetik === "function" ? portSalahKetik(s) : null;
@@ -249,14 +249,6 @@ function dkDokumenDari(halaman, nama) {
     sel: [].concat(...halaman.map((h) => h.sel)),
     kosong: halaman.every((h) => !h.sel.length),
   };
-}
-
-/* Dari item pdf.js yang sudah ada (uji, atau PDF yang sudah diurai) */
-function dkDariItems(pagesItems, ukuran, nama) {
-  return dkDokumenDari(
-    pagesItems.map((items, i) => dkSiapkanHalaman(items || [], ((ukuran || [])[i] || {}).w || 595, ((ukuran || [])[i] || {}).h || 842, i + 1)),
-    nama,
-  );
 }
 
 const dkCacheBerkas = new WeakMap();
@@ -397,7 +389,6 @@ function dkAwb(doc) {
   const F = (kotak) => dkF("AWB", 1, kotak);
 
   // 1. Nomor: baris teratas -- MAWB (3 + 8 digit, angka periksa) & HAWB di sebelahnya
-  const atas = sel.filter((c) => c.y > H * 0.78).sort((a, b) => b.y - a.y || a.x0 - b.x0);
   let mawb = null;
   let barisMawb = null;
   for (const l of hal.lines.filter((x) => x.y > H * 0.78).sort((a, b) => b.y - a.y)) {
@@ -1067,7 +1058,8 @@ function dkCoo(doc) {
   const cari = (h, re) => h.sel.find((c) => re.test(c.teks));
   const form = /\bFORM\s+([A-Z]{1,4}(?:-[A-Z]{1,4})?)\b/.exec(teksDok);
   if (form) f.form = F("Form")(`FORM ${form[1]}`);
-  const perjanjian = /^(.*AGREEMENT.*)$/m.exec(teksDok.split("\n").slice(0, 25).join("\n"));
+  // "REGIONAL COMPREHENSIVE ECONOMIC PARTNERSHIP AGREEMENT", "ASEAN-CHINA FREE TRADE AREA PREFERENTIAL TARIFF"
+  const perjanjian = /^(.*(?:AGREEMENT|FREE TRADE AREA).*)$/m.exec(teksDok.split("\n").slice(0, 25).join("\n"));
   if (perjanjian) f.perjanjian = F("Agreement")(dkTeks(perjanjian[1]).replace(/\bCERTIFICATE OF ORIGIN\b.*$/, "").trim());
   const ref = /Reference\s*No\.?\s*[:.]?\s*([A-Z0-9][A-Z0-9/.\-]*|-)/i.exec(teksDok);
   if (ref && ref[1] !== "-") f.referensi = F("Reference No.")(ref[1]);

@@ -400,7 +400,7 @@ function notifDokumen(s) {
 function notifDelayTeks(s) {
   if (effectiveStatus(s) !== "delayed") return "";
   const info = shipmentDelayInfo(s);
-  return info && info.days > 0 ? tt(`Delay ${info.days} Hari`, `Delayed ${info.days} ${info.days === 1 ? "Day" : "Days"}`) : "Delay";
+  return info && info.days > 0 ? tt(`Delay ${info.days} Hari`, `Delayed ${info.days} Day(s)`) : "Delay";
 }
 
 function notifItemHtml(n) {
@@ -466,8 +466,8 @@ function gambarPanelNotif() {
   if (!notifDaftar.length) {
     isi.innerHTML = `<div class="notif-kosong"><span class="notif-kosong-ikon" aria-hidden="true"><i class="bi bi-bell-slash"></i></span><p>${escapeHtml(
       tt(
-        "Belum ada notifikasi. Jadwal yang berangkat, tiba, atau dikirim ke pabrik besok — serta SKB PPh & Masterlist yang masa berlakunya tinggal 2 bulan — akan muncul di sini.",
-        "No notifications yet. Schedules departing, arriving or being delivered to the factory tomorrow — and an SKB PPh or Masterlist within 2 months of expiry — will appear here.",
+        "Belum ada notifikasi. Di sini muncul jadwal yang berangkat, tiba, atau dikirim ke pabrik besok, serta SKB PPh dan Masterlist yang masa berlakunya tinggal 2 bulan.",
+        "No notifications yet. This shows schedules that depart, arrive or are delivered to the factory tomorrow, plus SKB PPh and Masterlists with 2 months left.",
       ),
     )}</p></div>`;
     return;

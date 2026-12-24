@@ -63,6 +63,7 @@ function teksCariJadwal(s) {
     s.vessel,
     s.voyage,
     s.container,
+    s.seal,
     s.forwarder,
     s.forwarderPic,
     s.origin,
@@ -132,6 +133,7 @@ function getFiltered() {
        sini juga, supaya paginasi, hitungan, dan Bulk Export melihat
        daftar yang sama dengan layar. */
     if (onlyNeedsAction && !needsAction(s)) return false;
+    if (onlyInvoiceDobel && !invoiceDobelBuku().has(s)) return false;
 
     return matchQ && matchStatus && matchRange;
   });
@@ -187,7 +189,8 @@ function jumpToSearch(kataKunci) {
   $("#searchInput").value = kataKunci;
   $("#filterStatus").value = "";
   resetDateRangeFilter();
-  if (typeof onlyNeedsAction !== "undefined") onlyNeedsAction = false;
+  onlyNeedsAction = false;
+  onlyInvoiceDobel = false;
   currentPage = 1;
   syncSearchClear();
   render();
@@ -476,8 +479,13 @@ function berlayarkanPapan() {
 }
 
 function render() {
-  if (!renderDariCari) teksCariIngat = new WeakMap();
+  if (!renderDariCari) {
+    teksCariIngat = new WeakMap();
+    lupakanInvoiceDobel();
+  }
   renderDariCari = false;
+  // Yang dobel sudah dibereskan semua: saringannya lepas sendiri
+  if (onlyInvoiceDobel && !invoiceDobelBuku().size) onlyInvoiceDobel = false;
   const penanda = catatPenandaGulir();
   const fokusLama = catatFokusDaftar();
   // Data jadwal mungkin berubah -> notifikasi lonceng dihitung ulang (notifikasi.js)
@@ -494,6 +502,7 @@ function render() {
     renderPaginationBar(0);
     updateStats(0);
     renderFilterNote(0, totalInBook);
+    renderCatatanInvoiceDobel();
     return;
   }
   emptyState.classList.add("d-none");
@@ -522,7 +531,7 @@ function render() {
       const jumlah = g ? g.items.length : 0;
       html += judulGrupPapanHtml(entry.key, jumlah, anyArrived);
     }
-    html += renderCard(entry.shipment);
+    html += renderCard(entry.shipment, true);
     lastKey = entry.key;
   });
   cardContainer.innerHTML = html;
@@ -538,6 +547,7 @@ function render() {
   renderPaginationBar(flat.length);
   updateStats(flat.length);
   renderFilterNote(flat.length, totalInBook);
+  renderCatatanInvoiceDobel();
   pulihkanPenandaGulir(penanda);
   pulihkanFokusDaftar(fokusLama);
   // Data sungguhan sudah ada (bukan kerangka muat): momen pembukaan papan
@@ -603,7 +613,7 @@ function renderPaginationBar(totalItems) {
 
   bar.className = "pagination-bar";
   bar.innerHTML = `
-    <div class="pagination-info">${tt(`Menampilkan <b>${startIdx}–${endIdx}</b> dari <b>${totalItems}</b> pengiriman`, `Showing <b>${startIdx}–${endIdx}</b> of <b>${totalItems}</b> shipments`)}</div>
+    <div class="pagination-info">${tt(`Menampilkan <b>${startIdx}–${endIdx}</b> dari <b>${totalItems}</b> pengiriman`, `Showing <b>${startIdx}–${endIdx}</b> of <b>${totalItems}</b> shipment(s)`)}</div>
     <div class="pagination-controls">
       <button type="button" class="page-nav" id="pagePrev" ${currentPage <= 1 ? "disabled" : ""} title="${tt("Halaman sebelumnya", "Previous page")}" aria-label="${tt("Halaman sebelumnya", "Previous page")}"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
       <div class="page-numbers">${pageBtns}</div>
@@ -821,8 +831,9 @@ function switchMode(mode) {
   $("#filterStatus").value = nilaiFilterStatusBawaan();
   // Rentang tanggal ikut dilepas — rentang di buku Import bukan pertanyaan yang sama dengan di buku Export.
   resetDateRangeFilter();
-  // "Perlu tindakan" ikut dilepas: itu di buku Import bukan pertanyaan yang sama dengan di buku Export.
+  // "Perlu tindakan" & invoice dobel ikut dilepas: di buku Import bukan pertanyaan yang sama dengan di buku Export.
   onlyNeedsAction = false;
+  onlyInvoiceDobel = false;
   syncSearchClear();
   currentPage = 1;
   render();

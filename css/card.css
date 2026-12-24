@@ -61,11 +61,13 @@
 }
 .info-grid {
   display: grid;
-  /* Empat kolom TETAP, bukan auto-fit: dengan auto-fit kedelapan
-     rincian muat sebaris di layar lebar, dan blok kirinya jadi setinggi
-     satu baris lagi — persis keadaan yang dihindari di atas. */
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 16px 24px;
+  /* Kolomnya TETAP (4 / 3 / 2 menurut lebar papan), bukan auto-fit: dengan
+     auto-fit kedelapan rincian muat sebaris di layar lebar, dan blok kirinya
+     jadi setinggi satu baris lagi — persis keadaan yang dihindari di atas.
+     --kolom-fakta & --jarak-fakta: .papan-rincian-isi (peta-laut.css), dipakai
+     bersama baris tanggal di atasnya. */
+  grid-template-columns: var(--kolom-fakta);
+  gap: 16px var(--jarak-fakta);
   flex: 1 1 0;
   min-width: 0;
 }
@@ -111,6 +113,12 @@
 .info-nilai-invoice {
   font-variant-numeric: tabular-nums;
 }
+/* "General/Dry Cargo · Seal KSC885714" di bawah nomor kontainer: tiap
+   bagian turun utuh bila tidak muat sebaris (cards.js, infoKontainerHtml) */
+.info-kontainer-ket > span {
+  display: inline-block;
+  max-width: 100%;
+}
 /* Tanggal yang pernah diubah (panel detail): rencana awal di atas --
    dicoret, sama seperti di kartu -- jadwal baru di bawahnya dengan panah
    ke bawah, tegas. */
@@ -153,7 +161,7 @@
   display: flex;
   flex-wrap: wrap;
 }
-/* Peringatan (telat, kebutuhan pabrik, lartas) tepat di bawah judul */
+/* Kebutuhan pabrik yang masih aman, di kepala rincian (cardAlertsHtml) */
 .ship-alerts {
   display: flex;
   flex-wrap: wrap;
@@ -199,12 +207,6 @@
 }
 .tag.tag-doklain {
   color: var(--tp-500);
-}
-/* Lartas: PI / LS wajib tapi belum ada (core/lartas.js) */
-.tag.tag-lartas {
-  background: var(--s-danger-bg);
-  color: var(--ts-danger);
-  border-color: var(--s-danger-line);
 }
 /* Dibutuhkan di pabrik (prediction-mundur.js): netral / mepet / telat */
 .tag.tag-butuh {
@@ -277,9 +279,10 @@
   border-color: var(--s-danger-line);
 }
 
-/* ---- Dropdown pemilih Copy Template ---- */
+/* ---- Menu aksi (baris papan, bilah papan, riwayat Nomor Dokumen) ----
+   Selebar tulisan terpanjangnya; lebar bawaan Bootstrap (160px) dilepas. */
 .copy-template-menu {
-  min-width: 190px;
+  min-width: 0;
   padding: 6px;
   margin-top: 6px;
   border-radius: 12px;
@@ -307,6 +310,25 @@
 .copy-template-menu .dropdown-item:hover i,
 .copy-template-menu .dropdown-item:focus i {
   color: var(--tp-500);
+}
+.copy-template-menu .dropdown-header {
+  padding-inline: 10px;
+}
+.copy-template-menu .dropdown-divider {
+  margin: 5px 4px;
+  border-color: var(--border);
+}
+/* Butir yang merusak (Hapus): merah, juga saat disorot */
+.copy-template-menu .is-hapus,
+.copy-template-menu .is-hapus i {
+  color: var(--ts-danger);
+}
+.copy-template-menu .is-hapus:hover,
+.copy-template-menu .is-hapus:focus,
+.copy-template-menu .is-hapus:hover i,
+.copy-template-menu .is-hapus:focus i {
+  background: var(--s-danger-bg);
+  color: var(--ts-danger);
 }
 
 /* ---- Panel perjalanan: jalur + tanggal kunci ----
@@ -554,18 +576,21 @@
   }
 }
 /* ---- Date strip ---- */
-/* Di dalam panel perjalanan, dipisah dari jalurnya dengan garis tipis.
-
-   ETD & ETA: kolom 200-224px DIRAPATKAN KE KIRI, bukan 1fr -- tiga kolom
-   1fr di kartu 1.500px berjarak 500px, dan ketiga tanggal terbaca
-   terpisah-pisah. Estimated Delivery: kolom ketiga yang LEBIH LEBAR
-   (minimal 300px), karena keterangannya paling panjang -- hari, mode,
-   sumber, dan keyakinan harus SEBARIS ("Sel [Auto] dari ETA ▮▮▯▯▯ 50%
-   · Sedang"). Di kolom 224px keterangan itu pecah dua baris. */
-.date-strip {
+/* TANGGAL SEJAJAR FAKTA DI BAWAHNYA (23 Des 2026): ETD di atas Rute, ETA di
+   atas Forwarder, Est. Delivery / Stuffing di atas kapalnya -- kolom &
+   jaraknya memang milik .info-grid (--kolom-fakta), di papan lebar ditambah
+   lajur Nama Barang. Yang ketiga memakai sisa lajurnya: keterangannya paling
+   panjang ("Selasa · dari ETA · ▮▮▯▯▯ 50% · Sedang"). Update ETD / ETA di
+   strip delay dan tanggal hanya-baca jadwal selesai: kisi yang sama. */
+.date-strip,
+.delay-strip-fields,
+.collapsed-dates {
   display: grid;
-  grid-template-columns: minmax(200px, 224px) minmax(200px, 224px) minmax(300px, 1fr);
-  justify-content: start;
+  grid-template-columns: var(--kolom-fakta) var(--kolom-nama);
+  gap: 10px var(--jarak-fakta);
+}
+.date-strip > .date-field:nth-child(3) {
+  grid-column: 3 / -1;
 }
 /* Kotak tanggal TIGA baris: judul (label + lencana mode), tanggal,
    lalu SATU baris keterangan. Label tidak pernah dibungkus. */
@@ -648,6 +673,18 @@
   margin-left: 15px;
   white-space: nowrap;
 }
+/* Tipe peti kemas & No. Seal: cara yang sama, tepinya dipotong clip-path */
+.info-kontainer-ket {
+  display: flex;
+  flex-wrap: wrap;
+  margin-left: -15px;
+  clip-path: inset(0 0 0 15px);
+}
+.info-kontainer-ket > span {
+  position: relative;
+  margin-left: 15px;
+}
+.info-kontainer-ket > span::before,
 .date-butir::before {
   content: "·";
   position: absolute;
@@ -701,10 +738,10 @@
     display: inline;
   }
 }
-/* Panel menengah (560-812px): kolom Estimated Delivery 196-284px -- label
+/* Panel menengah (560-900px): kolom Estimated Delivery 170-284px -- label
    tingkat keyakinan disembunyikan supaya "Selasa · dari PIB · ▮▮▮▮▯ 85%"
    tetap sebaris. */
-@container perjalanan (min-width: 560px) and (max-width: 811.98px) {
+@container perjalanan (min-width: 560px) and (max-width: 899.98px) {
   .date-caption .pred-conf-label {
     display: none;
   }
@@ -810,42 +847,6 @@
   font-weight: 500;
   color: var(--n-600);
 }
-.delay-strip-fields {
-  display: grid;
-  grid-template-columns: minmax(200px, 224px) minmax(200px, 224px) minmax(300px, 1fr);
-  justify-content: start;
-}
-/* Panel menengah (jendela terbelah dua, tablet, kartu di samping bilah
-   sisi): TETAP TIGA KOLOM -- Estimated Delivery di kanan ETA, sebaris.
-   Dulu di bawah 812px kisinya langsung dua kolom dan Estimated Delivery
-   turun ke baris sendiri, padahal di panel 560-810px ketiga tanggal
-   masih muat berdampingan. Kolomnya kini menyusut bersama panel (fr,
-   bukan lebar tetap 224px) dan Estimated Delivery tetap yang paling
-   lebar (1,5 bagian) -- keterangannya paling panjang. Batas bawah 136px
-   = kotak tanggal (±133px) + kelonggaran; 150px supaya "[Auto] ETD + 10
-   hari" muat sebaris di bawah ETA. Strip delay memakai kisi yang sama:
-   Update ETD/ETA tetap tepat di bawah ETD/ETA.
-   812px = 224 + 224 + 300 + dua jarak 24px + sedikit kelonggaran. */
-@container perjalanan (max-width: 811.98px) {
-  .date-strip,
-  .delay-strip-fields {
-    grid-template-columns: minmax(136px, 1fr) minmax(150px, 1fr) minmax(196px, 1.5fr);
-  }
-}
-/* Panel sempit (ponsel, < 560px): tiga kolom tidak lagi muat. ETD & ETA
-   berdampingan (pasangan), Estimated Delivery selebar panel di bawahnya;
-   Update ETD/ETA di strip delay berdampingan tepat di bawah ETD & ETA.
-   560px = 136 + 150 + 196 + dua jarak 24px + sedikit kelonggaran. */
-@container perjalanan (max-width: 559.98px) {
-  .date-strip,
-  .delay-strip-fields {
-    grid-template-columns: repeat(2, minmax(0, 224px));
-    gap: 12px 16px;
-  }
-  .date-strip > .date-field:nth-child(3) {
-    grid-column: 1 / -1;
-  }
-}
 .delay-delta {
   font-family: var(--font-body);
   font-weight: 600;
@@ -883,6 +884,9 @@
   font-weight: 700;
   letter-spacing: 0.03em;
   color: var(--teal-dark, #634b1d);
+}
+.depart-label > .bi {
+  margin-right: 3px;
 }
 .depart-strip--air .depart-label {
   color: var(--tp-500);
@@ -959,41 +963,8 @@
   font-size: var(--t-xs);
 }
 
-/* Kartu di layar sempit */
-/* Belahan kiri-kanan cuma masuk akal selama kartunya lebar. Di bawah
-   ini keduanya ditumpuk -- dipaksa berdampingan, kolom rincian jadi
-   terlalu sempit sementara nama barang tetap butuh lebarnya. */
-@media (max-width: 1199.98px) {
-  .ship-body-split {
-    flex-direction: column;
-    gap: 15px;
-  }
-  .info-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: 100%;
-  }
-}
-
+/* Kartu di layar sempit (kolom & tumpukannya: kueri wadah papan, peta-laut.css) */
 @media (max-width: 599.98px) {
-
-  /* Belahan kiri-kanan sudah ditumpuk sejak 1199.98px (di atas).
-     auto-fit, bukan dua kolom tetap: di 600px dua kolom menyisakan
-     ruang kosong selebar hampir satu kolom lagi, sementara di 320px
-     tiga kolom akan memotong nomor dokumen. Ambang 150px membuatnya
-     memilih sendiri -- tiga kolom di HP besar/tablet kecil, dua di HP
-     sempit. minmax dengan batas bawah TETAP (bukan 1fr) supaya sel
-     berisi teks panjang tidak melebarkan kolomnya melewati kartu. */
-  .info-grid {
-    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-    gap: 13px 14px;
-  }
-
-  /* Panel perjalanan di HP: kolomnya sudah dua (kueri wadah di atas);
-     di sini jarak antarkolomnya dirapatkan. */
-  .date-strip,
-  .delay-strip-fields {
-    gap: 12px 10px;
-  }
   /* Dua tanggal sebaris di 320-390px: huruf & ruang ikonnya dirapatkan
      sedikit supaya "03-11-2026" tidak terpotong di kolom ±140px. */
   .ship-card .date-field input.kt-nilai[data-kotak-tanggal] {
@@ -1150,10 +1121,13 @@
 .docsteps-track::-webkit-scrollbar {
   display: none;
 }
+/* Garis antarlangkah setinggi TENGAH lingkarannya (26px), bukan tengah lingkaran + tulisannya */
 .docstep-line {
   flex: 1;
+  align-self: flex-start;
   min-width: 10px;
   height: 2px;
+  margin-top: 12px;
   background: var(--n-200);
 }
 
@@ -1294,29 +1268,13 @@
   text-decoration-color: var(--n-300);
 }
 
-/* ETD & ETA hanya-baca pada kartu yang sudah selesai: nilai biasa
-   (kt-nilai, css/date-input.css) yang berjajar, dipisah garis tipis dari
-   rincian di bawahnya. */
-.collapsed-dates {
-  display: flex;
-  align-items: flex-end;
-  flex-wrap: wrap;
-  gap: var(--sp-3) 28px;
-  margin-bottom: var(--sp-3);
-  padding-bottom: var(--sp-3);
-  border-bottom: 1px solid var(--n-200);
-}
-/* Selebar isinya saja (kotaknya selebar tanggalnya, css/date-input.css).
-   Kotak tanggal yang melar jauh melewati "05/08/2026" membuat kartu
-   terlihat separuh kosong. */
-.collapsed-dates .date-field {
-  flex: 0 0 auto;
-}
 /* Lencana fasilitas kartu selesai: di bawah rincian, sebelum progres dokumen */
 .tag-row--collapsed {
   margin: 0 0 var(--sp-2);
 }
+/* "Pernah dimundurkan" di sebelah tanggal hanya-baca jadwal selesai */
 .collapsed-dates-note {
+  align-self: end;
   display: inline-flex;
   align-items: center;
   gap: 5px;

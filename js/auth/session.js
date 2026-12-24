@@ -47,9 +47,10 @@ const authState = { user: null, profile: null, siap: false };
    tanpa tombol Ajukan.
 
    `halaman: null` = semua halaman. Kuncinya sama dengan PAGE_VIEWS di
-   form-router.js. "form" (tambah/ubah jadwal), "accounts" dan "checker"
-   (Cek PIB/PEB -- memeriksa draft CEISA sebelum diajukan, pekerjaan
-   EXIM) tidak pernah masuk daftar peran hanya-baca. "schedule" ada di SEMUA peran:
+   form-router.js. "form" (tambah/ubah jadwal), "accounts", "checker"
+   (Cek PIB/PEB -- memeriksa draft CEISA sebelum diajukan) dan "banding"
+   (Banding Quotation -- harga semua vendor) adalah pekerjaan EXIM: tidak
+   pernah masuk daftar peran hanya-baca. "schedule" ada di SEMUA peran:
    ke sanalah router melempar balik alamat yang tertutup.
 
    `ket` = keterangan di pemilih peran halaman Akun.
@@ -64,39 +65,43 @@ const PERAN = {
     tandaiBayar: true,
     aturTanggalPabrik: true,
     halaman: null,
-    get ket() { return tt("bisa ubah", "can edit"); },
+    get ket() { return tt("bisa mengubah semua data", "can edit all data"); },
   },
   marketing: {
     label: "Marketing",
     ubah: false,
+    sj: true,
     halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
-    get ket() { return tt("lihat saja, termasuk No. Dokumen", "view only, incl. Doc. Number"); },
+    get ket() { return tt("hanya melihat, termasuk No. Dokumen; bisa membuat Surat Jalan", "view only, including Doc. Number; can create Delivery Notes"); },
   },
   finance: {
     label: "Finance",
     ubah: false,
     tandaiBayar: true,
     halaman: ["schedule", "docnum", "masterlist"],
-    docnum: ["invoice", "fund"],
+    sj: true,
+    docnum: ["invoice", "fund", "do"],
     get ket() {
-      return tt("lihat saja: Jadwal, No. Dokumen & Masterlist + tandai Paid/Unpaid", "view only: Schedule, Doc. Number & Masterlist + mark Paid/Unpaid");
+      return tt("hanya melihat Jadwal, No. Dokumen, dan Masterlist; bisa menandai Paid/Unpaid dan membuat Surat Jalan", "view only for Schedule, Doc. Number and Masterlist; can mark Paid/Unpaid and create Delivery Notes");
     },
   },
   purchasing: {
     label: "Purchasing",
     ubah: false,
     poPr: true,
+    sj: true,
     halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
-    docnum: ["pr", "po"],
-    get ket() { return tt("lihat saja + buat & ubah PR/PO", "view only + create & edit PR/PO"); },
+    docnum: ["pr", "po", "do"],
+    get ket() { return tt("hanya melihat; bisa membuat dan mengubah PR/PO dan Surat Jalan", "view only; can create and edit PR/PO and Delivery Notes"); },
   },
   engineering: {
     label: "Engineering",
     ubah: false,
     poPr: true,
+    sj: true,
     halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
-    docnum: ["pr", "po"],
-    get ket() { return tt("lihat saja + buat & ubah PR/PO", "view only + create & edit PR/PO"); },
+    docnum: ["pr", "po", "do"],
+    get ket() { return tt("hanya melihat; bisa membuat dan mengubah PR/PO dan Surat Jalan", "view only; can create and edit PR/PO and Delivery Notes"); },
   },
   /* PPIC (19 Des 2026): seperti Viewer (lihat saja + Tanggal Dibutuhkan di
      Pabrik), ditambah halaman PR & PO -- membuat & mengubah PR, PO dilihat. */
@@ -104,17 +109,18 @@ const PERAN = {
     label: "PPIC",
     ubah: false,
     pr: true,
+    sj: true,
     aturTanggalPabrik: true,
     halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
-    docnum: ["pr", "po"],
-    get ket() { return tt("seperti Viewer + buka PR/PO & buat PR", "like Viewer + open PR/PO & create PR"); },
+    docnum: ["pr", "po", "do"],
+    get ket() { return tt("seperti Viewer, ditambah membuka PR/PO serta membuat PR dan Surat Jalan", "like Viewer, plus opening PR/PO and creating PRs and Delivery Notes"); },
   },
   viewer: {
     label: "Viewer",
     ubah: false,
     aturTanggalPabrik: true,
     halaman: ["overview", "schedule", "hscode", "masterlist"],
-    get ket() { return tt("lihat saja + atur Tanggal Dibutuhkan di Pabrik", "view only + set the Needed at Factory date"); },
+    get ket() { return tt("hanya melihat; bisa mengisi Dibutuhkan di Pabrik", "view only; can set Needed at Factory"); },
   },
   /* BELUM DIAKTIFKAN: setiap akun baru (pemicu handle_new_user,
      migration-keamanan.sql) -- pendaftaran Supabase terbuka untuk umum,
@@ -127,7 +133,7 @@ const PERAN = {
     get label() { return tt("Nonaktif", "Inactive"); },
     ubah: false,
     halaman: ["schedule"],
-    get ket() { return tt("belum diaktifkan: tidak bisa membuka data apa pun", "not activated: cannot open any data"); },
+    get ket() { return tt("belum aktif, jadi belum bisa membuka data", "not active yet, so no data can be opened"); },
   },
 };
 
@@ -172,6 +178,12 @@ function bolehPoPr() {
 function bolehPr() {
   const a = aturanPeran();
   return !!(a.ubah || a.poPr || a.pr);
+}
+/* SURAT JALAN (23 Des 2026): dibuat & diubah semua peran kecuali Viewer --
+   tiap peran di deret nomornya sendiri (DOCNUM_SUBTYPES.do). */
+function bolehSj() {
+  const a = aturanPeran();
+  return !!(a.ubah || a.sj);
 }
 function hanyaPoPr() {
   const a = aturanPeran();
@@ -221,8 +233,8 @@ function akunNonaktif(profil) {
   return !!profil && profil.role === "nonaktif";
 }
 function pesanAkunNonaktif() {
-  return tt("Akun ini belum diaktifkan. Minta admin EXIM memilih perannya di halaman Akun.",
-    "This account has not been activated yet. Ask an EXIM admin to set its role on the Accounts page.");
+  return tt("Akun ini belum aktif. Minta admin EXIM memilih perannya di halaman Akun.",
+    "This account is not active yet. Ask an EXIM admin to choose its role on the Accounts page.");
 }
 /* Pesan untuk layar login sesudah halaman dimuat ulang (keluar paksa). */
 const PESAN_LOGIN_KEY = "exim.pesan-login";
@@ -349,6 +361,8 @@ async function signOut() {
     Object.keys(localStorage)
       .filter((k) => /^sb-.+-auth-token$/.test(k))
       .forEach((k) => localStorage.removeItem(k));
+    // Isian tab Hitung Biaya (nilai barang & tarif): tidak terbaca pengguna berikutnya di tab ini
+    sessionStorage.removeItem("exim.hitung-biaya");
   } catch (e) {
     /* penyimpanan ditolak: tidak ada yang tersimpan untuk dibuang */
   }
@@ -394,6 +408,8 @@ function applyPermissions() {
   /* Purchasing & Engineering: hanya tab PO & PR di Nomor Dokumen -- dan
      form + tombol Ajukan-nya tetap terbuka walau .is-viewer (auth.css). */
   document.body.classList.toggle("hanya-popr", hanyaPoPr());
+  // Form Surat Jalan tetap terbuka walau .is-viewer (auth.css)
+  document.body.classList.toggle("boleh-sj", !boleh && bolehSj());
   /* Tab Nomor Dokumen yang tertutup bagi peran ini (`docnum` di PERAN):
      Finance hanya Invoice & Pengajuan Dana, Purchasing & Engineering hanya
      PO & PR. Penegaknya dnTabBoleh (docnum-view.js). */
@@ -439,7 +455,7 @@ function lockInputs() {
      #viewDocNum dikunci, dan kotak cari ikut mati. */
   /* Panel PO & PR tetap terbuka bagi yang boleh mengisinya: PO -- Purchasing,
      Engineering (bolehPoPr); PR -- mereka & PPIC (bolehPr). */
-  const terbuka = [bolehPoPr() && "po", bolehPr() && "pr"].filter(Boolean);
+  const terbuka = [bolehPoPr() && "po", bolehPr() && "pr", bolehSj() && "do"].filter(Boolean);
   const panel = "[data-docnum-panel]" + terbuka.map((k) => `:not([data-docnum-panel="${k}"])`).join("");
   document
     .querySelectorAll(
@@ -721,7 +737,7 @@ if (btnLogoutMenuEl) {
     tutupUserMenu();
     showConfirm(t("s.sesi.anda.akan.ditutup.dan.halaman.kembali.ke."), () => signOut(), {
       title: t("s.keluar.dari.aplikasi"),
-      confirmText: tt("Ya, Keluar", "Yes, sign out"),
+      confirmText: tt("Keluar", "Sign Out"),
       tone: "primary",
       icon: "bi-power",
     });
@@ -880,8 +896,8 @@ if (typeof realtimeDaftar === "function") {
     applyPermissions();
     if (lama && lama.role !== baru.role) {
       showToast(
-        tt(`Peran akun Anda diubah menjadi ${currentRoleLabel()}. Muat ulang halaman sekali supaya semua halaman mengikuti peran barunya.`,
-          `Your account role was changed to ${currentRoleLabel()}. Reload the page once so every page follows the new role.`),
+        tt(`Peran akun Anda sekarang ${currentRoleLabel()}. Muat ulang halaman ini supaya perubahannya berlaku.`,
+          `Your account role is now ${currentRoleLabel()}. Reload this page to apply the change.`),
         "warning",
       );
       if (!bolehBuka(halamanDariHash(location.hash || "#/"))) router();

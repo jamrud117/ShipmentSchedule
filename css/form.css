@@ -68,7 +68,6 @@
   }
   .page-form-title {
     max-width: 60vw;
-    font-size: 0.95rem;
   }
   .page-form-title-icon {
     width: 30px;
@@ -310,10 +309,7 @@
   .nav-detail .nav-link {
     flex-direction: column;
     gap: 3px;
-    padding: 7px 4px;
-    font-size: 0.72rem;
     line-height: 1.2;
-    text-align: center;
   }
   .nav-detail .step-nama {
     max-width: 100%;
@@ -361,38 +357,73 @@
     justify-content: center;
   }
 }
-/* Kepala Daftar Barang: "Samakan baris 1" + "Tambah Barang" sebaris,
-   setinggi sama; di ponsel berbagi rata selebar kartu. */
+/* Kepala Daftar Barang: menu Opsi + Tambah Barang sebaris, setinggi
+   sama; di ponsel berbagi rata selebar kartu. */
 .barang-aksi {
   display: flex;
   flex-wrap: wrap;
   align-items: stretch;
   gap: 8px;
 }
-/* Tombol yang LANGSUNG anak .barang-aksi (COO dari PDF) diregangkan
-   align-items: stretch -- tingginya harus auto. height: 100% di sana
-   justru membatalkan peregangan (persen dari induk bertinggi tak pasti =
-   setinggi isinya): tombol COO dari PDF dulu lebih pendek dari tombol
-   lain dan menempel di atas. Tombol di dalam pembungkus (.dropdown
-   Samakan ke Bawah) mengikuti tinggi pembungkusnya yang diregangkan. */
-.barang-aksi > .btn-quiet {
-  height: auto;
-  min-height: var(--ctl-h);
-}
 .barang-aksi > .dropdown > .btn-quiet {
   height: 100%;
 }
+/* Jangkar menu Samakan ke Bawah: tanpa ukuran, menunya terbuka di bawah
+   tombol Opsi */
+.barang-samakan {
+  align-self: flex-end;
+  width: 0;
+  margin-right: -8px;
+}
+.barang-samakan-jangkar {
+  display: block;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+}
+.barang-opsi-menu.dropdown-menu {
+  min-width: 0;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 12px;
+}
+.barang-opsi-menu .barang-tampilan {
+  display: flex;
+  width: 100%;
+}
+.barang-opsi-judul {
+  display: block;
+  margin-bottom: 6px;
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--text-subtle);
+}
+.barang-opsi-menu .dropdown-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 8px;
+  white-space: normal;
+}
+.barang-opsi-menu .dropdown-item[hidden] {
+  display: none;
+}
+.barang-opsi-menu .dropdown-item b {
+  display: block;
+  font-size: var(--t-sm);
+  font-weight: 600;
+}
+.barang-opsi-menu .dropdown-item small {
+  color: var(--text-subtle);
+}
 @media (max-width: 575.98px) {
-  .barang-aksi > :not([hidden]) {
+  .barang-aksi > :not([hidden]):not(.barang-samakan) {
     flex: 1 1 0;
   }
-  /* Pengalih Kartu / Tabel selebar dua ikon (overflow: hidden-nya membuat
-     min-width auto = 0): dulu diperas ±38px di form Export -- hanya ikon
-     Kartu yang terlihat, Tabel terpotong & tak bisa dipilih. */
-  .barang-aksi > .barang-tampilan {
-    flex: 0 0 104px;
-  }
-  .barang-aksi .btn-quiet,
+  .barang-aksi > .dropdown > .btn-quiet,
   .barang-aksi .btn {
     width: 100%;
     justify-content: center;
@@ -404,13 +435,15 @@
   font-weight: 400;
 }
 
-/* Moda udara: Jenis Muatan & Kontainer disembunyikan (modal-fields.js).
-   Baris pertama tetap empat kotak (Moda, Sarana, No. Flight, No.
-   Kendaraan); Forwarder & PIC berbagi baris kedua setengah-setengah.
-   Hanya di layar lebar -- di bawahnya kisi sudah dua kolom/satu kolom. */
+/* KARTU TRANSPORTASI: Forwarder & PIC selalu berbagi satu baris
+   setengah-setengah. Laut = Moda, Sarana, Voyage, Jenis Muatan /
+   Kontainer, Seal, Tipe Kontainer, No. Kendaraan / Forwarder, PIC.
+   Udara (Jenis Muatan & isian peti kemas disembunyikan, modal-fields.js)
+   = Moda, Sarana, No. Flight, No. Kendaraan / Forwarder, PIC. Hanya di
+   layar lebar -- di bawahnya kisi sudah dua kolom/satu kolom. */
 @media (min-width: 1080px) {
-  #fAngkutCard.is-udara #fForwarderWrap,
-  #fAngkutCard.is-udara #fForwarderPicWrap {
+  #fAngkutCard #fForwarderWrap,
+  #fAngkutCard #fForwarderPicWrap {
     grid-column: span 6;
   }
 }
@@ -480,8 +513,11 @@
      atau <select> walau padding & font-size-nya sama persis (chrome
      kalender/jam bawaan browser punya kotak sendiri yang tidak selalu
      ikut aturan box-sizing yang sama) -- min-height memaksa lantai
-     yang sama untuk semuanya, apa pun jenis inputnya. */
+     yang sama untuk semuanya, apa pun jenis inputnya. Tinggi baris 20px:
+     20 + padding 18 + garis 2 = 40px persis, sama dengan kotak tanggal
+     (dulu 40,6px -- tepi bawahnya meleset satu piksel di baris tertentu). */
   min-height: 40px;
+  line-height: 20px;
   transition:
     border-color 0.15s ease,
     box-shadow 0.15s ease;
@@ -729,7 +765,7 @@ table.item-table--form th:nth-child(21) { width: 7%; }  /* Kemasan */
 table.item-table--form th:nth-child(22) { width: 9%; }  /* Jenis Kemasan */
 table.item-table--form th:nth-child(23) { width: 8%; }  /* CBM */
 table.item-table--form th:nth-child(24) { width: 6%; }  /* Subtotal */
-table.item-table--form th:nth-child(25) { width: 3%; }  /* tombol hapus */
+table.item-table--form th:nth-child(25) { width: 5%; }  /* tombol salin ke bawah & hapus */
 
 /* TABEL DAFTAR BARANG DI PANEL DETAIL.
 
@@ -906,9 +942,9 @@ table.item-table td.text-end {
 }
 table.item-table input,
 table.item-table select {
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   border-radius: 7px;
-  padding: 5px 7px;
+  padding: 5px 8px;
   font-size: 0.82rem;
   width: 100%;
   min-width: 90px;
@@ -970,7 +1006,7 @@ table.item-table select[data-f="jenisBarang"] {
 }
 /* HS Code yang terisi otomatis dari Database HS Code menurut nama
    barangnya (hscode-lookup.js) -- berbeda dari yang diketik sendiri. */
-table.item-table input.hs-otomatis {
+table.item-table :is(input, select).hs-otomatis {
   border-color: var(--s-ok-line);
   background: var(--s-ok-bg);
   color: var(--ts-ok);
@@ -1161,7 +1197,7 @@ table.item-table input.hs-otomatis {
   font-size: var(--t-sm);
 }
 
-/* SARAN HOUSE BL/AWB di kotak BL/AWB form Pengajuan Dana
+/* SARAN BL/AWB JADWAL di kotak BL/AWB form Pengajuan Dana
    (js/features/fund-saran-awb.js). Daftar menggantung tepat di bawah
    kotak -- atau di atasnya (.is-atas) bila ruang bawah sempit -- dan
    memuat paling banyak 4 baris: nomor di atas, keterangan kiriman (jenis
@@ -1175,7 +1211,8 @@ table.item-table input.hs-otomatis {
   z-index: 1035;
   top: calc(100% + 4px);
   left: 0;
-  right: 0;
+  /* Kotak BL/AWB kerap hanya seperempat form: daftarnya boleh lebih lebar, supaya jenis, ETA & supplier terbaca */
+  width: max(100%, min(340px, 100vw - 56px));
   padding: 4px;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1309,6 +1346,7 @@ table.item-table input.subtotal {
   justify-content: flex-end;
   gap: 22px;
   padding: 10px 14px;
+  border-radius: var(--r-md);
   background: var(--bg);
   /* border-top: 1px solid var(--border); */
   font-size: 0.83rem;
@@ -1469,12 +1507,12 @@ table.item-table input.subtotal {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-control);
   background: var(--surface);
   color: var(--muted);
   border-radius: 7px;
   padding: 5px 8px;
-  font-size: 0.72rem;
+  font-size: 0.82rem;
   font-weight: 600;
   white-space: nowrap;
   min-width: 0;
@@ -1646,8 +1684,9 @@ tr.item-fac-row td {
    tanggal ][ x ]. */
 .dp {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
-  gap: 18px 22px;
+  /* 380px = nomor, tanggal, klip & x muat sebaris; 30% = paling banyak tiga kolom */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(380px, 30%)), 1fr));
+  gap: 18px;
 }
 .dp-grup {
   display: flex;
@@ -1692,16 +1731,16 @@ tr.item-fac-row td {
    tetap lurus dari baris ke baris karena lebar kotaknya sama. */
 .dp-baris {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) max-content 34px;
+  grid-template-columns: minmax(0, 1fr) max-content var(--lajur-aksi, 34px);
   gap: 8px;
   align-items: center;
 }
 .dp-baris--lain {
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) max-content 34px;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) max-content var(--lajur-aksi, 34px);
 }
 /* PI & LS: [ nomor ][ tanggal ][ klip ][ x ], lampirannya sebaris penuh di bawah */
 .dp-baris--berkas {
-  grid-template-columns: minmax(0, 1fr) max-content 34px 34px;
+  grid-template-columns: minmax(0, 1fr) max-content 34px var(--lajur-aksi, 34px);
 }
 .dp-lampir {
   position: relative;
@@ -1819,9 +1858,6 @@ tr.item-fac-row td {
   margin-top: 2px;
   color: var(--tp-500);
 }
-.dp-baris .form-select {
-  text-overflow: ellipsis;
-}
 .dp-hapus {
   width: 34px;
   height: 34px;
@@ -1832,6 +1868,10 @@ tr.item-fac-row td {
 }
 .dp-hapus:hover {
   background: var(--w-bg-fdeaea);
+}
+.dp-grup .baris-aksi > .dp-hapus {
+  width: 30px;
+  height: 30px;
 }
 .dp-tambah {
   align-self: flex-start;
@@ -1860,44 +1900,34 @@ tr.item-fac-row td {
    tanggalnya terpotong ("mm/dd/y") dan contoh nomornya tidak terbaca. */
 @container dp-grup (max-width: 520px) {
   .dp-baris--lain {
-    grid-template-columns: minmax(0, 1fr) max-content 34px;
+    grid-template-columns: minmax(0, 1fr) max-content var(--lajur-aksi, 34px);
   }
   .dp-baris--lain .form-select {
     grid-column: 1 / -1;
   }
 }
-@container dp-grup (max-width: 380px) {
+@container dp-grup (max-width: 379.98px) {
   .dp-baris,
   .dp-baris--lain {
-    grid-template-columns: minmax(0, 1fr) 34px;
+    grid-template-columns: minmax(0, 1fr) var(--lajur-aksi, 34px);
   }
   .dp-baris--berkas {
-    grid-template-columns: minmax(0, 1fr) 34px 34px;
+    grid-template-columns: minmax(0, 1fr) 34px var(--lajur-aksi, 34px);
   }
   .dp-baris [data-dp-k="nomor"] {
     grid-column: 1 / -1;
   }
-}
-
-/* RENCANA MUNDUR -- Dibutuhkan di Pabrik (prediction-ui.js): kotak
-   tanggalnya di kiri (lajurnya selebar label/kotaknya), ETA & ETD paling
-   lambat beserta pembandingnya di kanan berjarak sama dengan baris
-   tanggal di atasnya (.fl-tanggal); di layar sempit ditumpuk. */
-.rencana-mundur {
-  display: grid;
-  grid-template-columns: max-content minmax(0, 1fr);
-  gap: 14px 40px;
-  align-items: start;
-  padding: 14px 16px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  background: var(--n-50);
-}
-@media (max-width: 767.98px) {
-  .rencana-mundur {
-    grid-template-columns: minmax(0, 1fr);
+  .dp-baris input[data-kotak-tanggal].kt-nilai,
+  .dp-baris input[type="date"] {
+    width: 100%;
+    max-width: none;
+    field-sizing: fixed;
   }
 }
+
+/* DIBUTUHKAN DI PABRIK (prediction-ui.js): tanggalnya di kiri, ETA & ETD
+   paling lambat beserta pembandingnya di kanan. Kotaknya: .prediksi-pabrik,
+   css/prediction.css. */
 .rencana-hasil {
   min-width: 0;
   display: grid;
@@ -1907,30 +1937,21 @@ tr.item-fac-row td {
 }
 .rm-kosong {
   align-self: center;
+  display: flex;
+  gap: 6px;
   color: var(--n-500);
   line-height: 1.5;
-  padding-top: 28px;
-}
-@media (max-width: 767.98px) {
-  .rm-kosong {
-    padding-top: 0;
-  }
 }
 .rm-kosong i {
   color: var(--tp-500);
-  margin-right: 4px;
 }
 .rm-baris {
   display: flex;
   flex-wrap: wrap;
   gap: 8px 28px;
 }
-.rm-angka {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
 .rm-label {
+  display: block;
   font-size: var(--t-xs);
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -1945,6 +1966,10 @@ tr.item-fac-row td {
   font-size: var(--t-xs);
   color: var(--n-500);
   line-height: 1.5;
+}
+.rm-daftar {
+  display: grid;
+  gap: 4px;
 }
 .rm-status {
   display: flex;
@@ -2043,14 +2068,6 @@ tr.item-fac-row td {
   padding: 8px 10px;
   width: 100%;
   line-height: 1.35;
-}
-
-/* Lencana "Mundur N hari" di kartu: merah, warna status Delay -- sama
-   dengan strip Tanggal Update Delay & kotak tanggal yang berlaku. */
-.tag.tag-delay {
-  background: var(--s-danger-bg);
-  color: var(--ts-danger);
-  border-color: var(--s-danger-line);
 }
 
 /* Kotak satuan kemasan di sebelah Total Package (mode Import). */
@@ -2607,7 +2624,7 @@ table.item-table input.tarif-coo-kosong {
   .barang-isi table.item-table--form > tbody > tr > td.subtotal-col {
     position: absolute;
     top: 0;
-    right: 52px;
+    right: 86px;
     height: 46px;
     display: flex;
     align-items: center;
@@ -2617,7 +2634,10 @@ table.item-table input.tarif-coo-kosong {
     margin: 0;
   }
   .barang-isi table.item-table--form td.subtotal-col input.subtotal {
-    width: 8.5rem;
+    /* selebar angkanya: labelnya tepat di kirinya, bukan terpisah ruang kosong */
+    width: auto;
+    max-width: 8.5rem;
+    field-sizing: content;
     min-height: 0;
     padding: 0;
     border: 0;
@@ -2667,15 +2687,11 @@ table.item-table input.tarif-coo-kosong {
   body.mode-import .barang-isi table.item-table--form > tbody > tr > td[data-k="kodeBarang"] {
     grid-column: span 2;
   }
-  /* Isian mengisi selnya: lebar minimum kolom tabel dilepas, setinggi
-     kontrol form lain; isinya rata kiri seperti isian form lain
-     (Harga, Tarif & Subtotal tetap kanan) */
+  /* Isian mengisi selnya: lebar minimum kolom tabel dilepas; isinya rata
+     kiri seperti isian form lain (Harga, Tarif & Subtotal tetap kanan) */
   .barang-isi table.item-table--form :is(input, select, textarea) {
     min-width: 0;
     max-width: 100%;
-  }
-  .barang-isi table.item-table--form :is(input, select):not(.subtotal) {
-    min-height: var(--ctl-h-sm);
   }
   .barang-isi table.item-table--form :is(td > input:not(.subtotal, .cbm-readonly), .hscode-cell input) {
     text-align: left;
@@ -2732,6 +2748,10 @@ table.item-table input.tarif-coo-kosong {
   .barang-isi .item-fac-skb-row select {
     flex: 1 1 108px;
   }
+  /* Jenis COO: labelnya utuh ("AKFTA · Form AK (Korea)") */
+  .barang-isi .item-fac-skb-row select.skb-skema-coo {
+    flex-basis: 194px;
+  }
   .barang-isi .item-fac-skb-row input[data-fac="nomor"] {
     flex-grow: 1000;
   }
@@ -2742,7 +2762,27 @@ table.item-table input.tarif-coo-kosong {
     display: none;
   }
   .barang-isi table.item-table--form td.subtotal-col input.subtotal {
-    width: 7.5rem;
+    max-width: 7.5rem;
+  }
+  /* Baris fasilitas: [ jenis ][ hapus ] / [ jenis COO ] / [ nomor ][ tanggal ] */
+  .barang-isi .item-fac-skb-row:not(:last-child) {
+    margin-bottom: 16px;
+  }
+  .barang-isi .item-fac-skb-row select {
+    flex-basis: calc(100% - 35px);
+  }
+  .barang-isi .item-fac-skb-row .rm-skb {
+    order: 1;
+  }
+  .barang-isi .item-fac-skb-row :is(select.skb-skema-coo, input.skb-lainnya) {
+    order: 2;
+    flex-basis: 100%;
+  }
+  .barang-isi .item-fac-skb-row input[data-fac="nomor"] {
+    order: 3;
+  }
+  .barang-isi .item-fac-skb-row input[data-fac="tanggal"] {
+    order: 4;
   }
 }
 /* ---- 4 kolom ---- */
@@ -2771,6 +2811,9 @@ table.item-table input.tarif-coo-kosong {
    pendek 2 lajur, Netto/Bruto 3, Harga & Dimensi 4). Bagian lain tetap
    berbanding 8 kolom: lajur bawaan 3, isian "dua kolom" 6. */
 @container barang-isi (min-width: 760px) {
+  .barang-isi .item-fac-skb-row select.skb-skema-coo {
+    flex-basis: 250px;
+  }
   .barang-isi table.item-table--form > tbody > tr:not(.item-fac-row) {
     grid-template-columns: repeat(24, minmax(0, 1fr));
     gap: 12px 14px;
@@ -2799,7 +2842,7 @@ table.item-table input.tarif-coo-kosong {
     padding: 8px 18px;
   }
   .barang-isi table.item-table--form > tbody > tr > td.subtotal-col {
-    right: 58px;
+    right: 92px;
   }
   .barang-isi table.item-table--form > tbody > tr > td.hapus-col {
     right: 14px;
@@ -2816,29 +2859,28 @@ table.item-table input.tarif-coo-kosong {
    ukurannya yang disamakan dengan tombol di sebelahnya, dan di ponsel
    tulisannya dibuang -- ikonnya cukup, dua tombol berbagi lebar rata. */
 .barang-tampilan {
-  align-self: stretch;
+  display: flex;
+  height: 36px;
 }
 .barang-tampilan .eta-mode-btn {
+  flex: 1 1 0;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
   padding: 0 12px;
   font-size: var(--t-sm);
   letter-spacing: 0.02em;
 }
 @media (pointer: coarse) {
+  .barang-tampilan {
+    height: auto;
+  }
+}
+@media (pointer: coarse) {
   .barang-tampilan .eta-mode-btn {
     min-height: 44px;
     padding: 0 16px;
-  }
-}
-@media (max-width: 575.98px) {
-  .barang-tampilan .eta-mode-btn {
-    flex: 1 1 0;
-    justify-content: center;
-  }
-  .barang-tampilan .eta-mode-btn > span {
-    display: none;
   }
 }
 
@@ -3369,6 +3411,10 @@ table.item-table input.tarif-coo-kosong {
    baris ke-1), lalu satu baris keterangan: barang miliknya + "Barang
    mulai ke-" di kiri, Hapus di kanan. Tombol Tambah di bawahnya.
 ------------------------------------------------------------------ */
+.inv-daftar {
+  display: grid;
+  gap: 16px;
+}
 .inv-lain {
   display: flex;
   flex-direction: column;
@@ -3419,6 +3465,14 @@ table.item-table input.tarif-coo-kosong {
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+.inv-info > .baris-salin {
+  order: 1;
+  margin-left: auto;
+}
+.inv-info > .inv-hapus:has(~ .baris-salin) {
+  order: 2;
+  margin-left: 0;
+}
 .dp-hapus.inv-hapus {
   width: auto;
   height: 30px;
@@ -3433,21 +3487,19 @@ table.item-table input.tarif-coo-kosong {
 
 /* ------------------------------------------------------------------
    SKB PPh BAWAAN (bilah di tab Daftar Barang, js/features/skb-bawaan.js)
-   Satu baris tenang di atas daftar barang: nomor & tanggal yang dipasang
-   ke tiap barang baru + tombol Ubah. Kuning bila belum diatur atau masa
+   Satu kalimat tenang di atas daftar barang: nomor & tanggal yang dipasang
+   ke tiap barang baru + tautan Ubah. Kuning bila belum diatur atau masa
    berlakunya lewat. Buku Export tidak memakai SKB PPh impor.
 ------------------------------------------------------------------ */
 .skb-bawaan {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px 10px;
+  gap: 4px 8px;
   margin: 0 0 12px;
-  padding: 8px 12px;
-  border: 1px solid var(--border);
-  border-radius: 10px;
   font-size: var(--t-sm, 0.85rem);
   line-height: 1.4;
+  color: var(--n-600);
 }
 .skb-bawaan:empty,
 body.mode-export .skb-bawaan {
@@ -3457,18 +3509,30 @@ body.mode-export .skb-bawaan {
   color: var(--s-ok);
 }
 .skb-bawaan-teks {
-  flex: 1 1 260px;
   min-width: 0;
 }
 .skb-bawaan-aksi {
   display: inline-flex;
-  gap: 6px;
+  gap: 4px 12px;
   flex-wrap: wrap;
+}
+/* Ubah / Pasang: tautan di ujung kalimatnya, bukan tombol berbingkai */
+.skb-bawaan-tautan {
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: var(--tp-600);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .skb-bawaan.is-kosong,
 .skb-bawaan.is-lewat {
+  padding: 8px 12px;
+  border: 1px solid var(--s-warn-line);
+  border-radius: 10px;
   background: var(--s-warn-bg);
-  border-color: var(--s-warn-line);
   color: var(--s-warn-ink);
 }
 .skb-bawaan.is-kosong > .bi,

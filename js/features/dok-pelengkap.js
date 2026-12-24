@@ -148,10 +148,10 @@ function lartasFormHtml() {
   const kurang = lartasKurang(sumber, draftItems, draftDokPelengkap);
   const baris = LARTAS_KODE.filter((k) => perlu[k].length).map((k) => {
     const sebab = [];
-    const hs = [...new Set(perlu[k].filter((a) => a.sebab === "hs").map((a) => a.hs))];
-    if (hs.length) sebab.push(tt(`HS ${hs.map(formatHsTampil).join(", ")}`, `HS ${hs.map(formatHsTampil).join(", ")}`));
-    const bekas = perlu[k].filter((a) => a.sebab === "bukanBaru").map((a) => a.barang).filter(Boolean);
-    if (bekas.length) sebab.push(tt(`barang bukan baru: ${[...new Set(bekas)].join(", ")}`, `used goods: ${[...new Set(bekas)].join(", ")}`));
+    const hs = [...new Set(perlu[k].map((a) => a.hs).filter(Boolean))];
+    if (hs.length) sebab.push(`HS ${hs.map(formatHsTampil).join(", ")}`);
+    const bekas = perlu[k].filter((a) => a.bekas).map((a) => a.barang).filter(Boolean);
+    if (bekas.length) sebab.push(tt(`barang bukan baru: ${[...new Set(bekas)].join(", ")}`, `goods not new: ${[...new Set(bekas)].join(", ")}`));
     const status =
       k === "SNI"
         ? { kelas: "info", ikon: "bi-info-circle", teks: tt("pastikan sertifikatnya ada (Dokumen Lain)", "make sure the certificate is attached (Other Documents)") }
@@ -160,12 +160,12 @@ function lartasFormHtml() {
           : { kelas: "ada", ikon: "bi-check-circle-fill", teks: tt("sudah diisi", "filled in") };
     return `<li class="lartas-baris lartas-baris--${status.kelas}">
         <i class="bi ${status.ikon}" aria-hidden="true"></i>
-        <span><b>${escapeHtml(LARTAS_INFO[k].nama)}</b> — ${escapeHtml(sebab.join("; "))} <span class="lartas-status">· ${escapeHtml(status.teks)}</span></span>
+        <span><b>${escapeHtml(LARTAS_INFO[k].nama)}</b>: ${escapeHtml(sebab.join("; "))} <span class="lartas-status">· ${escapeHtml(status.teks)}</span></span>
       </li>`;
   });
   const fta = petunjukFtaCoo(sumber, draftItems);
   if (!baris.length && !fta) return "";
-  return `${baris.length ? `<div class="lartas-judul"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> ${escapeHtml(tt("Lartas — dokumen wajib menurut barangnya", "Restrictions — documents required by the goods"))}</div><ul class="lartas-daftar">${baris.join("")}</ul>` : ""}${
+  return `${baris.length ? `<div class="lartas-judul"><i class="bi bi-shield-exclamation" aria-hidden="true"></i> ${escapeHtml(tt("Dokumen wajib (lartas) untuk barang ini", "Documents required for these goods (lartas)"))}</div><ul class="lartas-daftar">${baris.join("")}</ul>` : ""}${
     fta ? `<div class="lartas-fta"><i class="bi bi-globe2" aria-hidden="true"></i> <span>${escapeHtml(fta)}</span></div>` : ""
   }`;
 }

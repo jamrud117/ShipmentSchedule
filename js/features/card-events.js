@@ -75,25 +75,27 @@ function mintaEtdBaru(s, statusBaru) {
   }
   const catatan = [
     delay ? tt(`ETD rencana ${fmtDate(s.etd)} tetap disimpan sebagai pembanding.`, `The planned ETD ${fmtDate(s.etd)} is kept for comparison.`) : "",
-    manual ? tt("ETA ikut bergeser sejauh ETD; ubah kalau forwarder memberi tanggal lain.", "ETA moves by the same number of days; change it if the forwarder gave another date.") : "",
+    manual ? tt("ETA ikut bergeser sejauh ETD. Ubah kalau forwarder memberi tanggal lain.", "The ETA moves by the same number of days. Change it if the forwarder gave another date.") : "",
   ].filter(Boolean);
-  if (catatan.length) fields[fields.length - 1].hint = catatan.join(" ");
 
   showPrompt({
     title: tt("Kapal belum berangkat?", "Not departed yet?"),
     icon: "bi-calendar-event",
-    desc: tt(
-      `ETD ${fmtDate(lama)} sudah lewat, jadi jadwal export ini terbaca Delivered. Isi ETD barunya untuk mengembalikan statusnya ke ${namaStatus}.`,
-      `ETD ${fmtDate(lama)} has passed, so this export reads as Delivered. Enter the new ETD to set it back to ${namaStatus}.`,
-    ),
+    desc: [
+      tt(
+        `ETD ${fmtDate(lama)} sudah lewat, jadi jadwal ini terbaca Delivered. Isi ETD yang baru untuk mengembalikan statusnya ke ${namaStatus}.`,
+        `ETD ${fmtDate(lama)} has passed, so this schedule reads as Delivered. Enter the new ETD to set the status back to ${namaStatus}.`,
+      ),
+      catatan.join(" "),
+    ].filter(Boolean).join("\n"),
     okText: tt("Simpan", "Save"),
     fields,
     onSubmit: (v) => {
       if (!v.etd) return tt("Isi ETD barunya.", "Enter the new ETD.");
       if (v.etd <= todayISO())
         return tt(
-          "ETD baru harus setelah hari ini — ETD hari ini atau sebelumnya berarti kapalnya sudah berangkat.",
-          "The new ETD must be after today — an ETD of today or earlier means it has already departed.",
+          "ETD baru harus setelah hari ini. ETD hari ini atau sebelumnya berarti kapalnya sudah berangkat.",
+          "The new ETD must be after today. An ETD of today or earlier means it has already departed.",
         );
       if (manual && v.eta && v.eta < v.etd) return tt("ETA tidak boleh sebelum ETD.", "ETA cannot be before ETD.");
       terapkanEtdBaru(s, statusBaru, { etd: v.etd, eta: manual ? v.eta || "" : null }, lama);
@@ -182,9 +184,12 @@ cardContainer.addEventListener("change", (e) => {
         mintaEtdBaru(s, semula);
         return;
       }
-      const namaKolom = kolomFakta.map((k) => LABEL_KOLOM_TIBA[k] || k).join(" & ");
       showConfirm(
-        t("x.tanggal.akan.dikosongkan", { kolom: namaKolom, tgl: fmtDate(s[kolomFakta[0]]), status: statusLabel(semula, activeMode) }),
+        {
+          teks: tt(`Tanggal ini dikosongkan supaya statusnya kembali ke ${statusLabel(semula, activeMode)}.`, `This date is cleared to set the status back to ${statusLabel(semula, activeMode)}.`),
+          rincian: kolomFakta.map((k) => [LABEL_KOLOM_TIBA[k] || k, fmtDate(s[k])]),
+          catatan: tt("Tanggal lamanya dicatat di kronologi.", "The old date is kept in the timeline."),
+        },
         () => {
           const patch = { status: semula };
           /* Tanggal yang dihapus DICATAT ke kronologi sebelum hilang,
@@ -198,7 +203,7 @@ cardContainer.addEventListener("change", (e) => {
           catatKronologi(
             s,
             patch,
-            tt(`Status dikembalikan ke ${statusLabel(semula, activeMode)}. ${jejak} dikosongkan.`, `Status reverted to ${statusLabel(semula, activeMode)}. ${jejak} cleared.`),
+            tt(`Status dikembalikan ke ${statusLabel(semula, activeMode)}. ${jejak} dikosongkan.`, `Status set back to ${statusLabel(semula, activeMode)}. ${jejak} cleared.`),
           );
           render();
           /* persistFields() menerima nama camelCase dan menerjemahkannya
@@ -216,12 +221,12 @@ cardContainer.addEventListener("change", (e) => {
     const isiTiba = s.mode !== "export" && el.value === "arrived" && !s.factoryDate;
     if (isiTiba) {
       s.factoryDate = patch.factoryDate = todayISO();
-      catatKronologi(s, patch, tt(`Status Arrived — In Factory diisi ${fmtDate(s.factoryDate)}.`, `Status Arrived — In Factory set to ${fmtDate(s.factoryDate)}.`));
+      catatKronologi(s, patch, tt(`Status jadi Arrived. In Factory diisi ${fmtDate(s.factoryDate)}.`, `The status is now Arrived. In Factory is set to ${fmtDate(s.factoryDate)}.`));
     }
     render();
     persistFields(id, patch);
     if (isiTiba)
-      showToast(tt(`Arrived — In Factory diisi ${fmtDate(s.factoryDate)}. Ubah lewat tombol pensil kalau tanggalnya lain.`, `Arrived — In Factory set to ${fmtDate(s.factoryDate)}. Use the pencil button if the date differs.`), "success");
+      showToast(tt(`Status jadi Arrived dan In Factory diisi ${fmtDate(s.factoryDate)}. Kalau tanggalnya lain, ubah lewat tombol pensil.`, `The status is now Arrived and In Factory is set to ${fmtDate(s.factoryDate)}. Use the pencil button if the date differs.`), "success");
   } else if (el.dataset.action === "date") {
     const field = el.dataset.field;
     const patch = { [field]: el.value };
@@ -239,7 +244,7 @@ cardContainer.addEventListener("change", (e) => {
     persistFields(id, patch);
     if (gugur.length) {
       showToast(
-        tt(`${teksGugur} dihapus — ${field.toUpperCase()} yang baru yang berlaku.`, `${teksGugur} removed — the new ${field.toUpperCase()} is now in force.`),
+        tt(`${teksGugur} dihapus. Yang berlaku sekarang ${field.toUpperCase()} yang baru.`, `${teksGugur} removed. The new ${field.toUpperCase()} now applies.`),
         "dark",
       );
     }
@@ -269,12 +274,14 @@ cardContainer.addEventListener("keydown", (e) => {
 
    Lewat tombol panah, atau klik di mana saja pada baris ringkas --
    kecuali pada kendali di dalamnya (pil status, pensil) dan kecuali
-   pengguna sedang menyeleksi teks (menyalin nomor invoice). Yang berubah
-   hanya kelas & aria; tidak ada yang digambar ulang. Gerak buka/tutupnya
-   di CSS (peta-laut.css, .papan-rincian). */
+   pengguna sedang menyeleksi teks (menyalin nomor invoice). Rinciannya
+   dirakit saat pertama dibuka (isiRincianPapan); selebihnya yang berubah
+   hanya kelas & aria. Gerak buka/tutupnya di CSS (peta-laut.css,
+   .papan-rincian). */
 function bukaTutupBarisPapan(baris, buka) {
   if (!baris) return;
   const jadi = buka != null ? !!buka : !baris.classList.contains("is-buka");
+  if (jadi) isiRincianPapan(baris);
   baris.classList.toggle("is-buka", jadi);
   // Panelnya naik berurutan sekali saat dibuka (css/peta-laut.css, bagian H)
   if (jadi) {
@@ -330,19 +337,20 @@ cardContainer.addEventListener("click", (e) => {
     // Lampiran berkasnya (tahap dokumen & PI/LS) ikut dihapus dari bucket -- sesudah jadwalnya terhapus
     const jadwal = currentList().find((x) => x.id === id);
     const lampiran = semuaLampiranJadwal(jadwal);
-    const ekor = lampiran.length
-      ? tt(` ${lampiran.length} lampiran berkasnya ikut terhapus.`, ` Its ${lampiran.length} attachment${lampiran.length === 1 ? "" : "s"} will be deleted too.`)
-      : "";
-    /* Kalimatnya menyebut JADWAL MANA dan APA SAJA yang ikut hilang --
-       daftar barang & rute ikut terhapus lewat "on delete cascade",
-       progres dokumen & kronologi tersimpan di baris jadwalnya sendiri. */
-    const nama = jadwal && String(jadwal.party || "").trim();
-    const pesan = nama
-      ? tt(`Jadwal ${nama} beserta daftar barang, progres dokumen, dan kronologinya akan dihapus permanen dan tidak bisa dikembalikan.`,
-        `The ${nama} schedule, with its item list, document progress and timeline, will be deleted permanently and cannot be restored.`)
-      : tt("Jadwal ini beserta daftar barang, progres dokumen, dan kronologinya akan dihapus permanen dan tidak bisa dikembalikan.",
-        "This schedule, with its item list, document progress and timeline, will be deleted permanently and cannot be restored.");
-    showConfirm(pesan + ekor, async () => {
+    /* Menyebut JADWAL MANA dan APA SAJA yang ikut hilang -- daftar barang &
+       rute ikut terhapus lewat "on delete cascade", progres dokumen &
+       kronologi tersimpan di baris jadwalnya sendiri. */
+    const isi = {
+      teks: tt("Daftar barang, progres dokumen, dan riwayatnya ikut dihapus.", "Its item list, document progress and timeline are deleted too."),
+      rincian: [
+        [activeMode === "export" ? tt("Pembeli", "Buyer") : "Supplier", jadwal && jadwal.party],
+        [tt("No. Invoice", "Invoice No."), jadwal && jadwal.invoice],
+        ["ETD", jadwal && jadwal.etd ? fmtDate(jadwal.etd) : ""],
+        [tt("Lampiran", "Attachments"), lampiran.length ? tt(`${lampiran.length} berkas ikut dihapus`, `${lampiran.length} file(s) deleted too`) : ""],
+      ],
+      permanen: true,
+    };
+    showConfirm(isi, async () => {
       try {
         const { error } = await supabaseClient
           .from("shipments")
@@ -363,14 +371,22 @@ cardContainer.addEventListener("click", (e) => {
   }
 });
 
-/* Menu salin templat: kartunya digambar utuh selama menu terbuka
+/* Menu aksi baris ("..."): isinya dirakit saat dibuka (papanMenuIsiHtml,
+   cards.js), dan kartunya digambar utuh selama menu terbuka
    (content-visibility: auto memotong menu di tepi kartu). Lewat kelas,
    bukan .ship-card:has(.dropdown-menu.show) -- :has() itu membuat tiap
    .show yang berganti di mana pun (modal, toast, menu lain) memeriksa
    ulang dokumen. */
 cardContainer.addEventListener("show.bs.dropdown", (e) => {
   const kartu = e.target.closest(".ship-card");
-  if (kartu) kartu.classList.add("is-menu-buka");
+  if (!kartu) return;
+  kartu.classList.add("is-menu-buka");
+  /* Selama .papan--berlayar barisnya ber-transform (gerak masuk), dan menu
+     yang berposisi tetap diletakkan terhadap baris itu -- lalu melompat ke
+     atas papan begitu gerak masuknya dilepas. Dilepas sekarang juga. */
+  if (kartu.getAnimations) kartu.getAnimations().forEach((gerak) => gerak.cancel());
+  const menu = kartu.querySelector("[data-menu-baris]");
+  if (menu) menu.innerHTML = papanMenuIsiHtml(menu.dataset.menuBaris);
 });
 cardContainer.addEventListener("hidden.bs.dropdown", (e) => {
   const kartu = e.target.closest(".ship-card");

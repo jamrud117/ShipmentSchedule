@@ -81,20 +81,40 @@ async function ambilHsCodes() {
   return hsCodeRows;
 }
 
-/* LARTAS PER HS CODE (core/lartas.js): PI / LS / SNI yang wajib untuk
-   HS ini. Kolom `lartas` (text[]) dari migration-lampiran-lartas-kebutuhan.sql;
-   database yang belum dimigrasi menolak kolomnya -> disimpan tanpa
-   lartas, pengguna diberi tahu berkas migrasinya. */
+/* LARTAS PER HS CODE (core/lartas.js): PI, LS & SNI yang wajib untuk HS
+   ini -- tiap dokumen satu dropdown: tidak wajib, hanya barang bukan baru
+   (bawaan PI & LS: kebanyakan untuk BMTB), atau selalu. Kolom `lartas`
+   (text[]) dari migration-lampiran-lartas-kebutuhan.sql; database yang belum
+   dimigrasi menolak kolomnya -> disimpan tanpa lartas, pengguna diberi tahu
+   berkas migrasinya. */
 function isianLartasHs(nilai) {
-  return {
-    key: "lartas",
-    label: tt("Lartas — dokumen wajib untuk HS ini", "Restrictions — documents required for this HS"),
-    type: "checks",
-    value: rapikanLartas(nilai),
-    options: LARTAS_KODE.map((k) => ({ value: k, label: LARTAS_INFO[k].nama, hint: LARTAS_INFO[k].singkat })),
-    hint: tt("Jadwal Import yang barangnya ber-HS ini diingatkan bila dokumennya belum ada.", "Import schedules with items under this HS are reminded when the document is missing."),
-  };
+  const milik = new Map(bacaLartas(nilai).map((k) => [k.kode, k.selalu ? "selalu" : "bekas"]));
+  const tidak = { value: "tidak", label: tt("Tidak Wajib", "Not Required") };
+  return [
+    {
+      key: "lartas", type: "judul", label: tt("Dokumen wajib (lartas) untuk HS ini", "Documents required for this HS (lartas)"),
+      ck: [
+        tt("Jadwal Import berisi barang ber-HS ini diberi lencana \"PI / LS belum ada\" sampai nomor dokumennya diisi. Pilih kapan dokumennya wajib:",
+          "Import schedules with items under this HS carry a \"Missing PI / LS\" badge until the document number is filled in. Choose when the document is required:"),
+        ckDaftar([
+          tt("<b>Bukan Baru Saja</b>: hanya kalau barangnya berkondisi Bukan Baru (BMTB) di Daftar Barang jadwalnya.",
+            "<b>Not New Only</b>: only when the item is marked Not New (BMTB) in the schedule's Item List."),
+          tt("<b>Selalu</b>: wajib untuk semua kondisi barang, baru maupun bukan baru.", "<b>Always</b>: required for every item, new or not new."),
+        ]),
+        ckCatatan(tt("Barang bekas (Bukan Baru) selalu butuh PI, walau HS Code-nya tidak ditandai di sini.", "Used goods (Not New) always need a PI, even when their HS Code is not flagged here.")),
+      ],
+    },
+  ].concat(LARTAS_KODE.map((k) => ({
+    key: "lartas" + k,
+    label: LARTAS_INFO[k].singkat || LARTAS_INFO[k].nama,
+    type: "select",
+    value: milik.get(k) || "tidak",
+    lebar: "sepertiga",
+    options: k === "SNI" ? [tidak, { value: "selalu", label: tt("Wajib", "Required") }]
+      : [tidak, { value: "bekas", label: tt("Bukan Baru Saja", "Not New Only") }, { value: "selalu", label: tt("Selalu", "Always") }],
+  })));
 }
+const lartasDariIsian = (v) => tulisLartas(LARTAS_KODE.map((k) => ({ kode: k, pilih: v["lartas" + k] })).filter((x) => x.pilih !== "tidak").map((x) => ({ kode: x.kode, selalu: x.pilih === "selalu" })));
 /* Kolom opsional hs_code_master yang mungkin belum dimigrasi: lartas
    (migration-lampiran-lartas-kebutuhan.sql), tarif_bm
    (migration-hs-tarif-bm.sql, tarif-hs.js) & coo (migration-hs-coo.sql). Ditolak karena kolomnya
@@ -103,8 +123,8 @@ function isianLartasHs(nilai) {
 async function simpanHsDenganLartas(kirim, row) {
   let hasil = await kirim(row);
   const ditinggal = {};
-  for (let i = 0; i < 3 && hasil.error; i++) {
-    const kolom = kolomBelumDikenal(hasil.error, ["lartas", "tarif_bm", "coo"].filter((k) => k in row));
+  for (let i = 0; i < 4 && hasil.error; i++) {
+    const kolom = kolomBelumDikenal(hasil.error, ["lartas", "tarif_bm", "coo", "goods_category"].filter((k) => k in row));
     if (!kolom) break;
     ditinggal[kolom] = row[kolom];
     delete row[kolom];
@@ -113,106 +133,119 @@ async function simpanHsDenganLartas(kirim, row) {
   if (hasil.error) return hasil;
   if ("lartas" in ditinggal && (ditinggal.lartas || []).length) {
     showToast(
-      tt(`HS Code tersimpan, tetapi tanda lartas belum: database belum mengenal kolomnya. Jalankan ${BERKAS_MIGRASI_LAMPIRAN} di Supabase.`,
-        `HS Code saved, but the restriction flags were not: the database does not know the column yet. Run ${BERKAS_MIGRASI_LAMPIRAN} in Supabase.`),
+      tt(`HS Code tersimpan, tetapi tanda lartasnya belum. Jalankan ${BERKAS_MIGRASI_LAMPIRAN} di Supabase, lalu simpan lagi.`,
+        `HS Code saved, but its restriction flags were not. Run ${BERKAS_MIGRASI_LAMPIRAN} in Supabase, then save again.`),
       "warning",
     );
     hasil.lartasDitinggal = true;
   }
   if ("tarif_bm" in ditinggal && ditinggal.tarif_bm != null) {
     showToast(
-      tt(`HS Code tersimpan, tetapi Tarif BM belum: database belum mengenal kolomnya. Jalankan ${BERKAS_MIGRASI_TARIF_HS} di Supabase.`,
-        `HS Code saved, but the duty rate was not: the database does not know the column yet. Run ${BERKAS_MIGRASI_TARIF_HS} in Supabase.`),
+      tt(`HS Code tersimpan, tetapi Tarif BM-nya belum. Jalankan ${BERKAS_MIGRASI_TARIF_HS} di Supabase, lalu simpan lagi.`,
+        `HS Code saved, but its duty rate was not. Run ${BERKAS_MIGRASI_TARIF_HS} in Supabase, then save again.`),
       "warning",
     );
     hasil.tarifDitinggal = true;
   }
   if ("coo" in ditinggal && ditinggal.coo) {
     showToast(
-      tt(`HS Code tersimpan, tetapi COO belum: database belum mengenal kolomnya. Jalankan ${BERKAS_MIGRASI_COO_HS} di Supabase.`,
-        `HS Code saved, but the COO was not: the database does not know the column yet. Run ${BERKAS_MIGRASI_COO_HS} in Supabase.`),
+      tt(`HS Code tersimpan, tetapi COO-nya belum. Jalankan ${BERKAS_MIGRASI_COO_HS} di Supabase, lalu simpan lagi.`,
+        `HS Code saved, but its COO was not. Run ${BERKAS_MIGRASI_COO_HS} in Supabase, then save again.`),
       "warning",
     );
     hasil.cooDitinggal = true;
+  }
+  if ("goods_category" in ditinggal && ditinggal.goods_category) {
+    showToast(
+      tt(`HS Code tersimpan, tetapi Goods Category-nya belum. Jalankan ${BERKAS_MIGRASI_KATEGORI_HS} di Supabase, lalu simpan lagi.`,
+        `HS Code saved, but its Goods Category was not. Run ${BERKAS_MIGRASI_KATEGORI_HS} in Supabase, then save again.`),
+      "warning",
+    );
+    hasil.kategoriDitinggal = true;
   }
   return hasil;
 }
 
 // Isian Tarif BM (%) di kotak Tambah / Ubah HS Code
 function isianTarifHs(nilai) {
-  const n = angkaTarifBm(nilai);
+  const n = angkaTarifPersen(nilai);
   return {
     key: "tarif",
-    label: tt("Tarif BM (%) — opsional", "Duty rate (%) — optional"),
+    label: tt("Tarif BM (%), boleh kosong", "Duty rate (%), may stay empty"),
     placeholder: tt("Cth: 5", "e.g. 5"),
     value: n == null ? "" : String(n),
     inputmode: "decimal",
-    lebar: "setengah",
-    hint: tt("Mengisi kolom Tarif BM barang ber-HS ini di Daftar Barang secara otomatis.", "Fills the Duty Rate of items with this HS in the Item List automatically."),
+    lebar: "sepertiga",
+    hint: tt("Mengisi Tarif BM barang ber-HS ini di Daftar Barang.", "Fills in the BM Rate of items with this HS in the Item List."),
   };
 }
 // Kosong = null; selain angka 0-100 = pesan galat
 function bacaTarifHs(teks) {
   const t2 = String(teks == null ? "" : teks).trim();
   if (!t2) return { nilai: null };
-  const n = angkaTarifBm(t2);
+  const n = angkaTarifPersen(t2);
   return n == null ? { galat: tt("Tarif BM harus angka 0–100.", "The duty rate must be a number from 0–100.") } : { nilai: n };
 }
 const teksTarifHs = (v) => {
-  const n = angkaTarifBm(v);
+  const n = angkaTarifPersen(v);
   return n == null ? "\u2014" : `${formatNumberValue(n) || "0"}%`;
 };
 /* COO PER HS CODE -- apakah Certificate of Origin (SKA / form FTA) bisa
-   terbit untuk barang ber-HS ini: "bisa" = Bisa terbit, "na" = N/A (Not
-   Applicable); kosong = belum diisi. Kolom `coo` dari migration-hs-coo.sql
+   terbit untuk barang ber-HS ini: "bisa" = Applicable, "na" = N/A (istilah
+   yang sama di kedua bahasa, cetakan & Excel -- 23 Des 2026); kosong =
+   belum diisi. Kolom `coo` dari migration-hs-coo.sql
    -- database yang belum dimigrasi menyimpan HS Code-nya tanpa COO dan
    pengguna diberi tahu berkas migrasinya (simpanHsDenganLartas). Ikut
    dicetak & diunduh (hscode-print.js). */
 const BERKAS_MIGRASI_COO_HS = "migration-hs-coo.sql";
-const HS_COO = { bisa: ["Bisa terbit", "Can be issued"], na: ["N/A (Not Applicable)", "N/A (Not Applicable)"] };
+const HS_COO = { bisa: "Applicable", na: "N/A" };
 const cooHs = (v) => {
   const k = String(v == null ? "" : v).trim().toLowerCase();
   return HS_COO[k] ? k : "";
 };
-// Teks lengkap ("Bisa terbit", "N/A (Not Applicable)"); id = teks cetak & Excel (bahasa dokumen)
-const labelCooHs = (v, bahasa) => {
-  const k = cooHs(v);
-  if (!k) return "";
-  return bahasa === "id" ? HS_COO[k][0] : tt(HS_COO[k][0], HS_COO[k][1]);
-};
+const labelCooHs = (v) => HS_COO[cooHs(v)] || "";
 function isianCooHs(nilai) {
   return {
     key: "coo",
     label: "COO",
     type: "select",
     value: cooHs(nilai),
-    lebar: "setengah",
-    options: [{ value: "", label: tt("— Belum diisi", "— Not set") }].concat(Object.keys(HS_COO).map((k) => ({ value: k, label: labelCooHs(k) }))),
-    hint: tt("Certificate of Origin untuk barang ber-HS ini.", "Certificate of Origin for items under this HS."),
+    lebar: "sepertiga",
+    placeholder: tt("Pilih…", "Select…"),
+    options: Object.keys(HS_COO).map((k) => ({ value: k, label: HS_COO[k] })),
+    hint: tt("Tarif tiap jenis COO ada di tab Tarif COO.", "The rate of each COO type is in the COO Rates tab."),
+  };
+}
+/* GOODS CATEGORY PER HS CODE (23 Des 2026): Jenis Barang yang otomatis
+   dipasang ke barang ber-HS ini di Daftar Barang (features/jenis-hs.js).
+   Kolom goods_category, migration-hs-goods-category.sql. */
+const BERKAS_MIGRASI_KATEGORI_HS = "migration-hs-goods-category.sql";
+const kategoriHs = (v) => {
+  const j = normalisasiJenisBarang(v);
+  return JENIS_OPTIONS.includes(j) ? j : "";
+};
+function isianKategoriHs(nilai) {
+  return {
+    key: "kategori",
+    label: tt("Goods Category, boleh kosong", "Goods Category, may stay empty"),
+    type: "select",
+    value: kategoriHs(nilai),
+    lebar: "sepertiga",
+    options: [{ value: "", label: tt("Belum diisi", "Not set") }].concat(JENIS_OPTIONS.map((k) => ({ value: k, label: labelJenisBarang(k) }))),
+    hint: tt("Mengisi Goods Category barang ber-HS ini di Daftar Barang.", "Fills in the Goods Category of items with this HS in the Item List."),
   };
 }
 function chipCooHs(v) {
   const k = cooHs(v);
   if (!k) return "\u2014";
-  return `<span class="hs-coo hs-coo--${k}" title="${escapeAttr(labelCooHs(k))}">${escapeHtml(k === "na" ? "N/A" : labelCooHs(k))}</span>`;
+  return `<span class="hs-coo hs-coo--${k}">${HS_COO[k]}</span>`;
 }
 
-/* TARIF PREFERENSI PER JENIS COO (Tabel Tarif Preferensi, tarif-hs.js) di
-   kolom COO: ringkasannya ("ACFTA 5% · AKFTA 0%") di bawah chip COO.
-   Yang boleh mengubah data: ringkasan itu tombol yang membuka kotak
-   Tarif Preferensi HS ini (belum ada tarif: tombol ikon % saja). */
-function tarifPrefHsHtml(r) {
-  const ringkas = typeof ringkasTarifPreferensiHs === "function" ? ringkasTarifPreferensiHs(r.hs_code) : "";
-  if (typeof canEdit !== "function" || !canEdit()) return ringkas ? `<span class="hs-pref">${escapeHtml(ringkas)}</span>` : "";
-  const judul = tt("Tarif preferensi BM per jenis COO untuk HS ini", "Preferential duty rate per COO type for this HS");
-  return `<button type="button" class="hs-pref hs-pref-btn${ringkas ? "" : " is-kosong"}" data-tarif-pref-hs="${escapeAttr(r.hs_code)}" data-tarif-pref-nama="${escapeAttr(r.item_name || "")}" title="${escapeAttr(judul)}" aria-label="${escapeAttr(ringkas ? `${judul}: ${ringkas}` : judul)}"><i class="bi bi-percent" aria-hidden="true"></i>${ringkas ? `<span>${escapeHtml(ringkas)}</span>` : ""}</button>`;
-}
-
+// Lencananya cukup "PI", "LS", "SNI" (permintaan pengguna); kapan wajibnya ada di keterangan mengambang
 function chipLartasHtml(lartas) {
-  const daftar = rapikanLartas(lartas);
-  return daftar.length
-    ? daftar.map((k) => `<span class="lartas-chip lartas-chip--${k.toLowerCase()}" title="${escapeAttr(LARTAS_INFO[k].nama)}">${k}</span>`).join("")
-    : "\u2014";
+  const kapan = (kode, selalu) => (selalu ? tt("wajib untuk semua kondisi barang", "required for every item") : tt("wajib untuk barang bukan baru", "required for items that are not new"));
+  return bacaLartas(lartas).map(({ kode, selalu }) =>
+    `<span class="lartas-chip lartas-chip--${kode.toLowerCase()}" title="${escapeAttr(`${LARTAS_INFO[kode].nama}: ${kapan(kode, selalu)}`)}">${kode}</span>`).join("") || "\u2014";
 }
 
 async function loadHsCodes() {
@@ -235,7 +268,7 @@ async function loadHsCodes() {
     return;
   }
   renderHsCodes();
-  // Tarif preferensi per jenis COO (kolom COO) -- tabelnya dimuat sekali, lalu digambar ulang
+  // Tarif per jenis COO (saringan "Tarif COO belum lengkap" & tab Tarif COO) -- dimuat sekali, lalu digambar ulang
   if (typeof tarifPrefSiap === "function" && tarifPrefKeadaan !== "siap")
     tarifPrefSiap().then((ok) => {
       if (ok && $("#hsCodeList")) renderHsCodes();
@@ -325,15 +358,81 @@ function nilaiCariHs(r, teks) {
   return nama.startsWith(q) ? 3 : 2;
 }
 
-/* Baris yang tampil menurut kotak cari, selalu A-Z menurut Nama Barang.
-   Tidak ada pilihan urutan: daftar ini dipakai untuk MENCARI satu
-   barang, dan abjad satu-satunya urutan yang bisa ditebak tanpa
+/* SARINGAN: tiga dropdown (24 Des 2026) -- Goods Category, lartas (PI, LS,
+   SNI yang dibutuhkan; gabungannya, mis. PI + LS, bila ada datanya) & COO
+   (Applicable, N/A; untuk yang boleh mengubah data juga HS yang tarif
+   COO-nya belum lengkap). Berlaku bersama kotak cari untuk tabel, cetak &
+   Excel. */
+const HS_KOSONG = "-"; // kategori / COO belum diisi, tanpa lartas
+const hsSaring = { kategori: "", lartas: "", coo: "" };
+const hsAdaSaring = () => !!(hsSaring.kategori || hsSaring.lartas || hsSaring.coo);
+const kodeLartasHs = (r) => bacaLartas(r.lartas).map((k) => k.kode);
+// Baris r cocok dengan pilihan k sebuah dropdown?
+const HS_SARING_COCOK = {
+  kategori: (r, k) => (kategoriHs(r.goods_category) || HS_KOSONG) === k,
+  lartas: (r, k) => (k === HS_KOSONG ? !kodeLartasHs(r).length : k.split("+").every((x) => kodeLartasHs(r).includes(x))),
+  coo: (r, k) => (k === "kurang" ? tarifPrefKurang(r.hs_code) : (cooHs(r.coo) || HS_KOSONG) === k),
+};
+// `lewati` = dropdown yang sedang dihitung jumlahnya, jadi tidak ikut menyaring dirinya sendiri
+const lolosSaringHs = (r, lewati) => Object.keys(hsSaring).every((s) => s === lewati || !hsSaring[s] || HS_SARING_COCOK[s](r, hsSaring[s]));
+
+function renderHsSaring() {
+  const el = $("#hsSaring");
+  if (!el) return;
+  el.hidden = !hsCodeRows.length;
+  if (el.hidden) return;
+  const cari = hsCodeRows.filter((r) => nilaiCariHs(r, ($("#hsCodeSearch") || {}).value) > 0);
+  const gabungan = [...new Set(hsCodeRows.map((r) => kodeLartasHs(r).join("+")).filter((k) => k.includes("+")))].sort();
+  // [nilai, teks, selalu tampil] -- sisanya hanya bila ada datanya
+  const dropdown = (saring, id, judul, semua, pilihan) => {
+    const isi = pilihan
+      .filter(([k, , selalu]) => selalu || k === hsSaring[saring] || hsCodeRows.some((r) => HS_SARING_COCOK[saring](r, k)))
+      .map(([k, teks]) => {
+        const n = cari.filter((r) => lolosSaringHs(r, saring) && HS_SARING_COCOK[saring](r, k)).length;
+        const aktif = k === hsSaring[saring];
+        return `<option value="${escapeAttr(k)}"${aktif ? " selected" : ""}${n || aktif ? "" : " disabled"}>${escapeHtml(teks)} (${n})</option>`;
+      });
+    return `<select id="${id}" class="control-select" data-hs-saring="${saring}" aria-label="${escapeAttr(judul)}"><option value="">${escapeHtml(semua)}</option>${isi.join("")}</select>`;
+  };
+  const fokus = document.activeElement && el.contains(document.activeElement) ? document.activeElement.id : "";
+  el.innerHTML =
+    dropdown("kategori", "hsSaringKategori", tt("Saring menurut Goods Category", "Filter by Goods Category"), tt("Semua Goods Category", "All Goods Categories"),
+      JENIS_OPTIONS.map((k) => [k, labelJenisBarang(k)]).concat([[HS_KOSONG, tt("Belum diisi", "Not set")]])) +
+    dropdown("lartas", "hsSaringLartas", tt("Saring menurut dokumen yang dibutuhkan", "Filter by required document"), tt("Semua Lartas", "All Restrictions"),
+      LARTAS_KODE.map((k) => [k, tt(`Butuh ${k}`, `Requires ${k}`), true])
+        .concat(gabungan.map((k) => [k, tt(`Butuh ${k.replace(/\+/g, " + ")}`, `Requires ${k.replace(/\+/g, " + ")}`)]))
+        .concat([[HS_KOSONG, tt("Tanpa Lartas", "No Restrictions")]])) +
+    dropdown("coo", "hsSaringCoo", tt("Saring menurut COO", "Filter by COO"), tt("Semua COO", "All COO"),
+      Object.keys(HS_COO).map((k) => [k, HS_COO[k], true])
+        .concat([[HS_KOSONG, tt("Belum diisi", "Not set")]])
+        .concat(canEdit() || hsSaring.coo === "kurang" ? [["kurang", tt("Tarif COO belum lengkap", "COO rates incomplete")]] : [])) +
+    (hsAdaSaring() ? `<button type="button" class="btn-quiet hs-saring-hapus" id="hsSaringHapus"><i class="bi bi-x-lg" aria-hidden="true"></i> ${escapeHtml(tt("Hapus Filter", "Clear Filters"))}</button>` : "");
+  if (fokus) ($("#" + fokus) || $("#hsSaringKategori")).focus();
+}
+function pakaiHsSaring(pilihan) {
+  Object.assign(hsSaring, pilihan);
+  hsCodePage = 1;
+  renderHsCodes();
+}
+const hsSaringEl = $("#hsSaring");
+if (hsSaringEl) {
+  hsSaringEl.addEventListener("change", (e) => {
+    if (e.target.dataset.hsSaring) pakaiHsSaring({ [e.target.dataset.hsSaring]: e.target.value });
+  });
+  hsSaringEl.addEventListener("click", (e) => {
+    if (e.target.closest("#hsSaringHapus")) pakaiHsSaring({ kategori: "", lartas: "", coo: "" });
+  });
+}
+
+/* Baris yang tampil menurut kotak cari & saringannya, selalu A-Z menurut
+   Nama Barang. Tidak ada pilihan urutan: daftar ini dipakai untuk MENCARI
+   satu barang, dan abjad satu-satunya urutan yang bisa ditebak tanpa
    membacanya dulu. Tabel, cetak & Excel (hscode-print.js) memakai daftar
    yang sama. */
 function hsCodeTampil() {
   const q = ($("#hsCodeSearch") || {}).value || "";
   return hsCodeRows
-    .filter((r) => nilaiCariHs(r, q) > 0)
+    .filter((r) => nilaiCariHs(r, q) > 0 && lolosSaringHs(r))
     .sort((a, b) => String(a.item_name || "").localeCompare(String(b.item_name || ""), "id", { sensitivity: "base" }));
 }
 
@@ -344,10 +443,11 @@ function renderHsCodes() {
 
   const totalEl = $("#hsCodeCount");
   if (totalEl) totalEl.textContent = hsCodeRows.length;
+  renderHsSaring();
 
   if (!terurut.length) {
     box.innerHTML = hsCodeRows.length
-      ? `<div class="panel-empty"><i class="bi bi-search"></i> ${t("hscode.empty.search")}</div>`
+      ? `<div class="panel-empty"><i class="bi bi-search"></i> ${hsAdaSaring() ? escapeHtml(tt("Tidak ada HS Code yang cocok dengan filternya.", "No HS Code matches the filters.")) : t("hscode.empty.search")}</div>`
       : `<div class="panel-empty"><i class="bi bi-upc-scan"></i> ${t("hscode.empty.none")}</div>`;
     renderHsCodePagination(0);
     return;
@@ -360,17 +460,24 @@ function renderHsCodes() {
 
   renderHsCodePagination(terurut.length);
 
-  /* TABEL selebar halaman: nama barang, HS Code, Tarif BM, COO, lartas, catatan, aksi. Di
-     ponsel tiap baris jadi kartu ringkas (hs-panel di auth.css). HS Code
-     berupa tombol: sekali klik tersalin, siap ditempel ke CEISA atau
-     Daftar Barang tanpa memilih teksnya dulu. */
+  /* TABEL selebar halaman: No (berlanjut antarhalaman), nama barang, HS Code,
+     kategori, Tarif BM, COO (Applicable / N/A saja), lartas, catatan, aksi.
+     Di ponsel tiap baris jadi kartu (auth.css): nama & Tarif BM, lencana
+     lartas & HS Code, dengan Ubah | Hapus bertulisan di dasarnya -- sisanya
+     dibuka lewat Ubah. HS Code berupa tombol: sekali klik tersalin, siap
+     ditempel ke CEISA atau Daftar Barang tanpa memilih teksnya dulu. */
   const salinJudul = escapeAttr(tt("Salin HS Code", "Copy HS Code"));
+  // Belum diisi (\u2014) redup. Kartu ponsel menulis "Tanpa Lartas", bukan tanda pisah: sudut kiri bawahnya tidak kosong
+  const sel = (kolom, isi) => `<td class="hs-kol-${kolom}${isi === "\u2014" ? " hs-kosong" : ""}"${kolom === "tarif" ? ` data-label="${escapeAttr(tt("Tarif BM", "Duty Rate"))}"` : ""}>${isi}</td>`;
+  const tanpaLartas = `<td class="hs-kol-lartas hs-kosong"><span class="hs-strip">\u2014</span><span class="hs-tanpa-lartas">${escapeHtml(tt("Tanpa lartas", "No restrictions"))}</span></td>`;
   box.innerHTML = `
     <div class="hs-tabel-wrap">
       <table class="hs-tabel">
         <thead><tr>
+          <th class="hs-kol-no">No</th>
           <th class="hs-kol-nama">${tt("Nama Barang", "Item Name")}</th>
           <th class="hs-kol-kode">HS Code</th>
+          <th class="hs-kol-kategori">Goods Category</th>
           <th class="hs-kol-tarif">${tt("Tarif BM", "Duty Rate")}</th>
           <th class="hs-kol-coo">COO</th>
           <th class="hs-kol-lartas">${tt("Lartas", "Restrictions")}</th>
@@ -379,8 +486,9 @@ function renderHsCodes() {
         </tr></thead>
         <tbody>${rows
           .map(
-            (r) => `
+            (r, i) => `
           <tr data-hscode="${r.id}">
+            <td class="hs-kol-no">${mulai + i + 1}</td>
             <td class="hs-kol-nama"><span class="hscode-name">${escapeHtml(r.item_name)}</span></td>
             <td class="hs-kol-kode">
               <button type="button" class="hscode-code" data-salin-hs="${escapeAttr(r.hs_code)}" title="${salinJudul}"
@@ -389,17 +497,18 @@ function renderHsCodes() {
                 <i class="bi bi-clipboard" aria-hidden="true"></i>
               </button>
             </td>
-            <td class="hs-kol-tarif${angkaTarifBm(r.tarif_bm) == null ? " hs-tanpa-tarif" : ""}" data-label="${escapeAttr(tt("Tarif BM", "Duty Rate"))}">${teksTarifHs(r.tarif_bm)}</td>
-            <td class="hs-kol-coo${cooHs(r.coo) || ringkasTarifPreferensiHs(r.hs_code) ? "" : " hs-tanpa-coo"}" data-label="COO"><div class="hs-coo-isi">${chipCooHs(r.coo)}${tarifPrefHsHtml(r)}</div></td>
-            <td class="hs-kol-lartas${rapikanLartas(r.lartas).length ? "" : " hs-tanpa-lartas"}" data-label="${escapeAttr(tt("Lartas", "Restrictions"))}">${chipLartasHtml(r.lartas)}</td>
-            <td class="hs-kol-catatan${r.notes ? "" : " hs-tanpa-catatan"}">${r.notes ? escapeHtml(r.notes) : "\u2014"}</td>
+            ${sel("kategori", kategoriHs(r.goods_category) ? escapeHtml(labelJenisBarang(kategoriHs(r.goods_category))) : "\u2014")}
+            ${sel("tarif", teksTarifHs(r.tarif_bm))}
+            ${sel("coo", chipCooHs(r.coo))}
+            ${kodeLartasHs(r).length ? sel("lartas", chipLartasHtml(r.lartas)) : tanpaLartas}
+            ${sel("catatan", r.notes ? escapeHtml(r.notes) : "\u2014")}
             <td class="hs-kol-aksi">
               <div class="hscode-actions">
                 <button type="button" class="icon-btn" data-edit-hscode="${r.id}" title="${tt("Ubah", "Edit")}" aria-label="${tt("Ubah", "Edit")}">
-                  <i class="bi bi-pencil"></i>
+                  <i class="bi bi-pencil" aria-hidden="true"></i><span class="hs-aksi-teks">${tt("Ubah", "Edit")}</span>
                 </button>
                 <button type="button" class="icon-btn danger" data-del-hscode="${r.id}" title="${tt("Hapus", "Delete")}" aria-label="${tt("Hapus", "Delete")}">
-                  <i class="bi bi-trash3"></i>
+                  <i class="bi bi-trash3" aria-hidden="true"></i><span class="hs-aksi-teks">${tt("Hapus", "Delete")}</span>
                 </button>
               </div>
             </td>
@@ -559,42 +668,76 @@ async function pastikanHsCodeTermuat() {
   if (!hsCodeRows.length) await loadHsCodes();
 }
 
-function tambahHsCodeBaru() {
-  if (!requireEdit()) return;
+/* KOTAK TAMBAH / UBAH HS CODE (r = baris yang diubah, kosong = baru), dua
+   tab: Detail (nama, HS Code, kategori, Tarif BM, COO, catatan, lartas) &
+   Tarif COO (tarif BM tiap jenis COO, tarif-hs.js). Sekali Simpan untuk
+   keduanya: tarifnya dulu -- kalau gagal, HS Code-nya belum tertulis dan
+   kotaknya tetap terbuka dengan pesannya. tabAwal: "tarif" = langsung ke
+   tab Tarif COO. */
+function bukaKotakHsCode(r, tabAwal) {
+  const lama = r || {};
+  let tarifCoo = null;
   showPrompt({
-    title: tt("Tambah HS Code", "Add HS Code"),
-    desc: t("s.nama.barang.hs.code.yang.sudah.pernah.dipakai."),
-    icon: "bi-upc-scan",
+    title: r ? tt("Ubah HS Code", "Edit HS Code") : tt("Tambah HS Code", "Add HS Code"),
+    icon: r ? "bi-pencil-square" : "bi-upc-scan",
     okText: tt("Simpan", "Save"),
+    tabs: [
+      { id: "detail", label: tt("Detail", "Details") },
+      { id: "tarif", label: tt("Tarif COO", "COO Rates"), kelas: "prompt-pane--tarif-coo" },
+    ],
+    tabAwal,
     fields: [
-      { key: "nama", label: tt("Nama barang", "Item name"), placeholder: tt("Cth: Sole Material", "e.g. Sole Material") },
+      { key: "nama", label: tt("Nama barang", "Item name"), value: lama.item_name || "", placeholder: tt("Cth: Sole Material", "e.g. Sole Material"), lebar: "setengah" },
       {
         key: "kode",
         label: "HS Code",
+        value: lama.hs_code || "",
         placeholder: tt("Cth: 6404.19.00", "e.g. 6404.19.00"),
+        lebar: "setengah",
         hint: tt("Maksimal 8 angka (titik hanya pemisah).", "At most 8 digits (dots are only separators)."),
         inputmode: "numeric",
         filter: batasiHsCode,
       },
-      isianTarifHs(null),
-      isianCooHs(""),
-      { key: "catatan", label: tt("Catatan (opsional)", "Notes (optional)"), placeholder: tt("Cth: EVA Sole", "e.g. EVA Sole") },
-      isianLartasHs([]),
+      isianKategoriHs(lama.goods_category),
+      isianTarifHs(lama.tarif_bm),
+      isianCooHs(lama.coo),
+      { key: "catatan", label: tt("Catatan (opsional)", "Notes (optional)"), value: lama.notes || "", placeholder: tt("Cth: EVA Sole", "e.g. EVA Sole") },
+      ...isianLartasHs(lama.lartas),
+      ...isianTarifCooHs(),
     ],
     onSubmit: (v) => {
-      if (!(v.nama || "").trim()) return tt("Nama barang harus diisi.", "Item name is required.");
-      const galat = periksaHsCode(v.kode);
-      if (galat) return galat;
+      const nama = (v.nama || "").trim();
+      if (!nama) return { galat: tt("Nama barang harus diisi.", "Item name is required."), isian: "nama" };
+      const galatKode = periksaHsCode(v.kode);
+      if (galatKode) return { galat: galatKode, isian: "kode" };
       const tarif = bacaTarifHs(v.tarif);
-      if (tarif.galat) return tarif.galat;
-      simpanHsCodeBaru(v.nama.trim(), batasiHsCode(v.kode), (v.catatan || "").trim(), rapikanLartas(v.lartas), tarif.nilai, cooHs(v.coo));
-      return true;
+      if (tarif.galat) return { galat: tarif.galat, isian: "tarif" };
+      const perCoo = tarifCoo.baca(v);
+      if (perCoo.galat) return perCoo;
+      const kode = batasiHsCode(v.kode);
+      const isi = [nama, kode, (v.catatan || "").trim(), lartasDariIsian(v), tarif.nilai, cooHs(v.coo), kategoriHs(v.kategori)];
+      return (async () => {
+        const galatTarif = perCoo.baru ? await simpanTarifPreferensiHs(kode, perCoo.baru, tarifCoo.tempelan) : null;
+        return galatTarif || (r ? simpanUbahHsCode(r.id, ...isi) : simpanHsCodeBaru(...isi));
+      })();
     },
   });
+  tarifCoo = pasangTabTarifCoo();
 }
 
-async function simpanHsCodeBaru(nama, kode, catatan, lartas, tarif, coo) {
-  const { data, error, lartasDitinggal, tarifDitinggal, cooDitinggal } = await simpanHsDenganLartas(
+function tambahHsCodeBaru() {
+  if (requireEdit()) bukaKotakHsCode(null);
+}
+
+function editHsCode(id, tabAwal) {
+  if (!requireEdit()) return;
+  const r = hsCodeRows.find((x) => x.id === id);
+  if (r) bukaKotakHsCode(r, tabAwal);
+}
+
+// Hasil: true = tersimpan, selain itu pesan galatnya (ditampilkan kotak isiannya)
+async function simpanHsCodeBaru(nama, kode, catatan, lartas, tarif, coo, kategori) {
+  const { data, error, lartasDitinggal, tarifDitinggal, cooDitinggal, kategoriDitinggal } = await simpanHsDenganLartas(
     (row) => supabaseClient.from("hs_code_master").insert(row).select().single(),
     {
       item_name: nama,
@@ -604,61 +747,28 @@ async function simpanHsCodeBaru(nama, kode, catatan, lartas, tarif, coo) {
       lartas: lartas || [],
       ...(tarif != null ? { tarif_bm: tarif } : {}),
       ...(coo ? { coo } : {}),
+      ...(kategori ? { goods_category: kategori } : {}),
     },
   );
   if (error) {
     console.error(error);
-    showToast(t("m.gagal.menyimpan.hs.code.baru"), "danger");
-    return;
+    return t("m.gagal.menyimpan.hs.code.baru");
   }
   hsCodeRows.push(data);
   versiHsCode++;
   renderHsCodes();
   siarkanHsCodeBerubah();
-  if (!lartasDitinggal && !tarifDitinggal && !cooDitinggal) showToast(t("w.hs.code.untuk.tersimpan", { x: nama }), "dark");
+  if (!lartasDitinggal && !tarifDitinggal && !cooDitinggal && !kategoriDitinggal) showToast(t("w.hs.code.untuk.tersimpan", { x: nama }), "dark");
+  return true;
 }
 
-function editHsCode(id) {
-  if (!requireEdit()) return;
-  const r = hsCodeRows.find((x) => x.id === id);
-  if (!r) return;
-  showPrompt({
-    title: tt("Ubah HS Code", "Edit HS Code"),
-    icon: "bi-pencil-square",
-    okText: tt("Simpan", "Save"),
-    fields: [
-      { key: "nama", label: tt("Nama barang", "Item name"), value: r.item_name || "" },
-      {
-        key: "kode",
-        label: "HS Code",
-        value: r.hs_code || "",
-        hint: tt("Maksimal 8 angka (titik hanya pemisah).", "At most 8 digits (dots are only separators)."),
-        inputmode: "numeric",
-        filter: batasiHsCode,
-      },
-      isianTarifHs(r.tarif_bm),
-      isianCooHs(r.coo),
-      { key: "catatan", label: tt("Catatan (opsional)", "Notes (optional)"), value: r.notes || "" },
-      isianLartasHs(r.lartas),
-    ],
-    onSubmit: (v) => {
-      if (!(v.nama || "").trim()) return tt("Nama barang harus diisi.", "Item name is required.");
-      const galat = periksaHsCode(v.kode);
-      if (galat) return galat;
-      const tarif = bacaTarifHs(v.tarif);
-      if (tarif.galat) return tarif.galat;
-      simpanUbahHsCode(id, v.nama.trim(), batasiHsCode(v.kode), (v.catatan || "").trim(), rapikanLartas(v.lartas), tarif.nilai, cooHs(v.coo));
-      return true;
-    },
-  });
-}
-
-async function simpanUbahHsCode(id, nama, kode, catatan, lartas, tarif, coo) {
+async function simpanUbahHsCode(id, nama, kode, catatan, lartas, tarif, coo, kategori) {
   const awal = hsCodeRows.find((x) => x.id === id);
   // Tarif & COO dikirim bila diisi, atau bila dikosongkan dari nilai yang ada (database lama tanpa kolomnya tidak ikut ditanya)
-  const kirimTarif = tarif != null || (awal && angkaTarifBm(awal.tarif_bm) != null);
+  const kirimTarif = tarif != null || (awal && angkaTarifPersen(awal.tarif_bm) != null);
   const kirimCoo = !!coo || !!(awal && cooHs(awal.coo));
-  const { error, lartasDitinggal, tarifDitinggal, cooDitinggal } = await simpanHsDenganLartas(
+  const kirimKategori = !!kategori || !!(awal && kategoriHs(awal.goods_category));
+  const { error, lartasDitinggal, tarifDitinggal, cooDitinggal, kategoriDitinggal } = await simpanHsDenganLartas(
     (row) => supabaseClient.from("hs_code_master").update(row).eq("id", id),
     {
       item_name: nama,
@@ -667,12 +777,12 @@ async function simpanUbahHsCode(id, nama, kode, catatan, lartas, tarif, coo) {
       lartas: lartas || [],
       ...(kirimTarif ? { tarif_bm: tarif == null ? null : tarif } : {}),
       ...(kirimCoo ? { coo: coo || null } : {}),
+      ...(kirimKategori ? { goods_category: kategori || null } : {}),
     },
   );
   if (error) {
     console.error(error);
-    showToast(t("m.gagal.menyimpan.perubahan"), "danger");
-    return;
+    return t("m.gagal.menyimpan.perubahan");
   }
   const r = hsCodeRows.find((x) => x.id === id);
   if (r) {
@@ -682,11 +792,13 @@ async function simpanUbahHsCode(id, nama, kode, catatan, lartas, tarif, coo) {
     if (!lartasDitinggal) r.lartas = lartas || [];
     if (!tarifDitinggal && kirimTarif) r.tarif_bm = tarif;
     if (!cooDitinggal && kirimCoo) r.coo = coo || null;
+    if (!kategoriDitinggal && kirimKategori) r.goods_category = kategori || null;
   }
   versiHsCode++;
   renderHsCodes();
   siarkanHsCodeBerubah();
-  if (!lartasDitinggal && !tarifDitinggal && !cooDitinggal) showToast(t("m.perubahan.tersimpan"), "dark");
+  if (!lartasDitinggal && !tarifDitinggal && !cooDitinggal && !kategoriDitinggal) showToast(t("m.perubahan.tersimpan"), "dark");
+  return true;
 }
 
 function deleteHsCode(id) {
@@ -694,7 +806,12 @@ function deleteHsCode(id) {
   const r = hsCodeRows.find((x) => x.id === id);
   if (!r) return;
   showConfirm(
-    t("w.hapus.hs.code.untuk", { n: r.item_name, k: r.hs_code }),
+    {
+      teks: tt("HS Code ini dihapus dari database dan tidak muncul lagi di pencarian.", "This HS Code is deleted from the database and no longer shows in searches."),
+      rincian: [[tt("Nama Barang", "Item Name"), r.item_name], ["HS Code", r.hs_code]],
+      catatan: tt("Jadwal yang sudah memakainya tidak berubah.", "Schedules already using it do not change."),
+      permanen: true,
+    },
     async () => {
       const { error } = await supabaseClient
         .from("hs_code_master")
@@ -735,7 +852,7 @@ function hsAlatTunda(nama) {
   return () =>
     muatModulTunda().then(
       () => window[nama](),
-      () => showToast(tt("Bagian aplikasi ini gagal dimuat (koneksi terputus?). Muat ulang halaman untuk mencoba lagi.", "This part of the app failed to load (connection lost?). Reload the page to try again."), "danger", { tetap: true, aksi: aksiMuatUlangHalaman() }),
+      modulTundaGagal,
     );
 }
 [["#btnHsCodeCetak", "cetakHsCode"], ["#btnHsCodeExcel", "unduhExcelHsCode"]].forEach(([sel, nama]) => {
@@ -825,10 +942,9 @@ const hsCodeListEl = $("#hsCodeList");
 if (hsCodeListEl) {
   hsCodeListEl.addEventListener("click", (e) => {
     const editBtn = e.target.closest("[data-edit-hscode]");
-    if (editBtn) return editHsCode(editBtn.dataset.editHscode);
+    // Sedang menyaring yang tarif COO-nya belum lengkap: langsung ke tab yang perlu diisi
+    if (editBtn) return editHsCode(editBtn.dataset.editHscode, hsSaring.coo === "kurang" ? "tarif" : "");
     const delBtn = e.target.closest("[data-del-hscode]");
     if (delBtn) return deleteHsCode(delBtn.dataset.delHscode);
-    const prefBtn = e.target.closest("[data-tarif-pref-hs]");
-    if (prefBtn && typeof bukaTarifPreferensiHs === "function") return bukaTarifPreferensiHs(prefBtn.dataset.tarifPrefHs, prefBtn.dataset.tarifPrefNama);
   });
 }

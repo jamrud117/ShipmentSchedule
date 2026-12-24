@@ -61,12 +61,14 @@ async function extractPdfText(file) {
   return { text: pageTexts.join("\n\n"), pageTexts, pagesItems, pdf, lib: pdfjsLib };
 }
 
-function pibDateToISO(dmy) {
+/* Tanggal (DD-MM-YYYY) & angka gaya dokumen bea cukai -- dipakai pembaca
+   PIB (di sini) & PEB (pdf-peb.js) */
+function pabeanTglISO(dmy) {
   const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec((dmy || "").trim());
   return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
 }
 // Angka gaya PIB: koma = pemisah ribuan, titik = desimal (mis
-function pibNum(s) {
+function pabeanAngka(s) {
   if (s == null) return null;
   const n = Number(String(s).replace(/,/g, ""));
   return isFinite(n) ? n : null;
@@ -188,7 +190,7 @@ function extractItemDetailColumn(pagesItems, nItems) {
   // Token bisa berawalan "-" (varian cetakan CEISA tertentu) dan satuan bisa TERPECAH jadi beberapa
   const numTok = (s) => {
     const m = /^-?\s*([\d,]+\.?\d*)$/.exec((s || "").trim());
-    return m ? pibNum(m[1]) : null;
+    return m ? pabeanAngka(m[1]) : null;
   };
   // "SET (SET)" -> "SET" · "NUMBER OF PACKAGE (PK)" -> "PK"
   const satuanCode = (s) => {
@@ -289,7 +291,7 @@ function parsePibPdfText(text, pagesItems) {
   const skbList = [];
   const dokPelengkap = dokPelengkapKosong();
   docRows.forEach((r) => {
-    const tanggal = pibDateToISO(r.tanggalDMY);
+    const tanggal = pabeanTglISO(r.tanggalDMY);
     const kenal = kenaliDokumenPelengkap(r);
     if (kenal && kenal.pengiriman) return tambahDokumenPengiriman(dokPelengkap[kenal.pengiriman], r.nomor, tanggal);
     if (!kenal) {
@@ -408,7 +410,7 @@ function parsePibPdfText(text, pagesItems) {
       if (sebaris) {
         const nama = sebaris[1].toUpperCase().replace(/\s+/g, " ");
         const angka = sebaris[2].trim().split(/\s+/);
-        if (hasil[nama] == null) hasil[nama] = pibNum(angka[0]);
+        if (hasil[nama] == null) hasil[nama] = pabeanAngka(angka[0]);
         return;
       }
 
@@ -424,7 +426,7 @@ function parsePibPdfText(text, pagesItems) {
         const nama = antre.shift();
         if (!nama) return;
         const angka = teks.split(/\s+/);
-        if (hasil[nama] == null) hasil[nama] = pibNum(angka[0]);
+        if (hasil[nama] == null) hasil[nama] = pabeanAngka(angka[0]);
       }
     });
     return hasil;
@@ -502,7 +504,7 @@ function parsePibPdfText(text, pagesItems) {
     });
     const blob = lines.map((l) => l.text).join(" ");
     out.container = pdfTeksKontainer(blob);
-    const mu = blob.match(/\b(FCL|LCL)\b/i);
+    const mu = blob.match(/\b(FCL|LCL|EMPTY)\b/i);
     if (mu) out.muatan = mu[1].toUpperCase();
     return out;
   })();
@@ -515,30 +517,30 @@ function parsePibPdfText(text, pagesItems) {
     /17\.\s*House-BL\/AWB\s*:\s*No\.\s*(\S+)\s*Tgl\.\s*(\d{2}-\d{2}-\d{4})/i,
   );
   const masterBlDate =
-    (masterBlM && pibDateToISO(masterBlM[2])) ||
-    (masterRow && pibDateToISO(masterRow.tanggalDMY)) ||
+    (masterBlM && pabeanTglISO(masterBlM[2])) ||
+    (masterRow && pabeanTglISO(masterRow.tanggalDMY)) ||
     "";
   const houseBlDate =
-    (houseBlM && pibDateToISO(houseBlM[2])) ||
-    (houseRow && pibDateToISO(houseRow.tanggalDMY)) ||
+    (houseBlM && pabeanTglISO(houseBlM[2])) ||
+    (houseRow && pabeanTglISO(houseRow.tanggalDMY)) ||
     "";
 
   const fields = {
     noAju,
     docNo: pendaftaranMatch ? pendaftaranMatch[1] : "",
-    docDate: pendaftaranMatch ? pibDateToISO(pendaftaranMatch[2]) : "",
+    docDate: pendaftaranMatch ? pabeanTglISO(pendaftaranMatch[2]) : "",
     party: partyName,
     forwarder,
     container: petiKemas.container,
     muatan: petiKemas.muatan,
     invoice: invoiceRow ? invoiceRow.nomor : "",
-    invoiceDate: invoiceRow ? pibDateToISO(invoiceRow.tanggalDMY) : "",
+    invoiceDate: invoiceRow ? pabeanTglISO(invoiceRow.tanggalDMY) : "",
     /* Semua invoice (380) & Packing List (217) di lembar dokumen --
        dipasangkan jadi baris Invoice & Packing List form (helpers.js:
        pasangkanInvoicePl). invoice / invoiceDate = yang pertama. */
     dokInvoice: pasangkanInvoicePl(
-      docRows.filter((r) => kodeDokumen(r.kode) === "380" || /^INVOICE$/i.test(r.label)).map((r) => ({ nomor: r.nomor, tanggal: pibDateToISO(r.tanggalDMY) })),
-      docRows.filter((r) => kodeDokumen(r.kode) === "217").map((r) => ({ nomor: r.nomor, tanggal: pibDateToISO(r.tanggalDMY) })),
+      docRows.filter((r) => kodeDokumen(r.kode) === "380" || /^INVOICE$/i.test(r.label)).map((r) => ({ nomor: r.nomor, tanggal: pabeanTglISO(r.tanggalDMY) })),
+      docRows.filter((r) => kodeDokumen(r.kode) === "217").map((r) => ({ nomor: r.nomor, tanggal: pabeanTglISO(r.tanggalDMY) })),
     ),
     dokPelengkap,
     masterBL: masterRow ? masterRow.nomor : (masterBlM ? masterBlM[1] : ""),
@@ -555,9 +557,9 @@ function parsePibPdfText(text, pagesItems) {
       : "",
     vessel,
     voyage,
-    ndpbm: ndpbmMatch ? pibNum(ndpbmMatch[1]) : null,
-    freight: freightMatch ? pibNum(freightMatch[1]) : null,
-    insurance: asuransiMatch ? pibNum(asuransiMatch[1]) : null,
+    ndpbm: ndpbmMatch ? pabeanAngka(ndpbmMatch[1]) : null,
+    freight: freightMatch ? pabeanAngka(freightMatch[1]) : null,
+    insurance: asuransiMatch ? pabeanAngka(asuransiMatch[1]) : null,
     // PIB final sudah bulat ke ribuan; dibulatkan lagi = sama (aturan satu, bulatkanBm)
     bm: bulatkanBm(bmM),
     ppn: ppnM,
@@ -570,14 +572,14 @@ function parsePibPdfText(text, pagesItems) {
     dataPabean: (() => {
       const dp = pibDataPabean(text, pagesItems);
       const pl = docRows.find((r) => kodeDokumen(r.kode) === "217");
-      return pl ? rapikanDataPabean(Object.assign({ packingListNomor: pl.nomor, packingListTanggal: pibDateToISO(pl.tanggalDMY) }, dp)) : dp;
+      return pl ? rapikanDataPabean(Object.assign({ packingListNomor: pl.nomor, packingListTanggal: pabeanTglISO(pl.tanggalDMY) }, dp)) : dp;
     })(),
   };
 
   /* ETD & ETA (terapkanTanggalDokumen, apply-to-form.js): ETD mengikuti
      tanggal Master / House B/L-AWB di atas; ETA = Perkiraan Tanggal Tiba
      (field 11). */
-  fields.eta = etaMatch ? pibDateToISO(etaMatch[1]) : "";
+  fields.eta = etaMatch ? pabeanTglISO(etaMatch[1]) : "";
   if (!masterBlDate && !houseBlDate) notes.push(t("w.tanggal.bl.awb.tidak.terbaca"));
 
   // --- Barang: field 32 form resmi BC 2.0 urutannya SELALU "Pos Tarif HS" dulu
@@ -654,8 +656,8 @@ function parsePibPdfText(text, pagesItems) {
             block,
           );
         if (qtyM) {
-          qty = pibNum(qtyM[1]);
-          netto = pibNum(qtyM[2]);
+          qty = pabeanAngka(qtyM[1]);
+          netto = pabeanAngka(qtyM[2]);
           satuan = qtyM[4];
         }
       }
@@ -678,7 +680,7 @@ function parsePibPdfText(text, pagesItems) {
     .filter((it) => it.namaBarang);
 
   // Berat Kotor (bruto) di form BC 2.0 CUMA ada di level pengiriman (field 29, total)
-  const totalBrutoVal = beratMatch ? pibNum(beratMatch[2]) : null;
+  const totalBrutoVal = beratMatch ? pabeanAngka(beratMatch[2]) : null;
 
   const items = rawItems.map((it, idx) => {
     const base = {
@@ -717,7 +719,7 @@ function parsePibPdfText(text, pagesItems) {
     if (it.netto != null) base.netto = it.netto;
     if (it.satuan) base.satuan = it.satuan;
     if (rawItems.length === 1 && gotQty) {
-      const nilaiFob = nilaiFobMatch ? pibNum(nilaiFobMatch[1]) : null;
+      const nilaiFob = nilaiFobMatch ? pabeanAngka(nilaiFobMatch[1]) : null;
       if (nilaiFob != null && base.qty)
         base.harga = roundNum(nilaiFob / base.qty, 4);
     }

@@ -585,6 +585,14 @@ function danaTafsirAngka(tok) {
   if (/^\(?-?\d{1,3}(?:,\d{3})+\.\d{3}\)?$/.test(s)) hasil.push(danaAngka(s.replace(/\./g, ",")));
   return [...new Set(hasil)];
 }
+// Semua kombinasi tafsiran satu deret angka (paling banyak 64)
+function danaTafsirDeret(deret) {
+  let kombinasi = [[]];
+  deret.map(danaTafsirAngka).forEach((c) => {
+    kombinasi = kombinasi.flatMap((x) => c.map((v) => x.concat([v]))).slice(0, 64);
+  });
+  return kombinasi;
+}
 
 /* Angka-angka sesudah Rate. Kolom yang kosong tidak tercetak:
      4 angka  Amount, VAT, PPH 23, Total   (Amount + VAT - PPH = Total)
@@ -641,23 +649,18 @@ function danaAngkaBarisTabel(token, qty, rate) {
     }
     return { amount: a[0], ppn: n === 2 && danaPpnWajar(a[1], a[0]) ? a[1] : 0, pph: 0, total, cocok: n === 1 || Math.abs(a[0] - total) <= 1 };
   };
-  const tafsir = (deret) => {
-    let kombinasi = [[]];
-    deret.map(danaTafsirAngka).forEach((c) => { kombinasi = kombinasi.flatMap((k) => c.map((v) => k.concat([v]))).slice(0, 64); });
-    return kombinasi;
-  };
   // Qty yang titik desimalnya hilang ("1000" untuk 1.000): kedua tafsirannya diuji ke Rate x Qty
   const daftarKali = [qty, qty >= 1000 && qty % 1000 === 0 ? qty / 1000 : 0]
     .filter((q) => q > 0 && rate > 0)
     .map((q) => Math.round(q * rate * 100) / 100);
   const cocokKali = (h) => daftarKali.some((k) => Math.abs(h.amount - k) <= 1);
   const susunan = danaSusunRibuan(token);
-  const kombinasi = tafsir(susunan[0]);
+  const kombinasi = danaTafsirDeret(susunan[0]);
   const hasil = kombinasi.map(urai);
   let pilih = hasil.find((h) => h.cocok && cocokKali(h)) || hasil.find((h) => h.cocok);
   // Susunan asli tak terpastikan: coba gabungan koma ribuan yang hilang -- hanya yang hitungannya benar
   for (let s = 1; !pilih && s < susunan.length; s++) {
-    const lain = tafsir(susunan[s]).map(urai);
+    const lain = danaTafsirDeret(susunan[s]).map(urai);
     pilih = lain.find((h) => h.cocok && h.amount > 0 && (cocokKali(h) || !daftarKali.length)) || lain.find((h) => h.cocok && h.amount > 0 && susunan[s].length >= 3);
   }
   if (pilih) return pilih;
@@ -683,12 +686,7 @@ function danaAngkaBarisTabel(token, qty, rate) {
    bisa 1 rupiah di atas Amount + VAT - PPH yang tertulis -- itu masih "sendiri". */
 function danaAngkaTotalTabel(l) {
   const token = (danaNolHuruf(String(l || "").replace(/^[^A-Za-z0-9]*(?:SUB\s*-?\s*|GRAND\s+)?TOTAL\b/i, "")).match(/\d[\d,.]*\d|\d/g) || []);
-  const tafsir = (deret) => {
-    let kombinasi = [[]];
-    deret.map(danaTafsirAngka).forEach((c) => { kombinasi = kombinasi.flatMap((k) => c.map((v) => k.concat([v]))).slice(0, 64); });
-    return kombinasi;
-  };
-  const kombinasi = tafsir(token);
+  const kombinasi = danaTafsirDeret(token);
   const urai = (a) => {
     const n = a.length;
     if (n >= 4) return { dpp: a[0], ppn: a[1], pph: a[2], total: a[n - 1], angka: a, sendiri: Math.abs(a[0] + a[1] - a[2] - a[n - 1]) <= 1 };
@@ -701,7 +699,7 @@ function danaAngkaTotalTabel(l) {
   if (pilih) return pilih;
   // koma ribuan yang hilang ("10040 684"): susunan gabungan yang tidak bertentangan dengan dirinya
   for (const deret of danaSusunRibuan(token).slice(1)) {
-    const lain = tafsir(deret).map(urai).find((h) => h.sendiri && h.angka.length >= 2);
+    const lain = danaTafsirDeret(deret).map(urai).find((h) => h.sendiri && h.angka.length >= 2);
     if (lain) return lain;
   }
   return hasil[0];
@@ -952,6 +950,8 @@ const danaRapikanUraian = (d) => String(d || "")
   .replace(/^7([A-Z])(?=\s|$)/, "Z$1")
   // singkatan yang menempel hasil OCR: "DOFEE" / "EDIFEE" / "EDIPIB" -> "DO FEE" / "EDI FEE" / "EDI PIB"
   .replace(/\b(DO|EDI|DOC|ADM|THC|LSS|BAF|CAF|PIB|PEB)(FEE|PIB|PEB|CHARGES?)\b/g, "$1 $2")
+  // "Stam Fee" -> "Stamp Fee": huruf terakhir yang tertelan garis tabel
+  .replace(/\bSTAM\b/gi, (x) => x + (x === "STAM" ? "P" : "p"))
   // huruf pertama yang terbaca kecil pada uraian berhuruf besar ("insurance Fee")
   .replace(/^[a-z](?=[a-z]+\s+[A-Z])/, (x) => x.toUpperCase())
   // kurung tutup singkatan yang hilang: "Certificate of Original (CO Fee" -> "(CO) Fee"
@@ -1422,7 +1422,9 @@ function bacaInvoiceRincian(teks) {
   const invoiceNo = danaNomorInvoiceLabel(isi) || danaNomorSesudahJudul(isi) || umum.invoiceNo;
   let lines = [];
   if (barang.length && (!ringkas || Math.abs(jumlahBarang - ringkas.dpp) <= 1)) {
-    lines = barang.map((b) => ({ desc: danaRapikanUraian(barang.length === 1 && uraianSurveyor ? uraianSurveyor : b.uraian), amount: danaNilaiBaris(b.jumlah), ppnRate: tarif }));
+    // Tagihan truk "2 RIT x 1.500.000": jumlah ritnya ikut (tipe mobil Trucking, fund-lines.js)
+    const rit = (b) => (/^(?:RIT|TRIP|TRUCK)/i.test(b.satuan) && b.qty > 1 ? { rit: b.qty } : {});
+    lines = barang.map((b) => Object.assign({ desc: danaRapikanUraian(barang.length === 1 && uraianSurveyor ? uraianSurveyor : b.uraian), amount: danaNilaiBaris(b.jumlah), ppnRate: tarif }, rit(b)));
   } else if (ringkas && ringkas.sendiri) {
     /* Baris tabel tak terbaca utuh, tapi ringkasannya pasti: satu baris seharga Sub
        Total. Uraian satu baris yang TERBACA tidak dipinjam -- jumlahnya bukan Sub Total. */
@@ -1509,17 +1511,39 @@ function danaTambahSebagaiDokumen(h) {
   const panel = typeof docNumPanelEl === "function" ? docNumPanelEl("fund") : null;
   if (!panel || typeof tambahFundDokumen !== "function") return false;
   const id = tambahFundDokumen(h.debitNote ? "debit" : "invoice", h.invoiceNo, h.invoiceDate);
-  const lama = fundLines.filter((b) => String(b.desc || "").trim() || parseRupiah(b.amount));
+  const lama = fundLines.filter(fundBarisBerisi);
   fundLines = lama.concat(h.lines.map((l) => Object.assign({}, l, { dok: id }, l.grupPpn ? { grupPpn: `${id}:${l.grupPpn}` } : {})));
   renderFundDokumen();
   renderFundLines();
   const bl = panel.querySelector('[data-dn="blAwb"]');
   if (bl && h.blAwb) {
+    const lama = fundDaftarAwb(bl.value).length;
     const semua = [...new Set(danaRapatBl(bl.value).split("/").concat(h.blAwb.split("/")).filter(Boolean))];
     bl.value = semua.join("/");
+    if (semua.length === lama + 1) danaIsiUkuran(panel, h, lama, lama + 1);
+    else if (semua.length === lama) danaIsiUkuran(panel, h, Math.max(0, semua.indexOf(danaRapatBl(h.blAwb))), lama, true);
   }
   danaPakaiTotalInvoice(h, id);
   return true;
+}
+
+/* Berat, volume & lama storage yang tercetak di invoicenya (h.ukuran, udara: berat
+   tagihnya) -> { isian Pengajuan Dana: nilai }. `h.ukuranKetik` = yang diketik sendiri
+   di review Split Invoice, apa adanya. */
+const danaUkuranIsian = (h) => {
+  const u = h.ukuran || {};
+  return Object.assign({ beratKg: (/^Air/.test(h.transactionType) && u.tagih) || u.kg, volumeCbm: u.cbm, storageHari: u.hari }, h.ukuranKetik);
+};
+/* -> isian Ukuran Kiriman, di bagian BL/AWB ke-`ke` dari `dari`. `lengkapi` = hanya
+   yang masih kosong: invoice berikutnya untuk BL/AWB yang sama (storage-nya ditagih
+   terpisah) menambah lama storage tanpa menimpa ukuran invoice pertamanya. */
+function danaIsiUkuran(panel, h, ke, dari, lengkapi) {
+  Object.entries(danaUkuranIsian(h)).forEach(([k, v]) => {
+    const el = panel.querySelector(`[data-dn="${k}"]`);
+    if (!el || (lengkapi && (!v || (el.value.split("/")[ke] || "").trim()))) return;
+    const cbm = k === "volumeCbm";
+    el.value = typeof v !== "string" ? bqUkuranTulis(dari > 1 ? el.value : "", ke, dari, v, cbm) : cbm ? bqVolumeRapi(v) : v;
+  });
 }
 
 /* Isi form Pengajuan Dana dengan hasil baca */
@@ -1554,6 +1578,16 @@ function danaIsiForm(h) {
   setel("invoiceDate", h.invoiceDate);
   setel("invoiceDueDate", h.invoiceDueDate);
   setel("blAwb", h.blAwb);
+  danaIsiUkuran(panel, h, 0, 1);
+  /* Incoterms yang tertulis di invoicenya -- hanya bila jadwal BL/AWB-nya tidak
+     mengisinya (fundIsiDariAwb); tetap dianggap isian otomatis. Yang dipilih
+     sendiri di review Split Invoice (h.incoterm) menang atas keduanya. */
+  const syarat = panel.querySelector('[data-dn="incoterm"]');
+  if (h.incoterm != null) setel("incoterm", h.incoterm, true);
+  else if (syarat && !syarat.value && h.ukuran) {
+    setel("incoterm", h.ukuran.terms);
+    syarat.dataset.autoAwb = syarat.value;
+  }
   const tglButuh = panel.querySelector('[data-dn="docDate"]');
   if (tglButuh && !tglButuh.value) setel("docDate", h.invoiceDueDate || h.invoiceDate);
   const dept = panel.querySelector('[data-dn="department"]');
@@ -1600,7 +1634,7 @@ function danaPesanTotalDipakai(dokumen) {
   if (!dipakai.length) return "";
   const rp = fmtRp;
   const sebut = dipakai.map((h) => `${h.invoiceNo || danaNamaJenis(h)} ${rp(h.totalDipakai.invoice)} (${tt("hitungan", "computed")} ${rp(h.totalDipakai.hitung)})`).join(", ");
-  return tt(`TOTAL mengikuti invoice karena beda pembulatan: ${sebut}.`, `TOTAL follows the invoice because of a rounding difference: ${sebut}.`);
+  return tt(`TOTAL mengikuti invoice karena pembulatannya berbeda: ${sebut}.`, `TOTAL follows the invoice because the rounding differs: ${sebut}.`);
 }
 
 /* ==================================================================
@@ -1644,7 +1678,7 @@ const danaVendorSama = (a, b) => danaKunciVendor(a) === danaKunciVendor(b);
 /* "Invoice AO2607101 (12 baris) + Debit Note AO2607102 (2 baris)" */
 const danaRingkasDokumen = (daftar) =>
   daftar
-    .map((h) => `${danaNamaJenis(h)} ${h.invoiceNo || "?"} (${tt(`${h.lines.length} baris`, `${h.lines.length} lines`)})`)
+    .map((h) => `${danaNamaJenis(h)} ${h.invoiceNo || "?"} (${tt(`${h.lines.length} baris`, `${h.lines.length} line(s)`)})`)
     .join(" + ");
 
 async function danaDaftarVendor() {
@@ -1735,8 +1769,8 @@ function danaBuangKembar(dokumen) {
     const dibuang = lebihBaik > 0 ? unik[i] : h;
     if (lebihBaik > 0) unik[i] = h;
     const hal = danaSebutHalaman(dibuang.halaman);
-    catatan.push(tt(`${hal ? `Halaman ${hal}` : "Satu bagian"} mengulang ${danaNamaJenis(h)} ${h.invoiceNo} — dilewati.`,
-      `${hal ? `Page ${hal}` : "One part"} repeats ${danaNamaJenis(h)} ${h.invoiceNo} — skipped.`));
+    catatan.push(tt(`${hal ? `Halaman ${hal}` : "Satu bagian"} mengulang ${danaNamaJenis(h)} ${h.invoiceNo}, jadi dilewati.`,
+      `${hal ? `Page ${hal}` : "One part"} repeats ${danaNamaJenis(h)} ${h.invoiceNo}, so it was skipped.`));
   });
   return { unik, catatan };
 }
@@ -1909,6 +1943,7 @@ async function danaBacaBerkasBanyak(file, vendor, progres, opsi) {
     h.ocr = !!hasilOcr;
     // Markdown / teks (biasanya hasil OCR alat lain): pratinjau review = teksnya sendiri
     h.dariTeks = dariTeks;
+    h.ukuran = bqUkuranTeks(b.teks); // terms, berat, volume & kontainer yang tercetak (banding-quotation.js)
     /* Sumber gambarnya untuk pratinjau pop-up review (Split Invoice): dokumen pdf.js
        atau berkas gambarnya, halaman-halamannya, dan putaran yang dipakai OCR (halaman
        lanskap 90° / 270°, scan terbalik 180°) supaya pratinjaunya tegak. TIDAK ikut
@@ -1971,7 +2006,7 @@ async function danaBacaBerkasBanyak(file, vendor, progres, opsi) {
     halaman = ocr.halaman.map((x) => x.teks);
     teks = ocr.teks;
     utuh = null;
-    if (ocr.terpotong) catatan.push(tt("Hanya halaman-halaman pertama yang dibaca OCR.", "Only the first pages were read with OCR."));
+    if (ocr.terpotong) catatan.push(tt("Hasil scan ini panjang, jadi hanya halaman awalnya yang dibaca.", "This scan is long, so only its first pages were read."));
   } else if (danaAdalahGambar(file)) {
     throw Object.assign(new Error("OCR tidak tersedia"), { galatOcr: true });
   }
@@ -2018,7 +2053,7 @@ function danaLaporOcr(nama, urutan, jumlah, bolehTampil) {
     const tahap = DANA_TAHAP_OCR[kini.tahap];
     const uraian = tahap
       ? tt(tahap[0], tahap[1])
-      : tt("Menyiapkan mesin OCR (unduhan pertama ±7 MB, hanya sekali)", "Preparing the OCR engine (first-time download ≈7 MB, once only)");
+      : tt("Menyiapkan pembaca scan (unduhan ±7 MB, hanya sekali)", "Preparing the scan reader (≈7 MB download, just once)");
     const persen = kini.persen > 0 && kini.persen < 1 ? ` ${Math.round(kini.persen * 100)}%` : "";
     showToast(`${awalan}${nama}${hal}: ${uraian}${persen}…`, "info", { tetap: true, judul: tt("Membaca hasil scan (OCR)", "Reading the scan (OCR)") });
   };
@@ -2099,8 +2134,8 @@ function danaSamakanBl(terbaca) {
     const hitung = (x) => ocr.filter((h) => h.blAwb === x).length;
     const pilih = kelompok.slice().sort((a, b) => hitung(b) - hitung(a) || seringAwalan(b) - seringAwalan(a) || b.length - a.length)[0];
     kelompok.filter((x) => x !== pilih).forEach((x) => ocr.filter((h) => h.blAwb === x).forEach((h) => { h.blAwb = pilih; }));
-    catatan.push(tt(`Nomor B/L / AWB sedikit berbeda antar dokumen (${kelompok.join(" / ")}) — dipakai ${pilih}.`,
-      `B/L / AWB numbers differ slightly between documents (${kelompok.join(" / ")}) — using ${pilih}.`));
+    catatan.push(tt(`Nomor B/L / AWB antar dokumen sedikit berbeda (${kelompok.join(" / ")}). Yang dipakai: ${pilih}.`,
+      `The documents' B/L / AWB numbers differ slightly (${kelompok.join(" / ")}). Using ${pilih}.`));
   });
   return catatan;
 }
@@ -2127,27 +2162,27 @@ function danaPesanPulih(p) {
   const rp = fmtRp;
   const persen = (x) => `${String(x).replace(".", ",")}%`;
   if (p.alasan === "ppn") {
-    return tt(`Tarif PPN diselaraskan dengan baris TOTAL: ${p.uraian} ${persen(p.dari)} → ${persen(p.ke)}.`,
-      `VAT rate aligned with the TOTAL row: ${p.uraian} ${persen(p.dari)} → ${persen(p.ke)}.`);
+    return tt(`Tarif PPN disesuaikan dengan baris TOTAL: ${p.uraian} ${persen(p.dari)} → ${persen(p.ke)}.`,
+      `VAT rate adjusted to the TOTAL row: ${p.uraian} ${persen(p.dari)} → ${persen(p.ke)}.`);
   }
   if (p.alasan === "rate") {
-    return tt(`Amount diperbaiki otomatis dari Rate karena VAT barisnya cocok dengan itu: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`,
-      `Amount corrected automatically from the Rate, which the line's VAT confirms: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`);
+    return tt(`Amount dibetulkan dari Rate, karena VAT di baris itu cocok: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`,
+      `Amount corrected from the Rate, because that line's VAT matches: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`);
   }
   if (p.alasan === "baris") {
-    return tt(`Amount diperbaiki otomatis dari Qty × Rate karena Total barisnya cocok dengan itu: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`,
-      `Amount corrected automatically from Qty × Rate, which the line's Total confirms: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`);
+    return tt(`Amount dibetulkan dari Qty × Rate, karena Total di baris itu cocok: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`,
+      `Amount corrected from Qty × Rate, because that line's Total matches: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`);
   }
-  return tt(`Angka diperbaiki otomatis agar jumlahnya sesuai SUB TOTAL: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`,
-    `Number corrected automatically to match the SUB TOTAL: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`);
+  return tt(`Angka dibetulkan supaya jumlahnya sama dengan SUB TOTAL: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`,
+    `Number corrected so the sum equals the SUB TOTAL: ${p.uraian} ${rp(p.dari)} → ${rp(p.ke)}.`);
 }
 
 /* Kalimat nilai tepat Qty x Rate yang dipakai (bacaInvoiceTabel, h.tepat) */
 function danaPesanTepat(x) {
   const qty = angkaLokal(x.qty, "en-US", { maximumFractionDigits: 3 });
   const kali = `${qty} × ${formatNilai(x.rate)} = ${formatNilai(x.nilai)}`;
-  return tt(`${x.uraian}: nilai tepat Qty × Rate ${kali} (tercetak ${formatNilai(x.tercetak)}) — vendor menghitung TOTAL dari nilai tepat ini.`,
-    `${x.uraian}: exact Qty × Rate ${kali} (printed ${formatNilai(x.tercetak)}) — the vendor computes the TOTAL from this exact value.`);
+  return tt(`${x.uraian}: hasil tepat Qty × Rate ${kali}, tercetak ${formatNilai(x.tercetak)}. Vendor menghitung TOTAL dari angka yang tepat.`,
+    `${x.uraian}: Qty × Rate is exactly ${kali}, printed as ${formatNilai(x.tercetak)}. The vendor works out the TOTAL from the exact figure.`);
 }
 
 /* Terapkan hasil baca ke form. `catatan` = pesan tambahan dari pemanggil
@@ -2171,14 +2206,14 @@ function danaTerapkanDokumen(terbaca, catatan) {
      membawa uraiannya sendiri. */
   if (banyak) {
     const beda = [...new Set(pakai.map((h) => h.transactionType).filter(Boolean))];
-    if (beda.length > 1) peringatan.push(tt(`Jenis transaksi berbeda antar dokumen (${beda.join(", ")}) — form memakai milik dokumen utama.`,
-      `Transaction type differs between documents (${beda.join(", ")}) — the form uses the main document's.`));
+    if (beda.length > 1) peringatan.push(tt(`Jenis transaksi tiap dokumen berbeda (${beda.join(", ")}). Form memakai jenis dari dokumen utama.`,
+      `The documents have different transaction types (${beda.join(", ")}). The form uses the main document's.`));
   }
   const dariOcr = pakai.some((h) => h.ocr);
 
   const panel = typeof docNumPanelEl === "function" ? docNumPanelEl("fund") : null;
   const nilaiForm = (k) => String(((panel && panel.querySelector(`[data-dn="${k}"]`)) || {}).value || "").trim();
-  const adaRincian = typeof fundLines !== "undefined" && fundLines.some((b) => String(b.desc || "").trim() || parseRupiah(b.amount));
+  const adaRincian = typeof fundLines !== "undefined" && fundLines.some(fundBarisBerisi);
   const nomorUtamaForm = nilaiForm("invoiceNo");
   const nomorForm = new Set([nomorUtamaForm].concat(typeof fundDokumen !== "undefined" ? fundDokumen.map((d) => d.nomor) : []).map(danaNomorKunci).filter(Boolean));
   const sudahAda = (h) => !!h.invoiceNo && nomorForm.has(danaNomorKunci(h.invoiceNo));
@@ -2192,16 +2227,16 @@ function danaTerapkanDokumen(terbaca, catatan) {
     dokumen.forEach((h) => {
       (h.pulih || []).forEach((p) => peringatan.push(danaPesanPulih(p)));
       if (h.akunLain && h.akunLain.length) {
-        peringatan.push(tt(`Akun lain tidak punya isian: ${h.akunLain.map((a) => a.nama).join(", ")} — cek totalnya.`,
-          `Other accounts have no field: ${h.akunLain.map((a) => a.nama).join(", ")} — check the total.`));
+        peringatan.push(tt(`Akun ini tidak punya isian di form: ${h.akunLain.map((a) => a.nama).join(", ")}. Periksa totalnya.`,
+          `These accounts have no field in the form: ${h.akunLain.map((a) => a.nama).join(", ")}. Check the total.`));
       } else if (h.cocok === false) {
         peringatan.push(dokumen.length > 1
-          ? tt(`Total di ${danaNamaJenis(h)} ${h.invoiceNo} ${rp(h.totalInvoice)} berbeda — cek rinciannya.`, `Total of ${danaNamaJenis(h)} ${h.invoiceNo} ${rp(h.totalInvoice)} differs — check the lines.`)
-          : tt(`Total di invoice ${rp(h.totalInvoice)} berbeda — cek rinciannya.`, `Invoice total ${rp(h.totalInvoice)} differs — check the lines.`));
+          ? tt(`Total di ${danaNamaJenis(h)} ${h.invoiceNo} ${rp(h.totalInvoice)} berbeda. Periksa rinciannya.`, `The total on ${danaNamaJenis(h)} ${h.invoiceNo} ${rp(h.totalInvoice)} differs. Check the lines.`)
+          : tt(`Total di invoice ${rp(h.totalInvoice)} berbeda. Periksa rinciannya.`, `The total on invoice ${rp(h.totalInvoice)} differs. Check the lines.`));
       }
     });
     // Hasil scan: angka & nomornya selalu dicocokkan dengan dokumen asli (OCR tidak pernah 100%)
-    const catatanOcr = dariOcr ? ` ${tt("Dibaca dengan OCR dari hasil scan — cocokkan angka & nomornya dengan dokumen asli.", "Read with OCR from a scan — match the numbers against the original document.")}` : "";
+    const catatanOcr = dariOcr ? ` ${tt("Dibaca dari hasil scan. Cocokkan angka dan nomornya dengan dokumen asli.", "Read from a scan. Check the figures and numbers against the original document.")}` : "";
     const totalDipakai = danaPesanTotalDipakai(dokumen);
     // Perbaikan dari pengajuan sebelumnya (fund-ocr-belajar.js)
     const belajar = typeof belajarPesan === "function" ? belajarPesan(dokumen) : "";
@@ -2213,10 +2248,10 @@ function danaTerapkanDokumen(terbaca, catatan) {
   const tambah = () => {
     baru.forEach(danaTambahSebagaiDokumen);
     selesai(baru.length === 1
-      ? tt(`${danaNamaJenis(baru[0])} ${baru[0].invoiceNo} ditambahkan: ${baru[0].lines.length} baris. Periksa lalu simpan.`,
-        `${danaNamaJenis(baru[0])} ${baru[0].invoiceNo} added: ${baru[0].lines.length} line(s). Check, then save.`)
-      : tt(`${baru.length} dokumen ditambahkan: ${danaRingkasDokumen(baru)}. Periksa lalu simpan.`,
-        `${baru.length} documents added: ${danaRingkasDokumen(baru)}. Check, then save.`), baru);
+      ? tt(`${danaNamaJenis(baru[0])} ${baru[0].invoiceNo} ditambahkan: ${baru[0].lines.length} baris. Periksa dulu, lalu simpan.`,
+        `${danaNamaJenis(baru[0])} ${baru[0].invoiceNo} added: ${baru[0].lines.length} line(s). Check them, then save.`)
+      : tt(`${baru.length} dokumen ditambahkan: ${danaRingkasDokumen(baru)}. Periksa dulu, lalu simpan.`,
+        `${baru.length} document(s) added: ${danaRingkasDokumen(baru)}. Check them, then save.`), baru);
   };
 
   /* Isi form dari awal: dokumen utama mengisi form, sisanya jadi dokumen tambahan */
@@ -2226,21 +2261,21 @@ function danaTerapkanDokumen(terbaca, catatan) {
     let pesan;
     if (diganti) {
       pesan = banyak
-        ? tt(`Form diganti dengan ${pakai.length} dokumen: ${danaRingkasDokumen(pakai)}. Periksa lalu simpan.`, `Form replaced with ${pakai.length} documents: ${danaRingkasDokumen(pakai)}. Check, then save.`)
-        : tt(`Form diganti dengan ${danaNamaJenis(utama)} ${utama.invoiceNo}. Periksa lalu simpan.`, `Form replaced with ${danaNamaJenis(utama)} ${utama.invoiceNo}. Check, then save.`);
+        ? tt(`Form diganti dengan ${pakai.length} dokumen: ${danaRingkasDokumen(pakai)}. Periksa dulu, lalu simpan.`, `Form replaced with ${pakai.length} document(s): ${danaRingkasDokumen(pakai)}. Check it, then save.`)
+        : tt(`Form diganti dengan ${danaNamaJenis(utama)} ${utama.invoiceNo}. Periksa dulu, lalu simpan.`, `Form replaced with ${danaNamaJenis(utama)} ${utama.invoiceNo}. Check it, then save.`);
     } else if (utama.jenisDokumen === "billing") {
       const sptnp = danaJenisSptnp(utama.expenseType) ? ` (SPTNP${utama.sptnpNo ? " " + utama.sptnpNo : ""})` : "";
-      pesan = tt(`Terisi dari billing ${utama.billingNo}${sptnp}: total ${rp(utama.dpp)}${utama.blAwb ? `, BL/AWB ${utama.blAwb}` : ""}. Periksa lalu simpan.`,
-        `Filled from billing ${utama.billingNo}${sptnp}: total ${rp(utama.dpp)}${utama.blAwb ? `, B/L/AWB ${utama.blAwb}` : ""}. Check, then save.`);
+      pesan = tt(`Terisi dari billing ${utama.billingNo}${sptnp}: total ${rp(utama.dpp)}${utama.blAwb ? `, BL/AWB ${utama.blAwb}` : ""}. Periksa dulu, lalu simpan.`,
+        `Filled in from billing ${utama.billingNo}${sptnp}: total ${rp(utama.dpp)}${utama.blAwb ? `, B/L/AWB ${utama.blAwb}` : ""}. Check it, then save.`);
     } else if (banyak) {
       // Total gabungan, dihitung form sendiri: jumlah total per dokumen (tiap dokumen dibulatkan sendiri, lihat fundLineTotals)
       const tl = typeof fundLineTotals === "function" ? fundLineTotals(fundLines, fundMataForm(), fundPayeeForm(), typeof fundDokumen !== "undefined" ? fundDokumen : []) : null;
       const jumlah = tl ? tl.totalNet + tl.totalPpn : pakai.reduce((x, h) => x + h.dpp + h.ppn, 0);
-      pesan = tt(`Terisi dari ${pakai.length} dokumen ${utama.payee || ""}: ${danaRingkasDokumen(pakai)}, total ${rp(jumlah)} (sebelum potong PPh). Periksa lalu simpan.`,
-        `Filled from ${pakai.length} documents of ${utama.payee || ""}: ${danaRingkasDokumen(pakai)}, total ${rp(jumlah)} (before withholding tax). Check, then save.`);
+      pesan = tt(`Terisi dari ${pakai.length} dokumen ${utama.payee || ""}: ${danaRingkasDokumen(pakai)}, total ${rp(jumlah)} (sebelum potong PPh). Periksa dulu, lalu simpan.`,
+        `Filled in from ${pakai.length} document(s) of ${utama.payee || ""}: ${danaRingkasDokumen(pakai)}, total ${rp(jumlah)} (before withholding tax). Check it, then save.`);
     } else {
-      pesan = tt(`Terisi dari invoice ${utama.payee || ""} ${utama.invoiceNo || ""}: ${utama.lines.length} baris, total ${rp(utama.dpp + utama.ppn)} (sebelum potong PPh). Periksa lalu simpan.`,
-        `Filled from invoice ${utama.payee || ""} ${utama.invoiceNo || ""}: ${utama.lines.length} line(s), total ${rp(utama.dpp + utama.ppn)} (before withholding tax). Check, then save.`);
+      pesan = tt(`Terisi dari invoice ${utama.payee || ""} ${utama.invoiceNo || ""}: ${utama.lines.length} baris, total ${rp(utama.dpp + utama.ppn)} (sebelum potong PPh). Periksa dulu, lalu simpan.`,
+        `Filled in from invoice ${utama.payee || ""} ${utama.invoiceNo || ""}: ${utama.lines.length} line(s), total ${rp(utama.dpp + utama.ppn)} (before withholding tax). Check it, then save.`);
     }
     selesai(pesan, pakai);
   };
@@ -2249,12 +2284,18 @@ function danaTerapkanDokumen(terbaca, catatan) {
     const sebut = danaRingkasDokumen(baru);
     const judulBaru = baru.length === 1 ? danaNamaJenis(baru[0]) : tt(`${baru.length} Dokumen`, `${baru.length} Documents`);
     showConfirm(
-      tt(`Form ini sudah berisi invoice ${nomorUtamaForm} dari ${utama.payee}. ${sebut} bisa ditambahkan ke pengajuan yang sama — rinciannya dikelompokkan terpisah — atau menggantikan isi form.`,
-        `This form already holds invoice ${nomorUtamaForm} from ${utama.payee}. ${sebut} can be added to the same request — its lines grouped separately — or replace the form.`),
+      {
+        teks: tt("Form ini sudah berisi invoice lain dari vendor yang sama.", "This form already holds another invoice from the same vendor."),
+        rincian: [["Vendor", utama.payee], [tt("Di Form", "In the Form"), nomorUtamaForm], [tt("Diunggah", "Uploaded"), sebut]],
+        pilihan: [
+          [tt("Tambahkan", "Add"), tt("Digabung di pengajuan ini, rinciannya dikelompokkan terpisah.", "Joined to this request, with its lines in their own group.")],
+          [tt("Ganti Isi Form", "Replace the Form"), tt("Isi form sekarang diganti dengan dokumen yang diunggah.", "The form's current contents are replaced with the uploaded document.")],
+        ],
+      },
       tambah,
       {
         title: tt(`Tambahkan ${judulBaru} ke Pengajuan Ini?`, `Add ${judulBaru} to This Request?`),
-        confirmText: tt(`Tambahkan ${judulBaru}`, `Add ${judulBaru}`),
+        confirmText: tt("Tambahkan", "Add"),
         cancelText: tt("Ganti Isi Form", "Replace the Form"),
         tone: "primary",
         icon: "bi-file-earmark-plus",
@@ -2286,13 +2327,19 @@ function danaTanyaMode(dokumen) {
   return new Promise((selesai) => {
     if (typeof showConfirm !== "function") return selesai("merge");
     showConfirm(
-      tt(`Terbaca ${n} invoice${dokumen.length > n ? ` + ${dokumen.length - n} debit note` : ""}. Split: tiap invoice jadi pengajuan sendiri, direview satu per satu sebelum disimpan. Merge: semuanya masuk ke satu pengajuan ini.`,
-        `${n} invoices${dokumen.length > n ? ` + ${dokumen.length - n} debit note(s)` : ""} were read. Split: each invoice becomes its own request, reviewed one by one before saving. Merge: all of them go into this one request.`),
+      {
+        teks: tt(`Terbaca ${n} invoice${dokumen.length > n ? ` dan ${dokumen.length - n} debit note` : ""}.`,
+          `${n} invoice(s)${dokumen.length > n ? ` and ${dokumen.length - n} debit note(s)` : ""} were read.`),
+        pilihan: [
+          ["Split", tt("Tiap invoice menjadi pengajuan sendiri dan diperiksa satu per satu sebelum disimpan.", "Each invoice becomes its own request and is checked one by one before saving.")],
+          ["Merge", tt("Semua invoice masuk ke satu pengajuan ini.", "Every invoice goes into this one request.")],
+        ],
+      },
       () => selesai("split"),
       {
         title: tt("Split atau Merge Invoice?", "Split or Merge the Invoices?"),
-        confirmText: tt(`Split — ${n} pengajuan`, `Split — ${n} requests`),
-        cancelText: tt("Merge — 1 pengajuan", "Merge — 1 request"),
+        confirmText: tt(`Split (${n} Pengajuan)`, `Split (${n} Requests)`),
+        cancelText: tt("Merge (1 Pengajuan)", "Merge (1 Request)"),
         tone: "primary",
         icon: "bi-files",
         onCancel: () => selesai("merge"),
@@ -2316,24 +2363,24 @@ async function danaDariBerkasPdf(berkas, mode) {
   const bisa = semua.filter(danaBisaDibaca);
   const bukanBerkas = semua.filter((f) => !danaBisaDibaca(f)).map((f) => f.name || "?");
   if (!bisa.length) {
-    showToast(tt(`Hanya berkas PDF, gambar (JPG / PNG), atau Markdown / teks (.md / .txt) yang bisa dibaca (dilewati: ${bukanBerkas.join(", ")}).`,
-      `Only PDF, image (JPG / PNG) or Markdown / text (.md / .txt) files can be read (skipped: ${bukanBerkas.join(", ")}).`), "warning");
+    showToast(tt(`Berkas ini dilewati: ${bukanBerkas.join(", ")}. Yang bisa dibaca hanya PDF, gambar (JPG / PNG), dan teks (.md / .txt).`,
+      `These files were skipped: ${bukanBerkas.join(", ")}. Only PDFs, images (JPG / PNG) and text (.md / .txt) can be read.`), "warning");
     return;
   }
   if (danaSedangMembaca) {
-    showToast(tt("Masih membaca berkas sebelumnya — tunggu sebentar.", "Still reading the previous files — please wait."), "info");
+    showToast(tt("Berkas sebelumnya masih dibaca. Tunggu sebentar.", "The previous files are still being read. Please wait."), "info");
     return;
   }
   danaSedangMembaca = true;
   try {
     const dipakai = bisa.slice(0, DANA_MAKS_BERKAS);
     const catatan = [];
-    if (bukanBerkas.length) catatan.push(tt(`Bukan PDF / gambar / Markdown, dilewati: ${bukanBerkas.join(", ")}.`, `Not a PDF / image / Markdown file, skipped: ${bukanBerkas.join(", ")}.`));
+    if (bukanBerkas.length) catatan.push(tt(`Berkas ini dilewati karena bukan PDF, gambar, atau Markdown: ${bukanBerkas.join(", ")}.`, `Skipped because they are not PDF, image or Markdown files: ${bukanBerkas.join(", ")}.`));
     if (bisa.length > dipakai.length) {
-      catatan.push(tt(`Paling banyak ${DANA_MAKS_BERKAS} berkas sekali unggah; ${bisa.length - dipakai.length} berkas terakhir dilewati.`,
-        `At most ${DANA_MAKS_BERKAS} files per upload; the last ${bisa.length - dipakai.length} were skipped.`));
+      catatan.push(tt(`Sekali unggah paling banyak ${DANA_MAKS_BERKAS} berkas. ${bisa.length - dipakai.length} berkas terakhir dilewati.`,
+        `At most ${DANA_MAKS_BERKAS} file(s) per upload. The last ${bisa.length - dipakai.length} were skipped.`));
     }
-    showToast(dipakai.length > 1 ? tt(`Membaca ${dipakai.length} berkas…`, `Reading ${dipakai.length} files…`) : tt("Membaca invoice…", "Reading invoice…"), "info");
+    showToast(dipakai.length > 1 ? tt(`Membaca ${dipakai.length} berkas…`, `Reading ${dipakai.length} file(s)…`) : tt("Membaca invoice…", "Reading invoice…"), "info");
     const vendor = await danaDaftarVendor();
     const terbaca = [];
     const tidakTerbaca = [];
@@ -2370,8 +2417,8 @@ async function danaDariBerkasPdf(berkas, mode) {
         if (!blAlir.includes(h.blAwb)) blAlir.push(h.blAwb);
         return;
       }
-      (h.catatanBaca = h.catatanBaca || []).push(tt(`Nomor B/L / AWB terbaca ${h.blAwb} — disamakan dengan dokumen sebelumnya: ${sama}.`,
-        `B/L / AWB read as ${h.blAwb} — aligned with the previous document: ${sama}.`));
+      (h.catatanBaca = h.catatanBaca || []).push(tt(`Nomor B/L / AWB terbaca ${h.blAwb}, lalu disamakan dengan dokumen sebelumnya: ${sama}.`,
+        `The B/L / AWB number was read as ${h.blAwb}, then matched to the previous document: ${sama}.`));
       h.blAwb = sama;
     };
     const alirkan = (h) => {
@@ -2419,11 +2466,11 @@ async function danaDariBerkasPdf(berkas, mode) {
     if (!terbaca.length) {
       if (sesiAlir) danaReviewSelesaiBaca(catatan);
       if (galat === dipakai.length && galatOcr === galat) {
-        showToast(tt("Hasil scan tidak bisa dibaca: mesin OCR gagal dimuat — periksa koneksi internet lalu coba lagi.",
-          "The scan could not be read: the OCR engine failed to load — check your internet connection and try again."), "error");
+        showToast(tt("Hasil scan tidak bisa dibaca karena pembacanya gagal dimuat. Periksa koneksi internet, lalu coba lagi.",
+          "The scan could not be read because the reader failed to load. Check your internet connection, then try again."), "error");
       } else if (galat === dipakai.length) showToast(tt("Gagal membaca PDF invoice.", "Could not read the invoice PDF."), "error");
-      else if (dipakai.length > 1) showToast(tt("Tidak satu pun berkas bisa dibaca otomatis — isi form secara manual.", "None of the files could be read automatically — please fill the form manually."), "warning");
-      else showToast(tt("Invoice ini tidak bisa dibaca otomatis — isi form secara manual.", "This invoice could not be read automatically — please fill the form manually."), "warning");
+      else if (dipakai.length > 1) showToast(tt("Berkasnya tidak bisa dibaca otomatis. Isi formnya sendiri.", "The files could not be read automatically. Fill in the form yourself."), "warning");
+      else showToast(tt("Invoice ini tidak bisa dibaca otomatis. Isi formnya sendiri.", "This invoice could not be read automatically. Fill in the form yourself."), "warning");
       return;
     }
     if (tidakTerbaca.length) catatan.push(tt(`Tidak terbaca: ${tidakTerbaca.join(", ")}.`, `Could not be read: ${tidakTerbaca.join(", ")}.`));
@@ -2460,7 +2507,7 @@ async function danaDariBerkasPdf(berkas, mode) {
       const pilih = e.target.closest("[data-dana-mode]");
       if (!pilih) return;
       if (pilih.dataset.danaMode === "split" && typeof dnEditingId !== "undefined" && dnEditingId) {
-        showToast(tt("Split Invoice membuat pengajuan BARU — tutup dulu pengajuan yang sedang diubah.", "Split Invoice creates NEW requests — close the request being edited first."), "warning");
+        showToast(tt("Split Invoice membuat pengajuan baru. Tutup dulu pengajuan yang sedang diubah.", "Split Invoice creates new requests. Close the request you are editing first."), "warning");
         return;
       }
       berkas.dataset.mode = pilih.dataset.danaMode;
@@ -2480,7 +2527,7 @@ async function danaDariBerkasPdf(berkas, mode) {
      (pasangZonaLepas, ui/dom.js); pelepasan memakai penangan yang sama
      dengan tombol -- mode "tanya": Split / Merge ditanyakan bila perlu. */
   pasangZonaLepas(berkas.closest("[data-docnum-panel]"), {
-    teks: () => tt("Lepas PDF / gambar / Markdown Invoice, Debit Note, atau Billing di sini", "Drop the Invoice, Debit Note or Billing PDF / image / Markdown here"),
+    teks: () => tt("Lepas berkas Invoice, Debit Note, atau Billing di sini (PDF, gambar, atau Markdown)", "Drop the Invoice, Debit Note or Billing here (PDF, image or Markdown)"),
     mulai: danaPanaskanOcr,
     lepas: (daftar) => danaDariBerkasPdf(daftar, "tanya"),
   });

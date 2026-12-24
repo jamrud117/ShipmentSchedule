@@ -20,7 +20,7 @@ function renderHscodeLookupResults(daftar) {
   if (!box) return;
   if (!daftar.length) {
     box.innerHTML = `<div class="hscode-lookup-empty">
-      ${hsCodeRows.length ? t("s.tidak.ada.yang.cocok") : tt("Database HS Code masih kosong — tambahkan lewat menu HS Code.", "The HS Code database is empty — add entries from the HS Code menu.")}
+      ${hsCodeRows.length ? t("s.tidak.ada.yang.cocok") : tt("Database HS Code masih kosong. Tambahkan lewat menu HS Code.", "The HS Code database is empty. Add entries from the HS Code menu.")}
     </div>`;
     return;
   }
@@ -116,6 +116,7 @@ if (hscodeLookupResultsEl) {
     // Dipilih sendiri: bukan isian otomatis lagi
     delete it._hsOtomatis;
     delete it._hsSaran;
+    if (typeof jenisIkutHs === "function") jenisIkutHs(it, true);
     tutupHscodeLookup();
     renderItemTable();
     // Dipilih lewat pencarian, bukan diketik: tidak ada kejadian `change`, jadi ditawarkan di sini

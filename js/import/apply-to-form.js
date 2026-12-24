@@ -5,6 +5,7 @@
 const IMPORT_SOURCE_PRIORITY = {
   "pdf": 30, // PIB BC 2.0
   "pdf-peb": 30, // PEB BC 3.0
+  "manifest": 30, // Manifes BC 1.1 inward / outward (manifes-form.js)
   /* Draft CEISA (HEADER/BARANG/ENTITAS/DOKUMEN). Kuncinya "excel" --
      nama sumber yang memang dikembalikan parseBcExcelWorkbook(). Dulu
      tertulis "excel-bc", tidak pernah cocok, dan draft CEISA jatuh ke
@@ -405,7 +406,10 @@ function pertahankanJenisBarang(newItems, oldItems) {
   const seragam = ragam.length === 1 ? ragam[0] : "";
   return newItems.map((it, i) => {
     const pilih = (pasangan[i] && jenis(pasangan[i])) || seragam;
-    return pilih ? Object.assign({}, it, { jenisBarang: pilih }) : it;
+    if (!pilih) return it;
+    const o = pasangan[i] || {};
+    // Penanda pilihan sendiri / otomatisnya ikut (jenis-hs.js)
+    return Object.assign({}, it, { jenisBarang: pilih }, o._jenisManual ? { _jenisManual: o._jenisManual } : {}, o._jenisOtomatis ? { _jenisOtomatis: o._jenisOtomatis } : {});
   });
 }
 
@@ -709,6 +713,7 @@ function applyImportedBcData(parsed) {
   put("fVessel", f.vessel);
   put("fVoyage", f.voyage);
   put("fContainer", f.container);
+  put("fSeal", f.seal);
   put("fOrigin", f.origin);
   put("fDestination", f.destination);
   if (f.package) {
@@ -784,6 +789,10 @@ function applyImportedBcData(parsed) {
   }
   if (f.muatan && !sudahTerisi("fMuatan")) {
     if (setImportSelect("fMuatan", f.muatan, src)) filled++;
+  }
+  // Tipe peti kemas (KODE TIPE KONTAINER draft CEISA) -- kodenya = nilai pilihan Tipe Kontainer
+  if (f.containerType && !sudahTerisi("fContainerType")) {
+    if (setImportSelect("fContainerType", kodeTipeKontainer(f.containerType), src, notes, tt("Tipe Kontainer", "Container Type"))) filled++;
   }
   if (f.incoterm && !sudahTerisi("fIncoterm")) {
     if (setImportSelect("fIncoterm", f.incoterm, src, notes, "Kode incoterm"))
@@ -880,6 +889,16 @@ function applyImportedBcData(parsed) {
         if (n) notes.push(t("y.barang.invoice.ditandai", { n }));
       }
     }
+  }
+
+  /* Goods Category dari Database HS Code (jenis-hs.js) -- hanya barang yang
+     kategorinya masih bawaan; pilihan sendiri & jadwal tersimpan tetap. */
+  if (typeof jenisIkutHs === "function") {
+    draftItems.forEach((it) => jenisIkutHs(it));
+    if (typeof hsCodeRows !== "undefined" && !hsCodeRows.length && typeof hsCodeSiap === "function")
+      hsCodeSiap().then((siap) => {
+        if (siap && draftItems.map((it) => jenisIkutHs(it)).some(Boolean)) renderItemTable();
+      });
   }
 
   if (parsed.modeHint && parsed.modeHint !== activeMode) {

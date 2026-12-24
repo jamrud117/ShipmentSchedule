@@ -82,7 +82,6 @@ async function bukaHalamanNamePlate(id) {
   const view = npEl("viewNamePlate");
   const sudahTampil = !!view && !view.classList.contains("d-none");
   showPage("nameplate");
-  if (typeof paintTodayStamps === "function") paintTodayStamps();
   const sama = !!npHal && npHal.id === String(id);
   // Masih dibaca (router dipanggil lagi selagi menunggu), atau sedang tampil / berisi ketikan
   if (sama && (npHal.memuat || (npHal.row && (sudahTampil || npHal.kotor)))) {
@@ -97,7 +96,7 @@ async function bukaHalamanNamePlate(id) {
     if (!npHal || npHal.id !== String(id)) return; // sudah pindah ke nomor / halaman lain
     npHal.memuat = false;
     if (row) npMulai(row);
-    else npHal.galat = tt("Nomor invoice ini tidak ditemukan — mungkin sudah dihapus.", "This invoice number was not found — it may have been deleted.");
+    else npHal.galat = tt("Nomor invoice ini tidak ditemukan. Mungkin sudah dihapus.", "This invoice number was not found. It may have been deleted.");
   } catch (err) {
     console.error(err);
     if (!npHal || npHal.id !== String(id)) return;
@@ -205,11 +204,11 @@ function npGambarKabar(model) {
   if (model) {
     const p = model.row.payload || {};
     if (!p.shipmentId) {
-      kabar.push(npKabarHtml("peringatan", "bi-link-45deg", escapeHtml(tt("Invoice ini belum ditautkan ke jadwal export. Box, Pattern, Size & Mold No diambil dari barang jadwal — tautkan dulu lewat Perbaiki isian di riwayat invoice.", "This invoice is not linked to an export schedule yet. Boxes, Pattern, Size & Mold No come from the schedule's items — link it first via Edit fields in the invoice history."))));
+      kabar.push(npKabarHtml("peringatan", "bi-link-45deg", escapeHtml(tt("Invoice ini belum ditautkan ke jadwal export, jadi daftar barangnya belum ada. Buka riwayat invoice, pilih Perbaiki Isian, lalu pilih jadwalnya.", "This invoice is not linked to an export schedule, so it has no item list. Open the invoice history, choose Edit Fields, then pick the schedule."))));
     } else if (!model.shipment) {
       kabar.push(typeof shipmentsLoaded !== "undefined" && !shipmentsLoaded
         ? npKabarHtml("info", "bi-arrow-repeat", escapeHtml(tt("Memuat jadwal yang ditautkan…", "Loading the linked schedule…")))
-        : npKabarHtml("peringatan", "bi-exclamation-triangle", escapeHtml(tt("Jadwal yang ditautkan ke invoice ini tidak ditemukan di daftar jadwal.", "The schedule linked to this invoice was not found in the schedule list."))));
+        : npKabarHtml("peringatan", "bi-exclamation-triangle", escapeHtml(tt("Jadwal yang ditautkan ke invoice ini tidak ditemukan.", "The schedule linked to this invoice was not found."))));
     } else if (!model.baris.length) {
       kabar.push(npKabarHtml("peringatan", "bi-exclamation-triangle", escapeHtml(tt("Jadwal yang ditautkan belum berisi barang.", "The linked schedule has no items yet."))));
     } else {
@@ -218,17 +217,17 @@ function npGambarKabar(model) {
       const tanpaTanggal = n - model.total.tanggal;
       const salah = model.baris.filter((b) => b.hitung.salah.length).length;
       if (salah) {
-        kabar.push(npKabarHtml("bahaya", "bi-exclamation-octagon", escapeHtml(tt(`${salah} baris berisi angka / rumus yang tidak terbaca (ditandai merah). Contoh yang benar: 132.49 atau 126+127.`, `${salah} row(s) contain an unreadable number / formula (marked red). Valid examples: 132.49 or 126+127.`))));
+        kabar.push(npKabarHtml("bahaya", "bi-exclamation-octagon", escapeHtml(tt(`${salah} baris berisi angka atau rumus yang tidak terbaca (bertanda merah). Contoh yang benar: 132.49 atau 126+127.`, `${salah} row(s) with a number or formula that can't be read (marked red). Correct examples: 132.49 or 126+127.`))));
       }
       const beda = model.baris.filter(npBedaJadwal).length;
       if (beda && npBolehUbah()) {
         kabar.push(npKabarHtml("info", "bi-arrow-left-right", escapeHtml(tt(
-          `Netto/Bruto ${beda} barang di jadwal belum sama dengan angka Packing List-nya (keterangan "jadwal" di kolom Packing List) — disamakan saat Simpan.`,
-          `The schedule's Net/Gross of ${beda} item(s) do not match their Packing List figures yet ("schedule" note in the Packing List column) — they are matched on Save.`))));
+          `Berat ${beda} barang di jadwal belum sama dengan Packing List-nya. Beratnya disamakan saat Anda menekan Simpan.`,
+          `The schedule's weight for ${beda} item(s) differs from the Packing List. Pressing Save makes them match.`))));
       }
       if ((tanpaBerat || tanpaTanggal) && (model.total.berat || model.total.tanggal)) {
         const apa = [
-          tanpaBerat ? tt(`${tanpaBerat} barang belum berisi berat (PL memakai Netto/Bruto jadwal, WEIGHT di name plate kosong)`, `${tanpaBerat} item(s) have no weights yet (the PL uses the schedule's Net/Gross, WEIGHT on the name plate stays blank)`) : "",
+          tanpaBerat ? tt(`${tanpaBerat} barang belum ada beratnya. PL memakai berat di jadwal, dan WEIGHT di name plate kosong`, `${tanpaBerat} item(s) have no weight yet. The PL uses the schedule's weight, and WEIGHT on the name plate stays blank`) : "",
           tanpaTanggal ? tt(`${tanpaTanggal} barang belum bertanggal produksi`, `${tanpaTanggal} item(s) have no production date`) : "",
         ].filter(Boolean).join(tt("; ", "; "));
         kabar.push(npKabarHtml("peringatan", "bi-exclamation-triangle", escapeHtml(apa + ".")));
@@ -275,7 +274,7 @@ function npPlHtml(b, pl) {
   const angka = `<b>${escapeHtml(npBulatTeks(pl.netto))}</b> <span class="np-redup">/</span> <b>${escapeHtml(npBulatTeks(pl.bruto))}</b>`;
   if (!b.pl) return `<span class="np-pl-jadwal">${angka}</span><small class="np-ket">${escapeHtml(tt("dari jadwal", "from schedule"))}</small>`;
   return angka + (npBedaJadwal(b)
-    ? `<small class="np-ket np-ket--beda" title="${escapeAttr(tt("Netto / Bruto barang ini di jadwal — disamakan dengan angka PL saat Simpan", "This item's Net / Gross in the schedule — matched to the PL figures on Save"))}">${escapeHtml(tt(`jadwal ${npAngkaTeksRingkas(b.jadwal.netto)} / ${npAngkaTeksRingkas(b.jadwal.bruto)}`, `schedule ${npAngkaTeksRingkas(b.jadwal.netto)} / ${npAngkaTeksRingkas(b.jadwal.bruto)}`))}</small>`
+    ? `<small class="np-ket np-ket--beda" title="${escapeAttr(tt("Berat barang ini di jadwal. Disamakan dengan angka PL saat Anda menekan Simpan", "This item's weight in the schedule. It is matched to the PL when you press Save"))}">${escapeHtml(tt(`jadwal ${npAngkaTeksRingkas(b.jadwal.netto)} / ${npAngkaTeksRingkas(b.jadwal.bruto)}`, `schedule ${npAngkaTeksRingkas(b.jadwal.netto)} / ${npAngkaTeksRingkas(b.jadwal.bruto)}`))}</small>`
     : "");
 }
 // Netto/Bruto barang jadwal berbeda dari angka PL-nya (disamakan saat Simpan)
@@ -288,7 +287,7 @@ function npBarisHtml(b, i, pl, ubah) {
     ? `<small class="np-ket">${escapeHtml(tt(`${b.box} box`, `${b.box} boxes`))}</small>`
     : `<small class="np-ket">${escapeHtml(tt("ikut box di atas", "shares the box above"))}</small>`;
   return `<tr data-np-baris="${i}">
-    <td class="np-c-no" data-label="No">${i + 1}</td>
+    <td class="np-c-no" data-label="No"><span>${i + 1}</span></td>
     ${npSel("Carton No.", `<b class="np-marks">${escapeHtml(b.marks)}</b>${boxKet}`, "np-c-marks np-a-carton")}
     ${npSel("Pattern", b.id.pattern ? escapeHtml(b.id.pattern) : npStrip, "np-c-id np-a-pattern")}
     ${npSel("Size", b.id.size ? escapeHtml(b.id.size) : npStrip, "np-c-id np-a-size")}
@@ -349,7 +348,7 @@ function npGambarTabel(model) {
       <th class="np-c-isi" scope="col"><span class="np-th">BOX ${npTombolSamakan("box")}</span></th>
       <th class="np-c-hit" scope="col">N/W</th>
       <th class="np-c-hit" scope="col">GW</th>
-      <th class="np-c-pl" scope="col" title="${escapeAttr(tt("Net / Gross Wt. Packing List (KG) — per set × Qty, dibulatkan per barang", "Packing List Net / Gross Wt. (KG) — per set × Qty, rounded per item"))}">Net / Gross</th>
+      <th class="np-c-pl" scope="col" title="${escapeAttr(tt("Berat bersih / kotor di Packing List (kg): berat per set × Qty, dibulatkan per barang", "Net / gross weight on the Packing List (kg): weight per set × Qty, rounded per item"))}">Net / Gross</th>
       <th class="np-c-tgl" scope="col"><span class="np-th">${escapeHtml(NP_LABEL_KOLOM.tanggal)} ${npTombolSamakan("tanggal")}</span></th>
     </tr></thead>
     <tbody>${model.baris.map((b, i) => npBarisHtml(b, i, pl[i], ubah)).join("")}</tbody>
@@ -484,8 +483,8 @@ function npContohHtml(model) {
       <table class="np-contoh-plat"><tbody>${[0, 1, 2, 3].map((k) => `<tr>${kiri[k]}${kanan[k]}</tr>`).join("")}</tbody></table>
     </div>
     <p class="np-contoh-ket">${escapeHtml(tt(
-      `Dicetak di kertas A3 tegak: ${model.sisi} copy per box — satu untuk tiap sisi — berurutan, ${NP_PER_HALAMAN} baris name plate per lembar (selebar 277 mm, berjarak 5 mm). Carton No. tidak ikut dicetak. Lembar NAME PLATE di Excel CIPL berisi satu name plate per Carton No.`,
-      `Printed on A3 portrait: ${model.sisi} copies per box — one for each side — in order, ${NP_PER_HALAMAN} rows of name plates per sheet (277 mm wide, 5 mm apart). The Carton No. is not printed. The NAME PLATE sheet in the CIPL Excel holds one name plate per Carton No.`))}</p>`;
+      `Dicetak di kertas A3 tegak, ${NP_PER_HALAMAN} name plate per lembar. Tiap box dapat ${model.sisi} lembar, satu untuk tiap sisi. Di Excel CIPL, lembar NAME PLATE berisi satu name plate per Carton No.`,
+      `Printed on A3 portrait, ${NP_PER_HALAMAN} name plates per sheet. Each box gets ${model.sisi} copies, one for each side. In the CIPL Excel, the NAME PLATE sheet has one name plate per Carton No.`))}</p>`;
 }
 
 /* ---------------- STATUS & TOMBOL ---------------- */
@@ -523,7 +522,7 @@ function npGambarAksi(model) {
   const lengkap = `${escapeHtml(tt("Berat", "Weight"))} ${model.total.berat}/${n} · ${escapeHtml(tt("Tanggal", "Date"))} ${model.total.tanggal}/${n}`;
   if (!ubah) {
     status.className = "form-validity";
-    status.innerHTML = `<i class="bi bi-eye" aria-hidden="true"></i> ${escapeHtml(tt("Lihat & cetak saja — mengubah khusus EXIM", "View & print only — editing is EXIM only"))} · ${lengkap}`;
+    status.innerHTML = `<i class="bi bi-eye" aria-hidden="true"></i> ${escapeHtml(tt("Hanya bisa dilihat dan dicetak. Yang bisa mengubah hanya EXIM", "View and print only. Only EXIM can edit"))} · ${lengkap}`;
   } else if (npHal.kotor) {
     status.className = "form-validity form-validity--warn";
     status.innerHTML = `<i class="bi bi-exclamation-circle" aria-hidden="true"></i> ${escapeHtml(tt("Belum disimpan", "Not saved yet"))} · ${lengkap}`;
@@ -549,6 +548,16 @@ function npKetik(el) {
   npHal.isian[i][k] = nilai;
   npTandaiKotor();
   npPerbaruiBaris(i);
+}
+
+/* Banyak isian sekaligus dari baris di atasnya (salin-baris.js):
+   ubah = [{ i, k, v }] */
+function npSalinTerapkan(ubah) {
+  ubah.forEach(({ i, k, v }) => {
+    if (npHal && npHal.isian[i]) npHal.isian[i][k] = v;
+  });
+  npTandaiKotor();
+  npGambar();
 }
 
 function npPindahBaris(el, arah) {
@@ -728,14 +737,14 @@ function npLaporIsi(hasil, asal) {
     : tt("dari tempelan", "from the paste");
   const catatan = [];
   if (hasil.takCocok.length) catatan.push(tt(`${hasil.takCocok.length} baris ${asal ? "Excel" : "tempelan"} tidak cocok dengan box mana pun (${hasil.takCocok.slice(0, 3).join(", ")}${hasil.takCocok.length > 3 ? ", …" : ""}).`,
-    `${hasil.takCocok.length} ${asal ? "Excel" : "pasted"} row(s) matched no box (${hasil.takCocok.slice(0, 3).join(", ")}${hasil.takCocok.length > 3 ? ", …" : ""}).`));
-  if (hasil.beda.length) catatan.push(tt(`N/W / GW ${asal ? "di Excel" : "tempelan"} berbeda dengan hitungan di ${hasil.beda.join(", ")} — periksa kolomnya.`,
-    `${asal ? "The Excel" : "Pasted"} N/W / GW differ from the calculation at ${hasil.beda.join(", ")} — check the columns.`));
+    `${hasil.takCocok.length} ${asal ? "Excel" : "pasted"} row(s) match no box (${hasil.takCocok.slice(0, 3).join(", ")}${hasil.takCocok.length > 3 ? ", …" : ""}).`));
+  if (hasil.beda.length) catatan.push(tt(`N/W dan GW ${asal ? "di Excel" : "tempelan"} berbeda dengan hitungan di ${hasil.beda.join(", ")}. Periksa kolomnya.`,
+    `${asal ? "The Excel" : "Pasted"} N/W and GW differ from the calculation at ${hasil.beda.join(", ")}. Check the columns.`));
   if (hasil.tanggalSalah.length) catatan.push(tt(`Tanggal tidak terbaca: ${hasil.tanggalSalah.slice(0, 3).join(", ")}.`, `Unreadable date(s): ${hasil.tanggalSalah.slice(0, 3).join(", ")}.`));
   if (!hasil.terisi) {
     showToast(catatan.join(" ") || (asal
       ? tt(`Tidak ada berat yang bisa diisi ${dari}.`, `No weights could be filled in ${dari}.`)
-      : tt("Tidak ada yang bisa diisi dari tempelan itu.", "Nothing could be filled in from that paste.")), "warning");
+      : tt("Data yang ditempel tidak cocok dengan tabel ini.", "The pasted data does not match this table.")), "warning");
     return;
   }
   const simpan = asal ? " " + tt("Periksa lalu Simpan.", "Check, then Save.") : "";
@@ -848,7 +857,7 @@ async function npUnggahExcel(berkas) {
   }
   if (!npIsiTampil(npModelHalaman())) return;
   if (!/\.(xlsx|xlsm)$/i.test(berkas.name || "")) {
-    showToast(tt(`${berkas.name || "Berkas itu"} bukan buku kerja Excel .xlsx.`, `${berkas.name || "That file"} is not an .xlsx Excel workbook.`), "warning");
+    showToast(tt(`${berkas.name || "Berkas itu"} bukan berkas Excel .xlsx.`, `${berkas.name || "Berkas itu"} is not an .xlsx Excel file.`), "warning");
     return;
   }
   npHal.mengunggah = true;
@@ -859,8 +868,8 @@ async function npUnggahExcel(berkas) {
     await wb.xlsx.load(await berkas.arrayBuffer());
     const tabel = npXlTabelBerat(wb);
     if (!tabel) {
-      showToast(tt(`Tabel berat (Carton No. … Tread, Side, B/R, BOX) tidak ditemukan di ${berkas.name}.`,
-        `No weight table (Carton No. … Tread, Side, B/R, BOX) was found in ${berkas.name}.`), "warning");
+      showToast(tt(`Tidak ada tabel berat di ${berkas.name}. Tabelnya harus punya kolom Carton No., Tread, Side, B/R, dan BOX.`,
+        `${berkas.name} has no weight table. It needs the columns Carton No., Tread, Side, B/R and BOX.`), "warning");
       return;
     }
     const asal = { berkas: berkas.name, lembar: tabel.lembar };
@@ -880,10 +889,13 @@ async function npUnggahExcel(berkas) {
     npGambar();
     const n = lama.filter((x, i) => NP_ISIAN.some((k) => npTeks(x[k]) && npTeks(x[k]) !== npTeks((baru[i] || {})[k]))).length;
     showConfirm(
-      tt(`${n} baris sudah berisi berat / tanggal yang berbeda dari ${berkas.name} dan akan diganti isian Excel-nya.`,
-        `${n} row(s) already hold weights / dates that differ from ${berkas.name} and will be replaced with the Excel values.`),
+      {
+        teks: tt(`${n} baris di halaman ini sudah berisi berat atau tanggal yang berbeda dari berkas Excel-nya. Isian lamanya diganti.`,
+          `The Excel file has different weights or dates for ${n} row(s) on this page. The old values are replaced.`),
+        rincian: [[tt("Berkas", "File"), berkas.name]],
+      },
       terapkan,
-      { title: tt("Ganti dengan isian Excel?", "Replace with the Excel values?"), confirmText: tt("Ya, ganti", "Yes, replace"), tone: "warning", icon: "bi-file-earmark-arrow-up" },
+      { title: tt("Ganti dengan Isian Excel?", "Replace with the Excel Values?"), confirmText: tt("Ganti Isian", "Replace Values"), tone: "warning", icon: "bi-file-earmark-arrow-up" },
     );
   } catch (err) {
     console.error(err);
@@ -927,9 +939,13 @@ function npSamakan(k) {
   };
   if (!timpa) return jalankan();
   showConfirm(
-    tt(`${timpa} baris sudah berisi ${label} lain dan akan diganti ${tampil}.`, `${timpa} row(s) already have another ${label} and will be replaced with ${tampil}.`),
+    {
+      teks: tt(`Semua baris disamakan dengan ${label} di baris pertama. ${timpa} baris yang berisi nilai lain ikut diganti.`,
+        `Every row takes the ${label} of the first row. ${timpa} row(s) with another value are replaced too.`),
+      rincian: [[label, tampil]],
+    },
     jalankan,
-    { title: tt(`Samakan ${label}?`, `Copy ${label} to every row?`), confirmText: tt("Ya, samakan", "Yes, copy"), tone: "warning", icon: "bi-arrow-down-square" },
+    { title: tt(`Samakan ${label}?`, `Copy ${label} to Every Row?`), confirmText: tt("Samakan Semua", "Copy to All"), tone: "warning", icon: "bi-arrow-down-square" },
   );
 }
 
@@ -971,7 +987,7 @@ async function npSelaraskanJadwal(model) {
   if (!segar) throw new Error(tt("jadwal yang ditautkan tidak ditemukan lagi", "the linked schedule no longer exists"));
   const barangSegar = npBarang(segar);
   if (npSidikBarang(barangSegar) !== npSidikBarang(model.items)) {
-    throw new Error(tt("daftar barang jadwalnya baru saja berubah — periksa tabel ini lalu Simpan lagi", "the schedule's item list just changed — check this table and Save again"));
+    throw new Error(tt("daftar barang di jadwalnya baru saja berubah. Periksa tabel ini, lalu simpan lagi", "the schedule's item list just changed. Check this table, then save again"));
   }
   const tulis = ubah.map((b) => ({ it: barangSegar[b.idx], netto: b.pl.netto, bruto: b.pl.bruto }));
   if (typeof realtimeCatatTulis === "function") realtimeCatatTulis("shipments", s.id);
@@ -1001,8 +1017,8 @@ async function npSimpan() {
   const salah = model.baris.find((b) => b.hitung.salah.length);
   if (salah) {
     npGambar();
-    showToast(tt(`Ada angka / rumus yang tidak terbaca di ${salah.marks}. Perbaiki dulu (contoh: 132.49 atau 126+127).`,
-      `There is an unreadable number / formula at ${salah.marks}. Fix it first (e.g. 132.49 or 126+127).`), "danger", { judul: tt("Periksa isian", "Check the form") });
+    showToast(tt(`Ada angka atau rumus yang tidak terbaca di ${salah.marks}. Perbaiki dulu, mis. 132.49 atau 126+127.`,
+      `${salah.marks} has a number or formula that can't be read. Fix it first, e.g. 132.49 or 126+127.`), "danger", { judul: tt("Periksa isian", "Check the form") });
     const el = npEl("npTabel").querySelector(`tr[data-np-baris="${salah.idx}"] .np-in.is-salah`);
     if (el) el.focus();
     return;
@@ -1018,12 +1034,12 @@ async function npSimpan() {
     pesan = tt("Berat per box & name plate tersimpan.", "Weights per box & name plate saved.");
     try {
       const n = await npSelaraskanJadwal(model);
-      if (n) pesan += " " + tt(`Netto/Bruto ${n} barang di jadwal disamakan dengan Packing List (dibulatkan).`, `Net/Gross of ${n} item(s) in the schedule now match the Packing List (rounded).`);
+      if (n) pesan += " " + tt(`Berat ${n} barang di jadwal sudah disamakan dengan Packing List.`, `The schedule's weight for ${n} item(s) now matches the Packing List.`);
     } catch (err) {
       console.error(err);
       jenis = "warning";
-      pesan += " " + tt(`Tetapi Netto/Bruto barang di jadwal belum disamakan: ${(err && err.message) || err}. Packing List tetap memakai tabel ini.`,
-        `But the schedule's item Net/Gross were not updated: ${(err && err.message) || err}. The Packing List still uses this table.`);
+      pesan += " " + tt(`Tetapi berat barang di jadwal belum disamakan: ${(err && err.message) || err}. Packing List tetap memakai tabel ini.`,
+        `But the schedule's weights were not updated: ${(err && err.message) || err}. The Packing List still uses this table.`);
     }
   } catch (err) {
     console.error(err);
@@ -1043,7 +1059,7 @@ function npCetak() {
   npSegarkanJadwal();
   const model = npModelHalaman();
   if (!model.total.plat) {
-    showToast(tt("Belum ada box untuk dibuatkan name plate — periksa barang & kolom Kemasan jadwalnya.", "No boxes to make name plates for — check the schedule's items & Packing column."), "warning");
+    showToast(tt("Belum ada box untuk dibuatkan name plate. Periksa daftar barang dan kemasan di jadwalnya.", "There are no boxes to make name plates for. Check the schedule's items and packaging."), "warning");
     return;
   }
   cetakNamePlate(model);
@@ -1061,7 +1077,7 @@ function npNomorBerubah(x) {
     npHal.diubahLain = "hapus";
   } else if (!npHal.kotor && !npHal.sibuk) {
     npMulai(x.baris);
-    if (tampil) showToast(tt("Nomor invoice ini baru saja diubah pengguna lain — yang tampil kini versi terbarunya.", "This invoice number was just changed by another user — the latest version is shown now."), "info");
+    if (tampil) showToast(tt("Nomor invoice ini baru saja diubah pengguna lain. Yang tampil sekarang versi terbarunya.", "Another user just changed this invoice number. This is the latest version."), "info");
   } else {
     npHal.diubahLain = "ubah";
     npHal.barisTerbaru = x.baris;
@@ -1191,12 +1207,14 @@ function npJadwalBerubah(berubah, penuh) {
       if (!npHal || !npHal.kotor || !npBolehUbah()) return;
       e.preventDefault();
       showConfirm(
-        tt("Isian berat & name plate di halaman ini belum disimpan. Tetap kembali? Isiannya masih ada kalau halaman ini dibuka lagi selama aplikasi belum ditutup.",
-          "The weights & name plate on this page are not saved yet. Go back anyway? They are kept if you reopen this page before closing the app."),
+        {
+          teks: tt("Berat dan name plate di halaman ini belum disimpan.", "The weights and name plates on this page are not saved yet."),
+          catatan: tt("Isiannya tetap ada kalau halaman ini dibuka lagi, selama aplikasi belum ditutup.", "Your entries are still here when you reopen this page, as long as the app stays open."),
+        },
         () => {
           location.hash = "#/docnum";
         },
-        { title: tt("Belum disimpan", "Not saved"), confirmText: tt("Kembali", "Go back"), cancelText: tt("Tetap di sini", "Stay here"), tone: "warning", icon: "bi-exclamation-circle" },
+        { title: tt("Kembali Tanpa Menyimpan?", "Go Back Without Saving?"), confirmText: tt("Kembali", "Go Back"), cancelText: tt("Tetap di Sini", "Stay Here"), tone: "warning", icon: "bi-exclamation-circle" },
       );
     });
   }

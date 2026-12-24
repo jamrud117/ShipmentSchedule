@@ -5,8 +5,12 @@
 
    1. LARTAS PER HS CODE. Database HS Code (hs_code_master.lartas,
       migration-lampiran-lartas-kebutuhan.sql) menandai HS yang wajib
-      PI (Persetujuan Impor), LS (Laporan Surveyor) atau SNI. Barang
-      ber-HS itu -> dokumennya wajib ada di jadwal.
+      PI (Persetujuan Impor), LS (Laporan Surveyor) atau SNI. PI & LS
+      kebanyakan hanya untuk barang modal TIDAK BARU (BMTB), jadi
+      tandanya berlaku untuk barang BUKAN BARU saja -- kecuali HS yang
+      ditandai SELALU: dokumennya wajib apa pun kondisi barangnya (23 Des
+      2026). SNI selalu. Barang yang kena -> dokumennya wajib ada di
+      jadwal.
 
    2. BARANG BUKAN BARU. Barang ber-Kondisi 2 (BUKAN BARU) wajib PI --
       Permendag 24/2025 tentang impor barang dalam keadaan tidak baru,
@@ -25,22 +29,32 @@
 
 const LARTAS_KODE = ["PI", "LS", "SNI"];
 const LARTAS_INFO = {
-  PI: { get nama() { return tt("PI — Persetujuan Impor", "PI — Import Approval"); }, get singkat() { return tt("Terbitan Kemendag, harus ada sebelum barang tiba", "Issued by the Ministry of Trade, needed before the goods arrive"); } },
-  LS: { get nama() { return tt("LS — Laporan Surveyor", "LS — Surveyor Report"); }, get singkat() { return tt("Hasil verifikasi surveyor sebelum barang dimuat", "Surveyor verification before loading"); } },
-  SNI: { get nama() { return tt("SNI wajib", "Mandatory SNI"); }, get singkat() { return tt("SPPT-SNI / pertimbangan teknis, dilampirkan di Dokumen Lain", "SPPT-SNI / technical clearance, listed under Other Documents"); } },
+  PI: { get nama() { return tt("PI (Persetujuan Impor)", "PI (Import Approval)"); } },
+  LS: { get nama() { return tt("LS (Laporan Surveyor)", "LS (Surveyor Report)"); } },
+  // singkat: label sepertiga kotak HS Code -- satu baris, sejajar PI & LS
+  SNI: {
+    get nama() { return tt("SNI (Standar Nasional Indonesia)", "SNI (Indonesian National Standard)"); },
+    get singkat() { return tt("SNI (Standar Nasional)", "SNI (National Standard)"); },
+  },
 };
 
-// "PI, LS" / ["ls","pi"] -> ["PI", "LS"] menurut urutan baku; kode lain dibuang
-function rapikanLartas(x) {
-  const daftar = Array.isArray(x) ? x : String(x == null ? "" : x).split(/[\s,;/]+/);
-  const ada = new Set(daftar.map((v) => String(v || "").trim().toUpperCase()));
-  return LARTAS_KODE.filter((k) => ada.has(k));
+/* Kolom lartas (text[]) -> [{ kode, selalu }] menurut urutan baku; kode
+   lain dibuang. Kode yang tertulis SEKALI ("LS") = barang bukan baru saja,
+   DUA KALI (["LS", "LS"]) = selalu wajib. Ditulis begitu, bukan dengan kode
+   baru, supaya tidak perlu migrasi dan versi aplikasi yang lama tetap
+   membacanya sebagai LS. */
+function bacaLartas(x) {
+  const daftar = (Array.isArray(x) ? x : String(x == null ? "" : x).split(/[\s,;/]+/)).map((v) => String(v || "").trim().toUpperCase());
+  return LARTAS_KODE.map((kode) => ({ kode, n: daftar.filter((v) => v === kode).length }))
+    .filter((k) => k.n)
+    .map(({ kode, n }) => ({ kode, selalu: kode === "SNI" || n > 1 }));
 }
+const tulisLartas = (daftar) => daftar.flatMap(({ kode, selalu }) => (selalu && kode !== "SNI" ? [kode, kode] : [kode]));
 
 const hsDelapanDigit = (kode) => String(kode == null ? "" : kode).replace(/\D/g, "").slice(0, 8);
 
-/* HS 8 digit -> Set lartas dari Database HS Code (hsCodeRows, dimuat
-   hscode-view.js). Disusun ulang hanya kalau isi database berubah
+/* HS 8 digit -> lartasnya, Map(kode -> selalu), dari Database HS Code (hsCodeRows,
+   dimuat hscode-view.js). Disusun ulang hanya kalau isi database berubah
    (versiHsCode naik tiap dimuat / ditambah / diubah / dihapus). */
 let petaLartasSimpan = { versi: -1, peta: new Map() };
 function petaLartasHs() {
@@ -49,41 +63,42 @@ function petaLartasHs() {
   if (petaLartasSimpan.versi === versi && petaLartasSimpan.rows === rows) return petaLartasSimpan.peta;
   const peta = new Map();
   rows.forEach((r) => {
-    const kode = hsDelapanDigit(r.hs_code);
-    const lartas = rapikanLartas(r.lartas);
-    if (kode.length !== 8 || !lartas.length) return;
-    if (!peta.has(kode)) peta.set(kode, new Set());
-    lartas.forEach((k) => peta.get(kode).add(k));
+    const hs = hsDelapanDigit(r.hs_code);
+    const lartas = bacaLartas(r.lartas);
+    if (hs.length !== 8 || !lartas.length) return;
+    if (!peta.has(hs)) peta.set(hs, new Map());
+    lartas.forEach((k) => peta.get(hs).set(k.kode, k.selalu || !!peta.get(hs).get(k.kode)));
   });
   petaLartasSimpan = { versi, rows, peta };
   return peta;
 }
 
-// Lartas satu HS Code menurut database: ["PI", "LS"], [] bila tidak ada
-function lartasHsCode(kode) {
-  const set = petaLartasHs().get(hsDelapanDigit(kode));
-  return set ? LARTAS_KODE.filter((k) => set.has(k)) : [];
+// Dokumen yang wajib untuk satu barang menurut HS & kondisinya: ["PI", "LS"], [] bila tidak ada
+function lartasHsCode(hsCode, bukanBaru) {
+  const milik = petaLartasHs().get(hsDelapanDigit(hsCode));
+  return milik ? LARTAS_KODE.filter((k) => milik.has(k) && (bukanBaru || milik.get(k))) : [];
 }
 
 /* KEBUTUHAN LARTAS satu jadwal: { PI: [alasan], LS: [...], SNI: [...] }
-   -- alasan { sebab: "hs" | "bukanBaru", hs, barang }. `items` boleh
-   diberikan (form: draftItems); bawaannya barang jadwalnya. */
+   -- alasan { hs, barang, bekas }: hs kosong = aturan 2 (barang bukan baru),
+   bekas = karena barangnya bukan baru. `items` boleh diberikan (form:
+   draftItems); bawaannya barang jadwalnya. */
 function kebutuhanLartas(s, items) {
   const out = { PI: [], LS: [], SNI: [] };
   if (!s || s.mode === "export") return out;
   (items || s.items || []).forEach((it) => {
     if (!it) return;
     const hs = hsDelapanDigit(it.hsCode);
-    const kode = lartasHsCode(hs);
     const bukanBaru = kodeKondisiBarang(it.kondisiBarang) === "2";
+    const kode = lartasHsCode(hs, bukanBaru);
     /* Nama tampilan barang (itemDisplayName: gabungan 5 kolom CEISA) baru
        dirakit untuk barang yang memang berlartas -- dipanggil untuk SEMUA
        barang semua jadwal tiap lonceng notifikasi & Ringkasan dihitung. */
     if (!kode.length && !bukanBaru) return;
     const barang = (typeof itemDisplayName === "function" ? itemDisplayName(it) : it.namaBarang) || "";
     if (!String(barang).trim() && !it.hsCode) return;
-    kode.forEach((k) => out[k].push({ sebab: "hs", hs, barang }));
-    if (bukanBaru) out.PI.push({ sebab: "bukanBaru", hs, barang });
+    kode.forEach((k) => out[k].push({ hs, barang, bekas: bukanBaru && k !== "SNI" }));
+    if (bukanBaru && kode.indexOf("PI") < 0) out.PI.push({ hs: "", barang, bekas: true });
   });
   return out;
 }
@@ -206,9 +221,9 @@ function labelSkemaCoo(kode, panjang) {
    negara penerbit atau asal barang): tanpa itu "". */
 const SKEMA_COO_ALIAS = [
   ["ATIGA", ["ATIGA", "AFTA", "CEPT", "FORMD", "ASEANTRADEINGOODS"]],
-  ["ACFTA", ["ACFTA", "FORME", "ASEANCHINA"]],
-  ["AKFTA", ["AKFTA", "FORMAK", "ASEANKOREA"]],
-  ["IK-CEPA", ["IKCEPA", "KICEPA", "INDONESIAKOREA"]],
+  ["ACFTA", ["ACFTA", "FORME", "ASEANCHINA", "CHINAASEAN"]],
+  ["AKFTA", ["AKFTA", "FORMAK", "ASEANKOREA", "KOREAASEAN"]],
+  ["IK-CEPA", ["IKCEPA", "KICEPA", "INDONESIAKOREA", "KOREAINDONESIA"]],
   ["AJCEP", ["AJCEP", "AJCEPA", "FORMAJ", "ASEANJAPAN"]],
   ["IJEPA", ["IJEPA", "JIEPA", "INDONESIAJAPAN"]],
   ["AIFTA", ["AIFTA", "FORMAI", "ASEANINDIA"]],
@@ -259,6 +274,16 @@ function skemaCooNegara(negara) {
   return kode ? SKEMA_COO.filter((s) => s.negara.indexOf(kode) >= 0).map((s) => s.kode) : [];
 }
 
+/* Jenis COO yang terpilih sendiri menurut negara asal barangnya: ketentuan
+   pengguna (24 Des 2026) Korea AKFTA & China ACFTA, atau satu-satunya jenis
+   untuk negara itu (IN -> AIFTA). Negara lain yang punya beberapa jenis: ""
+   -- dipilih sendiri. */
+const SKEMA_COO_BAWAAN = { KR: "AKFTA", CN: "ACFTA" };
+function skemaCooBawaan(negara) {
+  const calon = skemaCooNegara(negara);
+  return calon.length === 1 ? calon[0] : SKEMA_COO_BAWAAN[kodeNegara(negara)] || "";
+}
+
 /* Kode fasilitas CEISA (DOKUMEN draft: "55", "06", "6") -> kode skema;
    69 (RCEP) menurut negara mitra / asal barang. */
 function skemaCooDariFasilitas(kode, negara) {
@@ -293,11 +318,11 @@ function petunjukFtaCoo(s, items) {
   const tanpa = negara.filter((k) => !skemaFtaNegara(k).length);
   if (!dengan.length) {
     return tt(
-      `Negara asal ${tanpa.join(", ")} tidak punya perjanjian dagang (FTA) dengan Indonesia — COO tidak memberi tarif preferensi.`,
-      `Origin ${tanpa.join(", ")} has no free trade agreement with Indonesia — a COO gives no preferential tariff.`,
+      `${tanpa.join(", ")} tidak punya perjanjian dagang (FTA) dengan Indonesia, jadi COO tidak menurunkan bea masuknya.`,
+      `${tanpa.join(", ")} has no trade agreement (FTA) with Indonesia, so a COO does not lower the import duty.`,
     );
   }
   const bagian = dengan.map((k) => `${k}: ${skemaFtaNegara(k).map(teksSkemaFta).join(" · ")}`);
   const sisa = tanpa.length ? tt(`; ${tanpa.join(", ")}: tanpa FTA`, `; ${tanpa.join(", ")}: no FTA`) : "";
-  return tt(`Tarif preferensi dengan COO — ${bagian.join("; ")}${sisa}.`, `Preferential tariff with a COO — ${bagian.join("; ")}${sisa}.`);
+  return tt(`Ada tarif preferensi dengan COO. ${bagian.join("; ")}${sisa}.`, `A COO gives a preferential rate. ${bagian.join("; ")}${sisa}.`);
 }

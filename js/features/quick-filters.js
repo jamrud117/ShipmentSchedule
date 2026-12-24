@@ -24,6 +24,13 @@ function setOnlyNeedsAction(on) {
   render();
 }
 
+/* Saringan "invoice dobel" (cek-duplikat.js): dari catatan di atas daftar.
+   Kedua jadwalnya harus sama-sama terlihat, jadi saringan lain dilepas. */
+let onlyInvoiceDobel = false;
+function setOnlyInvoiceDobel(on) {
+  resetAllFilters({ invoiceDobel: !!on });
+}
+
 /* HITUNGAN */
 function updateStats(shown) {
   const list = currentList();
@@ -153,6 +160,7 @@ function syncQuickDateActive() {
 function activeFilterSummary() {
   const bits = [];
   if (onlyNeedsAction) bits.push(tt("Perlu tindakan", "Needs action"));
+  if (onlyInvoiceDobel) bits.push(tt("No. Invoice dobel", "duplicate invoice no."));
   const q = ($("#searchInput") || {}).value || "";
   if (q.trim()) bits.push(tt(`pencarian “${q.trim()}”`, `search “${q.trim()}”`));
   /* Saringan STATUS tidak disebut lagi: tab status di atas papan
@@ -176,8 +184,9 @@ function renderFilterNote(shown, total) {
     t("x.menampilkan.disaring", { shown, total, bits: bits.join(", ") });
 }
 
-function resetAllFilters() {
+function resetAllFilters(opsi) {
   onlyNeedsAction = false;
+  onlyInvoiceDobel = !!(opsi && opsi.invoiceDobel);
   const s = $("#searchInput");
   if (s) s.value = "";
   const st = $("#filterStatus");
@@ -208,7 +217,7 @@ function syncSearchClear() {
 
 /* PENGKABELAN */
 const btnResetFilters = $("#btnResetFilters");
-if (btnResetFilters) btnResetFilters.addEventListener("click", resetAllFilters);
+if (btnResetFilters) btnResetFilters.addEventListener("click", () => resetAllFilters());
 
 const btnClearSearch = $("#btnClearSearch");
 if (btnClearSearch) {

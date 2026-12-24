@@ -9,6 +9,9 @@
      Manifest  <- BL / AWB
      COO       <- BL / AWB + CIPL (yang paling dekat untuk tiap isian)
      Asuransi  <- BL / AWB + CIPL (nomor invoice & nilai dari CIPL)
+   Isian acuan yang tidak tercantum di dokumen acuannya -- atau dokumen
+   acuannya belum dimuat -- diambil dari JADWAL TERKAIT (ctx.jadwal,
+   cdAcuanJadwal); dokumen yang diperiksa tidak pernah diisi dari jadwal.
 
    Status tiap baris (selalu ditemani tulisan, tidak warna saja):
      cocok       -- sama;
@@ -298,12 +301,19 @@ function cdBaris(ctx, d) {
   if (d.status) hasil = d.status(kiriV, kananV, adaKiri, adaKanan);
   if (!hasil) {
     if (!adaKiri && !adaKanan) hasil = { status: CD_ST.NA, catatan: d.kosongDua || tt("Tidak tercantum di kedua dokumen.", "Not stated on either document.") };
-    else if (!adaKiri) hasil = { status: d.kiriWajib ? CD_ST.KURANG : CD_ST.NA, catatan: d.kosongKiri || tt(`Tidak tercantum di ${ctx.namaAcuan}; tidak bisa dibandingkan.`, `Not stated on the ${ctx.namaAcuan}; cannot be compared.`) };
+    else if (!adaKiri) hasil = { status: d.kiriWajib ? CD_ST.KURANG : CD_ST.NA, catatan: d.kosongKiri || tt(`Tidak ditulis di ${ctx.namaAcuan}, jadi tidak bisa dibandingkan.`, `Not on the ${ctx.namaAcuan}, so it can't be compared.`) };
     else if (!adaKanan) hasil = { status: d.kananWajib === false ? CD_ST.NA : CD_ST.KURANG, catatan: d.kosongKanan || tt(`Tidak tercantum di ${ctx.namaDok}.`, `Not stated on the ${ctx.namaDok}.`) };
     else hasil = d.banding(kiriV, kananV);
   }
   baris.status = hasil.status;
   baris.catatan = [hasil.catatan, d.catatan].filter(Boolean).join(" ");
+  /* Acuan dari jadwal terkait (cdAcuanJadwal): baris ditandai; catatannya
+     hanya bila dokumen acuannya dimuat tetapi tidak mencantumkan isian ini
+     (tanpa dokumen acuan semua acuan memang dari jadwal -- cukup judulnya). */
+  if (d.kiri && d.kiri.dariJadwal && kiriTeks == null && adaKiri) {
+    baris.dariJadwal = true;
+    if (ctx.namaAcuanDok) baris.catatan = [baris.catatan, tt(`Tidak ditulis di ${ctx.namaAcuanDok}, jadi dibandingkan dengan jadwal.`, `Not on the ${ctx.namaAcuanDok}, so it is compared with the schedule.`)].filter(Boolean).join(" ");
+  }
   if (hasil.selisih != null) baris.selisih = hasil.selisih;
   if (baris.kiri.manual || baris.kanan.manual) baris.manual = true;
   return baris;
@@ -311,6 +321,11 @@ function cdBaris(ctx, d) {
 
 /* Pembanding siap pakai */
 const CD_BANDING = {
+  // NPWP 15 & 16 angka milik pihak yang sama dianggap sama (mesin EXIM)
+  taxId: (a, b) => {
+    const [x, y] = [cdHsDigit(a), cdHsDigit(b)];
+    return { status: (EximEngine.taxIdEquivalent ? EximEngine.taxIdEquivalent(x, y) : x === y) ? CD_ST.COCOK : CD_ST.BEDA };
+  },
   nama: (a, b) => {
     const st = cdSamaNama(a, b);
     return { status: st || CD_ST.KONFIRMASI, catatan: st === CD_ST.KONFIRMASI ? tt("Nama mirip tetapi tidak sama persis.", "The names are similar but not identical.") : "" };
@@ -329,17 +344,17 @@ const CD_BANDING = {
     const B = [].concat(b).map(cdAlnum).filter(Boolean);
     const ketemu = A.filter((x) => B.includes(x));
     if (ketemu.length === A.length && A.length) return { status: CD_ST.COCOK, catatan: B.length > A.length ? tt("Dokumen mencantumkan nomor lain juga.", "The document also states other numbers.") : "" };
-    if (ketemu.length) return { status: CD_ST.KONFIRMASI, catatan: tt(`${ketemu.length} dari ${A.length} nomor ditemukan.`, `${ketemu.length} of ${A.length} numbers found.`) };
+    if (ketemu.length) return { status: CD_ST.KONFIRMASI, catatan: tt(`${ketemu.length} dari ${A.length} nomor ditemukan.`, `${ketemu.length} of ${A.length} number(s) found.`) };
     return { status: CD_ST.BEDA, catatan: "" };
   },
   kode: (a, b) => ({ status: cdAlnum(a) === cdAlnum(b) ? CD_ST.COCOK : CD_ST.BEDA, catatan: "" }),
-  tanggal: (a, b) => ({ status: a === b ? CD_ST.COCOK : CD_ST.BEDA, catatan: a === b ? "" : tt(`Selisih ${Math.round(Math.abs(new Date(a) - new Date(b)) / 864e5)} hari.`, `${Math.round(Math.abs(new Date(a) - new Date(b)) / 864e5)} days apart.`) }),
+  tanggal: (a, b) => ({ status: a === b ? CD_ST.COCOK : CD_ST.BEDA, catatan: a === b ? "" : tt(`Selisih ${Math.round(Math.abs(new Date(a) - new Date(b)) / 864e5)} hari.`, `${Math.round(Math.abs(new Date(a) - new Date(b)) / 864e5)} day(s) apart.`) }),
   tempat: (a, b) => {
     const st = cdSamaTempat(a, b);
     // Dikenali lewat pembetulan satu huruf ("INCEHON" = Incheon): tetap sama tempatnya, ejaannya disebut
     const ejaan = [a, b].map((x) => x && x.salahKetik).filter(Boolean).map((x) => tt(`"${x.salah}" dibaca sebagai ${x.betul}`, `"${x.salah}" read as ${x.betul}`));
     const catatanEjaan = ejaan.length ? tt(`Salah ketik: ${ejaan.join("; ")}.`, `Typo: ${ejaan.join("; ")}.`) : "";
-    return { status: st || CD_ST.KONFIRMASI, catatan: st === CD_ST.KONFIRMASI ? tt("Nama tempat tidak dikenali daftar UN/LOCODE; periksa sendiri.", "The place is not in the UN/LOCODE list; check it yourself.") : catatanEjaan };
+    return { status: st || CD_ST.KONFIRMASI, catatan: st === CD_ST.KONFIRMASI ? tt("Nama tempat ini tidak ada di daftar UN/LOCODE. Periksa sendiri.", "This place is not in the UN/LOCODE list. Check it yourself.") : catatanEjaan };
   },
   angka: (tol) => (a, b) => {
     const d = Math.round((Number(a) - Number(b)) * 1000) / 1000;
@@ -444,6 +459,135 @@ function cdAcuanCipl(cipl, detail) {
   };
 }
 
+/* ---------------- jadwal terkait: acuan cadangan ---------------- */
+
+/* JADWAL TERKAIT MENGISI ACUAN YANG KOSONG (21 Des 2026). ctx.jadwal =
+   jadwal yang ditautkan di tab PIB/PEB. Isian ACUAN yang tidak tercantum
+   di CIPL / dokumen angkut -- atau dokumen acuannya belum dimuat --
+   diambil dari jadwal: nomor & tanggal Master / House B/L-AWB, invoice,
+   kapal / penerbangan, ETD, pelabuhan, incoterm, kemasan, berat (jumlah
+   berat barang), peti kemas & segel, jenis muatan, HS, barang, negara
+   asal, valuta & nilai invoice. Dokumen yang SEDANG DIPERIKSA tidak
+   pernah diisi dari jadwal.
+
+   Tiap nilai { v, s: "Jadwal · <isian>", dariJadwal: true }; cdAtau
+   memakainya hanya bila acuan dokumennya kosong. cdBaris menulis
+   catatannya ("Tidak tercantum di CIPL; acuannya dari jadwal.") dan
+   judul hasil menjadi "<acuan> + Jadwal" (cdNamaAcuan). */
+function cdAcuanJadwal(s, moda) {
+  if (!s) return {};
+  const sJ = (kotak) => ({ dok: tt("Jadwal", "Schedule"), kotak });
+  const isi = (v, kotak) => (cdAda(v) ? { v, s: sJ(kotak), dariJadwal: true } : null);
+  const teks = (x) => {
+    const isi = cdTeks(x);
+    return isi === "-" || isi === "—" ? "" : isi;
+  };
+  const udara = (moda || (s.transport === "udara" ? "udara" : "laut")) === "udara";
+  const modaJ = udara ? "udara" : "laut";
+  const out = {};
+  const dokB = udara ? "AWB" : "B/L";
+  out.master = isi(teks(s.masterBL), `Master ${dokB}`);
+  out.house = isi(teks(s.houseBL), `House ${dokB}`);
+  out.tglMaster = isi(s.masterBLDate || "", tt(`Tanggal Master ${dokB}`, `Master ${dokB} Date`));
+  out.tglHouse = isi(s.houseBLDate || "", tt(`Tanggal House ${dokB}`, `House ${dokB} Date`));
+  /* Nomor dokumen angkut: nomor jadwal yang SAMA dengan dokumennya
+     (house atau master) bila ada -- jadwal biasanya mencatat keduanya --
+     selain itu keduanya. */
+  out.nomorAngkut = (dok) => {
+    const daftar = [teks(s.houseBL), teks(s.masterBL)].filter(Boolean);
+    if (!daftar.length) return null;
+    const d = [].concat(dok == null ? [] : dok).map(cdAlnum).filter(Boolean);
+    const sama = daftar.filter((x) => d.includes(cdAlnum(x)));
+    const pakai = sama.length ? sama.slice(0, 1) : daftar;
+    const kotak = pakai.length > 1 ? `House / Master ${dokB}` : pakai[0] === teks(s.houseBL) ? `House ${dokB}` : `Master ${dokB}`;
+    return isi(pakai, kotak);
+  };
+  const daftarInv = typeof dokInvoiceJadwal === "function" ? dokInvoiceJadwal(s) : [];
+  const nomorInv = daftarInv.length ? daftarInv.map((d) => teks(d.nomor)) : teks(s.invoice).split(/\s*[,;]\s*/);
+  out.invoice = isi([...new Set(nomorInv.filter(Boolean))], "Invoice No.");
+  out.tglInvoice = isi((daftarInv[0] && daftarInv[0].tanggal) || s.invoiceDate || "", tt("Tanggal Invoice", "Invoice Date"));
+  out.etd = isi(typeof effectiveEtd === "function" ? effectiveEtd(s) : s.etdUpdate || s.etd || "", "ETD");
+  // Kapal: Vessel / Voyage utama = leg pertama dari pelabuhan asal
+  const kapal = (nama, voyage, kotak) => (teks(nama) || teks(voyage) ? isi({ nama: teks(nama), voyage: teks(voyage), teks: [teks(nama), teks(voyage)].filter(Boolean).join(" ") }, kotak) : null);
+  out.kapal = udara ? null : kapal(s.vessel, s.voyage, "Vessel / Voyage");
+  /* Sarana yang TIBA di Indonesia (manifes inward): rute transit = kapal
+     kartu Transit terakhir yang terisi (sama dengan Cek PIB). */
+  out.kapalTiba = out.kapal;
+  if (!udara && s.routeType === "transit" && Array.isArray(s.routeStops)) {
+    for (let i = s.routeStops.length - 1; i >= 0; i--) {
+      const st = s.routeStops[i] || {};
+      if (teks(st.vessel) || teks(st.voyage)) {
+        out.kapalTiba = kapal(st.vessel, st.voyage, tt(`Kartu Transit ${i + 1}`, `Transit Card ${i + 1}`));
+        break;
+      }
+    }
+  }
+  // Penerbangan: No. Flight jadwal tanpa tanggal di belakangnya ("GA880/04JUL" -> GA880)
+  const flight = teks(s.voyage).split("/")[0].trim() || teks(s.vessel);
+  out.penerbangan = udara ? isi(flight, tt("No. Flight", "Flight No.")) : null;
+  out.maskapai = udara ? isi(teks(s.vessel), tt("Maskapai", "Airline")) : null;
+  // Sarana { nama, voyage } apa pun modanya: laut = kapal, udara = maskapai + No. Flight
+  out.sarana = udara ? kapal(s.vessel, flight, tt("Maskapai / No. Flight", "Airline / Flight No.")) : out.kapal;
+  out.pol = isi(teks(s.origin) ? cdTempat(teks(s.origin), modaJ) : null, udara ? tt("Bandara Asal", "Origin Airport") : tt("Pelabuhan Asal", "Port of Origin"));
+  out.pod = isi(teks(s.destination) ? cdTempat(teks(s.destination), modaJ) : null, udara ? tt("Bandara Tujuan", "Destination Airport") : tt("Pelabuhan Tujuan", "Port of Destination"));
+  out.arah = isi(s.mode === "export" ? "OUTWARD" : s.mode === "import" ? "INWARD" : "", tt(`Buku ${s.mode === "export" ? "Export" : "Import"}`, `${s.mode === "export" ? "Export" : "Import"} book`));
+  out.incoterm = isi(teks(s.incoterm).toUpperCase(), "Incoterm");
+  // Kemasan: "14 PK", "2 PACKAGE", "3 BOX"
+  const km = /^\s*(\d[\d.,]*)\s*([A-Za-z][A-Za-z .]*)?/.exec(teks(s.package));
+  if (km) {
+    const jumlah = typeof dkAngka === "function" ? dkAngka(km[1]) : Number(km[1]);
+    const nama = cdTeks(km[2] || "").toUpperCase();
+    const jenis = nama && typeof dkJenisKemasan === "function" ? dkJenisKemasan(nama) : null;
+    out.kemasan = isi({ jumlah, kode: (jenis && jenis.kode) || "", nama: nama || "" }, "Package");
+  }
+  // Berat & nilai: jumlah barang jadwal (hanya bila terisi)
+  const tot = typeof itemTotals === "function" ? itemTotals(s) : {};
+  const bulat = (n, d) => Math.round(n * Math.pow(10, d)) / Math.pow(10, d);
+  out.bruto = tot.totalBruto > 0 ? isi(bulat(tot.totalBruto, 4), tt("Total Bruto Barang", "Items' Total Gross")) : null;
+  out.neto = tot.totalNetto > 0 ? isi(bulat(tot.totalNetto, 4), tt("Total Netto Barang", "Items' Total Net")) : null;
+  out.nilai = tot.totalUSD > 0 ? isi(bulat(tot.totalUSD, 2), tt("Nilai Barang", "Items' Value")) : null;
+  out.mataUang = isi(teks(s.dataPabean && s.dataPabean.valuta).toUpperCase(), tt("Valuta (Data PIB/PEB)", "Currency (PIB/PEB Data)"));
+  // Peti kemas, segel & jenis muatan (kiriman laut)
+  if (!udara) {
+    const kont = [];
+    String(teks(s.container)).toUpperCase().split(/\s*[,;\n]\s*/).forEach((bagian) => {
+      const m = /([A-Z]{4})\s?(\d{7})/.exec(bagian);
+      if (!m) return;
+      const uk = /(?:^|[\s/])(20|40|45|53)(?:'|FT|HC|HQ|GP|DC|RF|OT|FR|TK)?(?=[\s/]|$)/.exec(bagian.slice(m.index + m[0].length));
+      kont.push({ no: m[1] + m[2], ukuran: uk ? uk[1] : "" });
+    });
+    out.kontainer = isi(kont.length ? kont : null, tt("No. Kontainer", "Container No."));
+    const segel = teks(s.seal).toUpperCase().split(/\s*[,;\n]\s*|\s+\/\s+/).map((x) => x.replace(/^(?:SEAL|SEGEL)\s*(?:NO\.?|NUMBER)?\s*[:.]?\s*/, "").trim()).filter(Boolean);
+    out.segel = isi(segel.length ? segel : null, tt("No. Seal", "Seal No."));
+    out.muatan = isi(teks(s.muatan).toUpperCase(), tt("Jenis Muatan", "Load Type"));
+  }
+  // Barang jadwal -- bentuk sama dengan barang CIPL (cdAcuanCipl)
+  const items = (s.items || []).filter((it) => it && (teks(it.namaBarang) || teks(it.hsCode)));
+  out.hs = isi([...new Set(items.map((it) => cdHsDigit(it.hsCode)).filter((x) => x.length >= 4))], "HS Code");
+  if (items.length) {
+    const angka = (x) => (typeof parseLooseNumber === "function" ? parseLooseNumber(x) : Number(x) || 0);
+    out.barang = isi(items.map((it, i) => {
+      const nama = cdTeks(typeof itemDisplayName === "function" ? itemDisplayName(it) : it.namaBarang);
+      const dasar = cdTeks(it.namaBarang);
+      return { no: i + 1, nama, dasar, rinci: cdTeks(nama.slice(dasar.length)), hs: cdHsDigit(it.hsCode), qty: angka(it.qty), satuan: teks(it.satuan), bruto: angka(it.bruto) || null, neto: angka(it.netto) || null, brutoTercetak: null };
+    }), tt("Daftar Barang", "Item List"));
+    const negara = [...new Set(items.map((it) => teks(it.negaraAsal).toUpperCase()).filter(Boolean))];
+    out.negaraAsal = isi(negara.length === 1 ? negara[0] : "", tt("Negara Asal Barang", "Items' Country of Origin"));
+  }
+  return out;
+}
+/* Acuan dokumen bila berisi; kosong -> nilai jadwal (cdAcuanJadwal) bila ada */
+function cdAtau(acuan, jadwal) {
+  if (acuan && cdAda(acuan.v)) return acuan;
+  return jadwal && cdAda(jadwal.v) ? jadwal : acuan;
+}
+/* Judul acuan hasil: "CIPL" + " + Jadwal" bila ada baris yang acuannya dari jadwal */
+function cdNamaAcuan(nama, rows) {
+  const J = tt("Jadwal", "Schedule");
+  if (!(rows || []).some((r) => r.dariJadwal)) return nama || J;
+  return !nama || nama === J ? J : `${nama} + ${J}`;
+}
+
 /* Alamat acuan untuk shipper dokumen angkut. Bila dokumen menulis
    "PT A O/B B" dan alamatnya lebih cocok dengan pihak B di CIPL (mis. Seller),
    alamat B yang dipakai sebagai acuan, dengan catatan. */
@@ -460,7 +604,7 @@ function cdAlamatAtasNama(C, pihakDok, namaDok) {
   return {
     alamat: calon[0].alamat,
     s: calon[1],
-    catatan: tt(`${namaDok} mencetak alamat pihak atas nama (${bagi.kata}) ${bagi.atasNama}, jadi dibandingkan dengan alamat ${calon[0].nama} di CIPL.`, `The ${namaDok} prints the address of the party shipped on behalf of (${bagi.kata}) ${bagi.atasNama}, so it is compared with the address of ${calon[0].nama} on the CIPL.`),
+    catatan: tt(`${namaDok} mencantumkan alamat pihak atas nama (${bagi.kata}) ${bagi.atasNama}, jadi dibandingkan dengan alamat ${calon[0].nama} di CIPL.`, `The ${namaDok} gives the address of the party on behalf of (${bagi.kata}) ${bagi.atasNama}, so it is compared with ${calon[0].nama}'s address on the CIPL.`),
   };
 }
 
@@ -473,21 +617,25 @@ function cdCekAngkut(ctx) {
   const C = cdAcuanCipl(ctx.cipl, ctx.ciplDetail) || {};
   const awb = ctx.angkut && ctx.angkut.jenis === "AWB";
   const namaDok = awb ? "AWB" : "B/L";
-  Object.assign(ctx, { namaAcuan: "CIPL", namaDok });
+  // Isian yang tidak tercantum di CIPL (atau tanpa CIPL): jadwal terkait jadi acuan (cdAcuanJadwal)
+  const J = cdAcuanJadwal(ctx.jadwal, awb ? "udara" : "laut");
+  const namaAcuan = ctx.cipl ? "CIPL" : tt("Jadwal", "Schedule");
+  Object.assign(ctx, { namaAcuan, namaDok, namaAcuanDok: ctx.cipl ? "CIPL" : "" });
   const rows = [];
   const tambah = (d) => rows.push(cdBaris(ctx, d));
   const sC = (kotak) => ({ dok: "CIPL", kotak });
 
   // DOKUMEN
-  tambah({ seksi: "DOKUMEN", kunci: "nomor", label: awb ? tt("No. AWB (House)", "AWB No. (House)") : tt("No. B/L", "B/L No."), kiri: { v: C.nomorAngkut, s: sC("B/L-AWB No.") }, kanan: A.nomor, banding: CD_BANDING.nomor,
-    kosongKiri: tt("CIPL tidak mencantumkan nomor B/L / AWB; nomor dokumen hanya dicatat.", "The CIPL states no B/L / AWB number; the document number is only recorded.") });
-  if (awb) tambah({ seksi: "DOKUMEN", kunci: "mawb", label: "MAWB", kiri: { v: C.nomorAngkut, s: sC("B/L-AWB No.") }, kanan: A.mawb, banding: CD_BANDING.nomor, kananWajib: false,
+  tambah({ seksi: "DOKUMEN", kunci: "nomor", label: awb ? tt("No. AWB (House)", "AWB No. (House)") : tt("No. B/L", "B/L No."), kiri: cdAtau({ v: C.nomorAngkut, s: sC("B/L-AWB No.") }, J.nomorAngkut && J.nomorAngkut(A.nomor && A.nomor.v)), kanan: A.nomor, banding: CD_BANDING.nomor,
+    kosongKiri: tt("CIPL tidak mencantumkan nomor B/L / AWB, jadi nomornya hanya dicatat.", "The CIPL has no B/L / AWB number, so the number is only recorded.") });
+  if (awb) tambah({ seksi: "DOKUMEN", kunci: "mawb", label: "MAWB", kiri: cdAtau({ v: C.nomorAngkut, s: sC("B/L-AWB No.") }, J.master), kanan: A.mawb, banding: CD_BANDING.nomor, kananWajib: false,
     kosongKiri: tt("CIPL tidak mencantumkan nomor MAWB.", "The CIPL states no MAWB number.") });
-  tambah({ seksi: "DOKUMEN", kunci: "invoice", label: tt("No. Invoice", "Invoice No."), kiri: { v: C.invoice, s: sC("Invoice No.") }, kanan: A.invoice, banding: CD_BANDING.nomor, kananWajib: false,
+  tambah({ seksi: "DOKUMEN", kunci: "invoice", label: tt("No. Invoice", "Invoice No."), kiri: cdAtau({ v: C.invoice, s: sC("Invoice No.") }, J.invoice), kanan: A.invoice, banding: CD_BANDING.nomor, kananWajib: false,
     kosongKanan: tt(`${namaDok} tidak mencantumkan nomor invoice.`, `The ${namaDok} states no invoice number.`) });
   const tglDok = awb ? (A.penerbangan && A.penerbangan.v.iso ? { v: A.penerbangan.v.iso, s: A.penerbangan.s } : A.tanggal) : A.tanggalOnBoard || A.tanggalTerbit;
-  tambah({ seksi: "DOKUMEN", kunci: "tanggal", label: awb ? tt("Tanggal Berangkat (Flight)", "Departure Date (Flight)") : tt("Tanggal On Board", "On Board Date"), kiri: { v: C.etd, s: sC("Departure Date") }, kanan: tglDok, urai: cdUraiTanggal, tampil: cdTgl,
-    banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : { status: CD_ST.KONFIRMASI, catatan: tt("Tanggal berangkat di CIPL hanya perkiraan; yang berlaku tanggal di dokumen angkut.", "The CIPL's departure date is only an estimate; the transport document's date is what counts.") }) });
+  const kiriTgl = cdAtau({ v: C.etd, s: sC("Departure Date") }, J.etd);
+  tambah({ seksi: "DOKUMEN", kunci: "tanggal", label: awb ? tt("Tanggal Berangkat (Flight)", "Departure Date (Flight)") : tt("Tanggal On Board", "On Board Date"), kiri: kiriTgl, kanan: tglDok, urai: cdUraiTanggal, tampil: cdTgl,
+    banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : { status: CD_ST.KONFIRMASI, catatan: kiriTgl && kiriTgl.dariJadwal ? tt("ETD di jadwal berbeda dengan dokumen angkut. Yang dipakai tanggal di dokumen angkut; perbarui ETD jadwalnya bila perlu.", "The schedule's ETD differs from the transport document. The document's date is used; update the schedule's ETD if needed.") : tt("Tanggal berangkat di CIPL hanya perkiraan. Yang dipakai tanggal di dokumen angkut.", "The CIPL's departure date is only an estimate. The transport document's date is used.") }) });
 
   // PIHAK
   const shipperDok = A.shipper && A.shipper.v;
@@ -496,7 +644,7 @@ function cdCekAngkut(ctx) {
       const bagi = cdBagiNama(b);
       let st = cdSamaNama(a, bagi.utama);
       if (st === CD_ST.COCOK) return { status: st, catatan: bagi.atasNama ? tt(`Dikirim atas nama (${bagi.kata}) ${cdAkhir(bagi.atasNama)}.`, `Shipped on behalf of (${bagi.kata}) ${cdAkhir(bagi.atasNama)}.`) : "" };
-      if (bagi.atasNama && cdSamaNama(a, bagi.atasNama) === CD_ST.COCOK) return { status: CD_ST.KONFIRMASI, catatan: tt(`Nama CIPL sama dengan pihak atas nama (${bagi.kata}) di ${namaDok}; shipper utamanya ${cdAkhir(bagi.utama)}.`, `The CIPL name matches the party shipped on behalf of (${bagi.kata}) on the ${namaDok}; the main shipper is ${cdAkhir(bagi.utama)}.`) };
+      if (bagi.atasNama && cdSamaNama(a, bagi.atasNama) === CD_ST.COCOK) return { status: CD_ST.KONFIRMASI, catatan: tt(`Nama di CIPL sama dengan pihak atas nama (${bagi.kata}) di ${namaDok}. Shipper utamanya ${cdAkhir(bagi.utama)}.`, `The CIPL name matches the party on behalf of (${bagi.kata}) on the ${namaDok}. The main shipper is ${cdAkhir(bagi.utama)}.`) };
       return CD_BANDING.nama(a, bagi.utama);
     } });
   // B/L "PT A O/B B CO., LTD." mencetak alamat milik B: bandingkan dengan pihak
@@ -505,11 +653,11 @@ function cdCekAngkut(ctx) {
   tambah({ seksi: "PIHAK", kunci: "shipperAlamat", label: tt("Alamat Shipper", "Shipper Address"), kiri: { v: alamatShipper.alamat, s: alamatShipper.s }, kanan: { v: shipperDok && shipperDok.alamat, s: A.shipper && A.shipper.s }, banding: CD_BANDING.alamat, catatan: alamatShipper.catatan });
   const consDok = A.consignee && A.consignee.v;
   tambah({ seksi: "PIHAK", kunci: "consignee", label: "Consignee", kiri: { v: C.consignee && C.consignee.nama, s: C.sConsignee }, kanan: { v: consDok && consDok.nama, s: A.consignee && A.consignee.s },
-    banding: (a, b) => (/\bTO\s+(?:THE\s+)?ORDER\b/i.test(b) ? { status: CD_ST.KONFIRMASI, catatan: tt("Consignee berbentuk TO ORDER; pastikan sesuai L/C atau instruksi bank.", "The consignee is TO ORDER; make sure it follows the L/C or bank instruction.") } : CD_BANDING.nama(a, b)) });
+    banding: (a, b) => (/\bTO\s+(?:THE\s+)?ORDER\b/i.test(b) ? { status: CD_ST.KONFIRMASI, catatan: tt("Consignee-nya TO ORDER. Pastikan sesuai L/C atau permintaan bank.", "The consignee is TO ORDER. Make sure it follows the L/C or the bank's request.") } : CD_BANDING.nama(a, b)) });
   tambah({ seksi: "PIHAK", kunci: "consigneeAlamat", label: tt("Alamat Consignee", "Consignee Address"), kiri: { v: C.consignee && C.consignee.alamat, s: C.sConsignee }, kanan: { v: consDok && consDok.alamat, s: A.consignee && A.consignee.s }, banding: CD_BANDING.alamat });
   if (C.taxConsignee || (consDok && consDok.taxId)) {
     tambah({ seksi: "PIHAK", kunci: "consigneeTax", label: tt("TAX ID Consignee", "Consignee Tax ID"), kiri: { v: C.taxConsignee, s: C.sConsignee }, kanan: { v: consDok && consDok.taxId, s: A.consignee && A.consignee.s }, kananWajib: false,
-      banding: (a, b) => ({ status: (EximEngine.taxIdEquivalent ? EximEngine.taxIdEquivalent(cdHsDigit(a), cdHsDigit(b)) : cdHsDigit(a) === cdHsDigit(b)) ? CD_ST.COCOK : CD_ST.BEDA }) });
+      banding: CD_BANDING.taxId });
   }
   const notifyDok = A.notify && A.notify.v;
   tambah({ seksi: "PIHAK", kunci: "notify", label: "Notify Party", kiri: { v: C.notify && C.notify.nama, s: C.sNotify }, kanan: { v: notifyDok && notifyDok.nama, s: A.notify && A.notify.s }, kananWajib: false,
@@ -524,11 +672,11 @@ function cdCekAngkut(ctx) {
 
   // PENGANGKUTAN
   if (awb) {
-    tambah({ seksi: "ANGKUT", kunci: "penerbangan", label: tt("Penerbangan", "Flight"), kiri: { v: C.kapal, s: sC("Vessel/Flight") }, kanan: A.penerbangan ? { v: A.penerbangan.v.no, s: A.penerbangan.s } : null,
+    tambah({ seksi: "ANGKUT", kunci: "penerbangan", label: tt("Penerbangan", "Flight"), kiri: cdAtau({ v: C.kapal, s: sC("Vessel/Flight") }, J.penerbangan), kanan: A.penerbangan ? { v: A.penerbangan.v.no, s: A.penerbangan.s } : null,
       banding: (a, b) => ({ status: cdKunciVoy(a).includes(cdKunciVoy(b)) || cdKunciVoy(b).includes(cdKunciVoy(a)) ? CD_ST.COCOK : CD_ST.BEDA }),
       kosongKiri: tt("CIPL tidak mencantumkan nomor penerbangan.", "The CIPL states no flight number.") });
   } else {
-    tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Kapal / Voyage", "Vessel / Voyage"), kiri: { v: cdKapal(C.kapal), s: sC("Vessel/Flight") }, kanan: A.kapal, urai: (v) => cdKapal(v), tampil: cdTampilKapal,
+    tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Kapal / Voyage", "Vessel / Voyage"), kiri: cdAtau({ v: cdKapal(C.kapal), s: sC("Vessel/Flight") }, J.kapal), kanan: A.kapal, urai: (v) => cdKapal(v), tampil: cdTampilKapal,
       banding: (a, b) => {
         const nama = cdKunciKapal(a.nama) === cdKunciKapal(b.nama);
         const voy = !a.voyage || !b.voyage || cdKunciVoy(a.voyage) === cdKunciVoy(b.voyage);
@@ -539,30 +687,34 @@ function cdCekAngkut(ctx) {
       kosongKiri: tt("CIPL tidak mencantumkan kapal.", "The CIPL states no vessel.") });
   }
   const moda = awb ? "udara" : "laut";
-  tambah({ seksi: "ANGKUT", kunci: "pol", label: awb ? tt("Bandara Asal", "Airport of Departure") : tt("Pelabuhan Muat", "Port of Loading"), kiri: { v: cdTempat(C.pol, moda), s: sC("Port of Loading") }, kanan: awb ? A.asal : A.pol, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
-  tambah({ seksi: "ANGKUT", kunci: "pod", label: awb ? tt("Bandara Tujuan", "Airport of Destination") : tt("Pelabuhan Bongkar", "Port of Discharge"), kiri: { v: cdTempat(C.pod, moda), s: sC("Port of Discharge") }, kanan: awb ? A.tujuan : A.pod, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
-  if (!awb) tambah({ seksi: "ANGKUT", kunci: "akhir", label: tt("Tempat Penyerahan / Tujuan Akhir", "Place of Delivery / Final Destination"), kiri: { v: cdTempat(C.tujuanAkhir, moda), s: sC("Final Destination") }, kanan: A.tempatSerah || A.tujuanAkhir, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat, kananWajib: false });
-  tambah({ seksi: "ANGKUT", kunci: "incoterm", label: "Incoterm", kiri: { v: C.incoterm, s: sC("Terms of Delivery") }, kanan: A.incoterm, banding: CD_BANDING.kode, kananWajib: false,
-    kosongKanan: tt(`${namaDok} tidak mencantumkan incoterm (lazim).`, `The ${namaDok} states no incoterm (common).`) });
-  const harapOngkos = CD_TERM_PREPAID.test(C.incoterm) ? "PREPAID" : CD_TERM_COLLECT.test(C.incoterm) ? "COLLECT" : "";
-  tambah({ seksi: "ANGKUT", kunci: "ongkos", label: tt("Freight Prepaid / Collect", "Freight Prepaid / Collect"), kiri: { v: harapOngkos, s: sC(`Incoterm ${C.incoterm || "-"}`) }, kanan: A.ongkos, tampil: (v) => `FREIGHT ${v}`,
-    banding: (a, b) => (a === b ? { status: CD_ST.COCOK, catatan: tt(`Incoterm ${C.incoterm}: ongkos angkut ${a === "PREPAID" ? "dibayar penjual" : "dibayar pembeli"}.`, `Incoterm ${C.incoterm}: freight paid by the ${a === "PREPAID" ? "seller" : "buyer"}.`) } : { status: CD_ST.KONFIRMASI, catatan: tt(`Incoterm ${C.incoterm} lazimnya FREIGHT ${a}, tetapi ${namaDok} tertulis FREIGHT ${b}. Pastikan memang diatur begitu.`, `Incoterm ${C.incoterm} usually means FREIGHT ${a}, but the ${namaDok} says FREIGHT ${b}. Make sure it was arranged that way.`) }),
-    kosongKiri: tt("Incoterm CIPL tidak terbaca, jadi prepaid / collect tidak bisa dinilai.", "The CIPL incoterm was not read, so prepaid / collect cannot be judged.") });
+  tambah({ seksi: "ANGKUT", kunci: "pol", label: awb ? tt("Bandara Asal", "Airport of Departure") : tt("Pelabuhan Muat", "Port of Loading"), kiri: cdAtau({ v: cdTempat(C.pol, moda), s: sC("Port of Loading") }, J.pol), kanan: awb ? A.asal : A.pol, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
+  tambah({ seksi: "ANGKUT", kunci: "pod", label: awb ? tt("Bandara Tujuan", "Airport of Destination") : tt("Pelabuhan Bongkar", "Port of Discharge"), kiri: cdAtau({ v: cdTempat(C.pod, moda), s: sC("Port of Discharge") }, J.pod), kanan: awb ? A.tujuan : A.pod, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
+  if (!awb) tambah({ seksi: "ANGKUT", kunci: "akhir", label: tt("Tempat Penyerahan / Tujuan Akhir", "Place of Delivery / Final Destination"), kiri: cdAtau({ v: cdTempat(C.tujuanAkhir, moda), s: sC("Final Destination") }, J.pod), kanan: A.tempatSerah || A.tujuanAkhir, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat, kananWajib: false });
+  const kiriIncoterm = cdAtau({ v: C.incoterm, s: sC("Terms of Delivery") }, J.incoterm);
+  const incoterm = (kiriIncoterm && kiriIncoterm.v) || "";
+  tambah({ seksi: "ANGKUT", kunci: "incoterm", label: "Incoterm", kiri: kiriIncoterm, kanan: A.incoterm, banding: CD_BANDING.kode, kananWajib: false,
+    kosongKanan: tt(`${namaDok} tidak mencantumkan incoterm. Ini biasa.`, `The ${namaDok} states no incoterm. This is common.`) });
+  const harapOngkos = CD_TERM_PREPAID.test(incoterm) ? "PREPAID" : CD_TERM_COLLECT.test(incoterm) ? "COLLECT" : "";
+  const sOngkos = kiriIncoterm && kiriIncoterm.dariJadwal ? { dok: tt("Jadwal", "Schedule"), kotak: `Incoterm ${incoterm}` } : sC(`Incoterm ${incoterm || "-"}`);
+  tambah({ seksi: "ANGKUT", kunci: "ongkos", label: tt("Freight Prepaid / Collect", "Freight Prepaid / Collect"), kiri: { v: harapOngkos, s: sOngkos, dariJadwal: !!(kiriIncoterm && kiriIncoterm.dariJadwal) }, kanan: A.ongkos, tampil: (v) => `FREIGHT ${v}`,
+    banding: (a, b) => (a === b ? { status: CD_ST.COCOK, catatan: tt(`Incoterm ${incoterm}: ongkos angkut ${a === "PREPAID" ? "dibayar penjual" : "dibayar pembeli"}.`, `Incoterm ${incoterm}: freight paid by the ${a === "PREPAID" ? "seller" : "buyer"}.`) } : { status: CD_ST.KONFIRMASI, catatan: tt(`Incoterm ${incoterm} biasanya FREIGHT ${a}, tetapi ${namaDok} menulis FREIGHT ${b}. Pastikan memang begitu.`, `Incoterm ${incoterm} usually means FREIGHT ${a}, but the ${namaDok} says FREIGHT ${b}. Make sure that is right.`) }),
+    kosongKiri: tt("Incoterm di CIPL tidak terbaca, jadi prepaid / collect tidak bisa diperiksa.", "The CIPL incoterm could not be read, so prepaid / collect can't be checked.") });
 
   // KEMASAN & BERAT
   const kemasDok = awb ? (A.koli ? { v: { jumlah: A.koli.v, kode: "", nama: "" }, s: A.koli.s } : null) : A.kemasan;
-  tambah({ seksi: "KEMASAN", kunci: "jumlahKemasan", label: tt("Jumlah Kemasan", "Number of Packages"), kiri: { v: C.kemasan && C.kemasan.jumlah, s: sC(C.kemasanTeks || "Total Packages") }, kanan: kemasDok ? { v: kemasDok.v.jumlah, s: kemasDok.s } : null, urai: cdUraiAngka, angka: true, tampil: (v) => cdAngkaTeks(v, 0), banding: CD_BANDING.angka(0) });
-  tambah({ seksi: "KEMASAN", kunci: "jenisKemasan", label: tt("Jenis Kemasan", "Package Type"), kiri: { v: C.kemasan && (C.kemasan.nama || C.kemasan.kode), s: sC(C.kemasanTeks || "Package Unit") }, kanan: kemasDok && kemasDok.v.nama ? { v: kemasDok.v.nama, s: kemasDok.s } : null,
-    status: (a, b, adaA, adaB) => (awb && adaA && !adaB ? { status: CD_ST.KONFIRMASI, catatan: tt("AWB tidak mencantumkan jenis kemasan (hanya jumlah pieces); pastikan sesuai CIPL.", "The AWB states no package type (pieces only); make sure it follows the CIPL.") } : null),
+  const kemasJ = J.kemasan ? { jumlah: { v: J.kemasan.v.jumlah, s: J.kemasan.s, dariJadwal: true }, jenis: { v: J.kemasan.v.nama || J.kemasan.v.kode, s: J.kemasan.s, dariJadwal: true } } : {};
+  tambah({ seksi: "KEMASAN", kunci: "jumlahKemasan", label: tt("Jumlah Kemasan", "Number of Packages"), kiri: cdAtau({ v: C.kemasan && C.kemasan.jumlah, s: sC(C.kemasanTeks || "Total Packages") }, kemasJ.jumlah), kanan: kemasDok ? { v: kemasDok.v.jumlah, s: kemasDok.s } : null, urai: cdUraiAngka, angka: true, tampil: (v) => cdAngkaTeks(v, 0), banding: CD_BANDING.angka(0) });
+  tambah({ seksi: "KEMASAN", kunci: "jenisKemasan", label: tt("Jenis Kemasan", "Package Type"), kiri: cdAtau({ v: C.kemasan && (C.kemasan.nama || C.kemasan.kode), s: sC(C.kemasanTeks || "Package Unit") }, kemasJ.jenis), kanan: kemasDok && kemasDok.v.nama ? { v: kemasDok.v.nama, s: kemasDok.s } : null,
+    status: (a, b, adaA, adaB) => (awb && adaA && !adaB ? { status: CD_ST.KONFIRMASI, catatan: tt("AWB hanya menulis jumlah kemasan, tanpa jenisnya. Pastikan sesuai CIPL.", "The AWB only states the number of packages, not their type. Make sure it follows the CIPL.") } : null),
     banding: (a, b) => {
       const ka = (dkJenisKemasan(a) || {}).kode || cdAlnum(a);
       const kb = (dkJenisKemasan(b) || {}).kode || cdAlnum(b);
-      return ka === kb ? { status: CD_ST.COCOK } : { status: CD_ST.KONFIRMASI, catatan: tt(`Penyebutan jenis kemasan berbeda (${a} vs ${b}).`, `The package type is worded differently (${a} vs ${b}).`) };
+      return ka === kb ? { status: CD_ST.COCOK } : { status: CD_ST.KONFIRMASI, catatan: tt(`Jenis kemasannya ditulis berbeda (${a} dan ${b}).`, `The package type is written differently (${a} and ${b}).`) };
     } });
-  const catBruto = C.bruto != null && C.brutoJumlah != null && Math.abs(C.bruto - C.brutoJumlah) > 0.01 ? tt(`Total tercetak di CIPL; jumlah per barangnya ${cdAngkaTeks(C.brutoJumlah)} KG.`, `Printed total on the CIPL; its items add up to ${cdAngkaTeks(C.brutoJumlah)} KG.`) : "";
-  tambah({ seksi: "KEMASAN", kunci: "bruto", label: tt("Berat Kotor (KG)", "Gross Weight (KG)"), kiri: { v: C.bruto, s: sC("Gross Wt. Total") }, kanan: A.bruto, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.01), catatan: catBruto });
-  tambah({ seksi: "KEMASAN", kunci: "neto", label: tt("Berat Bersih (KG)", "Net Weight (KG)"), kiri: { v: C.neto, s: sC("Net Wt. Total") }, kanan: A.neto, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.01), kananWajib: false,
-    kosongKanan: tt(`${namaDok} tidak mencantumkan berat bersih (lazim).`, `The ${namaDok} states no net weight (common).`) });
+  const catBruto = C.bruto != null && C.brutoJumlah != null && Math.abs(C.bruto - C.brutoJumlah) > 0.01 ? tt(`Total yang tercetak di CIPL. Kalau dijumlah per barang: ${cdAngkaTeks(C.brutoJumlah)} KG.`, `The total printed on the CIPL. Its items add up to ${cdAngkaTeks(C.brutoJumlah)} KG.`) : "";
+  tambah({ seksi: "KEMASAN", kunci: "bruto", label: tt("Berat Kotor (KG)", "Gross Weight (KG)"), kiri: cdAtau({ v: C.bruto, s: sC("Gross Wt. Total") }, J.bruto), kanan: A.bruto, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.01), catatan: catBruto });
+  tambah({ seksi: "KEMASAN", kunci: "neto", label: tt("Berat Bersih (KG)", "Net Weight (KG)"), kiri: cdAtau({ v: C.neto, s: sC("Net Wt. Total") }, J.neto), kanan: A.neto, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.01), kananWajib: false,
+    kosongKanan: tt(`${namaDok} tidak mencantumkan berat bersih. Ini biasa.`, `The ${namaDok} states no net weight. This is common.`) });
   if (awb) {
     const dimTeks = (a) => (a || []).map((d) => `${d.p} × ${d.l} × ${d.t} ${String(d.satuan || "CM").toLowerCase()} × ${d.n}`).join("; ");
     const keCm = (d) => ({ MM: 0.1, CM: 1, M: 100, INCH: 2.54, IN: 2.54 }[String(d.satuan || "CM").toUpperCase()] || 1);
@@ -574,33 +726,56 @@ function cdCekAngkut(ctx) {
     if (A.dimensi && A.beratKena) {
       const vol = A.dimensi.v.reduce((s, d) => s + d.p * keCm(d) * d.l * keCm(d) * d.t * keCm(d) * (d.n || 1), 0) / 6000;
       tambah({ seksi: "KEMASAN", kunci: "beratKena", label: tt("Berat Dikenakan (Chargeable)", "Chargeable Weight"), kiri: { v: Math.round(Math.max(vol, A.bruto ? A.bruto.v : 0) * 10) / 10, s: tt("Dihitung: Dimensi ÷ 6000 atau Berat Kotor", "Computed: Dimensions ÷ 6000 or Gross Weight") }, kanan: A.beratKena, angka: true, bisaUbah: false, tampil: (v) => `${cdAngkaTeks(v, 1)} KG`,
-        banding: (a, b) => (Number(b) + 0.51 >= Number(a) ? { status: CD_ST.COCOK, catatan: tt(`Berat volume ${cdAngkaTeks(vol, 2)} KG.`, `Volumetric weight ${cdAngkaTeks(vol, 2)} KG.`) } : { status: CD_ST.KONFIRMASI, catatan: tt(`Berat volume ${cdAngkaTeks(vol, 2)} KG lebih besar dari yang dikenakan.`, `The volumetric weight ${cdAngkaTeks(vol, 2)} KG exceeds the chargeable weight.`) }) });
+        banding: (a, b) => (Number(b) + 0.51 >= Number(a) ? { status: CD_ST.COCOK, catatan: tt(`Berat volume ${cdAngkaTeks(vol, 2)} KG.`, `Volumetric weight ${cdAngkaTeks(vol, 2)} KG.`) } : { status: CD_ST.KONFIRMASI, catatan: tt(`Berat volumenya ${cdAngkaTeks(vol, 2)} KG, lebih besar dari berat yang ditagih.`, `The volumetric weight is ${cdAngkaTeks(vol, 2)} KG, more than the chargeable weight.`) }) });
     }
   } else {
     tambah({ seksi: "KEMASAN", kunci: "volume", label: tt("Volume (CBM)", "Measurement (CBM)"), kiri: { v: C.volume, s: sC(C.volumeTeks || ((C.dimensi || [])[0] || {}).teks || "Dimension") }, kanan: A.volume, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} CBM`,
       banding: (a, b) => {
         const d = Math.round((a - b) * 1000) / 1000;
         if (Math.abs(d) <= Math.max(0.01, b * 0.01)) return { status: CD_ST.COCOK, selisih: d };
-        return { status: CD_ST.KONFIRMASI, selisih: d, catatan: C.volumeTeks ? tt("Volume tercetak di CIPL berbeda dengan B/L.", "The volume printed on the CIPL differs from the B/L.") : tt("Volume CIPL dihitung dari dimensinya (panjang × lebar × tinggi × jumlah); dimensi tiap kemasan bisa berbeda.", "The CIPL volume is computed from its dimensions (length × width × height × count); package sizes may differ.") };
+        return { status: CD_ST.KONFIRMASI, selisih: d, catatan: C.volumeTeks ? tt("Volume tercetak di CIPL berbeda dengan B/L.", "The volume printed on the CIPL differs from the B/L.") : tt("Volume CIPL dihitung dari ukurannya (P × L × T × jumlah). Ukuran tiap kemasan bisa berbeda.", "The CIPL volume is worked out from its size (L × W × H × quantity). Each package may differ.") };
       },
-      kosongKiri: tt("CIPL tidak mencantumkan dimensi / volume.", "The CIPL states no dimensions / volume.") });
+      kosongKiri: ctx.cipl ? tt("CIPL tidak mencantumkan dimensi / volume.", "The CIPL states no dimensions / volume.") : tt("Volume dibandingkan dengan CIPL, tetapi CIPL-nya belum dimuat.", "The volume is compared with the CIPL, but no CIPL is loaded.") });
   }
   tambah({ seksi: "KEMASAN", kunci: "marks", label: tt("Merek Kemasan (Marks)", "Shipping Marks"), kiri: { v: C.marks && C.marks.length ? C.marks : null, s: C.sMarks }, kanan: A.marks, bisaUbah: false, tampil: (v) => (Array.isArray(v) ? v.join(" / ") : v),
-    status: (a, b, adaA, adaB) => (!adaA && !adaB ? { status: CD_ST.NA, catatan: tt("Tidak ada merek kemasan di kedua dokumen.", "No shipping marks on either document.") } : adaA !== adaB ? { status: CD_ST.KONFIRMASI, catatan: adaA ? tt(`CIPL mencantumkan merek kemasan, ${namaDok} tidak.`, `The CIPL states shipping marks, the ${namaDok} does not.`) : tt(`${namaDok} mencantumkan merek kemasan, CIPL tidak.`, `The ${namaDok} states shipping marks, the CIPL does not.`) } : null),
+    status: (a, b, adaA, adaB) => (!ctx.cipl && !adaA ? { status: CD_ST.NA, catatan: tt("Merek kemasan dibandingkan dengan CIPL, tetapi CIPL-nya belum dimuat.", "Shipping marks are compared with the CIPL, but no CIPL is loaded.") } : !adaA && !adaB ? { status: CD_ST.NA, catatan: tt("Tidak ada merek kemasan di kedua dokumen.", "No shipping marks on either document.") } : adaA !== adaB ? { status: CD_ST.KONFIRMASI, catatan: adaA ? tt(`CIPL mencantumkan merek kemasan, ${namaDok} tidak.`, `The CIPL states shipping marks, the ${namaDok} does not.`) : tt(`${namaDok} mencantumkan merek kemasan, CIPL tidak.`, `The ${namaDok} states shipping marks, the CIPL does not.`) } : null),
     banding: (a, b) => {
       const r = cdCariBarang(a.join(" "), b);
       const invMerek = a.join(" ").match(/INV(?:OICE)?\s*(?:NO)?\.?\s*[:.]?\s*([A-Z0-9][A-Z0-9-]{5,})/i);
-      const catInv = invMerek && C.invoice.length && !C.invoice.some((x) => cdAlnum(x) === cdAlnum(invMerek[1])) ? tt(` Merek kemasan CIPL menyebut invoice ${invMerek[1]}, padahal invoice CIPL ${C.invoice.join(", ")}.`, ` The CIPL's shipping marks mention invoice ${invMerek[1]}, while the CIPL invoice is ${C.invoice.join(", ")}.`) : "";
+      const catInv = invMerek && C.invoice.length && !C.invoice.some((x) => cdAlnum(x) === cdAlnum(invMerek[1])) ? tt(` Merek kemasan di CIPL menyebut invoice ${invMerek[1]}, padahal invoicenya ${C.invoice.join(", ")}.`, ` The CIPL's shipping marks mention invoice ${invMerek[1]}, but its invoice is ${C.invoice.join(", ")}.`) : "";
       if (r.rasio != null && r.rasio >= 0.6 && !catInv) return { status: CD_ST.COCOK };
       return { status: CD_ST.KONFIRMASI, catatan: tt(`Hanya ${Math.round((r.rasio || 0) * 100)}% isi merek CIPL yang ada di ${namaDok}.`, `Only ${Math.round((r.rasio || 0) * 100)}% of the CIPL marks appear on the ${namaDok}.`) + catInv };
     } });
-  if (!awb && A.kontainer) tambah({ seksi: "INFO", kunci: "kontainer", label: tt("Peti Kemas / Segel", "Container / Seal"), kiri: null, kanan: { v: A.kontainer.v.map((k) => [k.no, k.ukuran ? `${k.ukuran}'` : "", k.segel ? `SEAL ${k.segel}` : ""].filter(Boolean).join(" ")), s: A.kontainer.s }, bisaUbah: false, kosongKiri: tt("Hanya di B/L; dicek di tab Cek Manifest.", "Only on the B/L; checked on the Manifest Check tab.") });
-  if (!awb && A.layanan) tambah({ seksi: "INFO", kunci: "layanan", label: tt("Layanan (FCL / LCL)", "Service (FCL / LCL)"), kiri: null, kanan: { v: `${A.layanan.v} (${/CFS/.test(A.layanan.v) ? "LCL" : "FCL"})`, s: A.layanan.s }, bisaUbah: false, kosongKiri: tt("Hanya di B/L.", "Only on the B/L.") });
+  /* PETI KEMAS & SEGEL tidak ada di CIPL: dibandingkan dengan No.
+     Kontainer & No. Seal jadwal terkait; jadwal tanpa kontainer -> hanya
+     dicatat (dicek di tab Cek Manifest). Layanan CY / CFS vs Jenis Muatan
+     jadwal (FCL / LCL). */
+  if (!awb && A.kontainer) {
+    const kontDok = A.kontainer.v || [];
+    const lcl = A.layanan && /CFS/.test(A.layanan.v);
+    if (J.kontainer) {
+      tambah({ seksi: "KEMASAN", kunci: "kontainer", label: tt("No. Kontainer", "Container No."), kiri: { v: J.kontainer.v.map((k) => k.no), s: J.kontainer.s, dariJadwal: true }, kanan: { v: kontDok.length ? kontDok.map((k) => k.no) : null, s: A.kontainer.s }, urai: (v) => String(v).toUpperCase().match(/[A-Z]{4}\d{7}/g) || [], banding: CD_BANDING.nomor, kananWajib: !lcl,
+        kosongKanan: lcl ? tt("B/L LCL (CFS/CFS) biasanya tanpa nomor kontainer.", "An LCL B/L (CFS/CFS) usually has no container number.") : "" });
+      const segelDok = kontDok.map((k) => k.segel).filter(Boolean);
+      if (J.segel || segelDok.length) tambah({ seksi: "KEMASAN", kunci: "segel", label: tt("No. Segel", "Seal No."), kiri: J.segel, kanan: { v: segelDok.length ? segelDok : null, s: A.kontainer.s }, banding: CD_BANDING.nomor, kananWajib: false,
+        kosongKiri: tt("No. Seal belum diisi di jadwal.", "The Seal No. is not filled in on the schedule.") });
+    } else tambah({ seksi: "INFO", kunci: "kontainer", label: tt("Kontainer / Segel", "Container / Seal"), kiri: null, kanan: { v: kontDok.map((k) => [k.no, k.ukuran ? `${k.ukuran}'` : "", k.segel ? `SEAL ${k.segel}` : ""].filter(Boolean).join(" ")), s: A.kontainer.s }, bisaUbah: false, kosongKiri: tt("Hanya di B/L; dicek di tab Cek Manifest.", "Only on the B/L; checked on the Manifest Check tab.") });
+  }
+  if (!awb && A.layanan) {
+    const muatanDok = /CFS/.test(A.layanan.v) ? "LCL" : "FCL";
+    const muatanJ = J.muatan && /^(FCL|LCL)$/.test(J.muatan.v) ? J.muatan : null;
+    if (muatanJ) tambah({ seksi: "ANGKUT", kunci: "layanan", label: tt("Layanan (FCL / LCL)", "Service (FCL / LCL)"), kiri: muatanJ, kanan: { v: `${A.layanan.v} (${muatanDok})`, s: A.layanan.s }, bisaUbah: false,
+      banding: (a) => (a === muatanDok ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA, catatan: tt(`Jenis Muatan jadwal ${a}, B/L ${A.layanan.v} (${muatanDok}).`, `The schedule's Load Type is ${a}, the B/L says ${A.layanan.v} (${muatanDok}).`) }) });
+    else tambah({ seksi: "INFO", kunci: "layanan", label: tt("Layanan (FCL / LCL)", "Service (FCL / LCL)"), kiri: null, kanan: { v: `${A.layanan.v} (${muatanDok})`, s: A.layanan.s }, bisaUbah: false, kosongKiri: tt("Hanya di B/L.", "Only on the B/L.") });
+  }
 
-  // BARANG -- CIPL tanpa HS per barang: HS barang jadwal terkait (bila ada) yang jadi acuan
-  const hsJadwal = [...new Set(((ctx.jadwal && ctx.jadwal.items) || []).map((it) => cdHsDigit(it.hsCode)).filter((x) => x.length >= 4))];
-  cdBarisBarang(ctx, rows, C, A, namaDok, hsJadwal.length ? { hsCadangan: { v: hsJadwal, s: { dok: tt("Jadwal", "Schedule"), kotak: "HS Code" } } } : undefined);
-  return { rows, ringkas: cdRingkas(rows), namaAcuan: "CIPL", namaDok };
+  /* BARANG -- CIPL tanpa HS per barang: HS barang jadwal terkait (bila ada)
+     yang jadi acuan; tanpa barang CIPL sama sekali (CIPL belum dimuat),
+     barang jadwal yang jadi acuan. */
+  const barangJadwal = !(C.barang && C.barang.length) && J.barang;
+  const acuanBarang = barangJadwal ? Object.assign({}, C, { barang: J.barang.v }) : C;
+  cdBarisBarang(ctx, rows, acuanBarang, A, namaDok, Object.assign({}, J.hs ? { hsCadangan: J.hs } : {}, barangJadwal ? { acuan: tt("Jadwal", "Schedule"), dariJadwal: true } : {}));
+  return { rows, ringkas: cdRingkas(rows), namaAcuan: cdNamaAcuan(namaAcuan, rows), namaDok };
 }
 
 /* HS & uraian: tiap barang acuan dicari di uraian dokumen */
@@ -609,13 +784,15 @@ function cdBarisBarang(ctx, rows, C, A, namaDok, opsi) {
   const tambah = (d) => rows.push(cdBaris(ctx, d));
   let hsAcuan = [...new Set((C.barang || []).map((b) => b.hs).filter((x) => x && x.length >= 4))];
   let sHs = { dok: o.acuan || "CIPL", kotak: "HS Code" };
-  // Acuan tidak mencantumkan HS per barang: HS di dokumen angkut (bila diberikan) yang dipakai
+  let hsJadwal = !!o.dariJadwal;
+  // Acuan tidak mencantumkan HS per barang: HS cadangan (dokumen angkut / jadwal, bila diberikan) yang dipakai
   if (!hsAcuan.length && o.hsCadangan && o.hsCadangan.v) {
     hsAcuan = cdDaftarHs(o.hsCadangan.v);
     sHs = o.hsCadangan.s;
+    hsJadwal = !!o.hsCadangan.dariJadwal;
   }
   const hsDok = A.hs ? cdDaftarHs(A.hs.v) : [];
-  tambah({ seksi: "BARANG", kunci: "hs", label: "HS Code", kiri: { v: hsAcuan.length ? hsAcuan : null, s: sHs }, kanan: A.hs ? { v: hsDok, s: A.hs.s } : null, urai: (v) => cdDaftarHs(v), bisaUbah: true,
+  tambah({ seksi: "BARANG", kunci: "hs", label: "HS Code", kiri: { v: hsAcuan.length ? hsAcuan : null, s: sHs, dariJadwal: hsJadwal }, kanan: A.hs ? { v: hsDok, s: A.hs.s } : null, urai: (v) => cdDaftarHs(v), bisaUbah: true,
     tampil: (v) => v.map((x) => (typeof EximEngine !== "undefined" && EximEngine.fmtHs ? EximEngine.fmtHs(x) : x)).join(", "),
     kosongKiri: tt(`${o.acuan || "CIPL"} tidak mencantumkan HS Code per barang.`, `The ${o.acuan || "CIPL"} states no HS Code per item.`),
     kananWajib: o.hsWajib !== undefined ? o.hsWajib : false,
@@ -623,7 +800,7 @@ function cdBarisBarang(ctx, rows, C, A, namaDok, opsi) {
       const digit = o.hsDigit || null;
       const dokTanpaAcuan = b.filter((x) => !a.some((y) => cdSamaHs(x, y, digit)));
       const acuanTanpaDok = a.filter((y) => !b.some((x) => cdSamaHs(x, y, digit)));
-      if (!dokTanpaAcuan.length && !acuanTanpaDok.length) return { status: CD_ST.COCOK, catatan: digit ? tt(`Dibandingkan ${digit} digit pertama.`, `Compared on the first ${digit} digits.`) : tt("Dibandingkan sepanjang kode terpendek.", "Compared on the length of the shorter code.") };
+      if (!dokTanpaAcuan.length && !acuanTanpaDok.length) return { status: CD_ST.COCOK, catatan: digit ? tt(`Dibandingkan ${digit} digit pertama.`, `Compared on the first ${digit} digits.`) : tt("Dibandingkan sebanyak digit kode yang lebih pendek.", "Compared over as many digits as the shorter code has.") };
       if (dokTanpaAcuan.length) return { status: CD_ST.BEDA, catatan: tt(`${dokTanpaAcuan.join(", ")} di ${namaDok} tidak ada di acuan.`, `${dokTanpaAcuan.join(", ")} on the ${namaDok} is not in the reference.`) };
       return { status: CD_ST.KONFIRMASI, catatan: tt(`${acuanTanpaDok.join(", ")} tidak disebut di ${namaDok}.`, `${acuanTanpaDok.join(", ")} is not mentioned on the ${namaDok}.`) };
     } });
@@ -709,14 +886,14 @@ function cdBarisBarang(ctx, rows, C, A, namaDok, opsi) {
       grup: "BARANG",
       kunci: `barang-${i + 1}`,
       label: tt(`Barang ${b.no || i + 1}`, `Item ${b.no || i + 1}`),
-      kiri: { v: b.nama, s: { dok: o.acuan || "CIPL", kotak: tt(`Barang ${b.no || i + 1}`, `Item ${b.no || i + 1}`) } },
+      kiri: { v: b.nama, s: { dok: o.acuan || "CIPL", kotak: tt(`Barang ${b.no || i + 1}`, `Item ${b.no || i + 1}`) }, dariJadwal: !!o.dariJadwal },
       kanan: barisDok.length ? { v: r.rasio > 0 ? r.baris : "", s: A.uraian.s } : null,
       bisaUbah: false,
       kosongKanan: barisDok.length ? tt(`Tidak ditemukan di uraian ${namaDok}.`, `Not found in the ${namaDok} description.`) : tt(`Uraian barang ${namaDok} tidak terbaca.`, `The ${namaDok} goods description was not read.`),
-      status: (a, x, adaA, adaB) => {
+      status: () => {
         if (!barisDok.length) return { status: CD_ST.KURANG, catatan: tt(`Uraian barang ${namaDok} tidak terbaca.`, `The ${namaDok} goods description was not read.`) };
-        if (r.rasio == null) return { status: CD_ST.NA, catatan: tt("Nama barang CIPL terlalu umum untuk dicari.", "The CIPL item name is too generic to look up.") };
-        if (dasar) return { status: CD_ST.COCOK, catatan: tt(`${namaDok} hanya menulis uraian umum (tanpa ${b.rinci} per barang); cocok pada "${b.dasar}".`, `The ${namaDok} only gives a general description (no ${b.rinci} per item); matches "${b.dasar}".`) };
+        if (r.rasio == null) return { status: CD_ST.NA, catatan: tt(`Nama barang ${o.acuan || "CIPL"} terlalu umum untuk dicari.`, `The ${o.acuan || "CIPL"} item name is too generic to look up.`) };
+        if (dasar) return { status: CD_ST.COCOK, catatan: tt(`${namaDok} hanya menulis uraian umum, tanpa ${b.rinci} tiap barang. Yang cocok: "${b.dasar}".`, `The ${namaDok} only gives a general description, without ${b.rinci} for each item. It matches "${b.dasar}".`) };
         const persen = Math.round(r.rasio * 100);
         /* Hampir semua kata ada, tetapi yang hilang kode bernomor: ukuran
            ("245/45R18") = BEDA, kode lain (mold, model) = KONFIRMASI. */
@@ -726,17 +903,17 @@ function cdBarisBarang(ctx, rows, C, A, namaDok, opsi) {
           const daftar = hilangKode.join(", ");
           return ukuran.length
             ? { status: CD_ST.BEDA, catatan: tt(`${daftar} tidak ada di baris ${namaDok} yang paling mirip.`, `${daftar} is not on the closest ${namaDok} line.`) }
-            : { status: CD_ST.KONFIRMASI, catatan: tt(`${daftar} tidak ditemukan di baris ${namaDok} yang paling mirip (${persen}% kata khas).`, `${daftar} was not found on the closest ${namaDok} line (${persen}% of key words).`) };
+            : { status: CD_ST.KONFIRMASI, catatan: tt(`${daftar} tidak ada di baris ${namaDok} yang paling mirip (${persen}% katanya sama).`, `${daftar} is not on the closest ${namaDok} line (${persen}% of its words match).`) };
         }
-        if (r.rasio >= 0.8) return { status: CD_ST.COCOK, catatan: persen < 100 ? tt(`${persen}% kata khasnya ditemukan.`, `${persen}% of its key words found.`) : "" };
-        if (r.rasio >= 0.5) return { status: CD_ST.KONFIRMASI, catatan: tt(`Hanya ${persen}% kata khasnya ditemukan di ${namaDok}.`, `Only ${persen}% of its key words were found on the ${namaDok}.`) };
-        return { status: CD_ST.BEDA, catatan: tt(`Tidak ditemukan di uraian ${namaDok} (${persen}% kata khas).`, `Not found in the ${namaDok} description (${persen}% of key words).`) };
+        if (r.rasio >= 0.8) return { status: CD_ST.COCOK, catatan: persen < 100 ? tt(`${persen}% katanya sama.`, `${persen}% of its words match.`) : "" };
+        if (r.rasio >= 0.5) return { status: CD_ST.KONFIRMASI, catatan: tt(`Hanya ${persen}% katanya ada di ${namaDok}.`, `Only ${persen}% of its words are on the ${namaDok}.`) };
+        return { status: CD_ST.BEDA, catatan: tt(`Tidak ada di uraian ${namaDok} (${persen}% katanya sama).`, `Not in the ${namaDok} description (${persen}% of its words match).`) };
       },
     });
   });
   if (barang.length) {
     const r = rows[rows.length - barang.length - 1];
-    r.catatan = [r.catatan, tt(`${ketemu} dari ${barang.length} barang ${o.acuan || "CIPL"} ditemukan di uraian ${namaDok}.`, `${ketemu} of ${barang.length} ${o.acuan || "CIPL"} items found in the ${namaDok} description.`)].filter(Boolean).join(" ");
+    r.catatan = [r.catatan, tt(`${ketemu} dari ${barang.length} barang ${o.acuan || "CIPL"} ada di uraian ${namaDok}.`, `${ketemu} of ${barang.length} ${o.acuan || "CIPL"} item(s) are in the ${namaDok} description.`)].filter(Boolean).join(" ");
   }
 }
 
@@ -744,30 +921,40 @@ function cdBarisBarang(ctx, rows, C, A, namaDok, opsi) {
 function cdCekManifest(ctx) {
   const M = (ctx.manifest && ctx.manifest.f) || {};
   const A = (ctx.angkut && ctx.angkut.f) || {};
-  const awb = ctx.angkut && ctx.angkut.jenis === "AWB";
-  const namaAcuan = awb ? "AWB" : "B/L";
+  // Tanpa B/L-AWB (jadwal terkait saja yang jadi acuan): moda dari jadwalnya
+  const awb = ctx.angkut ? ctx.angkut.jenis === "AWB" : !!(ctx.jadwal && ctx.jadwal.transport === "udara");
+  const namaAcuan = ctx.angkut ? (awb ? "AWB" : "B/L") : tt("Jadwal", "Schedule");
   // CIPL (bila dimuat) hanya pelengkap: TAX ID & alamat yang tidak ada di B/L / AWB
   const C = ctx.cipl ? cdAcuanCipl(ctx.cipl, ctx.ciplDetail) : null;
-  Object.assign(ctx, { namaAcuan, namaDok: tt("Manifes", "Manifest") });
+  // Isian yang tidak tercantum di B/L / AWB: jadwal terkait jadi acuan (cdAcuanJadwal)
+  const J = cdAcuanJadwal(ctx.jadwal, awb ? "udara" : "laut");
+  Object.assign(ctx, { namaAcuan, namaDok: tt("Manifes", "Manifest"), namaAcuanDok: ctx.angkut ? namaAcuan : "" });
   const rows = [];
   const tambah = (d) => rows.push(cdBaris(ctx, d));
   const moda = awb ? "udara" : "laut";
 
   // DOKUMEN
-  const asalA = awb ? A.asal : A.pol;
-  const tujuanA = awb ? A.tujuan : A.pod;
-  const arahHarap = tujuanA && tujuanA.v.negara === "ID" ? "INWARD" : asalA && asalA.v.negara === "ID" ? "OUTWARD" : "";
-  tambah({ seksi: "DOKUMEN", kunci: "arah", label: tt("Jenis Manifes", "Manifest Type"), kiri: { v: arahHarap, s: { dok: namaAcuan, kotak: tt("Dari Pelabuhan Asal / Tujuan", "From the Ports") } }, kanan: M.arah, bisaUbah: false, tampil: (v) => `${v} MANIFES BC 1.1`,
+  const asalA = cdAtau(awb ? A.asal : A.pol, J.pol);
+  const tujuanA = cdAtau(awb ? A.tujuan : A.pod, J.pod);
+  let arahHarap = tujuanA && tujuanA.v.negara === "ID" ? "INWARD" : asalA && asalA.v.negara === "ID" ? "OUTWARD" : "";
+  let kiriArah = { v: arahHarap, s: { dok: namaAcuan, kotak: tt("Dari Pelabuhan Asal / Tujuan", "From the Ports") } };
+  if (arahHarap && ((tujuanA && tujuanA.dariJadwal) || (asalA && asalA.dariJadwal))) kiriArah = Object.assign({}, kiriArah, { s: { dok: tt("Jadwal", "Schedule"), kotak: tt("Dari Pelabuhan Asal / Tujuan", "From the Ports") }, dariJadwal: true });
+  if (!arahHarap && J.arah) {
+    arahHarap = J.arah.v;
+    kiriArah = J.arah;
+  }
+  tambah({ seksi: "DOKUMEN", kunci: "arah", label: tt("Jenis Manifes", "Manifest Type"), kiri: kiriArah, kanan: M.arah, bisaUbah: false, tampil: (v) => `${v} MANIFES BC 1.1`,
     banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA, catatan: tt(`${namaAcuan} ${a === "INWARD" ? "masuk ke Indonesia" : "keluar dari Indonesia"}, manifesnya ${b}.`, `The ${namaAcuan} ${a === "INWARD" ? "enters Indonesia" : "leaves Indonesia"}, the manifest is ${b}.`) }) });
-  const masterA = awb ? A.mawb : null;
+  // House B/L tidak mencantumkan nomor master: Master B/L jadwal yang jadi acuan
+  const masterA = cdAtau(awb ? A.mawb : null, J.master);
   tambah({ seksi: "DOKUMEN", kunci: "master", label: tt("No. Master", "Master No."), kiri: masterA, kanan: M.master || M.masterKepala, banding: CD_BANDING.nomor,
-    kosongKiri: awb ? tt("Nomor MAWB tidak terbaca dari AWB.", "The MAWB number was not read from the AWB.") : tt("B/L ini house B/L; nomor master B/L tidak tercantum, jadi dicek sendiri dengan master B/L dari pelayaran.", "This is a house B/L; the master B/L number is not stated, so check it against the carrier's master B/L.") });
+    kosongKiri: awb ? tt("Nomor MAWB tidak terbaca dari AWB.", "The MAWB number was not read from the AWB.") : tt("Ini House B/L dan nomor Master B/L-nya tidak tercantum. Cocokkan sendiri dengan Master B/L dari pelayaran.", "This is a House B/L without a Master B/L number. Compare it with the carrier's Master B/L yourself.") });
   const tglAwb = awb ? (A.tanggal || (A.penerbangan && A.penerbangan.v.iso ? { v: A.penerbangan.v.iso, s: A.penerbangan.s } : null)) : null;
-  tambah({ seksi: "DOKUMEN", kunci: "tglMaster", label: tt("Tgl. Master", "Master Date"), kiri: tglAwb, kanan: M.tglMaster || M.tglMasterKepala, urai: cdUraiTanggal, tampil: cdTgl,
-    banding: (a, b) => (a === b ? (awb ? { status: CD_ST.KONFIRMASI, catatan: tt("AWB hanya mencantumkan satu tanggal; dipakai untuk master & house. Pastikan tanggal MAWB-nya sama.", "The AWB states one date only; it is used for both master & house. Make sure the MAWB date is the same.") } : { status: CD_ST.COCOK }) : CD_BANDING.tanggal(a, b)),
+  tambah({ seksi: "DOKUMEN", kunci: "tglMaster", label: tt("Tgl. Master", "Master Date"), kiri: cdAtau(tglAwb, J.tglMaster), kanan: M.tglMaster || M.tglMasterKepala, urai: cdUraiTanggal, tampil: cdTgl,
+    banding: (a, b) => (a === b ? (awb ? { status: CD_ST.KONFIRMASI, catatan: tt("AWB hanya mencantumkan satu tanggal, jadi dipakai untuk Master dan House. Pastikan tanggal MAWB-nya sama.", "The AWB states only one date, so it is used for both Master and House. Make sure the MAWB date is the same.") } : { status: CD_ST.COCOK }) : CD_BANDING.tanggal(a, b)),
     kosongKiri: tt("Tanggal master tidak tercantum di house B/L.", "The master date is not stated on the house B/L.") });
-  tambah({ seksi: "DOKUMEN", kunci: "house", label: tt("No. House", "House No."), kiri: A.nomor, kanan: M.house, banding: CD_BANDING.nomor });
-  const tglHouseA = awb ? tglAwb : A.tanggalTerbit || A.tanggalOnBoard;
+  tambah({ seksi: "DOKUMEN", kunci: "house", label: tt("No. House", "House No."), kiri: cdAtau(A.nomor, J.house), kanan: M.house, banding: CD_BANDING.nomor });
+  const tglHouseA = cdAtau(awb ? tglAwb : A.tanggalTerbit || A.tanggalOnBoard, J.tglHouse);
   tambah({ seksi: "DOKUMEN", kunci: "tglHouse", label: tt("Tgl. House", "House Date"), kiri: tglHouseA, kanan: M.tglHouse, urai: cdUraiTanggal, tampil: cdTgl,
     banding: (a, b) => {
       if (a === b) return { status: CD_ST.COCOK };
@@ -796,30 +983,33 @@ function cdCekManifest(ctx) {
   // PENGANGKUTAN
   if (awb) {
     const m = A.maskapai ? A.maskapai.v : null;
-    tambah({ seksi: "ANGKUT", kunci: "sarana", label: tt("Sarana Pengangkut (Maskapai)", "Carrier (Airline)"), kiri: m ? { v: [m.nama, m.kode ? `(${m.kode})` : ""].filter(Boolean).join(" "), s: A.maskapai.s } : null, kanan: M.sarana,
+    tambah({ seksi: "ANGKUT", kunci: "sarana", label: tt("Sarana Pengangkut (Maskapai)", "Carrier (Airline)"), kiri: m ? { v: [m.nama, m.kode ? `(${m.kode})` : ""].filter(Boolean).join(" "), s: A.maskapai.s } : J.maskapai, kanan: M.sarana,
       banding: (a, b) => {
         const kodeM = (/^([A-Z0-9]{2})/.exec(cdAlnum(M.voyage ? M.voyage.v : "")) || [])[1] || "";
         if (m && m.kode && kodeM && m.kode === kodeM) return { status: CD_ST.COCOK, catatan: tt(`Kode maskapai sama: ${m.kode} (${dkMaskapai(m.kode) || m.nama}).`, `Same airline code: ${m.kode} (${dkMaskapai(m.kode) || m.nama}).`) };
         return CD_BANDING.nama(a.replace(/\(.*\)/, ""), b);
       } });
-    tambah({ seksi: "ANGKUT", kunci: "voyage", label: tt("No. Penerbangan", "Flight No."), kiri: A.penerbangan ? { v: A.penerbangan.v.no, s: A.penerbangan.s } : null, kanan: M.voyage,
+    tambah({ seksi: "ANGKUT", kunci: "voyage", label: tt("No. Penerbangan", "Flight No."), kiri: A.penerbangan ? { v: A.penerbangan.v.no, s: A.penerbangan.s } : J.penerbangan, kanan: M.voyage,
       banding: (a, b) => {
         if (cdKunciVoy(a) === cdKunciVoy(b)) return { status: CD_ST.COCOK };
-        if (/^[A-Z0-9]{2}$/.test(cdAlnum(b)) && cdAlnum(a).startsWith(cdAlnum(b))) return { status: CD_ST.KONFIRMASI, catatan: tt(`Manifes hanya mencantumkan kode maskapai ${b}; nomor penerbangan AWB ${a}.`, `The manifest states only the airline code ${b}; the AWB flight is ${a}.`) };
+        if (/^[A-Z0-9]{2}$/.test(cdAlnum(b)) && cdAlnum(a).startsWith(cdAlnum(b))) return { status: CD_ST.KONFIRMASI, catatan: tt(`Manifes hanya menulis kode maskapai ${b}. Nomor penerbangan di AWB: ${a}.`, `The manifest only states the airline code ${b}. The flight number on the AWB: ${a}.`) };
         return { status: CD_ST.BEDA };
       } });
   } else {
-    tambah({ seksi: "ANGKUT", kunci: "sarana", label: tt("Nama Kapal", "Vessel Name"), kiri: A.kapal ? { v: A.kapal.v.nama, s: A.kapal.s } : null, kanan: M.sarana,
+    // Tanpa kapal di B/L: kapal jadwal -- inward = yang TIBA di Indonesia (kartu Transit terakhir)
+    const kapalJ = arahHarap === "INWARD" ? J.kapalTiba : J.kapal;
+    const dariKapalJ = (k) => (kapalJ && kapalJ.v[k] ? { v: kapalJ.v[k], s: kapalJ.s, dariJadwal: true } : null);
+    tambah({ seksi: "ANGKUT", kunci: "sarana", label: tt("Nama Kapal", "Vessel Name"), kiri: A.kapal ? { v: A.kapal.v.nama, s: A.kapal.s } : dariKapalJ("nama"), kanan: M.sarana,
       banding: (a, b) => ({ status: cdKunciKapal(a) === cdKunciKapal(b) ? CD_ST.COCOK : CD_ST.BEDA }) });
-    tambah({ seksi: "ANGKUT", kunci: "voyage", label: "Voyage", kiri: A.kapal ? { v: A.kapal.v.voyage, s: A.kapal.s } : null, kanan: M.voyage,
+    tambah({ seksi: "ANGKUT", kunci: "voyage", label: "Voyage", kiri: A.kapal ? { v: A.kapal.v.voyage, s: A.kapal.s } : dariKapalJ("voyage"), kanan: M.voyage,
       banding: (a, b) => (cdKunciVoy(a) === cdKunciVoy(b) ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA, catatan: tt("Voyage manifes berbeda dengan B/L.", "The manifest voyage differs from the B/L.") }) });
   }
   if (M.motherVessel && M.sarana && cdKunciKapal(M.motherVessel.v.nama) !== cdKunciKapal(M.sarana.v)) {
     tambah({ seksi: "INFO", kunci: "motherVessel", label: "Mother Vessel", kiri: null, kanan: { v: cdTampilKapal(M.motherVessel.v), s: M.motherVessel.s }, bisaUbah: false, kosongKiri: tt("Hanya di manifes.", "Only on the manifest.") });
   }
-  const tglAngkut = awb ? (A.penerbangan && A.penerbangan.v.iso ? { v: A.penerbangan.v.iso, s: A.penerbangan.s } : A.tanggal) : A.tanggalOnBoard;
+  const tglAngkut = cdAtau(awb ? (A.penerbangan && A.penerbangan.v.iso ? { v: A.penerbangan.v.iso, s: A.penerbangan.s } : A.tanggal) : A.tanggalOnBoard, J.etd);
   tambah({ seksi: "ANGKUT", kunci: "tanggalTiba", label: M.arah && M.arah.v === "OUTWARD" ? tt("Tanggal Berangkat", "Departure Date") : tt("Tanggal Tiba / Berangkat", "Arrival / Departure Date"), kiri: tglAngkut, kanan: M.tanggalTiba, urai: cdUraiTanggal, tampil: cdTgl, kananWajib: false,
-    banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : M.arah && M.arah.v === "INWARD" && b > a ? { status: CD_ST.NA, catatan: tt("Manifes inward mencatat tanggal TIBA; dokumen angkut tanggal berangkat. Hanya informasi.", "An inward manifest records the ARRIVAL date; the transport document the departure date. Information only.") } : { status: CD_ST.KONFIRMASI, catatan: tt("Tanggal manifes berbeda dengan tanggal di dokumen angkut.", "The manifest date differs from the transport document date.") }) });
+    banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : M.arah && M.arah.v === "INWARD" && b > a ? { status: CD_ST.NA, catatan: tt("Hanya informasi: manifes masuk mencatat tanggal tiba, dokumen angkut mencatat tanggal berangkat.", "For information: an inward manifest records the arrival date, the transport document the departure date.") } : { status: CD_ST.KONFIRMASI, catatan: tt("Tanggal manifes berbeda dengan tanggal di dokumen angkut.", "The manifest date differs from the transport document date.") }) });
   tambah({ seksi: "ANGKUT", kunci: "pelAsal", label: tt("Pelabuhan Asal", "Port of Origin"), kiri: asalA, kanan: M.pelAsal, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
   if (M.jamTiba) tambah({ seksi: "INFO", kunci: "jamTiba", label: tt("Jam Tiba / Berangkat", "Arrival / Departure Time"), kiri: null, kanan: M.jamTiba, bisaUbah: false, kosongKiri: tt("Hanya di manifes.", "Only on the manifest.") });
   if (M.pelTransit) tambah({ seksi: "INFO", kunci: "pelTransit", label: tt("Pelabuhan Transit", "Transit Port"), kiri: null, kanan: M.pelTransit, bisaUbah: false, tampil: cdTampilTempat, kosongKiri: tt("Hanya di manifes.", "Only on the manifest.") });
@@ -846,9 +1036,9 @@ function cdCekManifest(ctx) {
       const pc = k === "shipper" ? C && C.shipper : C && C.consignee;
       if (pc && pc.alamat && cdSamaNama(pc.nama, bagiNama.utama) === CD_ST.COCOK) {
         kiriAlamat = { v: pc.alamat, s: k === "shipper" ? C.sShipper : C.sConsignee };
-        catAlamat = tt(`${namaAcuan} mencetak alamat pihak atas nama (${bagiNama.kata}) ${bagiNama.atasNama}; alamat manifes dibandingkan dengan alamat ${pc.nama} di CIPL.`, `The ${namaAcuan} prints the address of the party shipped on behalf of (${bagiNama.kata}) ${bagiNama.atasNama}; the manifest address is compared with the address of ${pc.nama} on the CIPL.`);
+        catAlamat = tt(`${namaAcuan} mencantumkan alamat pihak atas nama (${bagiNama.kata}) ${bagiNama.atasNama}. Alamat di manifes dibandingkan dengan alamat ${pc.nama} di CIPL.`, `The ${namaAcuan} gives the address of the party on behalf of (${bagiNama.kata}) ${bagiNama.atasNama}. The manifest address is compared with ${pc.nama}'s address on the CIPL.`);
       } else {
-        bandingAlamat = () => ({ status: CD_ST.KONFIRMASI, catatan: tt(`${namaAcuan} menulis ${label.toLowerCase()} atas nama (${bagiNama.kata}) ${bagiNama.atasNama}; alamat di ${namaAcuan} kemungkinan milik ${bagiNama.atasNama}, manifes memakai alamat ${cdAkhir(bagiNama.utama)}. Muat CIPL untuk memastikan.`, `The ${namaAcuan} names the ${label.toLowerCase()} on behalf of (${bagiNama.kata}) ${bagiNama.atasNama}; its address is probably that of ${bagiNama.atasNama}, while the manifest uses the address of ${cdAkhir(bagiNama.utama)}. Load the CIPL to make sure.`) });
+        bandingAlamat = () => ({ status: CD_ST.KONFIRMASI, catatan: tt(`${namaAcuan} menulis ${label.toLowerCase()} atas nama (${bagiNama.kata}) ${bagiNama.atasNama}. Alamatnya kemungkinan milik ${bagiNama.atasNama}, sedangkan manifes memakai alamat ${cdAkhir(bagiNama.utama)}. Muat CIPL-nya untuk memastikan.`, `The ${namaAcuan} names the ${label.toLowerCase()} on behalf of (${bagiNama.kata}) ${bagiNama.atasNama}. Its address is probably that of ${bagiNama.atasNama}, while the manifest uses ${cdAkhir(bagiNama.utama)}'s. Load the CIPL to make sure.`) });
       }
     }
     tambah({ seksi: "PIHAK", kunci: `${k}Alamat`, label: tt(`Alamat ${label}`, `${label} Address`), kiri: kiriAlamat, kanan: { v: pm && pm.alamat, s: M[k] && M[k].s }, banding: bandingAlamat, kananWajib: false, catatan: catAlamat });
@@ -861,7 +1051,7 @@ function cdCekManifest(ctx) {
     }
     if (taxA || (pm && pm.npwp)) {
       tambah({ seksi: "PIHAK", kunci: `${k}Npwp`, label: tt(`NPWP / TAX ID ${label}`, `${label} Tax ID`), kiri: taxA, kanan: { v: pm && pm.npwp, s: M[k] && M[k].s }, kananWajib: false,
-        banding: (a, b) => ({ status: (EximEngine.taxIdEquivalent ? EximEngine.taxIdEquivalent(cdHsDigit(a), cdHsDigit(b)) : cdHsDigit(a) === cdHsDigit(b)) ? CD_ST.COCOK : CD_ST.BEDA }),
+        banding: CD_BANDING.taxId,
         kosongKiri: tt(`TAX ID tidak tercantum di ${namaAcuan}${C ? " maupun CIPL" : ""}.`, `No tax ID on the ${namaAcuan}${C ? " or the CIPL" : ""}.`) });
     }
   });
@@ -874,56 +1064,67 @@ function cdCekManifest(ctx) {
   const marksA = A.marks ? A.marks.v : [];
   const marksM = M.marks ? M.marks.v : M.kemasan ? [] : null;
   tambah({ seksi: "KEMASAN", kunci: "marks", label: tt("Merek Kemasan (Marks)", "Shipping Marks"), kiri: { v: marksA.length ? marksA : null, s: A.marks && A.marks.s }, kanan: { v: marksM && marksM.length ? marksM : null, s: M.marks ? M.marks.s : M.kemasan && M.kemasan.s }, bisaUbah: false, tampil: (v) => v.join(" / "),
-    status: (a, b, adaA, adaB) => (!adaA && !adaB ? { status: CD_ST.NA, catatan: tt("Tidak ada merek kemasan di kedua dokumen (N/M).", "No shipping marks on either document (N/M).") } : adaA !== adaB ? { status: CD_ST.KONFIRMASI, catatan: adaA ? tt(`${namaAcuan} mencantumkan merek kemasan, manifes tidak (N/M).`, `The ${namaAcuan} states shipping marks, the manifest does not (N/M).`) : tt(`Manifes mencantumkan merek kemasan, ${namaAcuan} tidak.`, `The manifest states shipping marks, the ${namaAcuan} does not.`) } : null),
+    status: (a, b, adaA, adaB) => (!ctx.angkut && !adaA ? { status: CD_ST.NA, catatan: tt("Merek kemasan dibandingkan dengan B/L / AWB, tetapi belum dimuat.", "Shipping marks are compared with the B/L / AWB, but none is loaded.") } : !adaA && !adaB ? { status: CD_ST.NA, catatan: tt("Kedua dokumen tidak menulis merek kemasan (N/M).", "Neither document states shipping marks (N/M).") } : adaA !== adaB ? { status: CD_ST.KONFIRMASI, catatan: adaA ? tt(`${namaAcuan} menulis merek kemasan, manifes tidak (N/M).`, `The ${namaAcuan} states shipping marks, the manifest does not (N/M).`) : tt(`Manifes menulis merek kemasan, ${namaAcuan} tidak.`, `The manifest states shipping marks, the ${namaAcuan} does not.`) } : null),
     banding: (a, b) => {
       const r = cdCariBarang(a.join(" "), b);
-      return r.rasio >= 0.8 ? { status: CD_ST.COCOK } : r.rasio >= 0.5 ? { status: CD_ST.KONFIRMASI, catatan: tt(`${Math.round(r.rasio * 100)}% isi merek sama.`, `${Math.round(r.rasio * 100)}% of the marks match.`) } : { status: CD_ST.BEDA, catatan: tt("Merek kemasan manifes berbeda dengan dokumen angkut.", "The manifest marks differ from the transport document.") };
+      return r.rasio >= 0.8 ? { status: CD_ST.COCOK } : r.rasio >= 0.5 ? { status: CD_ST.KONFIRMASI, catatan: tt(`${Math.round(r.rasio * 100)}% isi merek sama.`, `${Math.round(r.rasio * 100)}% of the marks match.`) } : { status: CD_ST.BEDA, catatan: tt("Merek kemasan di manifes berbeda dengan dokumen angkut.", "The manifest's shipping marks differ from the transport document.") };
     } });
-  const kemasA = awb ? (A.koli ? { v: { jumlah: A.koli.v, kode: "", nama: "" }, s: A.koli.s } : null) : A.kemasan;
-  tambah({ seksi: "KEMASAN", kunci: "jumlahKemasan", label: tt("Jumlah Kemasan", "Number of Packages"), kiri: kemasA ? { v: kemasA.v.jumlah, s: kemasA.s } : null, kanan: M.kemasan ? { v: M.kemasan.v.jumlah, s: M.kemasan.s } : null, urai: cdUraiAngka, angka: true, tampil: (v) => cdAngkaTeks(v, 0), banding: CD_BANDING.angka(0),
+  const kemasA = cdAtau(awb ? (A.koli ? { v: { jumlah: A.koli.v, kode: "", nama: "" }, s: A.koli.s } : null) : A.kemasan, J.kemasan);
+  tambah({ seksi: "KEMASAN", kunci: "jumlahKemasan", label: tt("Jumlah Kemasan", "Number of Packages"), kiri: kemasA ? { v: kemasA.v.jumlah, s: kemasA.s, dariJadwal: kemasA.dariJadwal } : null, kanan: M.kemasan ? { v: M.kemasan.v.jumlah, s: M.kemasan.s } : null, urai: cdUraiAngka, angka: true, tampil: (v) => cdAngkaTeks(v, 0), banding: CD_BANDING.angka(0),
     catatan: M.kemasan && M.kemasan.v.total != null && M.kemasan.v.total !== M.kemasan.v.jumlah ? tt(`Manifes: ${M.kemasan.v.jumlah} dari total ${M.kemasan.v.total} (partial).`, `Manifest: ${M.kemasan.v.jumlah} of ${M.kemasan.v.total} in total (partial).`) : "" });
-  tambah({ seksi: "KEMASAN", kunci: "jenisKemasan", label: tt("Jenis Kemasan", "Package Type"), kiri: kemasA && kemasA.v.kode ? { v: kemasA.v.kode, s: kemasA.s } : null, kanan: M.kemasan ? { v: M.kemasan.v.kode, s: M.kemasan.s } : null, tampil: (v) => `${v}${(DK_KEMASAN.find((x) => x[1] === v) || [])[2] ? ` (${(DK_KEMASAN.find((x) => x[1] === v) || [])[2]})` : ""}`,
-    status: (a, b, adaA, adaB) => (!adaA && adaB ? { status: CD_ST.KONFIRMASI, catatan: awb ? tt("AWB tidak mencantumkan jenis kemasan; pastikan jenis di manifes benar.", "The AWB states no package type; make sure the manifest type is right.") : tt(`Jenis kemasan tidak terbaca dari ${namaAcuan}.`, `The package type was not read from the ${namaAcuan}.`) } : null),
+  tambah({ seksi: "KEMASAN", kunci: "jenisKemasan", label: tt("Jenis Kemasan", "Package Type"), kiri: kemasA && kemasA.v.kode ? { v: kemasA.v.kode, s: kemasA.s, dariJadwal: kemasA.dariJadwal } : null, kanan: M.kemasan ? { v: M.kemasan.v.kode, s: M.kemasan.s } : null, tampil: (v) => `${v}${(DK_KEMASAN.find((x) => x[1] === v) || [])[2] ? ` (${(DK_KEMASAN.find((x) => x[1] === v) || [])[2]})` : ""}`,
+    status: (a, b, adaA, adaB) => (!adaA && adaB ? { status: CD_ST.KONFIRMASI, catatan: awb ? tt("AWB tidak mencantumkan jenis kemasan. Pastikan jenisnya di manifes benar.", "The AWB does not state the package type. Make sure the type on the manifest is right.") : tt(`Jenis kemasan tidak terbaca dari ${namaAcuan}.`, `The package type was not read from the ${namaAcuan}.`) } : null),
     banding: (a, b) => ({ status: cdAlnum(a) === cdAlnum(b) ? CD_ST.COCOK : CD_ST.BEDA }) });
-  tambah({ seksi: "KEMASAN", kunci: "bruto", label: tt("Bruto (KG)", "Gross Weight (KG)"), kiri: A.bruto, kanan: M.bruto, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v, 4)} KG`, banding: CD_BANDING.angka(0.01) });
+  tambah({ seksi: "KEMASAN", kunci: "bruto", label: tt("Bruto (KG)", "Gross Weight (KG)"), kiri: cdAtau(A.bruto, J.bruto), kanan: M.bruto, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v, 4)} KG`, banding: CD_BANDING.angka(0.01) });
   tambah({ seksi: "KEMASAN", kunci: "volume", label: tt("Volume (M3)", "Volume (M3)"), kiri: A.volume, kanan: M.volume, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v, 4)} M3`, kananWajib: false,
-    status: (a, b, adaA, adaB) => (!adaA && (!adaB || Number(b) === 0) ? { status: CD_ST.NA, catatan: awb ? tt("AWB tidak mencantumkan volume; manifes udara lazim 0.", "The AWB states no volume; an air manifest is usually 0.") : tt("Volume tidak tercantum.", "No volume stated.") } : null),
+    status: (a, b, adaA, adaB) => (!adaA && (!adaB || Number(b) === 0) ? { status: CD_ST.NA, catatan: awb ? tt("AWB tidak menulis volume, dan manifes udara biasanya 0.", "The AWB states no volume, and an air manifest usually shows 0.") : tt("Volume tidak tercantum.", "No volume stated.") } : null),
     banding: CD_BANDING.angka(0.001) });
   if (!awb) {
-    const kontA = A.kontainer ? A.kontainer.v : [];
+    // Peti kemas & segel yang tidak tercantum di B/L: No. Kontainer & No. Seal jadwal
+    const kontAsli = A.kontainer ? A.kontainer.v : [];
+    const kontJ = !kontAsli.length && J.kontainer ? J.kontainer : null;
+    const kontA = kontJ ? kontJ.v : kontAsli;
+    const sKont = kontJ ? kontJ.s : A.kontainer && A.kontainer.s;
     const kontM = M.kontainer ? M.kontainer.v : [];
-    const lcl = A.layanan && /CFS/.test(A.layanan.v);
-    tambah({ seksi: "KEMASAN", kunci: "kontainer", label: tt("No. Peti Kemas", "Container No."), kiri: { v: kontA.length ? kontA.map((k) => k.no) : null, s: A.kontainer && A.kontainer.s }, kanan: { v: kontM.length ? kontM.map((k) => k.no) : null, s: M.kontainer && M.kontainer.s }, urai: (v) => String(v).toUpperCase().match(/[A-Z]{4}\d{7}/g) || [],
-      status: (a, b, adaA, adaB) => (!adaA && adaB && lcl ? { status: CD_ST.NA, catatan: tt("B/L LCL (CFS/CFS) lazim tanpa nomor peti kemas; manifes mencatat peti kemas konsolidasinya.", "An LCL B/L (CFS/CFS) usually has no container number; the manifest records the consolidation container.") } : null),
+    const lcl = A.layanan ? /CFS/.test(A.layanan.v) : !!(J.muatan && J.muatan.v === "LCL");
+    tambah({ seksi: "KEMASAN", kunci: "kontainer", label: tt("No. Kontainer", "Container No."), kiri: { v: kontA.length ? kontA.map((k) => k.no) : null, s: sKont, dariJadwal: !!kontJ }, kanan: { v: kontM.length ? kontM.map((k) => k.no) : null, s: M.kontainer && M.kontainer.s }, urai: (v) => String(v).toUpperCase().match(/[A-Z]{4}\d{7}/g) || [],
+      status: (a, b, adaA, adaB) => (!adaA && adaB && lcl ? { status: CD_ST.NA, catatan: tt("B/L LCL (CFS/CFS) biasanya tanpa nomor kontainer. Yang tercatat di manifes adalah kontainer gabungannya.", "An LCL B/L (CFS/CFS) usually has no container number. The manifest records the shared container.") } : null),
       banding: CD_BANDING.nomor });
-    const segelA = kontA.map((k) => k.segel).filter(Boolean);
+    const segelAsli = kontAsli.map((k) => k.segel).filter(Boolean);
+    const segelJ = !segelAsli.length && J.segel ? J.segel : null;
+    const segelA = segelJ ? segelJ.v : segelAsli;
     const segelM = kontM.map((k) => k.segel).filter(Boolean);
-    if (segelA.length || segelM.length) tambah({ seksi: "KEMASAN", kunci: "segel", label: tt("No. Segel", "Seal No."), kiri: { v: segelA.length ? segelA : null, s: A.kontainer && A.kontainer.s }, kanan: { v: segelM.length ? segelM : null, s: M.kontainer && M.kontainer.s }, banding: CD_BANDING.nomor, kananWajib: false,
-      status: (a, b, adaA, adaB) => (!adaA && adaB && lcl ? { status: CD_ST.NA, catatan: tt("Segel peti kemas konsolidasi (LCL).", "Seal of the consolidation container (LCL).") } : null) });
+    if (segelA.length || segelM.length) tambah({ seksi: "KEMASAN", kunci: "segel", label: tt("No. Segel", "Seal No."), kiri: { v: segelA.length ? segelA : null, s: segelJ ? segelJ.s : A.kontainer && A.kontainer.s, dariJadwal: !!segelJ }, kanan: { v: segelM.length ? segelM : null, s: M.kontainer && M.kontainer.s }, banding: CD_BANDING.nomor, kananWajib: false,
+      status: (a, b, adaA, adaB) => (!adaA && adaB && lcl ? { status: CD_ST.NA, catatan: tt("Segel kontainer gabungan (LCL).", "Seal of the shared container (LCL).") } : null) });
     if (kontM.length) {
       const muatanM = [...new Set(kontM.map((k) => [k.ukuran ? `${k.ukuran}'` : "", k.muatan].filter(Boolean).join(" ")).filter(Boolean))].join(", ");
-      const muatanA = [A.kontainer && A.kontainer.v[0] && A.kontainer.v[0].ukuran ? `${A.kontainer.v[0].ukuran}'` : "", A.layanan ? (/CFS/.test(A.layanan.v) ? "LCL" : "FCL") : ""].filter(Boolean).join(" ");
-      tambah({ seksi: "KEMASAN", kunci: "ukuranKontainer", label: tt("Ukuran & Jenis Muatan", "Size & Load Type"), kiri: { v: muatanA, s: A.layanan ? A.layanan.s : A.kontainer && A.kontainer.s }, kanan: { v: muatanM, s: M.kontainer.s }, bisaUbah: false, kananWajib: false,
+      // Layanan CY / CFS dari B/L; tanpa itu Jenis Muatan jadwal (FCL / LCL)
+      const muatanJ = !A.layanan && J.muatan && /^(FCL|LCL)$/.test(J.muatan.v) ? J.muatan : null;
+      const muatanA = [kontA[0] && kontA[0].ukuran ? `${kontA[0].ukuran}'` : "", A.layanan ? (/CFS/.test(A.layanan.v) ? "LCL" : "FCL") : muatanJ ? muatanJ.v : ""].filter(Boolean).join(" ");
+      tambah({ seksi: "KEMASAN", kunci: "ukuranKontainer", label: tt("Ukuran & Jenis Muatan", "Size & Load Type"), kiri: { v: muatanA, s: A.layanan ? A.layanan.s : muatanJ ? muatanJ.s : sKont, dariJadwal: !!(muatanJ || (kontJ && kontA[0] && kontA[0].ukuran)) }, kanan: { v: muatanM, s: M.kontainer.s }, bisaUbah: false, kananWajib: false,
         banding: (a, b) => {
           const ua = (/(\d{2})'/.exec(a) || [])[1];
           const ub = (/(\d{2})'/.exec(b) || [])[1];
           const ma = (/(FCL|LCL)/.exec(a) || [])[1];
           const mb = (/(FCL|LCL)/.exec(b) || [])[1];
           const beda = (ua && ub && ua !== ub) || (ma && mb && ma !== mb);
-          if (beda) return { status: CD_ST.BEDA, catatan: ma && mb && ma !== mb ? tt(`Jenis muatan berbeda: ${namaAcuan} ${ma}, manifes ${mb}.`, `Different load type: ${namaAcuan} ${ma}, manifest ${mb}.`) : tt("Ukuran peti kemas berbeda.", "Different container size.") };
+          if (beda) return { status: CD_ST.BEDA, catatan: ma && mb && ma !== mb ? tt(`Jenis muatan berbeda: ${namaAcuan} ${ma}, manifes ${mb}.`, `Different load type: ${namaAcuan} ${ma}, manifest ${mb}.`) : tt("Ukuran kontainernya berbeda.", "The container size differs.") };
           if (ma && mb && ua && ub) return { status: CD_ST.COCOK };
           // LCL: B/L tidak menyebut peti kemas; ukurannya hanya ada di manifes (peti kemas konsolidasi)
-          if (ma && mb && ma === "LCL" && !ua) return { status: CD_ST.COCOK, catatan: tt("Ukuran peti kemas konsolidasi hanya tercatat di manifes.", "The consolidation container size is recorded on the manifest only.") };
+          if (ma && mb && ma === "LCL" && !ua) return { status: CD_ST.COCOK, catatan: tt("Ukuran kontainer gabungannya hanya ada di manifes.", "The shared container's size is only on the manifest.") };
           return { status: CD_ST.KONFIRMASI, catatan: tt(`Tidak semua keterangan tercantum di ${namaAcuan}.`, `Not every detail is stated on the ${namaAcuan}.`) };
         } });
     }
   }
 
   // BARANG: HS 4 digit, uraian & invoice
-  const acuanBarang = { barang: cdBarisJadiBarang(A.uraian ? A.uraian.v : []), };
+  // Tanpa uraian B/L (jadwal terkait saja yang jadi acuan): nama barang jadwal
+  const barisUraianA = cdBarisJadiBarang(A.uraian ? A.uraian.v : []);
+  const barangJ = !barisUraianA.length && J.barang ? J.barang : null;
+  const acuanBarang = { barang: barangJ ? barangJ.v.map((b) => ({ no: b.no, nama: b.nama })) : barisUraianA };
   acuanBarang.barang.forEach((b) => (b.hs = ""));
   const hsA = A.hs ? cdDaftarHs(A.hs.v).map((x) => x.slice(0, 4)) : [];
-  tambah({ seksi: "BARANG", kunci: "hs", label: tt("Pos Tarif (HS 4 Digit)", "Tariff Heading (HS 4-Digit)"), kiri: A.hs ? { v: [...new Set(hsA)], s: A.hs.s } : null, kanan: M.posTarif, urai: (v) => cdDaftarHs(v).map((x) => x.slice(0, 4)),
+  tambah({ seksi: "BARANG", kunci: "hs", label: tt("Pos Tarif (HS 4 Digit)", "Tariff Heading (HS 4-Digit)"), kiri: A.hs ? { v: [...new Set(hsA)], s: A.hs.s } : J.hs ? { v: [...new Set(J.hs.v.map((x) => x.slice(0, 4)))], s: J.hs.s, dariJadwal: true } : null, kanan: M.posTarif, urai: (v) => cdDaftarHs(v).map((x) => x.slice(0, 4)),
     banding: (a, b) => {
       const A4 = [...new Set([].concat(a).map((x) => cdHsDigit(x).slice(0, 4)))];
       const B4 = [...new Set([].concat(b).map((x) => cdHsDigit(x).slice(0, 4)))];
@@ -933,25 +1134,25 @@ function cdCekManifest(ctx) {
       return { status: CD_ST.BEDA, catatan: [lebih.length ? tt(`Di manifes saja: ${lebih.join(", ")}.`, `Only on the manifest: ${lebih.join(", ")}.`) : "", kurang.length ? tt(`Di ${namaAcuan} saja: ${kurang.join(", ")}.`, `Only on the ${namaAcuan}: ${kurang.join(", ")}.`) : ""].filter(Boolean).join(" ") };
     },
     kosongKiri: tt(`${namaAcuan} tidak mencantumkan HS Code.`, `The ${namaAcuan} states no HS Code.`) });
-  if (A.invoice || M.invoice) tambah({ seksi: "BARANG", kunci: "invoice", label: tt("No. Invoice di Uraian", "Invoice No. in Description"), kiri: A.invoice, kanan: M.invoice, banding: CD_BANDING.nomor, kananWajib: false, kosongKanan: tt("Manifes tidak mencantumkan nomor invoice.", "The manifest states no invoice number.") });
+  if (A.invoice || M.invoice) tambah({ seksi: "BARANG", kunci: "invoice", label: tt("No. Invoice di Uraian", "Invoice No. in Description"), kiri: cdAtau(A.invoice, J.invoice), kanan: M.invoice, banding: CD_BANDING.nomor, kananWajib: false, kosongKanan: tt("Manifes tidak mencantumkan nomor invoice.", "The manifest states no invoice number.") });
   const barisM = M.uraian ? M.uraian.v : [];
   let ketemu = 0;
   acuanBarang.barang.forEach((b, i) => {
     const r = cdCariBarang(b.nama, barisM);
     if (r.rasio != null && r.rasio >= 0.8) ketemu++;
-    tambah({ seksi: "BARANG", kunci: `barang-${i + 1}`, label: tt(`Uraian ${i + 1}`, `Description ${i + 1}`), kiri: { v: b.nama, s: A.uraian.s }, kanan: barisM.length ? { v: r.rasio > 0 ? r.baris : "", s: M.uraian.s } : null, bisaUbah: false,
+    tambah({ seksi: "BARANG", kunci: `barang-${i + 1}`, label: tt(`Uraian ${i + 1}`, `Description ${i + 1}`), kiri: { v: b.nama, s: barangJ ? barangJ.s : A.uraian.s, dariJadwal: !!barangJ }, kanan: barisM.length ? { v: r.rasio > 0 ? r.baris : "", s: M.uraian.s } : null, bisaUbah: false,
       status: () => {
         if (!barisM.length) return { status: CD_ST.KURANG, catatan: tt("Uraian barang manifes tidak terbaca.", "The manifest goods description was not read.") };
         if (r.rasio == null) return { status: CD_ST.NA, catatan: tt("Baris terlalu umum untuk dicari.", "The line is too generic to look up.") };
         const p = Math.round(r.rasio * 100);
-        return r.rasio >= 0.8 ? { status: CD_ST.COCOK } : r.rasio >= 0.5 ? { status: CD_ST.KONFIRMASI, catatan: tt(`${p}% kata khasnya ditemukan.`, `${p}% of its key words found.`) } : { status: CD_ST.BEDA, catatan: tt(`Tidak ditemukan di uraian manifes (${p}% kata khas).`, `Not found in the manifest description (${p}% of key words).`) };
+        return r.rasio >= 0.8 ? { status: CD_ST.COCOK } : r.rasio >= 0.5 ? { status: CD_ST.KONFIRMASI, catatan: tt(`${p}% katanya sama.`, `${p}% of its words match.`) } : { status: CD_ST.BEDA, catatan: tt(`Tidak ada di uraian manifes (${p}% katanya sama).`, `Not in the manifest description (${p}% of its words match).`) };
       } });
   });
   if (acuanBarang.barang.length) {
     const r = rows.find((x) => x.kunci === "hs");
-    if (r) r.catatan = [r.catatan, tt(`${ketemu} dari ${acuanBarang.barang.length} baris uraian ${namaAcuan} ditemukan di manifes.`, `${ketemu} of ${acuanBarang.barang.length} ${namaAcuan} description lines found on the manifest.`)].filter(Boolean).join(" ");
+    if (r) r.catatan = [r.catatan, tt(`${ketemu} dari ${acuanBarang.barang.length} baris uraian ${namaAcuan} ada di manifes.`, `${ketemu} of ${acuanBarang.barang.length} ${namaAcuan} description line(s) are on the manifest.`)].filter(Boolean).join(" ");
   }
-  return { rows, ringkas: cdRingkas(rows), namaAcuan, namaDok: tt("Manifes", "Manifest") };
+  return { rows, ringkas: cdRingkas(rows), namaAcuan: cdNamaAcuan(namaAcuan, rows), namaDok: tt("Manifes", "Manifest") };
 }
 
 /* Baris uraian dokumen angkut -> barang yang bisa dicari: baris lanjutan
@@ -980,7 +1181,10 @@ function cdCekCoo(ctx) {
   const C = cdAcuanCipl(ctx.cipl, ctx.ciplDetail) || { barang: [], invoice: [] };
   const awb = ctx.angkut && ctx.angkut.jenis === "AWB";
   const namaAngkut = ctx.angkut ? (awb ? "AWB" : "B/L") : "";
-  Object.assign(ctx, { namaAcuan: [namaAngkut, ctx.cipl ? "CIPL" : ""].filter(Boolean).join(" + ") || "B/L + CIPL", namaDok: "COO" });
+  // Isian yang tidak tercantum di B/L & CIPL (atau tanpa keduanya): jadwal terkait jadi acuan (cdAcuanJadwal)
+  const J = cdAcuanJadwal(ctx.jadwal);
+  const namaAcuanDok = [namaAngkut, ctx.cipl ? "CIPL" : ""].filter(Boolean).join(" + ");
+  Object.assign(ctx, { namaAcuan: namaAcuanDok || (ctx.jadwal ? tt("Jadwal", "Schedule") : "B/L + CIPL"), namaDok: "COO", namaAcuanDok });
   const rows = [];
   const tambah = (d) => rows.push(cdBaris(ctx, d));
   const sC = (kotak) => ({ dok: "CIPL", kotak });
@@ -990,10 +1194,10 @@ function cdCekCoo(ctx) {
   if (K.form) tambah({ seksi: "INFO", kunci: "form", label: tt("Jenis Form", "Form Type"), kiri: null, kanan: { v: [K.form.v, K.perjanjian ? K.perjanjian.v : ""].filter(Boolean).join(" · "), s: K.form.s }, bisaUbah: false, kosongKiri: tt("Hanya di COO.", "Only on the COO.") });
   if (K.referensi || K.tanggal) tambah({ seksi: "INFO", kunci: "nomorCoo", label: tt("No. & Tanggal COO", "COO No. & Date"), kiri: null, kanan: { v: [K.referensi ? K.referensi.v : "", K.tanggal ? cdTgl(K.tanggal.v) : ""].filter(Boolean).join(" · "), s: (K.referensi || K.tanggal).s }, bisaUbah: false, kosongKiri: tt("Hanya di COO.", "Only on the COO.") });
   const invK = [...new Set(barangK.map((b) => b.invoice).filter(Boolean))];
-  const invAcuan = C.invoice && C.invoice.length ? { v: C.invoice, s: sC("Invoice No.") } : A.invoice ? { v: A.invoice.v, s: A.invoice.s } : { v: C.invoice, s: sC("Invoice No.") };
+  const invAcuan = C.invoice && C.invoice.length ? { v: C.invoice, s: sC("Invoice No.") } : A.invoice ? { v: A.invoice.v, s: A.invoice.s } : J.invoice || { v: C.invoice, s: sC("Invoice No.") };
   tambah({ seksi: "DOKUMEN", kunci: "invoice", label: tt("No. Invoice (Kotak 10)", "Invoice No. (Box 10)"), kiri: invAcuan, kanan: invK.length ? { v: invK, s: { dok: "COO", kotak: "10. Number and date of invoices" } } : null, banding: CD_BANDING.nomor });
   const tglK = [...new Set(barangK.map((b) => b.tglInvoice).filter(Boolean))];
-  tambah({ seksi: "DOKUMEN", kunci: "tglInvoice", label: tt("Tanggal Invoice (Kotak 10)", "Invoice Date (Box 10)"), kiri: { v: C.tglInvoice, s: sC("Invoice Date") }, kanan: tglK.length ? { v: tglK.length === 1 ? tglK[0] : tglK.join(", "), s: { dok: "COO", kotak: "10. Number and date of invoices" } } : null, urai: cdUraiTanggal, tampil: (v) => String(v).split(", ").map(cdTgl).join(", "),
+  tambah({ seksi: "DOKUMEN", kunci: "tglInvoice", label: tt("Tanggal Invoice (Kotak 10)", "Invoice Date (Box 10)"), kiri: cdAtau({ v: C.tglInvoice, s: sC("Invoice Date") }, J.tglInvoice), kanan: tglK.length ? { v: tglK.length === 1 ? tglK[0] : tglK.join(", "), s: { dok: "COO", kotak: "10. Number and date of invoices" } } : null, urai: cdUraiTanggal, tampil: (v) => String(v).split(", ").map(cdTgl).join(", "),
     banding: (a, b) => (String(b).split(", ").every((x) => x === a) ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA }) });
 
   // PIHAK
@@ -1003,7 +1207,7 @@ function cdCekCoo(ctx) {
     catatan: shipA && C.shipper && cdSamaNama(shipA.utama, C.shipper.nama) === CD_ST.BEDA ? tt(`Shipper di ${namaAngkut}: ${cdAkhir(shipA.utama)}.`, `Shipper on the ${namaAngkut}: ${cdAkhir(shipA.utama)}.`) : "" });
   tambah({ seksi: "PIHAK", kunci: "eksportirAlamat", label: tt("Alamat Eksportir", "Exporter Address"), kiri: C.shipper && C.shipper.alamat ? { v: C.shipper.alamat, s: C.sShipper } : A.shipper && A.shipper.v.alamat ? { v: A.shipper.v.alamat, s: A.shipper.s } : { v: null, s: C.sShipper }, kanan: { v: ek && ek.alamat, s: K.eksportir && K.eksportir.s }, banding: CD_BANDING.alamat });
   if (C.taxShipper || (ek && ek.taxId)) tambah({ seksi: "PIHAK", kunci: "eksportirTax", label: tt("TAX ID Eksportir", "Exporter Tax ID"), kiri: { v: C.taxShipper, s: C.sShipper }, kanan: { v: ek && ek.taxId, s: K.eksportir && K.eksportir.s }, kananWajib: false,
-    banding: (a, b) => ({ status: (EximEngine.taxIdEquivalent ? EximEngine.taxIdEquivalent(cdHsDigit(a), cdHsDigit(b)) : cdHsDigit(a) === cdHsDigit(b)) ? CD_ST.COCOK : CD_ST.BEDA }) });
+    banding: CD_BANDING.taxId });
   const ko = K.consignee && K.consignee.v;
   const consA = A.consignee && A.consignee.v;
   tambah({ seksi: "PIHAK", kunci: "consignee", label: tt("Consignee (Kotak 2)", "Consignee (Box 2)"), kiri: { v: (C.consignee && C.consignee.nama) || (consA && consA.nama), s: C.consignee ? C.sConsignee : A.consignee && A.consignee.s }, kanan: { v: ko && ko.nama, s: K.consignee && K.consignee.s }, banding: CD_BANDING.nama });
@@ -1013,36 +1217,39 @@ function cdCekCoo(ctx) {
   const operator = K.pihakKetiga && K.pihakKetiga.v;
   tambah({ seksi: "PIHAK", kunci: "pihakKetiga", label: tt("Third Country Invoicing (Kotak 13)", "Third Country Invoicing (Box 13)"), kiri: { v: C.pihakKetiga ? `${tt("Ya", "Yes")} · ${C.penjual ? C.penjual.nama : ""}` : tt("Tidak", "No"), s: sC("Seller vs Shipper") }, kanan: { v: `${tci ? tt("Dicentang", "Ticked") : tt("Tidak Dicentang", "Not Ticked")}${operator ? ` · ${operator.nama}` : ""}`, s: K.kotak13 ? K.kotak13.s : { dok: "COO", kotak: "13." } }, bisaUbah: false,
     status: () => {
-      if (!ctx.cipl) return { status: CD_ST.NA, catatan: tt("Butuh CIPL untuk menilai invoice pihak ketiga.", "A CIPL is needed to judge third-party invoicing.") };
+      if (!ctx.cipl) return { status: CD_ST.NA, catatan: tt("Invoice pihak ketiga baru bisa diperiksa setelah CIPL dimuat.", "Third-party invoicing can only be checked once the CIPL is loaded.") };
       if (C.pihakKetiga && tci) {
-        if (operator && C.penjual && cdSamaNama(operator.nama, C.penjual.nama) !== CD_ST.COCOK) return { status: CD_ST.BEDA, catatan: tt(`Operator pihak ketiga di COO (${operator.nama}) berbeda dengan Seller CIPL (${C.penjual.nama}).`, `The third-party operator on the COO (${operator.nama}) differs from the CIPL Seller (${C.penjual.nama}).`) };
-        return { status: CD_ST.COCOK, catatan: tt("CIPL bertagihan pihak ketiga (Seller ≠ Shipper) dan kotak 13 dicentang.", "The CIPL is third-party invoiced (Seller ≠ Shipper) and box 13 is ticked.") };
+        if (operator && C.penjual && cdSamaNama(operator.nama, C.penjual.nama) !== CD_ST.COCOK) return { status: CD_ST.BEDA, catatan: tt(`Pihak ketiga di COO (${operator.nama}) berbeda dengan Seller di CIPL (${C.penjual.nama}).`, `The third party on the COO (${operator.nama}) differs from the CIPL's Seller (${C.penjual.nama}).`) };
+        return { status: CD_ST.COCOK, catatan: tt("Invoice CIPL dari pihak ketiga (Seller berbeda dengan Shipper), dan kotak 13 sudah dicentang.", "The CIPL is invoiced by a third party (the Seller is not the Shipper), and box 13 is ticked.") };
       }
-      if (C.pihakKetiga && !tci) return { status: CD_ST.BEDA, catatan: tt(`CIPL bertagihan pihak ketiga (Seller ${C.penjual ? C.penjual.nama : ""}), tetapi Third Country Invoicing di COO tidak dicentang.`, `The CIPL is third-party invoiced (Seller ${C.penjual ? C.penjual.nama : ""}), but Third Country Invoicing on the COO is not ticked.`) };
-      if (!C.pihakKetiga && tci) return { status: CD_ST.KONFIRMASI, catatan: tt("Kotak 13 dicentang, padahal Seller CIPL sama dengan Shipper.", "Box 13 is ticked, but the CIPL Seller is the Shipper.") };
-      return { status: CD_ST.COCOK, catatan: tt("Bukan tagihan pihak ketiga, kotak 13 tidak dicentang.", "Not third-party invoiced, box 13 not ticked.") };
+      if (C.pihakKetiga && !tci) return { status: CD_ST.BEDA, catatan: tt(`Invoice CIPL dari pihak ketiga (Seller ${C.penjual ? C.penjual.nama : ""}), tetapi Third Country Invoicing di COO tidak dicentang.`, `The CIPL is invoiced by a third party (Seller ${C.penjual ? C.penjual.nama : ""}), but Third Country Invoicing on the COO is not ticked.`) };
+      if (!C.pihakKetiga && tci) return { status: CD_ST.KONFIRMASI, catatan: tt("Kotak 13 dicentang, padahal Seller di CIPL sama dengan Shipper.", "Box 13 is ticked, but the CIPL's Seller is the Shipper.") };
+      return { status: CD_ST.COCOK, catatan: tt("Bukan invoice pihak ketiga, dan kotak 13 tidak dicentang.", "Not invoiced by a third party, and box 13 is not ticked.") };
     } });
 
   // PENGANGKUTAN
   const tglA = awb ? (A.penerbangan && A.penerbangan.v.iso ? { v: A.penerbangan.v.iso, s: A.penerbangan.s } : A.tanggal) : A.tanggalOnBoard || A.tanggalTerbit;
-  tambah({ seksi: "ANGKUT", kunci: "berangkat", label: tt("Tanggal Berangkat (Kotak 3)", "Departure Date (Box 3)"), kiri: tglA || (C.etd ? { v: C.etd, s: sC("Departure Date") } : null), kanan: K.berangkat, urai: cdUraiTanggal, tampil: cdTgl,
-    banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : tglA ? CD_BANDING.tanggal(a, b) : { status: CD_ST.KONFIRMASI, catatan: tt("Dibandingkan dengan tanggal berangkat CIPL (perkiraan); periksa dengan B/L.", "Compared with the CIPL departure date (an estimate); check against the B/L.") }) });
-  tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Kapal / Pesawat (Kotak 3)", "Vessel / Aircraft (Box 3)"), kiri: awb ? (A.penerbangan ? { v: { nama: (A.maskapai && A.maskapai.v.nama) || "", voyage: A.penerbangan.v.no }, s: A.penerbangan.s } : null) : A.kapal || (C.kapal ? { v: cdKapal(C.kapal), s: sC("Vessel/Flight") } : null), kanan: K.kapal, urai: (v) => cdKapal(v), tampil: cdTampilKapal,
+  const kiriBerangkat = tglA || (C.etd ? { v: C.etd, s: sC("Departure Date") } : null) || J.etd;
+  tambah({ seksi: "ANGKUT", kunci: "berangkat", label: tt("Tanggal Berangkat (Kotak 3)", "Departure Date (Box 3)"), kiri: kiriBerangkat, kanan: K.berangkat, urai: cdUraiTanggal, tampil: cdTgl,
+    banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : tglA ? CD_BANDING.tanggal(a, b) : { status: CD_ST.KONFIRMASI, catatan: kiriBerangkat && kiriBerangkat.dariJadwal ? tt("Dibandingkan dengan ETD jadwal. Periksa lagi dengan B/L.", "Compared with the schedule's ETD. Check it against the B/L.") : tt("Dibandingkan dengan tanggal berangkat di CIPL, yang masih perkiraan. Periksa lagi dengan B/L.", "Compared with the CIPL's departure date, which is an estimate. Check it against the B/L.") }) });
+  tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Kapal / Pesawat (Kotak 3)", "Vessel / Aircraft (Box 3)"), kiri: awb ? (A.penerbangan ? { v: { nama: (A.maskapai && A.maskapai.v.nama) || "", voyage: A.penerbangan.v.no }, s: A.penerbangan.s } : J.sarana) : A.kapal || (C.kapal ? { v: cdKapal(C.kapal), s: sC("Vessel/Flight") } : null) || J.sarana, kanan: K.kapal, urai: (v) => cdKapal(v), tampil: cdTampilKapal,
     banding: (a, b) => {
       const nama = cdKunciKapal(a.nama) === cdKunciKapal(b.nama) || (awb && cdKunciVoy(b.teks || b.nama || "").includes(cdKunciVoy(a.voyage)));
       const voy = !a.voyage || !b.voyage || cdKunciVoy(a.voyage) === cdKunciVoy(b.voyage);
       return nama && voy ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA, catatan: nama ? tt("Voyage berbeda.", "Different voyage.") : tt("Nama kapal berbeda.", "Different vessel name.") };
     } });
   const podA = awb ? A.tujuan : A.pod;
-  tambah({ seksi: "ANGKUT", kunci: "pod", label: tt("Pelabuhan Bongkar (Kotak 3)", "Port of Discharge (Box 3)"), kiri: podA || (C.pod ? { v: cdTempat(C.pod), s: sC("Port of Discharge") } : null), kanan: K.pod, urai: (v) => cdTempat(v), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
-  const negaraHarap = (podA && podA.v.negara) || (C.tujuanAkhir && (cdTempat(C.tujuanAkhir) || {}).negara) || "";
-  tambah({ seksi: "ANGKUT", kunci: "negaraTujuan", label: tt("Negara Tujuan (Importing Country)", "Importing Country"), kiri: negaraHarap ? { v: negaraHarap, s: podA ? podA.s : sC("Final Destination") } : null, kanan: K.negaraTujuan,
+  tambah({ seksi: "ANGKUT", kunci: "pod", label: tt("Pelabuhan Bongkar (Kotak 3)", "Port of Discharge (Box 3)"), kiri: podA || (C.pod ? { v: cdTempat(C.pod), s: sC("Port of Discharge") } : null) || J.pod, kanan: K.pod, urai: (v) => cdTempat(v), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
+  const negaraDok = (podA && podA.v.negara) || (C.tujuanAkhir && (cdTempat(C.tujuanAkhir) || {}).negara) || "";
+  const negaraJ = !negaraDok && J.pod && J.pod.v.negara ? J.pod : null;
+  const negaraHarap = negaraDok || (negaraJ ? negaraJ.v.negara : "");
+  tambah({ seksi: "ANGKUT", kunci: "negaraTujuan", label: tt("Negara Tujuan (Importing Country)", "Importing Country"), kiri: negaraHarap ? { v: negaraHarap, s: negaraJ ? negaraJ.s : podA ? podA.s : sC("Final Destination"), dariJadwal: !!negaraJ } : null, kanan: K.negaraTujuan,
     tampil: (v) => (/^[A-Z]{2}$/.test(v) && typeof namaNegara === "function" ? `${namaNegara(v).toUpperCase()} (${v})` : v),
     banding: (a, b) => {
       const kb = /^[A-Z]{2}$/.test(b) ? b : typeof kodeNegara === "function" ? kodeNegara(b) : "";
       return { status: kb && kb === a ? CD_ST.COCOK : CD_ST.BEDA };
     } });
-  if (C.negaraAsal || K.negaraAsal) tambah({ seksi: "ANGKUT", kunci: "negaraAsal", label: tt("Negara Asal Barang", "Country of Origin"), kiri: { v: C.negaraAsal, s: sC("Country of Origin") }, kanan: K.negaraAsal || K.diterbitkan,
+  if (C.negaraAsal || K.negaraAsal) tambah({ seksi: "ANGKUT", kunci: "negaraAsal", label: tt("Negara Asal Barang", "Country of Origin"), kiri: cdAtau({ v: C.negaraAsal, s: sC("Country of Origin") }, J.negaraAsal), kanan: K.negaraAsal || K.diterbitkan,
     banding: (a, b) => {
       const ka = typeof kodeNegara === "function" ? kodeNegara(a) : a;
       const kb = typeof kodeNegara === "function" ? kodeNegara(b) : b;
@@ -1051,26 +1258,32 @@ function cdCekCoo(ctx) {
 
   // KEMASAN & BERAT
   const kemasA = awb ? (A.koli ? { v: { jumlah: A.koli.v }, s: A.koli.s } : null) : A.kemasan;
-  tambah({ seksi: "KEMASAN", kunci: "jumlahKemasan", label: tt("Jumlah Kemasan (Kotak 7)", "Number of Packages (Box 7)"), kiri: kemasA ? { v: kemasA.v.jumlah, s: kemasA.s } : C.kemasan ? { v: C.kemasan.jumlah, s: sC("Total Packages") } : null, kanan: K.kemasan ? { v: K.kemasan.v.jumlah, s: K.kemasan.s } : null, urai: cdUraiAngka, angka: true, tampil: (v) => cdAngkaTeks(v, 0), banding: CD_BANDING.angka(0), kananWajib: false });
+  tambah({ seksi: "KEMASAN", kunci: "jumlahKemasan", label: tt("Jumlah Kemasan (Kotak 7)", "Number of Packages (Box 7)"), kiri: kemasA ? { v: kemasA.v.jumlah, s: kemasA.s } : C.kemasan ? { v: C.kemasan.jumlah, s: sC("Total Packages") } : J.kemasan ? { v: J.kemasan.v.jumlah, s: J.kemasan.s, dariJadwal: true } : null, kanan: K.kemasan ? { v: K.kemasan.v.jumlah, s: K.kemasan.s } : null, urai: cdUraiAngka, angka: true, tampil: (v) => cdAngkaTeks(v, 0), banding: CD_BANDING.angka(0), kananWajib: false });
   if (K.kemasan && kemasA && kemasA.v.kode) tambah({ seksi: "KEMASAN", kunci: "jenisKemasan", label: tt("Jenis Kemasan", "Package Type"), kiri: { v: kemasA.v.nama || kemasA.v.kode, s: kemasA.s }, kanan: { v: K.kemasan.v.nama || K.kemasan.v.kode, s: K.kemasan.s },
-    banding: (a, b) => ((dkJenisKemasan(a) || {}).kode === (dkJenisKemasan(b) || {}).kode ? { status: CD_ST.COCOK } : { status: CD_ST.KONFIRMASI, catatan: tt("Penyebutan jenis kemasan berbeda.", "The package type is worded differently.") }) });
+    banding: (a, b) => ((dkJenisKemasan(a) || {}).kode === (dkJenisKemasan(b) || {}).kode ? { status: CD_ST.COCOK } : { status: CD_ST.KONFIRMASI, catatan: tt("Jenis kemasannya ditulis berbeda.", "The package type is written differently.") }) });
   const brutoK = barangK.length && barangK.every((b) => b.bruto != null) ? Math.round(barangK.reduce((s, b) => s + b.bruto, 0) * 1000) / 1000 : null;
-  tambah({ seksi: "KEMASAN", kunci: "bruto", label: tt("Total Berat Kotor (Kotak 9)", "Total Gross Weight (Box 9)"), kiri: A.bruto || (C.bruto != null ? { v: C.bruto, s: sC("Gross Wt. Total") } : null), kanan: brutoK != null ? { v: brutoK, s: { dok: "COO", kotak: tt("9. Jumlah GW Semua Barang", "9. Sum of All Items' GW") } } : null, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.01) });
+  tambah({ seksi: "KEMASAN", kunci: "bruto", label: tt("Total Berat Kotor (Kotak 9)", "Total Gross Weight (Box 9)"), kiri: A.bruto || (C.bruto != null ? { v: C.bruto, s: sC("Gross Wt. Total") } : null) || J.bruto, kanan: brutoK != null ? { v: brutoK, s: { dok: "COO", kotak: tt("9. Jumlah GW Semua Barang", "9. Sum of All Items' GW") } } : null, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.01) });
 
-  // BARANG: tiap barang COO dengan barang CIPL yang sama urutannya
-  tambah({ seksi: "BARANG", kunci: "jumlahBarang", label: tt("Jumlah Barang", "Number of Items"), kiri: { v: C.barang.length || null, s: sC("Items") }, kanan: { v: barangK.length || null, s: { dok: "COO", kotak: "5. Item number" } }, bisaUbah: false, angka: true, banding: CD_BANDING.angka(0) });
+  /* BARANG: tiap barang COO dengan barang CIPL yang sama urutannya; tanpa
+     barang CIPL (CIPL belum dimuat), barang jadwal terkait yang jadi acuan */
+  const barangJ = !C.barang.length && J.barang ? J.barang : null;
+  const barangAcuan = barangJ ? barangJ.v : C.barang;
+  const namaBarangAcuan = barangJ ? tt("Jadwal", "Schedule") : "CIPL";
+  const sB = (kotak) => ({ dok: namaBarangAcuan, kotak });
+  const jB = !!barangJ;
+  tambah({ seksi: "BARANG", kunci: "jumlahBarang", label: tt("Jumlah Barang", "Number of Items"), kiri: { v: barangAcuan.length || null, s: sB("Items"), dariJadwal: jB }, kanan: { v: barangK.length || null, s: { dok: "COO", kotak: "5. Item number" } }, bisaUbah: false, angka: true, banding: CD_BANDING.angka(0) });
   const hsAngkut = A.hs ? cdDaftarHs(A.hs.v) : [];
   barangK.forEach((b, i) => {
-    const c = C.barang[i];
+    const c = barangAcuan[i];
     const grup = `BARANG-${b.no}`;
     const label = (id, en) => tt(id, en);
     const r = c ? cdCariBarang(c.nama, [b.uraian]) : { rasio: null };
-    tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-uraian`, label: label("Uraian", "Description"), kiri: c ? { v: c.nama, s: sC(tt(`Barang ${c.no}`, `Item ${c.no}`)) } : null, kanan: { v: b.uraian, s: { dok: "COO", kotak: "7.", hal: b.hal } }, bisaUbah: false,
-      kosongKiri: tt("Barang ini tidak ada di CIPL (urutan ke-" + (i + 1) + ").", "This item is not in the CIPL (position " + (i + 1) + ")."),
-      status: (x, y, adaA) => (!adaA ? { status: ctx.cipl ? CD_ST.BEDA : CD_ST.NA, catatan: ctx.cipl ? tt(`CIPL hanya memuat ${C.barang.length} barang.`, `The CIPL has only ${C.barang.length} items.`) : tt("Butuh CIPL untuk membandingkan barang.", "A CIPL is needed to compare items.") } : null),
-      banding: () => (r.rasio >= 0.8 ? { status: CD_ST.COCOK } : r.rasio >= 0.5 ? { status: CD_ST.KONFIRMASI, catatan: tt(`${Math.round(r.rasio * 100)}% kata khas sama.`, `${Math.round(r.rasio * 100)}% of key words match.`) } : { status: CD_ST.BEDA, catatan: tt("Uraian COO berbeda dengan barang CIPL di urutan yang sama.", "The COO description differs from the CIPL item in the same position.") }) });
+    tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-uraian`, label: label("Uraian", "Description"), kiri: c ? { v: c.nama, s: sB(tt(`Barang ${c.no}`, `Item ${c.no}`)), dariJadwal: jB } : null, kanan: { v: b.uraian, s: { dok: "COO", kotak: "7.", hal: b.hal } }, bisaUbah: false,
+      kosongKiri: tt(`Barang ini tidak ada di ${namaBarangAcuan} (urutan ke-${i + 1}).`, `This item is not in the ${namaBarangAcuan} (position ${i + 1}).`),
+      status: (x, y, adaA) => (!adaA ? { status: ctx.cipl || jB ? CD_ST.BEDA : CD_ST.NA, catatan: ctx.cipl || jB ? tt(`${namaBarangAcuan} hanya memuat ${barangAcuan.length} barang.`, `The ${namaBarangAcuan} has only ${barangAcuan.length} item(s).`) : tt("Butuh CIPL untuk membandingkan barang.", "A CIPL is needed to compare items.") } : null),
+      banding: () => (r.rasio >= 0.8 ? { status: CD_ST.COCOK } : r.rasio >= 0.5 ? { status: CD_ST.KONFIRMASI, catatan: tt(`${Math.round(r.rasio * 100)}% katanya sama.`, `${Math.round(r.rasio * 100)}% of its words match.`) } : { status: CD_ST.BEDA, catatan: tt(`Uraian di COO berbeda dengan barang ${namaBarangAcuan} di urutan yang sama.`, `The COO description differs from the ${namaBarangAcuan} item in the same position.`) }) });
     const qtyK = b.kemasan ? b.kemasan : /^\s*(\d[\d,.]*)\s+([A-Z]+)/i.exec(b.uraian) ? { jumlah: dkAngka(/^\s*(\d[\d,.]*)/.exec(b.uraian)[1]), nama: /^\s*\d[\d,.]*\s+([A-Z]+)/i.exec(b.uraian)[1].toUpperCase() } : null;
-    if (c && qtyK) tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-qty`, label: label("Jumlah", "Quantity"), kiri: { v: `${cdAngkaTeks(c.qty)} ${c.satuan || ""}`.trim(), s: sC(tt(`Barang ${c.no}`, `Item ${c.no}`)) }, kanan: { v: `${cdAngkaTeks(qtyK.jumlah)} ${qtyK.nama || qtyK.kode || ""}`.trim(), s: { dok: "COO", kotak: "7.", hal: b.hal } }, bisaUbah: false,
+    if (c && qtyK) tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-qty`, label: label("Jumlah", "Quantity"), kiri: { v: `${cdAngkaTeks(c.qty)} ${c.satuan || ""}`.trim(), s: sB(tt(`Barang ${c.no}`, `Item ${c.no}`)), dariJadwal: jB }, kanan: { v: `${cdAngkaTeks(qtyK.jumlah)} ${qtyK.nama || qtyK.kode || ""}`.trim(), s: { dok: "COO", kotak: "7.", hal: b.hal } }, bisaUbah: false,
       banding: (x, y) => {
         const na = dkAngka(x);
         const nb = dkAngka(y);
@@ -1080,23 +1293,23 @@ function cdCekCoo(ctx) {
         return ua === ub || !ua || !ub ? { status: CD_ST.COCOK } : { status: CD_ST.KONFIRMASI, catatan: tt("Satuan ditulis berbeda.", "The unit is written differently.") };
       } });
     const hsAcuan = (c && c.hs) || (hsAngkut.length === 1 ? hsAngkut[0] : "");
-    tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-hs`, label: "HS Code", kiri: hsAcuan ? { v: hsAcuan, s: c && c.hs ? sC(tt(`Barang ${c.no}`, `Item ${c.no}`)) : A.hs.s } : null, kanan: b.hs ? { v: b.hs, s: { dok: "COO", kotak: "7.", hal: b.hal } } : null, urai: (v) => v, tampil: (v) => v, kananWajib: true,
+    tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-hs`, label: "HS Code", kiri: hsAcuan ? { v: hsAcuan, s: c && c.hs ? sB(tt(`Barang ${c.no}`, `Item ${c.no}`)) : A.hs.s, dariJadwal: !!(c && c.hs && jB) } : null, kanan: b.hs ? { v: b.hs, s: { dok: "COO", kotak: "7.", hal: b.hal } } : null, urai: (v) => v, tampil: (v) => v, kananWajib: true,
       kosongKiri: tt("HS Code tidak tercantum di CIPL maupun B/L.", "No HS Code on the CIPL or the B/L."),
       banding: (x, y) => {
         const a = cdHsDigit(x);
         const bb = cdHsDigit(y);
         const n = Math.min(a.length, bb.length, 8);
         if (cdSamaHs(a, bb, n)) return { status: CD_ST.COCOK, catatan: tt(`Sama sampai ${n} digit.`, `Same up to ${n} digits.`) };
-        if (cdSamaHs(a, bb, 6)) return { status: CD_ST.KONFIRMASI, catatan: tt("Sama sampai 6 digit (HS internasional); digit nasional negara tujuan bisa berbeda.", "Same up to 6 digits (international HS); the importing country's national digits may differ.") };
+        if (cdSamaHs(a, bb, 6)) return { status: CD_ST.KONFIRMASI, catatan: tt("Sama sampai 6 digit (HS internasional). Digit sesudahnya bisa berbeda di tiap negara.", "Same up to 6 digits (international HS). The digits after that may differ by country.") };
         return { status: CD_ST.BEDA };
       } });
     // Berat per barang: yang tercetak di PL (dibulatkan) bila ada -- itu yang disalin ke COO
     const brutoC = c ? (c.brutoTercetak != null ? c.brutoTercetak : c.bruto) : null;
-    if (c && (brutoC != null || b.bruto != null)) tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-bruto`, label: label("Berat Kotor (KG)", "Gross Weight (KG)"), kiri: { v: brutoC, s: sC(c.brutoTercetak != null && c.bruto != null && c.bruto !== c.brutoTercetak ? tt(`Barang ${c.no} · Tercetak (Tepatnya ${cdAngkaTeks(c.bruto, 2)})`, `Item ${c.no} · Printed (Exactly ${cdAngkaTeks(c.bruto, 2)})`) : tt(`Barang ${c.no}`, `Item ${c.no}`)) }, kanan: { v: b.bruto, s: { dok: "COO", kotak: "9.", hal: b.hal } }, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.5),
-      kosongKiri: tt("Berat kotor per barang tidak tercantum di CIPL.", "No per-item gross weight on the CIPL.") });
+    if (c && (brutoC != null || b.bruto != null)) tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-bruto`, label: label("Berat Kotor (KG)", "Gross Weight (KG)"), kiri: { v: brutoC, dariJadwal: jB, s: sB(c.brutoTercetak != null && c.bruto != null && c.bruto !== c.brutoTercetak ? tt(`Barang ${c.no} · Tercetak (Tepatnya ${cdAngkaTeks(c.bruto, 2)})`, `Item ${c.no} · Printed (Exactly ${cdAngkaTeks(c.bruto, 2)})`) : tt(`Barang ${c.no}`, `Item ${c.no}`)) }, kanan: { v: b.bruto, s: { dok: "COO", kotak: "9.", hal: b.hal } }, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.5),
+      kosongKiri: tt("CIPL tidak menulis berat kotor tiap barang.", "The CIPL does not state each item's gross weight.") });
     if (b.kriteria) tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-kriteria`, label: label("Kriteria Asal (Kotak 8)", "Origin Criterion (Box 8)"), kiri: null, kanan: { v: b.kriteria, s: { dok: "COO", kotak: "8.", hal: b.hal } }, bisaUbah: false, kosongKiri: tt("Hanya di COO.", "Only on the COO.") });
   });
-  return { rows, ringkas: cdRingkas(rows), namaAcuan: ctx.namaAcuan, namaDok: "COO" };
+  return { rows, ringkas: cdRingkas(rows), namaAcuan: cdNamaAcuan(ctx.namaAcuan, rows), namaDok: "COO" };
 }
 
 /* ---------------- 4. ASURANSI <- BL / AWB + CIPL ---------------- */
@@ -1107,19 +1320,25 @@ function cdCekAsuransi(ctx) {
   const awb = ctx.angkut && ctx.angkut.jenis === "AWB";
   const namaAngkut = ctx.angkut ? (awb ? "AWB" : "B/L") : "";
   const namaDok = tt("Polis Asuransi", "Insurance Policy");
-  Object.assign(ctx, { namaAcuan: [namaAngkut, ctx.cipl ? "CIPL" : ""].filter(Boolean).join(" + ") || "B/L + CIPL", namaDok });
+  // Isian yang tidak tercantum di B/L & CIPL (atau tanpa keduanya): jadwal terkait jadi acuan (cdAcuanJadwal)
+  const J = cdAcuanJadwal(ctx.jadwal);
+  const udaraJ = !ctx.angkut && !!(ctx.jadwal && ctx.jadwal.transport === "udara");
+  const namaAcuanDok = [namaAngkut, ctx.cipl ? "CIPL" : ""].filter(Boolean).join(" + ");
+  Object.assign(ctx, { namaAcuan: namaAcuanDok || (ctx.jadwal ? tt("Jadwal", "Schedule") : "B/L + CIPL"), namaDok, namaAcuanDok });
   const rows = [];
   const tambah = (d) => rows.push(cdBaris(ctx, d));
   const sC = (kotak) => ({ dok: "CIPL", kotak });
 
   // DOKUMEN
-  tambah({ seksi: "DOKUMEN", kunci: "invoice", label: tt("No. Invoice", "Invoice No."), kiri: { v: C.invoice, s: sC("Invoice No.") }, kanan: P.invoice, banding: CD_BANDING.nomor });
-  tambah({ seksi: "DOKUMEN", kunci: "nomorAngkut", label: awb ? tt("No. AWB", "AWB No.") : tt("No. B/L", "B/L No."), kiri: A.nomor, kanan: P.nomorAngkut, banding: CD_BANDING.nomor, kananWajib: false });
+  tambah({ seksi: "DOKUMEN", kunci: "invoice", label: tt("No. Invoice", "Invoice No."), kiri: cdAtau({ v: C.invoice, s: sC("Invoice No.") }, J.invoice), kanan: P.invoice, banding: CD_BANDING.nomor });
+  tambah({ seksi: "DOKUMEN", kunci: "nomorAngkut", label: awb || udaraJ ? tt("No. AWB", "AWB No.") : tt("No. B/L", "B/L No."), kiri: cdAtau(A.nomor, J.nomorAngkut && J.nomorAngkut(P.nomorAngkut && P.nomorAngkut.v)), kanan: P.nomorAngkut, banding: CD_BANDING.nomor, kananWajib: false });
   if (P.polis) tambah({ seksi: "INFO", kunci: "polis", label: tt("No. Polis", "Policy No."), kiri: null, kanan: { v: [P.polis.v, P.penanggung ? P.penanggung.v : ""].filter(Boolean).join(" · "), s: P.polis.s }, bisaUbah: false, kosongKiri: tt("Hanya di polis.", "Only on the policy.") });
 
   // PIHAK: tertanggung -- CIF/CIP diasuransikan penjual (shipper), selain itu pembeli
   const tg = P.tertanggung && P.tertanggung.v;
-  const olehPenjual = CD_TERM_PREPAID.test(C.incoterm) && /^(CIF|CIP)$/.test(C.incoterm);
+  // Incoterm CIPL; tidak tercantum -> incoterm jadwal
+  const incoterm = C.incoterm || (J.incoterm ? J.incoterm.v : "");
+  const olehPenjual = CD_TERM_PREPAID.test(incoterm) && /^(CIF|CIP)$/.test(incoterm);
   const harap = olehPenjual ? C.shipper : C.consignee || C.shipper;
   tambah({ seksi: "PIHAK", kunci: "tertanggung", label: tt("Tertanggung", "Assured"), kiri: { v: harap && harap.nama, s: olehPenjual ? C.sShipper : C.sConsignee }, kanan: { v: tg && tg.nama, s: P.tertanggung && P.tertanggung.s },
     banding: (a, b) => {
@@ -1127,52 +1346,60 @@ function cdCekAsuransi(ctx) {
       if (cdSamaNama(a, bagi.utama) === CD_ST.COCOK) return { status: CD_ST.COCOK };
       if (bagi.atasNama && cdSamaNama(a, bagi.atasNama) === CD_ST.COCOK) return { status: CD_ST.COCOK, catatan: tt(`${bagi.utama} atas nama (${bagi.kata}) ${cdAkhir(bagi.atasNama)}.`, `${bagi.utama} on behalf of (${bagi.kata}) ${cdAkhir(bagi.atasNama)}.`) };
       const lain = olehPenjual ? C.consignee : C.shipper;
-      if (lain && (cdSamaNama(lain.nama, bagi.utama) === CD_ST.COCOK || (bagi.atasNama && cdSamaNama(lain.nama, bagi.atasNama) === CD_ST.COCOK))) return { status: CD_ST.KONFIRMASI, catatan: tt(`Tertanggungnya ${olehPenjual ? "pembeli" : "penjual"}; dengan incoterm ${C.incoterm || "-"} lazimnya ${olehPenjual ? "penjual" : "pembeli"}.`, `The assured is the ${olehPenjual ? "buyer" : "seller"}; with incoterm ${C.incoterm || "-"} it is usually the ${olehPenjual ? "seller" : "buyer"}.`) };
+      if (lain && (cdSamaNama(lain.nama, bagi.utama) === CD_ST.COCOK || (bagi.atasNama && cdSamaNama(lain.nama, bagi.atasNama) === CD_ST.COCOK))) return { status: CD_ST.KONFIRMASI, catatan: tt(`Tertanggungnya ${olehPenjual ? "pembeli" : "penjual"}. Untuk incoterm ${incoterm || "-"}, biasanya ${olehPenjual ? "penjual" : "pembeli"}.`, `The assured is the ${olehPenjual ? "buyer" : "seller"}. For incoterm ${C.incoterm || "-"} it is usually the ${olehPenjual ? "seller" : "buyer"}.`) };
       return CD_BANDING.nama(a, bagi.atasNama || bagi.utama);
     },
-    catatan: C.incoterm ? tt(`Incoterm ${C.incoterm}: asuransi lazimnya diurus ${olehPenjual ? "penjual / shipper" : "pembeli / consignee"}.`, `Incoterm ${C.incoterm}: insurance is usually arranged by the ${olehPenjual ? "seller / shipper" : "buyer / consignee"}.`) : "" });
+    catatan: incoterm ? tt(`Incoterm ${incoterm}: asuransi biasanya diurus ${olehPenjual ? "penjual / shipper" : "pembeli / consignee"}.`, `Incoterm ${incoterm}: insurance is usually arranged by the ${olehPenjual ? "seller / shipper" : "buyer / consignee"}.`) : "" });
   tambah({ seksi: "PIHAK", kunci: "tertanggungAlamat", label: tt("Alamat Tertanggung", "Assured Address"), kiri: { v: harap && harap.alamat, s: olehPenjual ? C.sShipper : C.sConsignee }, kanan: { v: tg && tg.alamat, s: P.tertanggung && P.tertanggung.s }, banding: CD_BANDING.alamat, kananWajib: false });
 
   // NILAI
-  tambah({ seksi: "NILAI", kunci: "mataUang", label: tt("Mata Uang", "Currency"), kiri: { v: C.mataUang, s: sC("Currency") }, kanan: P.nilai ? { v: P.nilai.v.mataUang, s: P.nilai.s } : null, banding: CD_BANDING.kode });
-  const nilaiHarap = C.nilai != null ? Math.round(C.nilai * 1.1 * 100) / 100 : null;
-  tambah({ seksi: "NILAI", kunci: "nilai", label: tt("Nilai Pertanggungan", "Amount Insured"), kiri: { v: nilaiHarap, s: sC(tt(`110% × Nilai Invoice ${cdAngkaTeks(C.nilai, 2)}`, `110% × Invoice Value ${cdAngkaTeks(C.nilai, 2)}`)) }, kanan: P.nilai ? { v: P.nilai.v.jumlah, s: P.nilai.s } : null, urai: cdUraiAngka, angka: true, tampil: (v) => `${(P.nilai && P.nilai.v.mataUang) || C.mataUang || ""} ${cdAngkaTeks(v, 2)}`.trim(),
+  tambah({ seksi: "NILAI", kunci: "mataUang", label: tt("Mata Uang", "Currency"), kiri: cdAtau({ v: C.mataUang, s: sC("Currency") }, J.mataUang), kanan: P.nilai ? { v: P.nilai.v.mataUang, s: P.nilai.s } : null, banding: CD_BANDING.kode });
+  // Nilai invoice CIPL; tidak tercantum -> nilai barang jadwal (Qty × Harga)
+  const nilaiJ = C.nilai == null && J.nilai ? J.nilai : null;
+  const nilaiInv = nilaiJ ? nilaiJ.v : C.nilai;
+  const nilaiHarap = nilaiInv != null ? Math.round(nilaiInv * 1.1 * 100) / 100 : null;
+  const sNilai = (kotak) => (nilaiJ ? { dok: tt("Jadwal", "Schedule"), kotak } : sC(kotak));
+  tambah({ seksi: "NILAI", kunci: "nilai", label: tt("Nilai Pertanggungan", "Amount Insured"), kiri: { v: nilaiHarap, s: sNilai(tt(`110% × Nilai Invoice ${cdAngkaTeks(nilaiInv, 2)}`, `110% × Invoice Value ${cdAngkaTeks(nilaiInv, 2)}`)), dariJadwal: !!nilaiJ }, kanan: P.nilai ? { v: P.nilai.v.jumlah, s: P.nilai.s } : null, urai: cdUraiAngka, angka: true, tampil: (v) => `${(P.nilai && P.nilai.v.mataUang) || C.mataUang || ""} ${cdAngkaTeks(v, 2)}`.trim(),
     banding: (a, b) => {
       const d = Math.round((a - b) * 100) / 100;
-      if (Math.abs(d) <= 0.05) return { status: CD_ST.COCOK, selisih: d, catatan: tt("Sama dengan 110% nilai invoice CIPL (CIF + 10%, kebiasaan ICC).", "Equals 110% of the CIPL invoice value (CIF + 10%, ICC practice).") };
-      const persen = C.nilai ? Math.round((b / C.nilai) * 1000) / 10 : null;
-      if (persen != null && persen < 100) return { status: CD_ST.BEDA, selisih: d, catatan: tt(`Hanya ${persen}% nilai invoice — di bawah nilai barang (underinsured).`, `Only ${persen}% of the invoice value — below the goods value (underinsured).`) };
-      return { status: CD_ST.KONFIRMASI, selisih: d, catatan: tt(`${persen}% dari nilai invoice CIPL; lazimnya 110%.`, `${persen}% of the CIPL invoice value; usually 110%.`) };
+      const asal = nilaiJ ? tt("nilai barang jadwal", "the schedule's item value") : tt("nilai invoice CIPL", "the CIPL invoice value");
+      if (Math.abs(d) <= 0.05) return { status: CD_ST.COCOK, selisih: d, catatan: tt(`Sama dengan 110% dari ${asal} (nilai CIF + 10%).`, `Equal to 110% of ${asal} (CIF value + 10%).`) };
+      const persen = nilaiInv ? Math.round((b / nilaiInv) * 1000) / 10 : null;
+      if (persen != null && persen < 100) return { status: CD_ST.BEDA, selisih: d, catatan: tt(`Hanya ${persen}% dari nilai invoice, jadi pertanggungannya kurang.`, `Only ${persen}% of the invoice value, so the cover is too low.`) };
+      return { status: CD_ST.KONFIRMASI, selisih: d, catatan: tt(`${persen}% dari ${asal}, biasanya 110%.`, `${persen}% of ${asal}, usually 110%.`) };
     } });
 
   // PENGANGKUTAN
-  if (!awb) tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Kapal / Voyage", "Vessel / Voyage"), kiri: A.kapal, kanan: P.kapal, urai: (v) => cdKapal(v), tampil: cdTampilKapal,
+  if (!awb && !udaraJ) tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Kapal / Voyage", "Vessel / Voyage"), kiri: A.kapal || J.kapal, kanan: P.kapal, urai: (v) => cdKapal(v), tampil: cdTampilKapal,
     banding: (a, b) => {
       const nama = cdKunciKapal(a.nama) === cdKunciKapal(b.nama);
       const voy = !a.voyage || !b.voyage || cdKunciVoy(a.voyage) === cdKunciVoy(b.voyage);
       return nama && voy ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA, catatan: nama ? tt("Voyage berbeda.", "Different voyage.") : tt("Nama kapal berbeda.", "Different vessel name.") };
     } });
-  else tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Pesawat / Penerbangan", "Aircraft / Flight"), kiri: A.penerbangan ? { v: A.penerbangan.v.no, s: A.penerbangan.s } : null, kanan: P.kapal ? { v: P.kapal.v.teks || P.kapal.v.nama, s: P.kapal.s } : null,
+  else tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Pesawat / Penerbangan", "Aircraft / Flight"), kiri: A.penerbangan ? { v: A.penerbangan.v.no, s: A.penerbangan.s } : J.penerbangan, kanan: P.kapal ? { v: P.kapal.v.teks || P.kapal.v.nama, s: P.kapal.s } : null,
     banding: (a, b) => ({ status: cdAlnum(b).includes(cdKunciVoy(a)) || cdKunciVoy(b) === cdKunciVoy(a) ? CD_ST.COCOK : CD_ST.KONFIRMASI }) });
-  const tglA = awb ? (A.penerbangan && A.penerbangan.v.iso ? { v: A.penerbangan.v.iso, s: A.penerbangan.s } : A.tanggal) : A.tanggalOnBoard || A.tanggalTerbit;
+  const tglA = cdAtau(awb ? (A.penerbangan && A.penerbangan.v.iso ? { v: A.penerbangan.v.iso, s: A.penerbangan.s } : A.tanggal) : A.tanggalOnBoard || A.tanggalTerbit, J.etd);
+  const asalTgl = tglA && tglA.dariJadwal ? tt("ETD jadwal", "the schedule's ETD") : tt("tanggal dokumen angkut", "the transport document date");
   tambah({ seksi: "ANGKUT", kunci: "berangkat", label: tt("Berangkat Pada / Sekitar", "Sailing on or About"), kiri: tglA, kanan: P.berangkat, urai: cdUraiTanggal, tampil: cdTgl,
-    banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : { status: CD_ST.KONFIRMASI, catatan: tt(`Polis "on or about"; selisih ${Math.round(Math.abs(new Date(a) - new Date(b)) / 864e5)} hari dari tanggal dokumen angkut.`, `The policy says "on or about"; ${Math.round(Math.abs(new Date(a) - new Date(b)) / 864e5)} days from the transport document date.`) }) });
-  const moda = awb ? "udara" : "laut";
-  tambah({ seksi: "ANGKUT", kunci: "dari", label: tt("Dari (At and From)", "At and From"), kiri: awb ? A.asal : A.pol, kanan: P.dari, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
-  tambah({ seksi: "ANGKUT", kunci: "ke", label: tt("Tujuan (Voyage To)", "Voyage To"), kiri: awb ? A.tujuan : A.pod, kanan: P.ke, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
-  if (P.lanjut) tambah({ seksi: "ANGKUT", kunci: "lanjut", label: tt("Lanjut Ke (Thence To)", "Thence To"), kiri: (!awb && (A.tempatSerah || A.tujuanAkhir)) || (C.tujuanAkhir ? { v: cdTempat(C.tujuanAkhir, moda), s: sC("Final Destination") } : null), kanan: P.lanjut, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat, kananWajib: false });
+    banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : { status: CD_ST.KONFIRMASI, catatan: tt(`Tanggal di polis hanya perkiraan ("on or about"), selisih ${Math.round(Math.abs(new Date(a) - new Date(b)) / 864e5)} hari dari ${asalTgl}.`, `The policy's date is approximate ("on or about"), ${Math.round(Math.abs(new Date(a) - new Date(b)) / 864e5)} day(s) from ${asalTgl}.`) }) });
+  const moda = awb || udaraJ ? "udara" : "laut";
+  tambah({ seksi: "ANGKUT", kunci: "dari", label: tt("Dari (At and From)", "At and From"), kiri: cdAtau(awb ? A.asal : A.pol, J.pol), kanan: P.dari, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
+  tambah({ seksi: "ANGKUT", kunci: "ke", label: tt("Tujuan (Voyage To)", "Voyage To"), kiri: cdAtau(awb ? A.tujuan : A.pod, J.pod), kanan: P.ke, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
+  if (P.lanjut) tambah({ seksi: "ANGKUT", kunci: "lanjut", label: tt("Lanjut Ke (Thence To)", "Thence To"), kiri: (!awb && (A.tempatSerah || A.tujuanAkhir)) || (C.tujuanAkhir ? { v: cdTempat(C.tujuanAkhir, moda), s: sC("Final Destination") } : null) || J.pod, kanan: P.lanjut, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat, kananWajib: false });
 
   // KEMASAN & BERAT
   const kemasA = awb ? (A.koli ? { v: { jumlah: A.koli.v }, s: A.koli.s } : null) : A.kemasan;
-  tambah({ seksi: "KEMASAN", kunci: "jumlahKemasan", label: tt("Jumlah Kemasan (QTY)", "Number of Packages (QTY)"), kiri: kemasA ? { v: kemasA.v.jumlah, s: kemasA.s } : C.kemasan ? { v: C.kemasan.jumlah, s: sC("Total Packages") } : null, kanan: P.kemasan ? { v: P.kemasan.v.jumlah, s: P.kemasan.s } : null, urai: cdUraiAngka, angka: true, tampil: (v) => cdAngkaTeks(v, 0), banding: CD_BANDING.angka(0), kananWajib: false });
-  tambah({ seksi: "KEMASAN", kunci: "bruto", label: tt("Berat Kotor / G.W (KG)", "Gross Weight / G.W (KG)"), kiri: A.bruto || (C.bruto != null ? { v: C.bruto, s: sC("Gross Wt. Total") } : null), kanan: P.bruto, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.01), kananWajib: false });
-  tambah({ seksi: "KEMASAN", kunci: "neto", label: tt("Berat Bersih / N.W (KG)", "Net Weight / N.W (KG)"), kiri: A.neto || (C.neto != null ? { v: C.neto, s: sC("Net Wt. Total") } : null), kanan: P.neto, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.01), kananWajib: false });
+  tambah({ seksi: "KEMASAN", kunci: "jumlahKemasan", label: tt("Jumlah Kemasan (QTY)", "Number of Packages (QTY)"), kiri: kemasA ? { v: kemasA.v.jumlah, s: kemasA.s } : C.kemasan ? { v: C.kemasan.jumlah, s: sC("Total Packages") } : J.kemasan ? { v: J.kemasan.v.jumlah, s: J.kemasan.s, dariJadwal: true } : null, kanan: P.kemasan ? { v: P.kemasan.v.jumlah, s: P.kemasan.s } : null, urai: cdUraiAngka, angka: true, tampil: (v) => cdAngkaTeks(v, 0), banding: CD_BANDING.angka(0), kananWajib: false });
+  tambah({ seksi: "KEMASAN", kunci: "bruto", label: tt("Berat Kotor / G.W (KG)", "Gross Weight / G.W (KG)"), kiri: A.bruto || (C.bruto != null ? { v: C.bruto, s: sC("Gross Wt. Total") } : null) || J.bruto, kanan: P.bruto, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.01), kananWajib: false });
+  tambah({ seksi: "KEMASAN", kunci: "neto", label: tt("Berat Bersih / N.W (KG)", "Net Weight / N.W (KG)"), kiri: A.neto || (C.neto != null ? { v: C.neto, s: sC("Net Wt. Total") } : null) || J.neto, kanan: P.neto, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} KG`, banding: CD_BANDING.angka(0.01), kananWajib: false });
   tambah({ seksi: "KEMASAN", kunci: "volume", label: tt("Volume / MEAS (CBM)", "Measurement / MEAS (CBM)"), kiri: A.volume || (C.volume != null ? { v: C.volume, s: sC("Dimension") } : null), kanan: P.volume, urai: cdUraiAngka, angka: true, tampil: (v) => `${cdAngkaTeks(v)} CBM`, banding: CD_BANDING.angka(0.001), kananWajib: false });
 
-  // BARANG
-  const acuan = C.barang && C.barang.length ? C : { barang: cdBarisJadiBarang(A.uraian ? A.uraian.v : []) };
+  // BARANG: barang CIPL; tanpa CIPL barang jadwal terkait; tanpa keduanya baris uraian B/L
+  const adaBarangCipl = !!(C.barang && C.barang.length);
+  const barangJ = !adaBarangCipl && J.barang ? J.barang : null;
+  const acuan = adaBarangCipl ? C : barangJ ? { barang: barangJ.v } : { barang: cdBarisJadiBarang(A.uraian ? A.uraian.v : []) };
   const adaHsCipl = (C.barang || []).some((b) => b.hs && b.hs.length >= 4);
-  cdBarisBarang(ctx, rows, Object.assign({}, acuan, { barang: (acuan.barang || []).map((b) => Object.assign({}, b, { hs: b.hs || "" })) }), { hs: P.hs, uraian: P.uraian }, namaDok, { acuan: C.barang && C.barang.length ? "CIPL" : namaAngkut, hsCadangan: A.hs });
+  cdBarisBarang(ctx, rows, Object.assign({}, acuan, { barang: (acuan.barang || []).map((b) => Object.assign({}, b, { hs: b.hs || "" })) }), { hs: P.hs, uraian: P.uraian }, namaDok, { acuan: adaBarangCipl ? "CIPL" : barangJ ? tt("Jadwal", "Schedule") : namaAngkut, hsCadangan: A.hs || J.hs, dariJadwal: !!barangJ });
   // HS polis vs HS B/L (yang biasanya sama persis), bila acuannya HS CIPL
   if (adaHsCipl && A.hs && P.hs) {
     const r = rows.find((x) => x.kunci === "hs");
@@ -1186,5 +1413,5 @@ function cdCekAsuransi(ctx) {
       const icc = P.klausul.v.find((x) => /CARGO CLAUSES\s*\(([ABC])\)/i.test(x));
       return { status: CD_ST.NA, catatan: icc ? tt(`Jaminan ICC (${/\(([ABC])\)/.exec(icc)[1]})${/\(A\)/.test(icc) ? " — all risks" : ""}.`, `ICC (${/\(([ABC])\)/.exec(icc)[1]}) cover${/\(A\)/.test(icc) ? " — all risks" : ""}.`) : "" };
     } });
-  return { rows, ringkas: cdRingkas(rows), namaAcuan: ctx.namaAcuan, namaDok };
+  return { rows, ringkas: cdRingkas(rows), namaAcuan: cdNamaAcuan(ctx.namaAcuan, rows), namaDok };
 }

@@ -2,30 +2,30 @@
 
 /* CETAK & UNDUH EXCEL DAFTAR HS CODE
 
-   Dari halaman HS Code: baris yang sedang tampil (kotak cari ikut
-   berlaku, A-Z -- hsCodeTampil, hscode-view.js), SEMUA halamannya,
+   Dari halaman HS Code: baris yang sedang tampil (kotak cari & saringan
+   ikut berlaku, A-Z -- hsCodeTampil, hscode-view.js), SEMUA halamannya,
    bukan hanya halaman layar yang terbuka. Kolomnya sama di lembar cetak
-   dan berkas Excel: NO, NAMA BARANG, HS CODE, TARIF BM, COO, LARTAS,
-   CATATAN -- supaya keduanya bisa dicocokkan baris per baris.
+   dan berkas Excel: NO, ITEM NAME, HS CODE, DUTY RATE, COO, RESTRICTIONS,
+   NOTES -- supaya keduanya bisa dicocokkan baris per baris. Excel-nya
+   punya lembar kedua, COO TARIFF: tarif BM tiap jenis COO per HS Code.
 
    Lembar cetak meniru Stock Opname Masterlist (masterlist-print.js): kop
    perusahaan, A4 (tegak), halaman dipecah sendiri dengan mengukur tinggi
    baris di bingkai cetak (mstBagiHalaman -- fungsi murni yang sama),
-   kepala tabel di tiap halaman, "Halaman 2 dari 5" di kaki. Teksnya
-   berbahasa Indonesia apa pun bahasa tampilan -- hasil cetak adalah
-   dokumen, bukan antarmuka.
+   kepala tabel di tiap halaman, "Page 2 of 5" di kaki. Teksnya
+   BERBAHASA INGGRIS apa pun bahasa tampilan (permintaan 23 Des 2026) --
+   hasil cetak adalah dokumen, bukan antarmuka.
 */
 
 /* Lebar kolom (mm) -- jumlahnya = lebar isi lembar (210 - 2 x 10). */
 const HSC_KOLOM = [
-  { judul: "NO", lebar: 10, kelas: "hsc-tengah" },
-  { judul: "NAMA BARANG", lebar: 53 },
-  { judul: "HS CODE", lebar: 24, kelas: "hsc-tengah hsc-kode" },
-  { judul: "TARIF BM", lebar: 17, kelas: "hsc-tengah" },
-  // "N/A (Not Applicable)" muat sebaris
-  { judul: "COO", lebar: 30, kelas: "hsc-tengah" },
-  { judul: "LARTAS", lebar: 18, kelas: "hsc-tengah" },
-  { judul: "CATATAN", lebar: 38 },
+  { judul: "NO", lebar: 10 },
+  { judul: "ITEM NAME", lebar: 53 },
+  { judul: "HS CODE", lebar: 24, kelas: "hsc-kode" },
+  { judul: "DUTY RATE", lebar: 18 },
+  { judul: "COO", lebar: 21 },
+  { judul: "RESTRICTIONS", lebar: 26, kelas: "hsc-lartas" },
+  { judul: "NOTES", lebar: 38 },
 ];
 const HSC_CADANGAN_MM = 3;
 const HSC_MM = 96 / 25.4;
@@ -34,17 +34,27 @@ const HSC_MM = 96 / 25.4;
 
 // Satu baris HS Code dalam bentuk dokumen -- sama untuk cetak & Excel
 function hscBaris(r, i) {
-  const tarif = angkaTarifBm(r.tarif_bm);
+  const tarif = angkaTarifPersen(r.tarif_bm);
   return {
     no: i + 1,
     nama: String(r.item_name || "").trim(),
     kode: String(r.hs_code || "").trim(),
     tarif,
     tarifTeks: tarif == null ? "-" : `${formatNumberValue(tarif) || "0"}%`,
-    coo: labelCooHs(r.coo, "id") || "-",
-    lartas: rapikanLartas(r.lartas).join(", ") || "-",
+    coo: labelCooHs(r.coo) || "-",
+    lartas: bacaLartas(r.lartas).map((k) => k.kode).join(", ") || "-",
     catatan: String(r.notes || "").trim(),
   };
+}
+
+// Saringan yang sedang dipakai, ditulis di kepala lembar (Inggris seperti dokumennya)
+function hscSaringTeks() {
+  const { kategori, lartas, coo } = hsSaring;
+  const b = [];
+  if (kategori) b.push(`Goods Category ${kategori === HS_KOSONG ? "not set" : JENIS_BARANG_EN[kategori] || kategori}`);
+  if (lartas) b.push(lartas === HS_KOSONG ? "no restrictions" : `requires ${lartas.replace(/\+/g, " + ")}`);
+  if (coo) b.push(coo === "kurang" ? "COO rates incomplete" : `COO ${HS_COO[coo] || "not set"}`);
+  return b.join(", ");
 }
 
 function hscData() {
@@ -53,6 +63,7 @@ function hscData() {
     baris: hsCodeTampil().map(hscBaris),
     total: hsCodeRows.length,
     cari: q,
+    saring: hscSaringTeks(),
     tanggal: todayISO(),
   };
 }
@@ -71,36 +82,37 @@ function hscBarisHtml(b, atribut) {
 function hscKop(data, pertama, ukur) {
   if (!pertama) {
     return `<header class="hsc-kop-ringkas"${ukur ? ' data-hsc-ukur="kop"' : ""}>
-      <span><b>DAFTAR HS CODE</b></span>
+      <span><b>HS CODE LIST</b></span>
       <span>${escapeHtml(SJ_PERUSAHAAN.nama)}</span>
     </header>`;
   }
-  const cakupan = data.cari
-    ? `${formatNumberValue(data.baris.length)} dari ${formatNumberValue(data.total)} HS Code — cari "${data.cari}"`
-    : `${formatNumberValue(data.baris.length)} HS Code (semua)`;
+  const syarat = [data.saring, data.cari && `search "${data.cari}"`].filter(Boolean).join(", ");
+  const cakupan = syarat
+    ? `${formatNumberValue(data.baris.length)} of ${formatNumberValue(data.total)} HS Codes — ${syarat}`
+    : `${formatNumberValue(data.baris.length)} HS Codes (all)`;
   return `<div class="hsc-awal"${ukur ? ' data-hsc-ukur="kop-pertama"' : ""}>
     <header class="hsc-kop">
       <img class="hsc-logo" src="${SJ_LOGO}" alt="">
       <div>
         <div class="hsc-nama-pt">${escapeHtml(SJ_PERUSAHAAN.nama)}</div>
-        <div class="hsc-alamat">${escapeHtml(SJ_PERUSAHAAN.pusat)}</div>
-        <div class="hsc-alamat">${escapeHtml(SJ_PERUSAHAAN.cabang)}</div>
+        <div class="hsc-alamat">${escapeHtml(SJ_PERUSAHAAN.pusat.replace(/^Pusat\s*:/, "HQ:"))}</div>
+        <div class="hsc-alamat">${escapeHtml(SJ_PERUSAHAAN.cabang.replace(/^Cabang\s*:/, "Branch:"))}</div>
       </div>
       <div class="hsc-judul">
-        <div class="hsc-judul-utama">DAFTAR HS CODE</div>
-        <div class="hsc-judul-sub">Database HS Code</div>
+        <div class="hsc-judul-utama">HS CODE LIST</div>
+        <div class="hsc-judul-sub">HS Code Database</div>
       </div>
     </header>
     <div class="hsc-meta">
-      <div><span class="hsc-l">Dicetak</span><b>${escapeHtml(fmtDate(data.tanggal))}</b></div>
-      <div><span class="hsc-l">Baris dicetak</span><b>${escapeHtml(cakupan)}</b></div>
+      <div><span class="hsc-l">Printed</span><b>${escapeHtml(fmtDate(data.tanggal))}</b></div>
+      <div><span class="hsc-l">Rows printed</span><b>${escapeHtml(cakupan)}</b></div>
     </div>
   </div>`;
 }
 
 const hscKaki = (data, ke, dari, ukur) => `<footer class="hsc-kaki"${ukur ? ' data-hsc-ukur="kaki"' : ""}>
-    <span>Daftar HS Code · dicetak ${escapeHtml(fmtDate(data.tanggal))}</span>
-    <span>Halaman ${ke} dari ${dari}</span>
+    <span>HS Code List · printed ${escapeHtml(fmtDate(data.tanggal))}</span>
+    <span>Page ${ke} of ${dari}</span>
   </footer>`;
 
 // Satu dokumen berisi semua potongan, untuk diukur di bingkai cetak
@@ -116,22 +128,17 @@ function hscUkurHtml(data) {
 
 function hscUkur(doc, data) {
   const win = doc.defaultView;
-  const tinggi = (el) => {
-    if (!el) return 0;
-    const cs = win.getComputedStyle(el);
-    return el.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
-  };
   const q = (k) => doc.querySelector(`[data-hsc-ukur="${k}"]`);
   const tabel = q("tabel");
   const tepiTabel = tabel ? parseFloat(win.getComputedStyle(tabel).borderBottomWidth) || 0 : 0;
   return {
-    unit: data.baris.map((b, i) => ({ grup: false, tinggi: tinggi(doc.querySelector(`[data-hsc-unit="${i}"]`)) })),
+    unit: data.baris.map((b, i) => ({ grup: false, tinggi: cetakTinggi(doc.querySelector(`[data-hsc-unit="${i}"]`)) })),
     ukuran: {
-      ruang: tinggi(q("ruang")),
-      kopPertama: tinggi(q("kop-pertama")),
-      kop: tinggi(q("kop")),
-      kepala: tinggi(q("kepala")) + tepiTabel,
-      kaki: tinggi(q("kaki")),
+      ruang: cetakTinggi(q("ruang")),
+      kopPertama: cetakTinggi(q("kop-pertama")),
+      kop: cetakTinggi(q("kop")),
+      kepala: cetakTinggi(q("kepala")) + tepiTabel,
+      kaki: cetakTinggi(q("kaki")),
       ekor: 0,
       lanjutan: 0,
       adaGrup: false,
@@ -181,10 +188,9 @@ function hscCss() {
   .hsc-l::after { content: " :"; }
   .hsc-kop-ringkas { display: flex; justify-content: space-between; gap: 6mm; padding-bottom: 1.6mm; margin-bottom: 2.5mm; border-bottom: 1px solid #000; font-size: 8pt; }
   .hsc-tabel { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; border-right: 1px solid #000; border-bottom: 1px solid #000; }
-  .hsc-tabel th, .hsc-tabel td { border-top: 1px solid #000; border-left: 1px solid #000; padding: 1.3mm 1.5mm; vertical-align: top; overflow-wrap: anywhere; }
-  .hsc-tabel thead th { background: #d9d9d9; font-size: 7.5pt; font-weight: 700; text-align: center; vertical-align: middle; padding: 1.8mm 1mm; }
+  .hsc-tabel th, .hsc-tabel td { border-top: 1px solid #000; border-left: 1px solid #000; padding: 1.3mm 1.5mm; text-align: center; vertical-align: middle; overflow-wrap: anywhere; }
+  .hsc-tabel thead th { background: #d9d9d9; font-size: 7.5pt; font-weight: 700; padding: 1.8mm 1mm; }
   .hsc-tabel tbody td { font-size: 8pt; line-height: 1.3; }
-  .hsc-tengah { text-align: center; }
   .hsc-tabel tbody td.hsc-kode { font-family: "Courier New", monospace; font-weight: 700; white-space: nowrap; }
   .hsc-kaki { margin-top: auto; padding-top: 2mm; display: flex; justify-content: space-between; font-size: 7pt; color: #333; }
   `;
@@ -195,16 +201,16 @@ function hscCss() {
 function cetakHsCode() {
   const data = hscData();
   if (!data.baris.length) {
-    showToast(tt("Tidak ada HS Code untuk dicetak — kosongkan pencariannya dulu.", "There are no HS Codes to print — clear the search first."), "warning");
+    showToast(tt("Tidak ada HS Code untuk dicetak. Kosongkan pencarian atau filternya dulu.", "There are no HS Codes to print. Clear the search or the filters first."), "warning");
     return;
   }
-  const judul = `Daftar HS Code ${fmtDate(data.tanggal)}`;
+  const judul = `HS Code List ${fmtDate(data.tanggal)}`;
   return bukaModalCetak({
     jenis: tt("Daftar HS Code", "HS Code List"),
     nomor: tt(`${formatNumberValue(data.baris.length)} HS Code · ${fmtDate(data.tanggal)}`, `${formatNumberValue(data.baris.length)} HS Codes · ${fmtDate(data.tanggal)}`),
     judulBerkas: judul,
     muat: async () => `<!doctype html>
-<html lang="id"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <title>${escapeHtml(judul)}</title>
 <style>${hscCss()}</style></head>
 <body>${hscUkurHtml(data)}</body></html>`,
@@ -230,39 +236,46 @@ function hscWorkbook(data) {
   const wb = new ExcelJS.Workbook();
   wb.creator = "EXIM DDI";
   wb.created = new Date();
-  const ws = wb.addWorksheet("HS CODE");
-  ws.columns = [6, 46, 14, 13, 24, 14, 40].map((width) => ({ width }));
   const tepi = { style: "thin", color: { argb: "FF000000" } };
   const bingkai = { top: tepi, left: tepi, bottom: tepi, right: tepi };
-  const KIRI = [1, 6]; // nama barang & catatan rata kiri, boleh membungkus
-  const tulis = (nomorBaris, nilai, tebal) => {
-    nilai.forEach((v, i) => {
-      const sel = ws.getCell(nomorBaris, i + 1);
-      sel.value = v;
-      sel.border = bingkai;
-      sel.font = { name: "Calibri", size: 11, bold: !!tebal };
-      sel.alignment = { vertical: "middle", horizontal: tebal || KIRI.indexOf(i) < 0 ? "center" : "left", wrapText: KIRI.indexOf(i) >= 0 };
-    });
+  /* Satu lembar: kepala kelabu beku & bersaring, semua sel rata tengah.
+     HS Code (kolom 3) TEKS: angka 0 di depan & titik pemisahnya tetap. */
+  const lembar = (nama, lebar, kepala, tinggiKepala, isi, o) => {
+    const ws = wb.addWorksheet(nama);
+    ws.columns = lebar.map((width) => ({ width }));
+    [kepala].concat(isi).forEach((nilai, r) =>
+      nilai.forEach((v, i) => {
+        const sel = ws.getCell(r + 1, i + 1);
+        sel.value = v;
+        sel.border = bingkai;
+        sel.font = { name: "Calibri", size: 11, bold: !r };
+        sel.alignment = { vertical: "middle", horizontal: "center", wrapText: o.bungkus.includes(i) || (!r && !!o.kepalaBungkus) };
+        if (!r) sel.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFD9D9D9" } };
+        else if (i === 2) sel.numFmt = "@";
+      }),
+    );
+    ws.getRow(1).height = tinggiKepala;
+    ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: isi.length + 1, column: kepala.length } };
+    ws.views = [Object.assign({ state: "frozen", ySplit: 1 }, o.beku ? { xSplit: o.beku } : {})];
   };
-  // Tarif BM sebagai ANGKA (5, 7.5) -- bisa dijumlah & disaring -- satuannya di judul kolom
-  tulis(1, HSC_KOLOM.map((k) => (k.judul === "TARIF BM" ? "TARIF BM (%)" : k.judul)), true);
-  HSC_KOLOM.forEach((k, i) => (ws.getCell(1, i + 1).fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFD9D9D9" } }));
-  ws.getRow(1).height = 24;
-  data.baris.forEach((b, i) => {
-    const n = i + 2;
-    // HS Code TEKS: angka 0 di depan & titik pemisahnya tetap
-    tulis(n, [b.no, b.nama, b.kode, b.tarif == null ? "-" : b.tarif, b.coo, b.lartas, b.catatan]);
-    ws.getCell(n, 3).numFmt = "@";
-  });
-  ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: data.baris.length + 1, column: HSC_KOLOM.length } };
-  ws.views = [{ state: "frozen", ySplit: 1 }];
+  // Tarif sebagai ANGKA (5, 7.5) -- bisa dijumlah & disaring -- satuannya di judul kolom
+  const tarif = (n) => (n == null ? "-" : n);
+  lembar("HS CODE", [6, 46, 14, 15, 14, 28, 40], HSC_KOLOM.map((k) => (k.judul === "DUTY RATE" ? "DUTY RATE (%)" : k.judul)), 24,
+    data.baris.map((b) => [b.no, b.nama, b.kode, tarif(b.tarif), b.coo, b.lartas, b.catatan]), { bungkus: [1, 6] });
+  // Tarif BM (%) tiap jenis COO; "-" = belum diketahui / HS itu tidak punya tarif khusus di skema itu
+  const skema = SKEMA_COO.map((s) => ({ kode: s.kode, judul: [s.rcep ? "RCEP" : s.kode, s.rcep ? "" : s.form, s.mitra[1]].filter(Boolean).join("\n") }));
+  lembar("COO TARIFF", [6, 46, 14, 15].concat(skema.map(() => 15)), ["NO", "ITEM NAME", "HS CODE", "DUTY RATE (%)"].concat(skema.map((s) => s.judul)), 64,
+    data.baris.map((b) => {
+      const pref = new Map(tarifPreferensiHs(b.kode).map((r) => [skemaCooBaku(r.skema), angkaTarifPersen(r.tarif)]));
+      return [b.no, b.nama, b.kode, tarif(b.tarif)].concat(skema.map((s) => tarif(pref.get(s.kode))));
+    }), { bungkus: [1], kepalaBungkus: true, beku: 4 });
   return wb;
 }
 
 async function unduhExcelHsCode() {
   const data = hscData();
   if (!data.baris.length) {
-    showToast(tt("Tidak ada HS Code untuk diunduh — kosongkan pencariannya dulu.", "There are no HS Codes to download — clear the search first."), "warning");
+    showToast(tt("Tidak ada HS Code untuk diunduh. Kosongkan pencarian atau filternya dulu.", "There are no HS Codes to download. Clear the search or the filters first."), "warning");
     return;
   }
   try {

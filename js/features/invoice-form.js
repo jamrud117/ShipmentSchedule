@@ -176,8 +176,8 @@ function segarkanRentangInvoice(opsi) {
       ? ""
       : !hasil.ditandai
         ? tt(
-            "Barang mana milik invoice mana belum diketahui — isi “Barang mulai ke-” di invoice berikutnya, supaya nomor invoice di templat salin tepat di barang pertamanya.",
-            "Which items belong to which invoice is not known yet — fill in “Items start at” on the next invoice, so each invoice number in the copy templates sits on its first item.",
+            "Isi “Barang mulai ke-” di invoice berikutnya, supaya aplikasi tahu barang mana milik invoice mana.",
+            "Fill in “Items start at” on the next invoice, so the app knows which items belong to which invoice.",
           )
         : r1
           ? tt(`Barang ${teksRentangBarang(r1)} milik invoice ini.`, `Items ${teksRentangBarang(r1)} belong to this invoice.`)
@@ -235,7 +235,7 @@ function invoiceLainHtml(d, i) {
           <div class="inv-rentang" data-inv-rentang hidden>
             <label class="inv-mulai-label" for="${id("invMulai")}">${escapeHtml(tt("Barang mulai ke-", "Items start at no."))}</label>
             <input type="text" class="form-control inv-mulai" id="${id("invMulai")}" data-inv-mulai inputmode="numeric" autocomplete="off"
-              title="${escapeAttr(tt("Seri Barang pertama invoice ini — barang sejak nomor ini sampai sebelum invoice berikutnya menjadi miliknya", "This invoice's first item (Seri Barang) — items from this number up to the next invoice belong to it"))}">
+              title="${escapeAttr(tt("Nomor urut barang pertama milik invoice ini. Barang sesudahnya ikut invoice ini, sampai nomor awal invoice berikutnya.", "The number of this invoice's first item. The items after it belong to this invoice, up to the next invoice's first item."))}">
             <span class="inv-rentang-ket" data-inv-rentang-ket></span>
           </div>
           <button type="button" class="dp-hapus inv-hapus" data-inv-hapus title="${escapeAttr(tt(`Hapus invoice ${ke}`, `Remove invoice ${ke}`))}">
@@ -266,7 +266,7 @@ function tandaiBedaInvoiceLain(baris, d) {
   if (ket) {
     ket.hidden = !beda.length;
     ket.textContent = beda.length
-      ? `${kalimatBedaCipl(beda)}. ${tt("Seharusnya nomor & tanggal Invoice dan Packing List sama — periksa dokumennya.", "Invoice and Packing List number & date should match — check the documents.")}`
+      ? `${kalimatBedaCipl(beda)}. ${tt("Nomor dan tanggal Invoice dengan Packing List seharusnya sama. Periksa dokumennya.", "The Invoice and Packing List should have the same number and date. Check the documents.")}`
       : "";
   }
   [
@@ -282,8 +282,11 @@ function renderInvoiceLain() {
   const wadah = $("#invoiceLainIsi");
   if (!wadah) return;
   wadah.innerHTML = draftInvoiceLain.map(invoiceLainHtml).join("");
+  if ($("#invoiceInfo1")) $("#invoiceInfo1").hidden = !draftInvoiceLain.length;
   wadah.querySelectorAll("[data-inv-i]").forEach((baris) => tandaiBedaInvoiceLain(baris, draftInvoiceLain[Number(baris.dataset.invI)]));
   segarkanRentangInvoice();
+  // Tanda nomor dobel (cek-duplikat.js) ikut hilang bersama baris yang digambar ulang
+  if (typeof dupPeriksaNanti === "function") dupPeriksaNanti();
 }
 
 /* Invoice hasil impor selain baris ke-1 (terapkanInvoiceImpor,

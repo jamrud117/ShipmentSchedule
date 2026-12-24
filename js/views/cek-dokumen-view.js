@@ -34,7 +34,10 @@ const CDV_SLOT_DOK = ["angkut", "manifest", "coo", "polis"];
 
 /* Tab -> kotak yang diperiksa, acuannya, & pelengkapnya.
    cukupSatuAcuan: COO & Asuransi tetap diperiksa dengan salah satu acuan
-   (isian yang hanya ada di acuan lainnya tampil Tidak Berlaku). */
+   (isian yang hanya ada di acuan lainnya tampil Tidak Berlaku).
+   JADWAL TERKAIT (dipilih / ditebak di tab PIB/PEB) menggantikan acuan
+   yang belum dimuat dan mengisi isian acuan yang kosong -- tidak pernah
+   dokumen yang diperiksa (cdAcuanJadwal, cek-dokumen.js; 21 Des 2026). */
 const CDV_TAB = {
   angkut: { diperiksa: "angkut", acuan: ["cipl"], pelengkap: [] },
   manifest: { diperiksa: "manifest", acuan: ["angkut"], pelengkap: ["cipl"] },
@@ -71,6 +74,9 @@ const cdvCipl = () => (typeof cekKeadaan !== "undefined" ? cekKeadaan.cipl : nul
 const cdvAda = (slot) => (slot === "cipl" ? !!cdvCipl() : !!cdvKeadaan.dok[slot]);
 const cdvMembaca = (slot) => (slot === "cipl" ? typeof cekKeadaan !== "undefined" && cekKeadaan.membaca && cekKeadaan.berkasCipl.length > 0 : cdvKeadaan.membaca[slot]);
 const cdvAngkutAwb = () => !!(cdvKeadaan.dok.angkut && cdvKeadaan.dok.angkut.jenis === "AWB");
+// Jadwal terkait tab PIB/PEB (null bila belum ada) & namanya untuk kalimat keadaan
+const cdvJadwal = () => (typeof cekJadwal === "function" ? cekJadwal() : null);
+const cdvNamaJadwal = (s) => [s.party, s.invoice].map((x) => String(x == null ? "" : x).trim()).filter((x) => x && x !== "-").join(" · ") || String(s.noAju || "").trim() || "—";
 
 /* Isian CIPL yang tidak dibaca mesin EXIM (alamat pihak, Seller, merek
    kemasan, dimensi) -- dibaca sekali per CIPL dari sumber yang dibawa
@@ -94,10 +100,10 @@ function cdvDetailCipl() {
 
 function cdvInfoSlot(slot) {
   return {
-    cipl: { judul: "CIPL", nama: "Commercial Invoice & Packing List", ket: tt("Excel atau PDF — dipakai bersama tab PIB/PEB.", "Excel or PDF — shared with the PIB/PEB tab."), ikon: "bi-receipt", terima: ".xlsx,.xls,.xlsm,.pdf" },
-    angkut: { judul: "B/L / AWB", nama: tt("Draft B/L atau AWB", "Draft B/L or AWB"), ket: tt("PDF — dipakai juga di tab Manifes, COO & Asuransi.", "PDF — also used on the Manifest, COO & Insurance tabs."), ikon: "bi-file-earmark-text", terima: ".pdf" },
+    cipl: { judul: "CIPL", nama: "Commercial Invoice & Packing List", ket: tt("Excel atau PDF. Dipakai juga di tab PIB/PEB.", "Excel or PDF. Also used on the PIB/PEB tab."), ikon: "bi-receipt", terima: ".xlsx,.xls,.xlsm,.pdf" },
+    angkut: { judul: "B/L / AWB", nama: tt("Draft B/L atau AWB", "Draft B/L or AWB"), ket: tt("PDF. Dipakai juga di tab Manifes, COO, dan Asuransi.", "PDF. Also used on the Manifest, COO and Insurance tabs."), ikon: "bi-file-earmark-text", terima: ".pdf" },
     manifest: { judul: tt("Manifes", "Manifest"), nama: tt("Inward / Outward Manifes BC 1.1", "Inward / Outward Manifest BC 1.1"), ket: "PDF", ikon: "bi-list-columns-reverse", terima: ".pdf" },
-    coo: { judul: "COO", nama: "Certificate of Origin", ket: tt("PDF — Form D, E, AK, AI, AANZ, IJEPA, …", "PDF — Form D, E, AK, AI, AANZ, IJEPA, …"), ikon: "bi-patch-check", terima: ".pdf" },
+    coo: { judul: "COO", nama: "Certificate of Origin", ket: tt("PDF: Form D, E, AK, AI, AANZ, IJEPA, …", "PDF: Form D, E, AK, AI, AANZ, IJEPA, …"), ikon: "bi-patch-check", terima: ".pdf" },
     polis: { judul: tt("Polis Asuransi", "Insurance Policy"), nama: tt("Polis / Sertifikat Asuransi Kargo", "Cargo Insurance Policy / Certificate"), ket: "PDF", ikon: "bi-shield-check", terima: ".pdf" },
   }[slot];
 }
@@ -189,12 +195,12 @@ async function cdvTerimaBerkas(daftar, kotak) {
     if (!j && kotak === "cipl") j = "cipl";
     else if (!j && kotak) {
       j = kotak;
-      showToast(tt(`Jenis ${f.name} tidak dikenali dari isinya, jadi dipasang sebagai ${cdvNamaSlotJenis(kotak)} sesuai kotaknya.`, `The type of ${f.name} was not recognised from its content, so it was set as the ${cdvNamaSlotJenis(kotak)} of that box.`), "warning");
+      showToast(tt(`Jenis ${f.name} tidak dikenali dari isinya, jadi dianggap ${cdvNamaSlotJenis(kotak)} sesuai kotaknya.`, `The type of ${f.name} was not recognised from its content, so it is treated as the ${cdvNamaSlotJenis(kotak)} of that box.`), "warning");
     } else if (!j) {
       showToast(tt(`${f.name} tidak dikenali sebagai CIPL, B/L, AWB, manifes, COO, polis asuransi, atau PIB/PEB.`, `${f.name} was not recognised as a CIPL, B/L, AWB, manifest, COO, insurance policy or PIB/PEB.`), "warning");
       return;
     } else if (kotak && j !== kotak) {
-      showToast(tt(`${f.name} adalah ${cdvNamaSlotJenis(j)}, jadi dipasang di kotak ${cdvNamaSlotJenis(j)}${cdvTabSlot(j) && cdvTabSlot(j) !== cdvKeadaan.tab ? ` (tab ${cdvNamaTab(cdvTabSlot(j))})` : ""}.`, `${f.name} is a ${cdvNamaSlotJenis(j)}, so it was set in the ${cdvNamaSlotJenis(j)} box${cdvTabSlot(j) && cdvTabSlot(j) !== cdvKeadaan.tab ? ` (${cdvNamaTab(cdvTabSlot(j))} tab)` : ""}.`), "info");
+      showToast(tt(`${f.name} adalah ${cdvNamaSlotJenis(j)}, jadi dimasukkan ke kotak ${cdvNamaSlotJenis(j)}${cdvTabSlot(j) && cdvTabSlot(j) !== cdvKeadaan.tab ? ` (tab ${cdvNamaTab(cdvTabSlot(j))})` : ""}.`, `${f.name} is a ${cdvNamaSlotJenis(j)}, so it went into the ${cdvNamaSlotJenis(j)} box${cdvTabSlot(j) && cdvTabSlot(j) !== cdvKeadaan.tab ? ` (${cdvNamaTab(cdvTabSlot(j))} tab)` : ""}.`), "info");
     }
     if (j === "cipl") cipl.push(f);
     else if (j === "draft") draft.push(f);
@@ -207,7 +213,7 @@ async function cdvTerimaBerkas(daftar, kotak) {
     cdvPasang(slot, pakai);
   });
   // CIPL & draft PIB/PEB dibaca tab PIB/PEB (checker-view.js)
-  if (draft.length) showToast(tt(`Draft PIB/PEB ${draft[draft.length - 1].name} dipasang di tab PIB/PEB.`, `The PIB/PEB draft ${draft[draft.length - 1].name} was set on the PIB/PEB tab.`), "info");
+  if (draft.length) showToast(tt(`Draft PIB/PEB ${draft[draft.length - 1].name} dimasukkan ke tab PIB/PEB.`, `The PIB/PEB draft ${draft[draft.length - 1].name} was added to the PIB/PEB tab.`), "info");
   if ((cipl.length || draft.length) && typeof cekTerimaBerkas === "function") await cekTerimaBerkas(cipl.concat(draft), cipl.length ? "cipl" : "draft");
   cdvGambar();
 }
@@ -217,7 +223,7 @@ function cdvTerimaDariLain(daftar) {
   daftar.forEach(({ f, jenis }) => {
     if (!CDV_SLOT_DOK.includes(jenis)) return;
     cdvPasang(jenis, f);
-    showToast(tt(`${f.name} adalah ${cdvNamaSlotJenis(jenis)}, jadi dipasang di tab ${cdvNamaTab(cdvTabSlot(jenis))}.`, `${f.name} is a ${cdvNamaSlotJenis(jenis)}, so it was set on the ${cdvNamaTab(cdvTabSlot(jenis))} tab.`), "info");
+    showToast(tt(`${f.name} adalah ${cdvNamaSlotJenis(jenis)}, jadi dimasukkan ke tab ${cdvNamaTab(cdvTabSlot(jenis))}.`, `${f.name} is a ${cdvNamaSlotJenis(jenis)}, so it was added to the ${cdvNamaTab(cdvTabSlot(jenis))} tab.`), "info");
   });
   cdvGambar();
 }
@@ -251,7 +257,7 @@ async function cdvBaca(slot) {
   let galat = "";
   try {
     const doc = await dkBacaPdf(f);
-    if (doc.kosong) throw new Error(tt("PDF ini tidak berisi teks (hasil pindai / gambar). Pakai PDF asli dari pengirimnya.", "This PDF has no text (a scan / image). Use the original PDF from the sender."));
+    if (doc.kosong) throw new Error(tt("PDF ini hasil scan, jadi teksnya tidak bisa dibaca. Pakai PDF asli dari pengirimnya.", "This PDF is a scan, so its text can't be read. Use the original PDF from the sender."));
     const j = dkJenis(doc.teks);
     if (slot === "angkut") {
       // B/L atau AWB: menurut isinya; yang tidak dikenali dicoba keduanya, yang terbaca lebih banyak dipakai
@@ -263,11 +269,11 @@ async function cdvBaca(slot) {
       }
     } else dok = dkUrai(doc, { manifest: "MANIFEST", coo: "COO", polis: "ASURANSI" }[slot]);
     const terisi = dok ? Object.values(dok.f).filter(Boolean).length : 0;
-    if (terisi < 3) throw new Error(tt(`Isinya tidak terbaca sebagai ${cdvNamaSlotJenis(slot)}. Pastikan berkasnya benar.`, `Its content was not read as a ${cdvNamaSlotJenis(slot)}. Make sure it is the right file.`));
+    if (terisi < 3) throw new Error(tt(`Isinya tidak terbaca sebagai ${cdvNamaSlotJenis(slot)}. Pastikan berkasnya benar.`, `It does not read as a ${cdvNamaSlotJenis(slot)}. Make sure it is the right file.`));
   } catch (e) {
     console.error(e);
     dok = null;
-    galat = (e && e.message) || tt("Berkas tidak terbaca.", "The file could not be read.");
+    galat = mesinCatatan(e && e.message) || tt("Berkas tidak terbaca.", "The file could not be read.");
   }
   if (nomor !== k.bacaKe[slot]) return; // sudah ada berkas yang lebih baru
   Object.assign(k.dok, { [slot]: dok });
@@ -341,6 +347,8 @@ function cdvMulaiUlang() {
 function cdvSiap(tab) {
   const T = CDV_TAB[tab];
   if (!T || !cdvAda(T.diperiksa)) return false;
+  // Jadwal terkait cukup sebagai acuan bila dokumen acuannya belum dimuat
+  if (cdvJadwal()) return true;
   const ada = T.acuan.filter(cdvAda).length;
   return T.cukupSatuAcuan ? ada > 0 : ada === T.acuan.length;
 }
@@ -348,8 +356,8 @@ function cdvSiap(tab) {
 function cdvHitung(tab) {
   if (!cdvSiap(tab)) return null;
   const k = cdvKeadaan;
-  // Jadwal terkait (tab PIB/PEB): HS barangnya jadi acuan bila CIPL tidak mencantumkan HS
-  const jadwal = typeof cekJadwal === "function" ? cekJadwal() : null;
+  // Jadwal terkait (tab PIB/PEB): mengisi isian acuan yang kosong / menggantikan acuan yang belum dimuat
+  const jadwal = cdvJadwal();
   const ctx = { cipl: cdvCipl(), ciplDetail: cdvDetailCipl(), angkut: k.dok.angkut, manifest: k.dok.manifest, coo: k.dok.coo, polis: k.dok.polis, koreksi: k.koreksi[tab], jadwal };
   try {
     return cdvFungsiCek(tab)(ctx);
@@ -365,14 +373,17 @@ function cdvStatus(tab) {
   const semua = [T.diperiksa].concat(T.acuan, T.pelengkap);
   if (semua.some(cdvMembaca)) return { teks: tt("Membaca berkas…", "Reading files…"), kelas: "" };
   const gagal = semua.filter((s) => (s === "cipl" ? typeof cekKeadaan !== "undefined" && cekKeadaan.galatCipl : cdvKeadaan.galat[s]));
-  if (gagal.length) return { teks: tt(`${gagal.map(cdvNamaSlot).join(" & ")} belum terbaca — lihat keterangan di kotaknya.`, `${gagal.map(cdvNamaSlot).join(" & ")} could not be read — see the note in its box.`), kelas: "is-galat" };
+  if (gagal.length) return { teks: tt(`${gagal.map(cdvNamaSlot).join(" & ")} belum terbaca. Lihat keterangan di kotaknya.`, `${gagal.map(cdvNamaSlot).join(" & ")} could not be read. See the note in its box.`), kelas: "is-galat" };
   if (!cdvAda(T.diperiksa)) {
-    return { teks: tt(`Pilih ${cdvNamaSlot(T.diperiksa)} yang diperiksa — boleh diseret sekaligus dengan acuannya.`, `Choose the ${cdvNamaSlot(T.diperiksa)} to check — drag it in together with its reference if you like.`), kelas: "" };
+    return { teks: tt(`Pilih ${cdvNamaSlot(T.diperiksa)} yang diperiksa. Dokumen acuannya boleh diseret sekaligus.`, `Choose the ${cdvNamaSlot(T.diperiksa)} to check. You can drag in its reference documents too.`), kelas: "" };
   }
   const kurang = T.acuan.filter((s) => !cdvAda(s));
-  if (!cdvSiap(tab)) return { teks: tt(`Tambahkan ${kurang.map(cdvNamaSlot).join(" & ")} sebagai acuan.`, `Add the ${kurang.map(cdvNamaSlot).join(" & ")} as the reference.`), kelas: "" };
-  if (kurang.length) return { teks: tt(`Diperiksa tanpa ${kurang.map(cdvNamaSlot).join(" & ")}: isian yang hanya ada di sana tampil Tidak Berlaku.`, `Checked without the ${kurang.map(cdvNamaSlot).join(" & ")}: fields only found there show N/A.`), kelas: "is-siap" };
-  return { teks: tt("Pemeriksaan selesai. Hasilnya diperbarui sendiri bila berkas atau koreksi berubah.", "Check complete. The result updates itself when a file or a correction changes."), kelas: "is-siap" };
+  if (!cdvSiap(tab)) return { teks: tt(`Tambahkan ${kurang.map(cdvNamaSlot).join(" & ")} sebagai acuan, atau pilih jadwal terkait di tab PIB/PEB.`, `Add the ${kurang.map(cdvNamaSlot).join(" & ")} as a reference, or choose the linked schedule on the PIB/PEB tab.`), kelas: "" };
+  const jadwal = cdvJadwal();
+  if (kurang.length && jadwal && (!T.cukupSatuAcuan || kurang.length === T.acuan.length)) return { teks: tt(`Diperiksa tanpa ${kurang.map(cdvNamaSlot).join(" & ")}. Acuannya jadwal terkait (${cdvNamaJadwal(jadwal)}).`, `Checked without the ${kurang.map(cdvNamaSlot).join(" & ")}. The linked schedule (${cdvNamaJadwal(jadwal)}) is the reference.`), kelas: "is-siap" };
+  if (kurang.length) return { teks: tt(`Diperiksa tanpa ${kurang.map(cdvNamaSlot).join(" & ")}. Data yang hanya ada di sana tampil Tidak Berlaku${jadwal ? ` bila jadwal terkait (${cdvNamaJadwal(jadwal)}) juga tidak mencatatnya` : ""}.`, `Checked without the ${kurang.map(cdvNamaSlot).join(" & ")}. Data found only there shows N/A${jadwal ? ` unless the linked schedule (${cdvNamaJadwal(jadwal)}) records them` : ""}.`), kelas: "is-siap" };
+  if (jadwal) return { teks: tt(`Pemeriksaan selesai. Data yang tidak ada di dokumen acuan diambil dari jadwal terkait (${cdvNamaJadwal(jadwal)}). Hasilnya berubah sendiri kalau berkas atau koreksinya diganti.`, `Check complete. Data missing from the reference documents comes from the linked schedule (${cdvNamaJadwal(jadwal)}). The result updates when a file or correction changes.`), kelas: "is-siap" };
+  return { teks: tt("Pemeriksaan selesai. Hasilnya berubah sendiri kalau berkas atau koreksinya diganti.", "Check complete. The result updates when a file or correction changes."), kelas: "is-siap" };
 }
 
 /* ---------------- tab ---------------- */
@@ -459,71 +470,72 @@ function cdvCaraKerja(tab) {
   const umum = [
     ckJudul(tt("Lima Hasil", "Five Results")),
     ckDaftar([
-      tt("<b>Tidak Cocok</b> — berbeda, perlu dibetulkan.", "<b>Mismatch</b> — different, needs fixing."),
-      tt("<b>Belum Lengkap</b> — dokumen tidak mencantumkan isian yang semestinya ada.", "<b>Incomplete</b> — the document leaves out a field it should state."),
-      tt("<b>Perlu Konfirmasi</b> — bisa benar bisa salah: ditulis lain, salah ketik, tanggal perkiraan, nilai turunan.", "<b>To Confirm</b> — may or may not be right: worded differently, a typo, an estimated date, a derived value."),
-      tt("<b>Cocok</b> — sama.", "<b>Match</b> — the same."),
-      tt("<b>Tidak Berlaku</b> — tidak bisa dibandingkan, atau hanya informasi.", "<b>N/A</b> — cannot be compared, or information only."),
+      tt("<b>Tidak Cocok</b>: berbeda dan perlu dibetulkan.", "<b>Mismatch</b>: different and needs fixing."),
+      tt("<b>Belum Lengkap</b>: ada data wajib yang tidak ditulis di dokumen.", "<b>Incomplete</b>: the document leaves out required data."),
+      tt("<b>Perlu Konfirmasi</b>: bisa benar, bisa salah. Misalnya ditulis dengan cara lain, salah ketik, atau tanggalnya perkiraan.", "<b>To Confirm</b>: may be right or wrong. For example written differently, a typo, or an estimated date."),
+      tt("<b>Cocok</b>: sama.", "<b>Match</b>: the same."),
+      tt("<b>Tidak Berlaku</b>: tidak bisa dibandingkan, atau hanya informasi.", "<b>N/A</b>: can't be compared, or information only."),
     ]),
     ckJudul(tt("Asal Nilai", "Where Values Come From")),
     ckDaftar([
-      tt("Di bawah tiap nilai tertulis dokumen, kotak & halamannya.", "Under each value: its document, box & page."),
-      tt("Nilai yang salah terbaca bisa dibetulkan lewat ikon pensil; barisnya ditandai Diubah Manual.", "A value read wrongly can be corrected with the pencil icon; that row is marked Edited Manually."),
+      tt("Di bawah tiap nilai tertulis dokumen, kotak, dan halaman asalnya.", "Each value shows the document, box and page it came from."),
+      tt("Kalau ada nilai yang salah terbaca, betulkan lewat ikon pensil. Barisnya ditandai Diubah Manual.", "If a value was read wrongly, correct it with the pencil icon. The row is marked Edited Manually."),
+      tt("<b>Jadwal terkait</b> mengisi data acuan yang kosong, seperti nomor B/L-AWB, invoice, kapal, ETD, pelabuhan, kemasan, berat, dan barang. Nilainya bertanda “Jadwal · …”. Dokumen yang diperiksa tidak pernah diisi dari jadwal.", "The <b>linked schedule</b> fills in missing reference data, such as the B/L-AWB number, invoice, vessel, ETD, ports, packages, weights and goods. These values are marked “Schedule · …”. The document being checked is never filled in from the schedule."),
     ]),
     ckJudul(tt("Berkas Bersama", "Shared Files")),
     ckDaftar([
-      tt("Seret semua berkas satu kiriman sekaligus — tiap berkas dikenali dari isinya dan dipasang di kotaknya.", "Drag all files of a shipment in at once — each is recognised from its content and set in its box."),
-      tt("CIPL sama dengan tab PIB/PEB; B/L-AWB dipakai tab BL/AWB, Manifes, COO & Asuransi.", "The CIPL is the one on the PIB/PEB tab; the B/L-AWB is used by the BL/AWB, Manifest, COO & Insurance tabs."),
-      tt("Berkas dibaca di peramban ini dan tidak diunggah.", "Files are read in this browser and never uploaded."),
+      tt("Seret semua berkas satu kiriman sekaligus. Tiap berkas masuk ke kotaknya sendiri.", "Drag in all files of a shipment at once. Each one goes to its own box."),
+      tt("CIPL dan B/L-AWB cukup diunggah sekali untuk semua tab.", "Upload the CIPL and B/L-AWB just once for every tab."),
+      tt("Berkasnya hanya dibaca di komputer ini, tidak dikirim ke server.", "Files are only read on this computer, not sent to a server."),
     ]),
   ];
   const catatan = (butir) => [ckJudul(tt("Catatan", "Notes")), ckDaftar(butir)];
   const khusus = {
     angkut: [
-      ckJudul(tt("B/L / AWB Dibandingkan dengan CIPL", "B/L / AWB Compared with the CIPL")),
+      ckJudul(tt("Yang Diperiksa: B/L atau AWB dengan CIPL", "What Is Checked: B/L or AWB against the CIPL")),
       ckDaftar([
-        tt("<b>Pihak</b> — nama, alamat, TAX ID, notify.", "<b>Parties</b> — name, address, tax ID, notify."),
-        tt("<b>Pengangkutan</b> — kapal & voyage atau penerbangan, pelabuhan / bandara, tanggal, incoterm & freight prepaid / collect.", "<b>Carriage</b> — vessel & voyage or flight, ports / airports, dates, incoterm & freight prepaid / collect."),
-        tt("<b>Kemasan</b> — jumlah & jenis, berat kotor & bersih, volume (dari dimensi CIPL) atau dimensi & berat dikenakan (AWB), merek kemasan.", "<b>Packages</b> — number & type, gross & net weight, measurement (from the CIPL dimensions) or dimensions & chargeable weight (AWB), shipping marks."),
-        tt("<b>Barang</b> — HS Code, dan tiap barang CIPL dicari di uraian barangnya.", "<b>Goods</b> — HS Code, and every CIPL item is looked up in the goods description."),
+        tt("<b>Pihak</b>: nama, alamat, TAX ID, dan notify", "<b>Parties</b>: name, address, tax ID and notify"),
+        tt("<b>Pengangkutan</b>: kapal atau penerbangan, pelabuhan, tanggal, incoterm, dan freight prepaid / collect", "<b>Carriage</b>: vessel or flight, ports, dates, incoterm and freight prepaid / collect"),
+        tt("<b>Kemasan</b>: jumlah, jenis, berat, volume atau ukuran, dan merek kemasan", "<b>Packages</b>: number, type, weight, volume or size, and shipping marks"),
+        tt("<b>Barang</b>: HS Code dan tiap barang di CIPL", "<b>Goods</b>: HS Code and every item on the CIPL"),
       ]),
       ...catatan([
-        tt("Total berat memakai total yang tercetak di CIPL.", "Weight totals use the totals printed on the CIPL."),
-        tt("Shipper \"PT A O/B B\" dianggap sama dengan A; alamat yang tercetak milik B dibandingkan dengan alamat B di CIPL.", "A shipper \"PT A O/B B\" counts as A; an address printed for B is compared with B's address on the CIPL."),
+        tt("Total berat diambil dari yang tercetak di CIPL.", "The total weight is the one printed on the CIPL."),
+        tt("Shipper \"PT A O/B B\" dianggap PT A.", "A shipper written \"PT A O/B B\" counts as PT A."),
       ]),
     ],
     manifest: [
-      ckJudul(tt("Manifes Dibandingkan dengan B/L / AWB", "Manifest Compared with the B/L / AWB")),
+      ckJudul(tt("Yang Diperiksa: Manifes dengan B/L atau AWB", "What Is Checked: Manifest against the B/L or AWB")),
       ckDaftar([
-        tt("<b>Dokumen</b> — jenis (inward / outward), nomor & tanggal master dan house.", "<b>Documents</b> — type (inward / outward), master & house numbers and dates."),
-        tt("<b>Pengangkutan</b> — sarana & voyage / penerbangan, tanggal, pelabuhan asal / bongkar / akhir.", "<b>Carriage</b> — carrier & voyage / flight, dates, ports of origin / discharge / final."),
-        tt("<b>Pihak</b> — nama & NPWP.", "<b>Parties</b> — names & tax IDs."),
-        tt("<b>Kemasan</b> — merek, jumlah & jenis, bruto, volume, peti kemas & segel (FCL / LCL).", "<b>Packages</b> — shipping marks, number & type, gross weight, measurement, containers & seals (FCL / LCL)."),
-        tt("<b>Barang</b> — pos tarif 4 digit dan tiap baris uraian.", "<b>Goods</b> — 4-digit tariff headings and every description line."),
+        tt("<b>Dokumen</b>: jenis manifes, nomor, dan tanggal Master dan House", "<b>Documents</b>: manifest type, Master and House numbers and dates"),
+        tt("<b>Pengangkutan</b>: kapal atau penerbangan, tanggal, dan pelabuhan", "<b>Transport</b>: vessel or flight, dates and ports"),
+        tt("<b>Pihak</b>: nama dan NPWP", "<b>Parties</b>: names and tax IDs"),
+        tt("<b>Kemasan</b>: merek, jumlah, jenis, berat kotor, volume, kontainer, dan segel", "<b>Packages</b>: shipping marks, number, type, gross weight, volume, containers and seals"),
+        tt("<b>Barang</b>: 4 angka pertama HS Code dan tiap baris uraian", "<b>Goods</b>: the first 4 digits of the HS Code and each description line"),
       ]),
       ...catatan([
-        tt("CIPL (opsional) melengkapi TAX ID & alamat yang tidak ada di B/L.", "The CIPL (optional) supplies tax IDs & addresses missing from the B/L."),
-        tt("Manifes udara yang hanya menulis kode maskapai, dan satu tanggal AWB untuk master & house, tampil Perlu Konfirmasi.", "An air manifest stating only the airline code, and one AWB date for both master & house, show To Confirm."),
+        tt("Tambahkan juga CIPL untuk melengkapi TAX ID dan alamat yang tidak ada di B/L.", "Add the CIPL too for the tax IDs and addresses missing from the B/L."),
+        tt("Data yang kurang lengkap di manifes udara tampil sebagai <b>Perlu Konfirmasi</b>.", "Data an air manifest leaves incomplete shows as <b>To Confirm</b>."),
       ]),
     ],
     coo: [
-      ckJudul(tt("COO Dibandingkan dengan B/L-AWB + CIPL", "COO Compared with the B/L-AWB + CIPL")),
+      ckJudul(tt("Yang Diperiksa: COO dengan B/L-AWB dan CIPL", "What Is Checked: COO against the B/L-AWB and CIPL")),
       ckDaftar([
-        tt("<b>Invoice</b> — nomor & tanggal (kotak 10).", "<b>Invoice</b> — number & date (box 10)."),
-        tt("<b>Pihak</b> — eksportir & consignee (nama, alamat, TAX ID); Third Country Invoicing (kotak 13) dibanding Seller CIPL.", "<b>Parties</b> — exporter & consignee (name, address, tax ID); Third Country Invoicing (box 13) against the CIPL Seller."),
-        tt("<b>Pengangkutan</b> — tanggal & kapal berangkat, pelabuhan bongkar, negara tujuan & asal.", "<b>Carriage</b> — departure date & vessel, port of discharge, importing & origin country."),
-        tt("<b>Kemasan</b> — jumlah kemasan, total berat kotor.", "<b>Packages</b> — number of packages, total gross weight."),
-        tt("<b>Barang</b> — tiap barang COO dibandingkan dengan barang CIPL di urutan yang sama: uraian, jumlah, HS Code (dari CIPL, atau B/L bila CIPL tidak mencantumkan) dan berat kotor per barang.", "<b>Goods</b> — each COO item is compared with the CIPL item in the same position: description, quantity, HS Code (from the CIPL, or the B/L when the CIPL has none) and the item's gross weight."),
+        tt("<b>Invoice</b>: nomor dan tanggal (kotak 10)", "<b>Invoice</b>: number and date (box 10)"),
+        tt("<b>Pihak</b>: eksportir, consignee, dan Third Country Invoicing (kotak 13)", "<b>Parties</b>: exporter, consignee and Third Country Invoicing (box 13)"),
+        tt("<b>Pengangkutan</b>: tanggal berangkat, kapal, pelabuhan bongkar, serta negara asal dan tujuan", "<b>Transport</b>: departure date, vessel, port of discharge, and countries of origin and destination"),
+        tt("<b>Kemasan</b>: jumlah dan total berat kotor", "<b>Packages</b>: number and total gross weight"),
+        tt("<b>Barang</b>: uraian, jumlah, HS Code, dan berat kotor tiap barang, sesuai urutan di CIPL", "<b>Goods</b>: description, quantity, HS Code and gross weight of each item, in the CIPL's order"),
       ]),
     ],
     asuransi: [
-      ckJudul(tt("Polis Dibandingkan dengan B/L-AWB + CIPL", "Policy Compared with the B/L-AWB + CIPL")),
+      ckJudul(tt("Yang Diperiksa: Polis dengan B/L-AWB dan CIPL", "What Is Checked: Policy against the B/L-AWB and CIPL")),
       ckDaftar([
-        tt("<b>Nomor</b> — invoice & B/L.", "<b>Numbers</b> — invoice & B/L."),
-        tt("<b>Tertanggung</b> — incoterm CIF / CIP: penjual.", "<b>Assured</b> — incoterm CIF / CIP: the seller."),
-        tt("<b>Nilai</b> — mata uang; nilai pertanggungan = 110% nilai invoice CIPL.", "<b>Value</b> — currency; amount insured = 110% of the CIPL invoice value."),
-        tt("<b>Pengangkutan</b> — kapal & tanggal berangkat, rute (dari, ke, lanjut ke).", "<b>Carriage</b> — vessel & sailing date, route (from, to, thence)."),
-        tt("<b>Kemasan & barang</b> — kemasan, berat kotor & bersih, volume, HS Code, dan barang.", "<b>Packages & goods</b> — packages, gross & net weight, measurement, HS Code and goods."),
+        tt("<b>Nomor</b>: invoice dan B/L", "<b>Numbers</b>: invoice and B/L"),
+        tt("<b>Tertanggung</b>: untuk incoterm CIF / CIP harus penjualnya", "<b>Assured</b>: for incoterm CIF / CIP it must be the seller"),
+        tt("<b>Nilai</b>: mata uang, dan pertanggungan 110% dari nilai invoice", "<b>Value</b>: currency, and cover of 110% of the invoice value"),
+        tt("<b>Pengangkutan</b>: kapal, tanggal berangkat, dan rutenya", "<b>Transport</b>: vessel, sailing date and route"),
+        tt("<b>Kemasan dan barang</b>: jumlah, berat, volume, HS Code, dan nama barang", "<b>Packages and goods</b>: number, weight, volume, HS Code and item names"),
       ]),
     ],
   }[tab];
@@ -559,7 +571,7 @@ function cdvGambar() {
     <section class="panel cek-berkas cdv-berkas">
       <div class="panel-head">
         <h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-cek"></use></svg><span>${escapeHtml(judul)}</span>${cdvCaraKerja(tab)}</h2>
-        <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-reset title="${escapeAttr(tt("Lepas B/L-AWB, manifes, COO & polis; CIPL & draft PIB/PEB tetap", "Remove the B/L-AWB, manifest, COO & policy; the CIPL & PIB/PEB draft stay"))}">
+        <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-reset title="${escapeAttr(tt("Kosongkan B/L-AWB, manifes, COO, dan polis. CIPL dan draft PIB/PEB tetap", "Clear the B/L-AWB, manifest, COO and policy. The CIPL and PIB/PEB draft stay"))}">
           <i class="bi bi-arrow-counterclockwise"></i> <span>${escapeHtml(tt("Mulai ulang", "Start over"))}</span>
         </button>
       </div>
@@ -606,9 +618,9 @@ function cdvVonisTeks(res) {
   // Manifes diajukan ke Bea Cukai; B/L, AWB, COO & polis diterbitkan
   const ajukan = res === cdvKeadaan.hasil.manifest;
   const kapan = ajukan ? tt("diajukan", "submitted") : tt("diterbitkan", "issued");
-  if (s.beda) return tt(`Betulkan draft ${dok} sebelum ${kapan}: ${bagian.join(", ")} dibanding ${res.namaAcuan}.`, `Fix the draft ${dok} before it is ${kapan}: ${bagian.join(", ")} against the ${res.namaAcuan}.`);
-  if (bagian.length) return tt(`Tidak ada isian yang berbeda; ${bagian.join(", ")} — periksa sebelum ${dok} ${kapan}.`, `No field differs; ${bagian.join(", ")} — review before the ${dok} is ${kapan}.`);
-  return tt(`Seluruh isian yang bisa dibandingkan cocok dengan ${res.namaAcuan}.`, `Every field that can be compared matches the ${res.namaAcuan}.`);
+  if (s.beda) return tt(`Betulkan draft ${dok} sebelum ${kapan}. Yang berbeda: ${bagian.join(", ")}, dibandingkan dengan ${res.namaAcuan}.`, `Fix the draft ${dok} before it is ${kapan}. What differs: ${bagian.join(", ")}, compared with the ${res.namaAcuan}.`);
+  if (bagian.length) return tt(`Tidak ada yang berbeda. ${bagian.join(", ")}, jadi periksa dulu sebelum ${dok} ${kapan}.`, `Nothing differs. ${bagian.join(", ")}, so review it before the ${dok} is ${kapan}.`);
+  return tt(`Semua data yang bisa dibandingkan cocok dengan ${res.namaAcuan}.`, `All data that can be compared matches the ${res.namaAcuan}.`);
 }
 
 /* Bagian = seksi; barang COO = satu bagian per barang (grup BARANG-n) */
@@ -671,7 +683,6 @@ function cdvHasilHtml(tab, res) {
     : "";
 
   // Peta bagian
-  const kelompok = cdvKelompok(res.rows);
   const perSeksi = new Map();
   res.rows.forEach((x) => {
     if (!perSeksi.has(x.seksi)) perSeksi.set(x.seksi, []);
@@ -744,7 +755,7 @@ function cdvHasilHtml(tab, res) {
       <div class="cek-alat">
         <div class="mst-seg cek-seg cdv-seg" role="group" aria-label="${escapeAttr(tt("Saring hasil", "Filter results"))}">${seg}</div>
         <div class="cek-alat-kanan">
-          <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-salin title="${escapeAttr(tt("Salin temuan untuk dikirim ke forwarder / pembuat dokumen", "Copy the findings to send to the forwarder / document issuer"))}"><i class="bi bi-clipboard"></i> <span>${escapeHtml(tt("Salin temuan", "Copy findings"))}</span></button>
+          <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-salin title="${escapeAttr(tt("Salin daftar perbedaannya untuk dikirim ke forwarder", "Copy the list of differences to send to the forwarder"))}"><i class="bi bi-clipboard"></i> <span>${escapeHtml(tt("Salin temuan", "Copy findings"))}</span></button>
           <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-unduh title="${escapeAttr(tt("Unduh seluruh hasil sebagai Excel", "Download the whole result as Excel"))}"><i class="bi bi-file-earmark-excel"></i> <span>${escapeHtml(tt("Unduh Excel", "Download Excel"))}</span></button>
           <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-buka="1" title="${escapeAttr(tt("Buka semua bagian", "Expand all sections"))}" aria-label="${escapeAttr(tt("Buka semua bagian", "Expand all sections"))}"><i class="bi bi-arrows-expand"></i></button>
           <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-buka="0" title="${escapeAttr(tt("Tutup semua bagian", "Collapse all sections"))}" aria-label="${escapeAttr(tt("Tutup semua bagian", "Collapse all sections"))}"><i class="bi bi-arrows-collapse"></i></button>
@@ -777,12 +788,12 @@ function cdvBarisHtml(x, kiriLabel, kananLabel) {
   const sumber = (sisi) => (sisi.s ? `<span class="cek-sumber${sisi.manual ? " cdv-sumber--manual" : ""}"${sisi.manual ? "" : " data-tanpa-judul"}>${escapeHtml(sisi.s)}</span>` : "");
   const selisih = x.angka && x.selisih != null && x.selisih !== 0 && x.status !== "cocok" ? `<span class="cek-selisih">${escapeHtml(tt("Selisih", "Difference"))} ${escapeHtml((x.selisih > 0 ? "+" : "−") + cdAngkaTeks(Math.abs(x.selisih), 3))}</span>` : "";
   const kelas = { beda: "is-beda", kurang: "is-kurang", konfirmasi: "is-konfirmasi" }[x.status] || "";
-  const label = `<span class="cek-isian">${escapeHtml(x.label)}</span>${x.catatan ? `<span class="cek-catatan">${escapeHtml(x.catatan)}</span>` : ""}`;
+  const label = `<span class="cek-isian">${escapeHtml(x.label)}</span>${x.catatan ? `<span class="cek-catatan">${teksUtuhHtml(x.catatan)}</span>` : ""}`;
   if (ubah) {
     const isian = (sisi, nilai, lbl) =>
       `<input type="text" class="form-control form-control-sm cdv-ubah-isi" data-cdv-ubah-isi="${sisi}" value="${escapeAttr(nilai)}" aria-label="${escapeAttr(`${x.label} · ${lbl}`)}" autocomplete="off" spellcheck="false" />`;
     return `<tr class="cdv-ubah ${kelas}" data-cdv-kunci="${escapeAttr(x.kunci)}">
-        <td class="cek-kol-isian">${label}<span class="cek-catatan">${escapeHtml(tt("Ketik nilai yang benar; kosongkan untuk memakai hasil baca.", "Type the right value; leave empty to use what was read."))}</span></td>
+        <td class="cek-kol-isian">${label}<span class="cek-catatan">${escapeHtml(tt("Ketik nilai yang benar. Kosongkan untuk memakai yang terbaca.", "Type the right value. Leave it empty to use what was read."))}</span></td>
         <td class="cek-kol-nilai" data-label="${escapeAttr(kiriLabel)}">${isian("kiri", x.kiri.mentah, kiriLabel)}</td>
         <td class="cek-kol-nilai" data-label="${escapeAttr(kananLabel)}">${isian("kanan", x.kanan.mentah, kananLabel)}</td>
         <td class="cek-kol-hasil"><span class="cdv-ubah-aksi">

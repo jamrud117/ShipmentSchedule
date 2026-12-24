@@ -567,8 +567,29 @@ async function handleBulkImport(mode, file) {
       return;
     }
 
+    /* No. Invoice dobel untuk supplier / customer yang sama ditolak di sini
+       juga (cek-duplikat.js) -- sebelum jadwal lama dihapus. */
+    const dobel = kelompokInvoiceDobel(reconstructed.map((r) => r.shipment));
+    if (dobel.length) {
+      const nomorBaris = new Map(reconstructed.map((r) => [r.shipment, r.no]));
+      showConfirm(pesanInvoiceDobelBerkas(dobel, mode, nomorBaris), null, {
+        title: tt("No. Invoice Dobel di Berkas", "Duplicate Invoice No. in the File"),
+        confirmText: tt("Mengerti", "OK"),
+        tone: "warning",
+        tanpaBatal: true,
+      });
+      return;
+    }
+
     showConfirm(
-      t("x.berkas.akan.mengganti", { n: reconstructed.length, mode: modeLabel }),
+      {
+        teks: tt(`Semua jadwal ${modeLabel} diganti dengan isi berkas ini.`, `Every ${modeLabel} schedule is replaced with the contents of this file.`),
+        rincian: [
+          [tt("Sekarang", "Now"), tt(`${(data[mode] || []).length} jadwal`, `${(data[mode] || []).length} schedule(s)`)],
+          [tt("Isi Berkas", "In the File"), tt(`${reconstructed.length} jadwal`, `${reconstructed.length} schedule(s)`)],
+        ],
+        permanen: true,
+      },
       async () => {
         try {
           // Jadwal lama terganti seluruhnya: lampiran berkasnya ikut dihapus dari bucket
@@ -600,7 +621,7 @@ async function handleBulkImport(mode, file) {
           loadShipments();
         }
       },
-      { title: tt("Ganti Seluruh Jadwal?", "Replace All Schedules?"), confirmText: tt(`Ganti Jadwal ${modeLabel}`, `Replace ${modeLabel} Schedules`), icon: "bi-arrow-repeat" },
+      { title: tt(`Ganti Semua Jadwal ${modeLabel}?`, `Replace All ${modeLabel} Schedules?`), confirmText: tt(`Ganti Jadwal ${modeLabel}`, `Replace ${modeLabel} Schedules`), icon: "bi-arrow-repeat" },
     );
   } catch (err) {
     console.error(err);
@@ -616,11 +637,10 @@ function openBulkModal(action) {
   bulkAction = action;
   // Requirement D: "Bulk export/import: hilangkan dropdown konfirmasi pilihan Import/Export
   const modeLabel = activeMode === "import" ? "Import" : "Export";
-  $("#bulkModeInfo").textContent = tt(`Section aktif: Jadwal ${modeLabel}`, `Active section: ${modeLabel} Schedule`);
   $("#bulkModalTitle").textContent =
     action === "export"
-      ? tt(`Bulk Export Excel — Jadwal ${modeLabel}`, `Bulk Export Excel — ${modeLabel} Schedule`)
-      : tt(`Bulk Import Excel — Jadwal ${modeLabel}`, `Bulk Import Excel — ${modeLabel} Schedule`);
+      ? tt(`Unduh Excel: Jadwal ${modeLabel}`, `Download Excel: ${modeLabel} Schedule`)
+      : tt(`Impor Excel: Jadwal ${modeLabel}`, `Import Excel: ${modeLabel} Schedule`);
   $("#bulkExportInfo").classList.toggle("d-none", action !== "export");
   $("#bulkImportSection").classList.toggle("d-none", action !== "import");
   $("#bulkActionBtn").textContent =
@@ -656,13 +676,18 @@ async function handleDeleteAll() {
   }
 
   showConfirm(
-    t("x.hapus.seluruh.data", { mode: modeLabel, n: total, lain: mode === "import" ? "Export" : "Import" }),
+    {
+      teks: tt(`Semua jadwal ${modeLabel} dihapus, termasuk daftar barang dan lampirannya.`, `Every ${modeLabel} schedule is deleted, including its item lists and attachments.`),
+      rincian: [[tt("Dihapus", "To Delete"), tt(`${total} jadwal ${modeLabel}`, `${total} ${modeLabel} schedule(s)`)]],
+      catatan: tt(`Jadwal ${mode === "import" ? "Export" : "Import"} tidak ikut terhapus.`, `${mode === "import" ? "Export" : "Import"} schedules are not affected.`),
+      permanen: true,
+    },
     async () => {
       const btn = $("#btnDeleteAll");
       const originalLabel = btn.innerHTML;
       btn.disabled = true;
       btn.innerHTML =
-        '<span class="spinner-border spinner-border-sm" role="status"></span> ' + tt("Menghapus...", "Deleting...");
+        '<span class="spinner-border spinner-border-sm" role="status"></span> ' + tt("Menghapus…", "Deleting…");
       try {
         // Dibatasi kolom `mode`, jadi hanya section yang sedang dibuka yang terhapus
         const lampiranLama = (data[mode] || []).flatMap(semuaLampiranJadwal);
@@ -685,7 +710,7 @@ async function handleDeleteAll() {
         btn.innerHTML = originalLabel;
       }
     },
-    { title: tt("Hapus Seluruh Data?", "Delete All Data?"), confirmText: tt(`Hapus Semua Jadwal ${modeLabel}`, `Delete All ${modeLabel} Schedules`), icon: "bi-trash3" },
+    { title: tt(`Hapus Semua Jadwal ${modeLabel}?`, `Delete All ${modeLabel} Schedules?`), confirmText: tt("Hapus Semua", "Delete All"), icon: "bi-trash3" },
   );
 }
 $("#btnDeleteAll").addEventListener("click", () => {

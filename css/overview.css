@@ -52,6 +52,25 @@
   width: 17px;
   height: 17px;
 }
+/* Agenda 7 Hari: tanggal hari ini di kanan judulnya, keterangannya di
+   baris sendiri di bawah */
+.ov-agenda .panel-head {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+.ov-agenda .panel-head-note {
+  flex-basis: 100%;
+}
+.ov-hari-ini {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  color: var(--n-700);
+}
+@media (max-width: 389.98px) {
+  .ov-nama-hari {
+    display: none;
+  }
+}
 /* Ponsel: keterangan panel turun ke baris sendiri di bawah judul --
    berdampingan, judulnya ("AGENDA 7 HARI") ikut patah jadi dua baris. */
 @media (max-width: 575.98px) {
@@ -210,14 +229,16 @@
   border-bottom: 1px solid var(--n-100);
   font-size: var(--t-base);
 }
-.stat-line:last-child {
+/* Yang diikuti kelompok bergaris atas sendiri: satu garis, bukan dua */
+.stat-line:last-child,
+.stat-line:has(+ .ov-delay-rata) {
   border-bottom: 0;
 }
 .stat-line-label {
   color: var(--n-600);
   display: inline-flex;
   align-items: center;
-  gap: 7px;
+  gap: 2px 7px;
 }
 .stat-line-label i {
   color: var(--n-400);
@@ -253,8 +274,8 @@
 }
 /* Rata-rata delay kapal, di bawah pantauan delay */
 .ov-delay-rata {
-  margin-top: 12px;
-  padding-top: 10px;
+  margin-top: 4px;
+  padding-top: 12px;
   border-top: 1px solid var(--n-200);
 }
 .ov-delay-judul {
@@ -282,8 +303,7 @@
 }
 .acc-detail {
   flex-basis: 100%;
-  padding-left: 22px;
-  margin-top: 1px;
+  padding-left: calc(0.85rem + 7px); /* = ikon + jaraknya */
   font-size: var(--t-xs);
   color: var(--n-500);
 }

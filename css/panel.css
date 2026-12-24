@@ -173,6 +173,7 @@
   .sheet-foot > button {
     flex: 1 1 0;
     justify-content: center;
+    min-height: 44px;
   }
 }
 

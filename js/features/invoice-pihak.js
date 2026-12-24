@@ -52,8 +52,8 @@ const INV_POLA = {
 };
 const INV_POLA_BAWAAN = "langsung";
 const INV_POLA_LABEL = {
-  langsung: ["Direct Invoice — Pembeli = Penerima", "Direct Invoice — Buyer = Consignee"],
-  "pihak-ketiga": ["Third Party Invoice — Pembeli ≠ Penerima", "Third Party Invoice — Buyer ≠ Consignee"],
+  langsung: ["Direct Invoice (Pembeli = Penerima)", "Direct Invoice (Buyer = Consignee)"],
+  "pihak-ketiga": ["Third Party Invoice (Pembeli ≠ Penerima)", "Third Party Invoice (Buyer ≠ Consignee)"],
 };
 const INV_PIHAK_LABEL = { penjual: ["Penjual", "Seller"], pemilik: ["Pemilik Barang", "Goods Owner"], pembeli: ["Pembeli", "Buyer"], penerima: ["Penerima", "Consignee"] };
 
@@ -158,12 +158,12 @@ function invSegarkanTanda(panel) {
   if (ket)
     ket.textContent =
       (pola === "langsung"
-        ? tt("Direct Invoice: Pemilik Barang = Penjual, Pembeli = Penerima — terisi sama otomatis, tetap bisa diubah.",
-          "Direct Invoice: Goods Owner = Seller, Buyer = Consignee — filled in automatically, still editable.")
-        : tt("Third Party Invoice: Pemilik Barang = Penjual; Pembeli & Penerima TIDAK disamakan — Pembeli bawaan Dynamic Design Co., Ltd. (Korea), Penerima mengikuti Customer (bawaan Kumho Tire Vietnam).",
-          "Third Party Invoice: Goods Owner = Seller; Buyer & Consignee are NOT made the same — Buyer defaults to Dynamic Design Co., Ltd. (Korea), Consignee follows the Customer (default Kumho Tire Vietnam).")) +
-      " " + tt("Shipper di CI, PL & SI baku untuk semua customer: alamat PT Dynamic Design Indonesia yang sama di setiap invoice (kolom Penjual terkunci).",
-        "The CI, PL & SI Shipper is fixed for every customer: the same PT Dynamic Design Indonesia address on every invoice (Seller column locked).");
+        ? tt("Direct Invoice: Pemilik sama dengan Penjual, Pembeli sama dengan Penerima. Terisi sendiri dan tetap bisa diubah.",
+          "Direct Invoice: the Owner is the Seller and the Buyer is the Consignee. Filled in for you and still editable.")
+        : tt("Third Party Invoice: Pembeli dan Penerima berbeda. Bawaannya Pembeli = Dynamic Design Co., Ltd. (Korea), dan Penerima mengikuti Customer.",
+          "Third Party Invoice: the Buyer and the Consignee differ. By default the Buyer is Dynamic Design Co., Ltd. (Korea) and the Consignee follows the Customer.")) +
+      " " + tt("Shipper di CI, PL, dan SI selalu PT Dynamic Design Indonesia, jadi kolom Penjual terkunci.",
+        "The shipper on the CI, PL and SI is always PT Dynamic Design Indonesia, so the Seller column is locked.");
   panel.dataset.polaKini = pola;
 }
 
@@ -307,7 +307,7 @@ function invCustomerDaftar() {
 }
 function invCustomerGambar() {
   pilihanGambar(invCustomerKotak(), invCustomerDaftar(), {
-    kosong: tt("— pilih customer —", "— choose a customer —"),
+    kosong: tt("Pilih customer…", "Select a customer…"),
     tambah: tt("+ Tambah customer baru…", "+ Add a new customer…"),
     sentinel: INV_CUSTOMER_BARU,
   });
@@ -365,8 +365,8 @@ async function invCustomerSimpan(nama, isian, opsi) {
     if (!(opsi && opsi.diam))
       showToast(
         tt(
-          `${rapi} dipakai untuk pengajuan ini, tetapi datanya belum tersimpan ke daftar customer. Pastikan migration-report-settings.sql sudah dijalankan.`,
-          `${rapi} is used for this request, but its data was not saved to the customer list. Make sure migration-report-settings.sql has been run.`,
+          `${rapi} dipakai untuk pengajuan ini, tetapi belum masuk daftar customer. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.`,
+          `${rapi} is used for this request, but was not added to the customer list. Make sure migration-report-settings.sql has been run in Supabase.`,
         ),
         "warning",
       );
@@ -390,8 +390,8 @@ function invCustomerTambah(kotak) {
     title: tt("Tambah customer baru", "Add a new customer"),
     icon: "bi-person-plus",
     desc: tt(
-      "Customer langsung terpilih. Lengkapi Penjual, Pemilik, Pembeli & Penerima di form — datanya tersimpan saat nomor diterbitkan dan terisi lagi otomatis berikutnya.",
-      "The customer is selected right away. Complete the Seller, Goods Owner, Buyer & Consignee on the form — the data is saved when the number is issued and filled in automatically next time.",
+      "Customer langsung terpilih. Lengkapi datanya di form; tersimpan saat nomor diterbitkan dan terisi sendiri lain kali.",
+      "The customer is selected right away. Complete its details in the form; they are saved with the number and filled in next time.",
     ),
     okText: tt("Tambah", "Add"),
     fields: [

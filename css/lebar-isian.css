@@ -69,6 +69,10 @@
   .fex-dialog :is(#fexFormat, #fexVendor) {
     max-width: none;
   }
+  /* Catat Realisasi masterlist: catatannya selebar baris PIB & baris barang */
+  .mst-form .prompt-field input.login-input {
+    max-width: none;
+  }
   /* Rekening Pembayaran (Format Groupware): kotak mengisi lajur kartunya;
      Atas Nama selebar kartu-kartu di atasnya. */
   .fex-dialog .fex-gw-bank :is(input.login-input, select) {

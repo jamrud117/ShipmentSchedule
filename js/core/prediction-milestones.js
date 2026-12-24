@@ -25,12 +25,13 @@
    Bea Cukai.
 ================================================================== */
 
-function predictionDocProgress(s) {
+// Progres dokumen jadwal (doc_progress); isian yang rusak = kosong
+function docProgressOf(s) {
   const p = s && s.docProgress;
   return p && typeof p === "object" && !Array.isArray(p) ? p : {};
 }
 function milestoneDateOf(s, stepKey) {
-  const e = predictionDocProgress(s)[stepKey];
+  const e = docProgressOf(s)[stepKey];
   if (!e || e.skipped || e.draft) return "";
   if (e.date) return e.date;
   if (e.at) return String(e.at).slice(0, 10);
@@ -49,7 +50,7 @@ function milestoneDateOf(s, stepKey) {
 const TAHAP_PENCATAT_JALUR = ["pib", "billing", "sppb"];
 
 function jalurOf(s) {
-  const p = predictionDocProgress(s);
+  const p = docProgressOf(s);
   const sah = (PREDICTION_CONFIG.customsLanes || []).map((l) => l.key);
   for (let i = 0; i < TAHAP_PENCATAT_JALUR.length; i++) {
     const e = p[TAHAP_PENCATAT_JALUR[i]];
@@ -406,6 +407,5 @@ const PREDICTION_SOURCE_LABEL = {
   eta: "ETA",
   billing: "Billing BC 2.0",
   berth: "ATA",
-  get today() { return tt("Hari Ini", "Today"); },
   get manual() { return tt("Diisi Manual", "Entered Manually"); },
 };

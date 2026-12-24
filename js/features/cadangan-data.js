@@ -275,14 +275,14 @@ async function cadanganSusunBerkas(isi, info) {
   wsInfo.addRow([]);
   [
     tt(
-      "Pulihkan lewat halaman Akun › Cadangan data › Pulihkan dari Excel.",
-      "Restore it from the Accounts page › Data backup › Restore from Excel.",
+      "Pulihkan lewat halaman Akun › Cadangan Data › Pulihkan dari Excel.",
+      "Restore it from the Accounts page › Data Backup › Restore from Excel.",
     ),
     tt(
-      "Jangan mengganti nama lembar & judul kolom, dan jangan menghapus lembar tersembunyi _skema.",
+      "Jangan mengganti nama lembar dan judul kolom, dan jangan menghapus lembar tersembunyi _skema.",
       "Do not rename the sheets or column headers, and do not delete the hidden _skema sheet.",
     ),
-    tt("Berkas lampiran (PDF/foto) tidak ikut — hanya rujukannya.", "Attachment files (PDF/photos) are not included — only their references."),
+    tt("Berkas lampiran (PDF / foto) tidak ikut; yang tersimpan hanya namanya.", "Attachment files (PDF / photos) are not included; only their names are."),
   ].forEach((k) => wsInfo.addRow([k]));
 
   const skema = [];
@@ -392,7 +392,7 @@ async function cadanganUnduh() {
     showToast(
       tt(
         `Cadangan diunduh: ${lembar} lembar, ${cadanganAngka(jumlah)} baris.${belumAda.length ? ` Tabel yang belum ada di database dilewati: ${belumAda.join(", ")}.` : ""}`,
-        `Backup downloaded: ${lembar} sheets, ${cadanganAngka(jumlah)} rows.${belumAda.length ? ` Tables not in the database yet were skipped: ${belumAda.join(", ")}.` : ""}`,
+        `Backup downloaded: ${lembar} sheet(s), ${cadanganAngka(jumlah)} row(s).${belumAda.length ? ` Tables not in the database yet were skipped: ${belumAda.join(", ")}.` : ""}`,
       ),
       "success",
     );
@@ -513,8 +513,8 @@ async function cadanganUraiBerkas(buf) {
   if (!wsSkema)
     throw new Error(
       tt(
-        "Berkas ini bukan cadangan dari aplikasi ini (lembar _skema tidak ada). Pilih berkas hasil Unduh cadangan.",
-        "This file is not a backup from this app (the _skema sheet is missing). Choose a file made with Download backup.",
+        "Berkas ini bukan cadangan dari aplikasi ini. Pilih berkas hasil Unduh Cadangan.",
+        "This file is not a backup from this app. Choose a file made with Download Backup.",
       ),
     );
   const barisSkema = XLSX.utils.sheet_to_json(wsSkema, { header: 1, raw: true, defval: null });
@@ -537,8 +537,8 @@ async function cadanganUraiBerkas(buf) {
   if (Number(info.versi) > CADANGAN_VERSI)
     throw new Error(
       tt(
-        "Cadangan ini dibuat versi aplikasi yang lebih baru. Muat ulang halaman (Ctrl+F5) lalu coba lagi.",
-        "This backup was made by a newer version of the app. Reload the page (Ctrl+F5) and try again.",
+        "Cadangan ini dibuat dengan versi aplikasi yang lebih baru. Tekan Ctrl+F5, lalu coba lagi.",
+        "This backup was made with a newer version of the app. Press Ctrl+F5, then try again.",
       ),
     );
   const tabel = {};
@@ -681,7 +681,7 @@ async function cadanganPulihkanTabel(tabel, baris, cara, lap, maju) {
   const spek = CADANGAN_TABEL[tabel];
   const ada = await cadanganKunciAda(tabel);
   let kirim = baris.filter((r) => spek.kunci.every((k) => r[k] != null && r[k] !== ""));
-  if (kirim.length < baris.length) lap.catatan.push(tt(`${baris.length - kirim.length} baris tanpa kunci dilewati`, `${baris.length - kirim.length} rows without a key were skipped`));
+  if (kirim.length < baris.length) lap.catatan.push(tt(`${baris.length - kirim.length} baris tanpa kunci dilewati`, `${baris.length - kirim.length} row(s) without a key skipped`));
   if (tabel === "report_settings") {
     const sebelum = kirim.length;
     kirim = kirim.filter((r) => r.key !== CADANGAN_KUNCI_TERAKHIR);
@@ -754,7 +754,7 @@ async function cadanganPulihkanAnak(tabel, baris, idJadwal, lap, maju) {
       }
       const balik = await cadanganKirim(tabel, lamaJadwal, "sisip", { buang: new Set(lap.buang), akunDikosongkan: new Set(), gagal: [] }, { tanpaKolom: ["id"], utuh: true });
       if (balik.galat)
-        lap.gagal.push({ kunci: String(id), pesan: tt(`daftar lama juga tidak bisa dikembalikan: ${cadanganPesanGalat(balik.galat)}`, `the old list could not be put back either: ${cadanganPesanGalat(balik.galat)}`) });
+        lap.gagal.push({ kunci: String(id), pesan: tt(`daftar yang lama juga gagal dikembalikan: ${cadanganPesanGalat(balik.galat)}`, `the old list could not be put back either: ${cadanganPesanGalat(balik.galat)}`) });
     }
     lap.gagal.push({ kunci: String(id), pesan: cadanganPesanGalat(h.galat) });
   };
@@ -825,7 +825,7 @@ async function cadanganPulihkan(cad, grupDipilih, cara, kemajuan) {
     const lap = cadanganLaporanTabel(tb, baris(tb) || []);
     const sumber = cad.tabel[tb];
     if (sumber && sumber.kolomHilang && sumber.kolomHilang.length)
-      lap.catatan.push(tt(`kolom tidak ada di lembar (tidak diubah): ${sumber.kolomHilang.join(", ")}`, `columns missing from the sheet (left unchanged): ${sumber.kolomHilang.join(", ")}`));
+      lap.catatan.push(tt(`kolom ini tidak ada di lembar, jadi tidak diubah: ${sumber.kolomHilang.join(", ")}`, `these columns are not in the sheet, so they stay unchanged: ${sumber.kolomHilang.join(", ")}`));
     if (sumber && sumber.galat && sumber.galat.length)
       sumber.galat.forEach((g) => lap.gagal.push({ kunci: tt(`baris ${g.baris}`, `row ${g.baris}`), pesan: g.pesan }));
     lapor.tabel.push(lap);
@@ -907,8 +907,8 @@ function cadanganGambarTerakhir(v) {
   box.innerHTML = `<i class="bi ${lama ? "bi-exclamation-triangle" : "bi-clock-history"}" aria-hidden="true"></i> ${escapeHtml(
     tt("Cadangan terakhir:", "Last backup:"),
   )} <b>${escapeHtml(cadanganWaktu(v.at))}</b>${v.oleh ? ` · ${escapeHtml(v.oleh)}` : ""}${
-    v.baris != null ? ` · ${escapeHtml(tt(`${cadanganAngka(v.baris)} baris`, `${cadanganAngka(v.baris)} rows`))}` : ""
-  }${lama ? ` · ${escapeHtml(tt(`${hari} hari lalu`, `${hari} days ago`))}` : ""}`;
+    v.baris != null ? ` · ${escapeHtml(tt(`${cadanganAngka(v.baris)} baris`, `${cadanganAngka(v.baris)} row(s)`))}` : ""
+  }${lama ? ` · ${escapeHtml(tt(`${hari} hari lalu`, `${hari} day(s) ago`))}` : ""}`;
 }
 
 // Dipanggil saat halaman Akun dibuka (showAccountView)
@@ -941,17 +941,17 @@ function cadanganGambarHasil(lapor) {
       if (l.buang.size)
         catatan.push(
           tt(
-            `kolom belum dikenal database, dilewati: ${[...l.buang].join(", ")} — jalankan migrasi yang menambahkannya lalu pulihkan lagi`,
-            `columns the database does not know yet, skipped: ${[...l.buang].join(", ")} — run the migration that adds them, then restore again`,
+            `kolom ini belum ada di database, jadi dilewati: ${[...l.buang].join(", ")}. Jalankan migrasinya, lalu pulihkan lagi`,
+            `these columns are not in the database yet, so they were skipped: ${[...l.buang].join(", ")}. Run their migration, then restore again`,
           ),
         );
       if (l.akunDikosongkan.size)
-        catatan.push(tt(`rujukan ke akun yang tidak ada dikosongkan: ${[...l.akunDikosongkan].join(", ")}`, `references to accounts that do not exist were cleared: ${[...l.akunDikosongkan].join(", ")}`));
+        catatan.push(tt(`akunnya sudah tidak ada, jadi dikosongkan: ${[...l.akunDikosongkan].join(", ")}`, `cleared because their account no longer exists: ${[...l.akunDikosongkan].join(", ")}`));
       const contoh = l.gagal.slice(0, 5).map((g) => `<li><code>${escapeHtml(String(g.kunci))}</code> ${escapeHtml(g.pesan)}</li>`).join("");
       return `<li class="cadangan-lap-baris">
           <div><b>${escapeHtml(l.lembar)}</b> <span class="cadangan-lap-angka">${bagian.map((x) => (x.startsWith("<b") ? x : escapeHtml(x))).join(" · ")}</span></div>
           ${catatan.length ? `<div class="cadangan-lap-catatan">${catatan.map(escapeHtml).join("<br>")}</div>` : ""}
-          ${contoh ? `<ul class="cadangan-lap-gagal">${contoh}${l.gagal.length > 5 ? `<li>${escapeHtml(tt(`… dan ${l.gagal.length - 5} lagi (lihat konsol peramban)`, `… and ${l.gagal.length - 5} more (see the browser console)`))}</li>` : ""}</ul>` : ""}
+          ${contoh ? `<ul class="cadangan-lap-gagal">${contoh}${l.gagal.length > 5 ? `<li>${escapeHtml(tt(`… dan ${l.gagal.length - 5} lagi`, `… and ${l.gagal.length - 5} more`))}</li>` : ""}</ul>` : ""}
         </li>`;
     })
     .join("");
@@ -981,8 +981,8 @@ function cadanganGambarHasil(lapor) {
         lapor.terhenti
           ? `<div class="cadangan-lap-catatan cadangan-merah">${escapeHtml(
               tt(
-                `${lapor.terhenti} — yang sudah masuk tetap tersimpan. Pulihkan lagi dengan "Tambahkan yang hilang saja" untuk melanjutkan sisanya.`,
-                `${lapor.terhenti} — what was restored stays saved. Restore again with "Add missing data only" to continue with the rest.`,
+                `${lapor.terhenti}. Yang sudah masuk tetap tersimpan. Untuk melanjutkan, pulihkan lagi dengan "Tambahkan yang hilang saja".`,
+                `${lapor.terhenti}. What was restored stays saved. To continue, restore again with "Add missing data only".`,
               ),
             )}</div>`
           : ""
@@ -992,8 +992,8 @@ function cadanganGambarHasil(lapor) {
         sqlUrutan
           ? `<div class="cadangan-lap-catatan">${escapeHtml(
               tt(
-                "Database baru dengan id angka: setel urutan id-nya sekali di Supabase › SQL Editor supaya data baru tidak bertabrakan:",
-                "New database with numeric ids: set their id sequences once in Supabase › SQL Editor so new data does not collide:",
+                "Databasenya baru? Jalankan ini sekali di Supabase › SQL Editor supaya nomor data baru tidak bertabrakan:",
+                "Is this a new database? Run this once in Supabase › SQL Editor so new record numbers don't collide:",
               ),
             )}<pre class="cadangan-sql">${escapeHtml(sqlUrutan)}</pre></div>`
           : ""
@@ -1059,7 +1059,7 @@ function cadanganTawarkan(cad, namaBerkas) {
     if (ringkas != null) pilihan.push({ value: g.kunci, label: g.nama(), hint: ringkas });
   });
   if (!pilihan.length) {
-    showToast(tt("Berkas cadangan ini tidak memuat data yang bisa dipulihkan.", "This backup file holds no data that can be restored."), "warning");
+    showToast(tt("Berkas cadangan ini tidak berisi data yang bisa dipulihkan.", "This backup file has no data to restore."), "warning");
     return;
   }
   const info = cad.info || {};
@@ -1067,8 +1067,8 @@ function cadanganTawarkan(cad, namaBerkas) {
     title: tt("Pulihkan dari Cadangan", "Restore from Backup"),
     icon: "bi-database-up",
     desc: tt(
-      `${namaBerkas || "Cadangan"} — dibuat ${cadanganWaktu(info.dibuat) || "?"}${info.oleh ? ` oleh ${info.oleh}` : ""}. Akun tidak ikut dipulihkan.`,
-      `${namaBerkas || "Backup"} — made ${cadanganWaktu(info.dibuat) || "?"}${info.oleh ? ` by ${info.oleh}` : ""}. Accounts are not restored.`,
+      `${namaBerkas || "Cadangan"}, dibuat ${cadanganWaktu(info.dibuat) || "?"}${info.oleh ? ` oleh ${info.oleh}` : ""}. Akun tidak ikut dipulihkan.`,
+      `${namaBerkas || "Backup"}, made ${cadanganWaktu(info.dibuat) || "?"}${info.oleh ? ` by ${info.oleh}` : ""}. Accounts are not restored.`,
     ),
     fields: [
       {
@@ -1077,12 +1077,12 @@ function cadanganTawarkan(cad, namaBerkas) {
         type: "select",
         value: "hilang",
         options: [
-          { value: "hilang", label: tt("Tambahkan yang hilang saja — data yang ada tidak diubah", "Add missing data only — existing data is not changed") },
-          { value: "timpa", label: tt("Samakan dengan cadangan — data ber-ID sama ditimpa", "Match the backup — data with the same ID is overwritten") },
+          { value: "hilang", label: tt("Tambahkan yang hilang saja. Data yang ada tidak diubah.", "Add missing data only. Existing data is not changed.") },
+          { value: "timpa", label: tt("Samakan dengan cadangan. Data yang sama ditimpa.", "Match the backup. The same data is overwritten.") },
         ],
         hint: tt(
-          "Data yang dibuat sesudah cadangan ini tidak pernah dihapus.",
-          "Data created after this backup is never deleted.",
+          "Data yang dibuat setelah cadangan ini tidak dihapus.",
+          "Data created after this backup is not deleted.",
         ),
       },
       {
@@ -1106,10 +1106,10 @@ function cadanganTawarkan(cad, namaBerkas) {
           const masuk = lapor.tabel.reduce((s, l) => s + l.baru + l.ditimpa, 0);
           showToast(
             lapor.terhenti
-              ? tt(`Pemulihan terhenti (${lapor.terhenti}). ${cadanganAngka(masuk)} baris sudah dipulihkan — rinciannya di panel Cadangan data.`, `The restore stopped (${lapor.terhenti}). ${cadanganAngka(masuk)} rows were restored — details in the Data backup panel.`)
+              ? tt(`Pemulihan terhenti (${lapor.terhenti}). ${cadanganAngka(masuk)} baris sudah dipulihkan. Rinciannya di panel Cadangan Data.`, `The restore stopped (${lapor.terhenti}). ${cadanganAngka(masuk)} row(s) were restored. See the Data Backup panel for details.`)
               : gagal
-              ? tt(`Pemulihan selesai: ${cadanganAngka(masuk)} baris dipulihkan, ${cadanganAngka(gagal)} gagal — rinciannya di panel Cadangan data.`, `Restore finished: ${cadanganAngka(masuk)} rows restored, ${cadanganAngka(gagal)} failed — details in the Data backup panel.`)
-              : tt(`Pemulihan selesai: ${cadanganAngka(masuk)} baris dipulihkan.`, `Restore finished: ${cadanganAngka(masuk)} rows restored.`),
+              ? tt(`Pemulihan selesai: ${cadanganAngka(masuk)} baris dipulihkan, ${cadanganAngka(gagal)} gagal. Rinciannya di panel Cadangan Data.`, `Restore finished: ${cadanganAngka(masuk)} row(s) restored, ${cadanganAngka(gagal)} failed. See the Data Backup panel for details.`)
+              : tt(`Pemulihan selesai: ${cadanganAngka(masuk)} baris dipulihkan.`, `Restore finished: ${cadanganAngka(masuk)} row(s) restored.`),
             lapor.terhenti ? "danger" : gagal ? "warning" : "success",
           );
           // Papan jadwal ikut segar tanpa memuat ulang halaman

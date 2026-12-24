@@ -743,13 +743,14 @@ function ciplXlSi(wb, d, mdw) {
   teksPenuh(ttPx(12), tempat, { font: tempat.font });
   const salam = satu("Regards,", 10.5);
   teksPenuh(0, salam, { font: salam.font });
-  const ttd = satu("SIGN & STAMP", 10.5, { b: true, u: true });
-  const rTtd = teksPenuh(ttPx(84), ttd, { font: ttd.font });
-  // Stempel perusahaan di ruang 84 px di atas "SIGN & STAMP" (teks rata bawah), sejajar awal teks surat
+  const ttd = satu(CIPL_SI_TTD, 10.5, { b: true, u: true });
+  const ruangTtd = d.ruangTtd || ttPx(CIPL_SI_RUANG_TTD.dasar); // setinggi ruang di cetakannya (ciplSiTata)
+  const rTtd = teksPenuh(ruangTtd, ttd, { font: ttd.font });
+  // Stempel perusahaan di ruang tanda tangan, di atas "Authorized Signature" (teks rata bawah), sejajar awal teks surat
   if (d.stempel) {
     ciplXlStempel(wb, ws, d.stempel, {
       r1: rTtd, c1: 1, c2: nK, tinggi: (r) => (r === rTtd ? ciplXlTinggi(P.tinggi[r]) : 0), lebar: (c) => lebarPt(c, c),
-      atasPt: 0, ruangPt: ttPx(84), kiriPt: CIPL_XL_TEPI,
+      atasPt: 0, ruangPt: ruangTtd, kiriPt: CIPL_XL_TEPI,
     });
   }
 

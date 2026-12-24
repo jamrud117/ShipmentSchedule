@@ -37,9 +37,12 @@
 /* ==================================================================
    A. DASAR
 ================================================================== */
+/* Ganti baris yang rapi: paragraf tidak menyisakan satu kata sendirian di
+   baris terakhir (pretty), judul & kepala tabel terbagi rata (balance) */
 body {
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  text-wrap: pretty;
 }
 /* Angka rata lebar di semua tempat angka dibandingkan atas-bawah */
 table,
@@ -47,7 +50,7 @@ table,
 .kt-nilai,
 .docsteps-count,
 .list-count,
-.board-today-date,
+.ov-hari-ini,
 .agenda-count,
 .task-detail,
 .pagination-info {
@@ -55,7 +58,8 @@ table,
 }
 h1,
 h2,
-h3 {
+h3,
+th {
   text-wrap: balance;
 }
 ::selection {
@@ -205,126 +209,6 @@ button.site-nav-link {
 }
 .board-sub b {
   font-weight: 600;
-}
-/* TANGGAL HARI INI -- acuan semua hitung mundur (H-1, Telat 2h). Satu
-   elemen per halaman (<p class="board-today">, diisi paintTodayStamps),
-   tampilannya beda per ukuran layar karena ruangnya beda; letaknya diatur
-   kisi .board-head (css/shell.css). Kuningan = "sekarang", tanpa garis.
-     kepala sempit      baris kecil DI ATAS judul, selebar isinya:
-     (< 560px, ponsel)  [kalender] Hari ini · Selasa, 17 November 2026
-     kepala >= 560px    KARTU KALENDER di ruang kanan kepala
-     (tablet, desktop)  (@container papan, css/shell.css):
-                        +-----+
-                        | SEL |  Hari ini
-                        |  17 |  November 2026
-                        +-----+
-                        hari & tanggal di kartu; "Selasa, 17 " pada
-                        teksnya (.bt-panjang) disembunyikan dari mata
-                        tapi tetap dibacakan pembaca layar.
-   Dulu: blok dua baris bergaris kuningan di ujung kanan; di ponsel turun
-   ke bawah sakelar buku dengan garis siku (atas + kiri). */
-.board-today {
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 2px 7px;
-  margin: 0 0 8px;
-  font-family: var(--font-body);
-  font-size: var(--t-sm);
-  line-height: 1.35;
-  color: var(--n-600);
-}
-.board-today > .bi {
-  font-size: 0.95em;
-  color: var(--tsec-600);
-}
-.board-today-label {
-  font-weight: 600;
-  color: var(--tsec-600);
-}
-.board-today-date {
-  font-weight: 500;
-}
-/* Titik pemisah digambar, bukan karakter "·" -- tidak ikut dibacakan */
-.board-today-date::before {
-  content: "";
-  display: inline-block;
-  width: 3px;
-  height: 3px;
-  margin: 0 7px 0 0;
-  border-radius: 50%;
-  background: var(--n-400);
-  vertical-align: middle;
-}
-@container papan (min-width: 560px) {
-  .board-today {
-    display: grid;
-    grid-template-columns: auto auto;
-    grid-template-areas:
-      "kartu label"
-      "kartu isi";
-    align-items: center;
-    column-gap: 12px;
-    row-gap: 1px;
-    margin: 0;
-  }
-  .board-today > .bi,
-  .board-today-date::before {
-    display: none;
-  }
-  .bt-kartu {
-    grid-area: kartu;
-    display: flex;
-    flex-direction: column;
-    width: 3.375rem;
-    overflow: hidden;
-    text-align: center;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: var(--r-md);
-    box-shadow: var(--sh-xs);
-  }
-  .bt-hari {
-    padding: 3px 0 2px;
-    background: var(--sec-100);
-    color: var(--tsec-700);
-    font-size: 0.6875rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    line-height: 1.3;
-    text-transform: uppercase;
-  }
-  .bt-tgl {
-    padding: 3px 0 5px;
-    font-family: var(--font-board);
-    font-size: 1.625rem;
-    font-weight: 600;
-    line-height: 1;
-    color: var(--tp-700);
-  }
-  .board-today-label {
-    grid-area: label;
-    align-self: end;
-  }
-  .board-today-date {
-    grid-area: isi;
-    align-self: start;
-    font-size: var(--t-base);
-    font-weight: 600;
-    color: var(--ink);
-    white-space: nowrap;
-  }
-  /* "Selasa, 17 " -- sudah tampil di kartu; tetap dibacakan */
-  .bt-panjang {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    margin: -1px;
-    padding: 0;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
 }
 .board :focus-visible {
   outline-color: var(--focus-ring);
@@ -752,16 +636,9 @@ table.item-table th,
 
 /* Tanggal = angka papan penunjuk. Kotaknya tetap bisa diklik & diketik,
    garis tipisnya cukup menandai itu. */
-.date-strip {
-  margin-top: 14px;
-  padding-top: 0;
-  border-top: 0;
-}
-/* Update ETD/ETA di strip delay tepat di bawah ETD/ETA: kisinya sama
-   (card.css), jaraknya juga harus sama */
 .date-strip,
-.delay-strip-fields {
-  gap: 10px 24px;
+.collapsed-dates {
+  margin-top: 14px;
 }
 .date-field label {
   font-size: var(--t-xs);
@@ -969,7 +846,7 @@ table.item-table th,
 .page-form-title {
   font-family: var(--font-board);
   font-weight: 600;
-  font-size: 1.55rem;
+  font-size: clamp(1.1rem, 5.2vw, 1.55rem); /* judulnya utuh di ponsel */
   letter-spacing: 0;
   color: var(--tp-700);
 }
@@ -1004,9 +881,10 @@ table.item-table th,
   border-bottom: 3px solid transparent;
   border-radius: 0;
   margin-bottom: -1px;
-  padding: 12px 10px 10px;
+  /* Ponsel: nama langkahnya utuh ("Documents") */
+  padding: 12px clamp(2px, 2vw - 4px, 10px) 10px;
   color: var(--n-600);
-  font-size: var(--t-base);
+  font-size: clamp(0.75rem, 3.6vw, var(--t-base));
 }
 .nav-detail .nav-link:hover:not(.active),
 .nav-detail .nav-link:not(.active):hover {
@@ -1368,7 +1246,6 @@ table.item-table th,
    (dan, sesudah Sync, tombol ikon Kembalikan) ringkas di sampingnya. */
 .kurs-baris {
   display: flex;
-  align-items: center;
   gap: 8px;
 }
 .kurs-baris > .input-affix {
@@ -1378,11 +1255,13 @@ table.item-table th,
 .kurs-baris > .kurs-sync {
   flex: 0 0 auto;
   flex-wrap: nowrap;
+  align-items: stretch;
   gap: 6px;
   margin-top: 0;
 }
 .kurs-baris .kurs-sync-btn {
-  height: 38px;
+  height: auto;
+  border-radius: var(--r-md);
 }
 .kurs-sync-kembali {
   display: inline-grid;

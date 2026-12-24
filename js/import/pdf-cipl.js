@@ -646,8 +646,8 @@ function parseCiplPdfText(text, pagesItems) {
   }
   notes.push(
     tt(
-      "Hasil baca PDF CIPL ini best-effort — mohon cek ulang moda transportasi, HS Code, dan nama barang sebelum simpan.",
-      "This CIPL PDF was read on a best-effort basis — please double-check the transport mode, HS Codes and item names before saving.",
+      "CIPL terbaca dari PDF. Periksa lagi moda transportasi, HS Code, dan nama barangnya sebelum disimpan.",
+      "CIPL read from the PDF. Check the transport mode, HS Codes and item names before saving.",
     ),
   );
 

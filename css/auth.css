@@ -165,14 +165,14 @@ body.is-locked {
 }
 
 /* Menu akun — tempat pilihan bahasa & tombol Keluar. Membuka KE ATAS
-   dari chip (chip-nya di dasar layar), selebar chip. */
+   dari chip (chip-nya di dasar layar), selebar isinya. */
 .user-menu {
   position: absolute;
   left: 0;
-  right: 0;
   bottom: calc(100% + 8px);
   z-index: 1050;
-  min-width: 220px;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 32px));
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--r-lg);
@@ -198,7 +198,6 @@ body.is-locked {
 @media (min-width: 992px) {
   body.sb-rel .user-menu {
     left: calc(100% + 14px);
-    right: auto;
     bottom: 0;
   }
   body.sb-rel .user-menu::before {
@@ -289,7 +288,7 @@ body.is-viewer #btnBulkImport,
 body.is-viewer #btnDeleteAll,
 body.is-viewer [data-action="edit"],
 body.is-viewer [data-action="delete"],
-body.is-viewer .copy-template-dropdown,
+body.is-viewer .pr-menu,
 body.is-viewer [data-ov-action="new"],
 body.is-viewer [data-del-num],
 /* Halaman HS Code TERBUKA untuk viewer (mencari HS Code bagian dari
@@ -298,7 +297,6 @@ body.is-viewer #btnHsCodeAdd,
 body.is-viewer .hs-kol-aksi,
 body.is-viewer [data-edit-hscode],
 body.is-viewer [data-del-hscode],
-body.is-viewer [data-tarif-pref-hs],
 /* Masterlist: semua yang mencatat / mengubah membawa kelas .mst-ubah. */
 body.is-viewer .mst-ubah,
 body.is-viewer .btn-note-send,
@@ -326,6 +324,7 @@ body.tutup-docnum .nav-docnum,
 body.tutup-hscode .site-nav-link[data-page="hscode"],
 body.tutup-masterlist .site-nav-link[data-page="masterlist"],
 body.tutup-checker .site-nav-link[data-page="checker"],
+body.tutup-banding .site-nav-link[data-page="banding"],
 body.tutup-accounts .site-nav-link[data-page="accounts"],
 /* Pintasan N (jadwal baru) di kaki halaman */
 body.tutup-form .pintasan-form {
@@ -361,7 +360,7 @@ body.is-viewer .dn-pengaturan-tombol {
    Form terbuka HANYA di tampilan Ajukan: di Riwayat ia ikut disembunyikan
    seperti form peran lain (dulu !important-nya menang atas
    .dn-lihat-riwayat, dan form PO tertumpuk di atas riwayatnya). */
-body.hanya-popr .docnum-tab:not([data-docnum-tab="po"]):not([data-docnum-tab="pr"]) {
+body.hanya-popr .docnum-tab:not([data-docnum-tab="po"]):not([data-docnum-tab="pr"]):not([data-docnum-tab="do"]) {
   display: none !important;
 }
 body.hanya-popr #viewDocNum:not(.dn-lihat-riwayat) :is([data-docnum-panel="po"], [data-docnum-panel="pr"]).active {
@@ -369,6 +368,19 @@ body.hanya-popr #viewDocNum:not(.dn-lihat-riwayat) :is([data-docnum-panel="po"],
 }
 body.hanya-popr .docnum-actions {
   display: flex !important;
+}
+/* SURAT JALAN: semua peran kecuali Viewer (body.boleh-sj, bolehSj) --
+   form & tombol Ajukan-nya terbuka di tampilan Ajukan. */
+body.boleh-sj #viewDocNum:not(.dn-lihat-riwayat) [data-docnum-panel="do"].active {
+  display: block !important;
+}
+body.boleh-sj #viewDocNum:not(.dn-lihat-riwayat) .docnum-actions {
+  display: flex !important;
+}
+/* Seri Nomor & "Simpan penanda tangan" (bawaan bersama) hanya untuk EXIM */
+body.is-viewer .do-seri,
+body.is-viewer [data-ttd-simpan="do"] {
+  display: none !important;
 }
 
 /* Dropdown status di kartu: tetap terlihat supaya isinya terbaca, tapi
@@ -432,12 +444,9 @@ body.is-viewer .status-select {
   color: var(--n-700);
 }
 .cadangan-aksi {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
   gap: 8px;
-}
-.cadangan-aksi > button {
-  flex: 1 1 auto;
 }
 /* Baris kedua (lampiran .zip, cadangan-lampiran.js): jarak sama dengan antar tombol */
 .cadangan-aksi + .cadangan-aksi {
@@ -652,6 +661,12 @@ body.is-viewer .status-select {
   white-space: nowrap;
   flex-shrink: 0;
 }
+/* Dua kolom di layar sedang: tanggalnya mengalah supaya nama & surelnya tidak terpotong di tengah kata */
+@media (min-width: 992px) and (max-width: 1199.98px) {
+  .acct-since {
+    display: none;
+  }
+}
 .acct-role {
   flex-shrink: 0;
   width: 140px;
@@ -802,8 +817,8 @@ body.is-viewer .status-select {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex: 1 1 600px;
-  max-width: 700px;
+  flex: 1 1 460px;
+  max-width: 560px;
   justify-content: flex-end;
 }
 /* Berawalan .hs-bar: aturan umum .search-box (dashboard.css) mematok
@@ -816,34 +831,30 @@ body.is-viewer .status-select {
   max-width: none;
   margin: 0;
 }
-.hs-muat {
+/* Titik tiga berdiri: Muat Ulang, Unduh Excel, Cetak -- setinggi kotak cari & tombol Tambah */
+.hs-lain {
   flex-shrink: 0;
+}
+.hs-lain .btn-more {
   width: 38px;
   height: 38px;
-  padding: 0;
-  display: inline-grid;
-  place-items: center;
 }
-/* Cetak & Excel (hscode-print.js): tombol tenang ikon + label pendek;
-   di layar sempit tinggal ikonnya (tooltip & aria-label tetap). */
-.hs-alat {
-  flex-shrink: 0;
-  height: 38px;
-  padding: 0 11px;
-  display: inline-flex;
+/* Baris saringan di atas tabelnya (renderHsSaring): tiga dropdown selebar
+   teks terpanjangnya; di ponsel mengisi barisnya */
+.hs-saring:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  white-space: nowrap;
+  gap: 8px 10px;
+  padding: 12px var(--sp-5);
+  border-bottom: 1px solid var(--n-100);
 }
-@media (max-width: 1199.98px) {
-  .hs-alat {
-    width: 38px;
-    padding: 0;
-  }
-  .hs-alat-teks {
-    display: none;
-  }
+.hs-saring .control-select {
+  max-width: 100%;
+}
+.hs-saring-hapus {
+  height: 34px;
+  padding: 0 10px;
 }
 .hs-tambah {
   flex-shrink: 0;
@@ -853,8 +864,8 @@ body.is-viewer .status-select {
   justify-content: center;
   gap: 6px;
 }
-/* PONSEL KECIL: kotak cari selebar penuh di baris sendiri, lalu muat
-   ulang + Tambah (melebar) di bawahnya. Sebaris bertiga, kotak cari
+/* PONSEL KECIL: kotak cari selebar penuh di baris sendiri, lalu Tambah
+   (melebar) + titik tiga di bawahnya. Sebaris bertiga, kotak cari
    tinggal 68px di layar 360px dan tombol Tambah terpotong di 320px. */
 @media (max-width: 480px) {
   .hs-bar-aksi {
@@ -867,6 +878,12 @@ body.is-viewer .status-select {
     flex: 1 1 auto;
   }
 }
+/* Bentuk daftarnya mengikuti LEBAR DAFTARNYA (bukan lebar layar: laptop
+   bersidebar terbuka bisa sesempit tablet) -- tabel; < 1.000px kategori &
+   lencana lartas boleh dua baris; < 840px kartu. */
+#hsCodeList {
+  container: hs-daftar / inline-size;
+}
 .hs-tabel-wrap {
   overflow-x: auto;
 }
@@ -874,18 +891,45 @@ body.is-viewer .status-select {
   width: 100%;
   border-collapse: collapse;
 }
+/* Semua kolom RATA TENGAH (23 Des 2026) dan lebarnya dibagi menurut isinya:
+   di layar lebar sisanya tidak menumpuk di Nama Barang & Catatan sementara
+   kolom lain berdesakan. */
 .hs-tabel th {
-  padding: 10px var(--sp-5);
+  padding: 10px var(--sp-4);
   font-size: var(--t-xs);
   color: var(--n-500);
   border-bottom: 1px solid var(--n-100);
-  text-align: left;
+  text-align: center;
   white-space: nowrap;
 }
 .hs-tabel td {
-  padding: 9px var(--sp-5);
+  padding: 9px var(--sp-4);
   border-bottom: 1px solid var(--n-100);
+  text-align: center;
   vertical-align: middle;
+}
+.hs-kol-no {
+  width: 4%;
+  font-variant-numeric: tabular-nums;
+}
+.hs-kol-nama {
+  width: 19%;
+}
+.hs-kol-kode,
+.hs-kol-kategori {
+  width: 11%;
+}
+.hs-kol-tarif {
+  width: 7%;
+}
+.hs-kol-coo {
+  width: 10%;
+}
+.hs-kol-lartas {
+  width: 11%;
+}
+.hs-kol-catatan {
+  width: 18%;
 }
 .hs-tabel tbody tr:last-child td {
   border-bottom: 0;
@@ -893,63 +937,36 @@ body.is-viewer .status-select {
 .hs-tabel tbody tr:hover td {
   background: var(--n-50);
 }
-.hs-tabel th.hs-kol-kode,
-.hs-tabel td.hs-kol-kode {
-  width: 1%;
-  text-align: center;
+.hs-kol-kode,
+.hs-kol-kategori,
+.hs-kol-tarif,
+.hs-kol-coo,
+.hs-kol-lartas {
   white-space: nowrap;
 }
-.hs-tabel td.hs-kol-catatan {
+.hs-tabel :is(td.hs-kol-no, td.hs-kol-catatan) {
   font-size: var(--t-sm);
   color: var(--n-600);
 }
-.hs-tanpa-catatan,
-.hs-tanpa-lartas,
-.hs-tanpa-coo {
+.hs-tabel td.hs-kol-kategori {
+  font-size: var(--t-sm);
+}
+/* Belum diisi: tanda pisah redup */
+.hs-tabel td.hs-kosong {
   color: var(--text-subtle);
 }
-/* COO per HS Code: "Bisa terbit" hijau, "N/A" kelabu */
-.hs-tabel th.hs-kol-coo,
-.hs-tabel td.hs-kol-coo {
-  width: 1%;
-  text-align: center;
-  white-space: nowrap;
+@container hs-daftar (max-width: 1099.98px) {
+  .hs-tabel :is(th, td) {
+    padding-left: var(--sp-3);
+    padding-right: var(--sp-3);
+  }
 }
-/* Chip COO + tarif preferensi per jenis COO di bawahnya (tarifPrefHsHtml) */
-.hs-coo-isi {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
+@container hs-daftar (max-width: 999.98px) {
+  .hs-tabel td:is(.hs-kol-kategori, .hs-kol-lartas) {
+    white-space: normal;
+  }
 }
-.hs-pref {
-  max-width: 240px;
-  font-size: var(--t-xs);
-  font-variant-numeric: tabular-nums;
-  color: var(--n-600);
-  white-space: normal;
-  line-height: 1.35;
-  text-align: center;
-}
-.hs-pref-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 2px 7px;
-  border: 1px solid transparent;
-  border-radius: var(--r-xs);
-  background: none;
-  cursor: pointer;
-}
-.hs-pref-btn:hover,
-.hs-pref-btn:focus-visible {
-  border-color: var(--p-200);
-  background: var(--p-50);
-  color: var(--tp-600);
-}
-.hs-pref-btn.is-kosong {
-  color: var(--text-subtle);
-}
+/* COO per HS Code: "Applicable" hijau, "N/A" kelabu */
 .hs-coo {
   display: inline-block;
   padding: 2px 8px;
@@ -969,27 +986,15 @@ body.is-viewer .status-select {
   background: var(--n-50);
   border-color: var(--border);
 }
-.hs-tabel th.hs-kol-lartas,
-.hs-tabel td.hs-kol-lartas {
-  width: 1%;
-  white-space: nowrap;
-}
-/* Tarif BM per HS Code (tarif-hs.js): angka rata kanan; kosong = redup */
-.hs-tabel th.hs-kol-tarif,
-.hs-tabel td.hs-kol-tarif {
-  width: 1%;
-  text-align: right;
-  white-space: nowrap;
+/* Tarif BM per HS Code (tarif-hs.js) */
+.hs-kol-tarif {
   font-variant-numeric: tabular-nums;
 }
-.hs-tanpa-tarif {
-  color: var(--text-subtle);
-}
-/* Tanda lartas per HS Code (PI / LS / SNI) -- juga dipakai kartu
-   Dokumen Pelengkap di form. */
+/* Tanda lartas per HS Code: "PI", "LS", "SNI" */
 .lartas-chip {
   display: inline-block;
-  margin-right: 4px;
+  white-space: nowrap;
+  margin: 2px;
   padding: 2px 7px;
   border-radius: var(--r-xs);
   font-family: var(--font-mono);
@@ -1053,7 +1058,11 @@ body.is-viewer .status-select {
 .hscode-actions {
   display: flex;
   gap: 4px;
-  justify-content: flex-end;
+  justify-content: center;
+}
+/* Tulisan Ubah / Hapus: hanya di kartu ponsel, di tabel cukup ikonnya */
+.hs-aksi-teks {
+  display: none;
 }
 /* Dua kelas: menang atas .pagination-bar umum (dashboard.css), yang
    berjarak atas-bawah tapi TANPA jarak kiri-kanan -- di panel tanpa
@@ -1069,61 +1078,153 @@ body.is-viewer .status-select {
   background: var(--n-50);
   border-top: 1px solid var(--border);
 }
-/* PONSEL: bilah atas bertumpuk (judul, lalu cari + muat ulang + Tambah
-   sebaris), dan tiap baris tabel jadi kartu ringkas: nama & kode di
-   kiri, aksi di kanan, catatan di bawahnya. */
+/* PONSEL: bilah atas bertumpuk (judul, lalu cari + Tambah + titik tiga),
+   dropdown saringan mengisi barisnya */
 @media (max-width: 767px) {
   .hs-bar-aksi {
     flex: 1 1 100%;
     max-width: none;
   }
-  .hs-tabel thead {
-    display: none;
+  .hs-saring .control-select {
+    flex: 1 1 auto;
   }
+  .pagination-bar.hs-halaman {
+    padding: 10px var(--sp-4);
+  }
+}
+/* "Tanpa Lartas" hanya di kartu; tabel cukup tanda pisah */
+.hs-tanpa-lartas {
+  display: none;
+}
+/* DAFTAR SEMPIT (ponsel, tablet): baris = kartu seperti riwayat Nomor
+   Dokumen (docnum.css), empat sudutnya tetap:
+     nama barang                 Tarif BM 5%
+     [PI] [LS]                 [84807190 (salin)]
+     Ubah            |                 Hapus
+   Lencana setinggi tombol HS Code (30px); Ubah | Hapus bertulisan selebar
+   kartu (44px = sasaran sentuh yang nyaman). Kolom lain lewat Ubah. */
+@container hs-daftar (max-width: 839.98px) {
   .hs-tabel,
-  .hs-tabel tbody,
   .hs-tabel td {
     display: block;
   }
-  /* Baris = kartu: nama selebar kartu, lalu kode, tarif, COO & lartas
-     MENGALIR (membungkus ke baris berikutnya bila tidak muat), catatan di
-     bawah; tombol aksi di pojok kanan atas, ruangnya disisihkan lewat
-     padding kanan -- tidak pernah terdorong keluar kartu. */
-  .hs-tabel tr {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
+  .hs-tabel thead,
+  .hs-strip,
+  .hs-tabel :is(td.hs-kol-no, td.hs-kol-kategori, td.hs-kol-coo, td.hs-kol-catatan) {
+    display: none;
+  }
+  .hs-tabel tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr));
+    gap: 10px;
+    padding: 12px var(--sp-5);
+  }
+  .hs-tabel tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-rows: 1fr auto auto;
+    grid-template-areas:
+      "nama nama tarif"
+      "lartas kode kode"
+      "aksi aksi aksi";
     align-items: center;
-    gap: 6px var(--sp-3);
-    padding: 11px calc(var(--sp-4) + 92px) 11px var(--sp-4);
-    border-bottom: 1px solid var(--n-100);
+    column-gap: 12px;
+    padding: 14px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface);
   }
-  .hs-tabel tbody tr:last-child {
-    border-bottom: 0;
-  }
-  .hs-tabel td {
+  .hs-tabel tbody tr td {
+    width: auto;
     padding: 0;
     border: 0;
-  }
-  .hs-tabel tbody tr:hover td {
     background: none;
+    text-align: left;
   }
-  .hs-tabel td.hs-kol-nama { flex: 1 1 100%; }
-  .hs-tabel td.hs-kol-kode { width: auto; text-align: left; }
-  .hs-tabel td.hs-kol-catatan { flex: 1 1 100%; font-size: var(--t-xs); }
-  .hs-tabel td.hs-kol-aksi { position: absolute; top: 11px; right: var(--sp-4); width: auto; }
-  .hs-tabel td.hs-kol-lartas { width: auto; }
-  .hs-tabel td.hs-kol-tarif { width: auto; text-align: left; }
-  .hs-tabel td.hs-kol-coo { width: auto; }
-  .hs-tabel .hs-coo-isi { flex-direction: row; flex-wrap: wrap; }
-  .hs-tabel .hs-pref { text-align: left; }
-  .hs-tabel td.hs-kol-tarif::before { content: attr(data-label) " "; color: var(--text-subtle); font-size: var(--t-xs); }
-  .hs-tabel td.hs-tanpa-catatan,
-  .hs-tabel td.hs-tanpa-lartas,
-  .hs-tabel td.hs-tanpa-coo,
-  .hs-tabel td.hs-tanpa-tarif { display: none; }
-  .pagination-bar.hs-halaman {
-    padding: 10px var(--sp-4);
+  .hs-tabel td.hs-kol-nama {
+    grid-area: nama;
+    align-self: start;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+  .hs-tabel td.hs-kol-tarif {
+    grid-area: tarif;
+    align-self: start;
+    font-size: var(--t-sm);
+    font-weight: 700;
+    line-height: calc(1.4 * var(--t-base));
+    color: var(--n-900);
+  }
+  .hs-tabel td.hs-kol-tarif::before {
+    content: attr(data-label) " ";
+    font-weight: 500;
+    color: var(--n-500);
+  }
+  .hs-tabel td.hs-kol-tarif.hs-kosong {
+    color: var(--text-subtle);
+  }
+  .hs-tabel :is(td.hs-kol-lartas, td.hs-kol-kode) {
+    margin-top: 12px;
+  }
+  .hs-tabel td.hs-kol-lartas {
+    grid-area: lartas;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .hs-tanpa-lartas {
+    display: inline;
+    font-size: var(--t-sm);
+    color: var(--n-500);
+  }
+  .hs-tabel td.hs-kol-kode {
+    grid-area: kode;
+    justify-self: end;
+  }
+  .hs-tabel :is(.lartas-chip, .hscode-code) {
+    display: inline-flex;
+    align-items: center;
+    height: 30px;
+    margin: 0;
+    padding-block: 0;
+  }
+  .hs-tabel .lartas-chip {
+    padding-inline: 11px;
+    font-size: var(--t-xs);
+  }
+  .hs-tabel tbody tr td.hs-kol-aksi {
+    grid-area: aksi;
+    width: auto;
+    margin: 14px -16px -14px;
+    border-top: 1px solid var(--border);
+  }
+  .hscode-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0;
+  }
+  .hscode-actions .icon-btn {
+    width: 100%;
+    height: 44px;
+    gap: 6px;
+    border: 0;
+    border-radius: 0 0 calc(var(--r-md) - 1px) 0;
+    background: transparent;
+    color: var(--n-700);
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 1;
+  }
+  .hscode-actions .icon-btn:first-child {
+    border-radius: 0 0 0 calc(var(--r-md) - 1px);
+    box-shadow: inset -1px 0 0 var(--border);
+  }
+  .hscode-actions .icon-btn .bi {
+    font-size: 14px;
+    color: var(--n-500);
+  }
+  .hs-aksi-teks {
+    display: inline;
   }
 }
 .acct-role:disabled {
@@ -1286,54 +1387,107 @@ body.is-viewer .status-select {
 
 /* Kotak isian aplikasi */
 
-/* Isian kotak ini tersusun di kisi enam lajur. Bawaannya tiap isian
-   selebar kotak; .prompt-field--half (lebar: "setengah" di showPrompt)
-   memakai separuhnya, .prompt-field--third ("sepertiga") sepertiganya.
-   Jarak antarisian datang dari `gap` kisi -- bukan dari margin
-   label/kotak, yang dulu membuat jaraknya berbeda antara isian yang
-   punya petunjuk dan yang tidak. */
-#promptFields {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+/* Isian kotak ini tersusun dalam baris yang membungkus. Bawaannya tiap
+   isian selebar kotak; .prompt-field--half (lebar: "setengah" di
+   showPrompt) memakai separuhnya, .prompt-field--third ("sepertiga")
+   sepertiganya. Tanggal di baris itu (.prompt-field--tanggal) selebar
+   tanggalnya dan isian di sampingnya mengisi sisa baris: dulu kotak
+   tanggal yang pendek menyisakan celah ±150px sebelum isian berikutnya.
+   Jarak antarisian datang dari `gap` -- bukan dari margin label/kotak,
+   yang dulu membuat jaraknya berbeda antara isian yang punya petunjuk
+   dan yang tidak. .prompt-isi = wadah isiannya: #promptFields, atau
+   panel tiap tab di dalamnya. */
+.prompt-isi:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
   gap: 14px 12px;
+}
+#promptFields {
   margin-top: var(--sp-1);
 }
-#promptFields > * {
-  grid-column: 1 / -1;
+.prompt-isi > * {
+  flex: 0 0 100%;
   min-width: 0;
 }
-#promptFields > .prompt-field--half {
-  grid-column: span 3;
+.prompt-isi > .prompt-field--half {
+  flex-basis: calc(50% - 6px);
 }
-#promptFields > .prompt-field--third {
-  grid-column: span 2;
+.prompt-isi > .prompt-field--third {
+  flex-basis: calc((100% - 24px) / 3);
+}
+.prompt-isi > .prompt-field--tanggal {
+  flex: 0 1 auto;
+  max-width: calc(50% - 6px);
+}
+.prompt-isi > .prompt-field--tanggal + :is(.prompt-field--half, .prompt-field--third):not(.prompt-field--tanggal),
+.prompt-isi > :is(.prompt-field--half, .prompt-field--third):not(.prompt-field--tanggal):has(+ .prompt-field--tanggal) {
+  flex-grow: 1;
 }
 .prompt-dialog--lebar {
   max-width: 600px;
 }
-@media (max-width: 479.98px) {
-  #promptFields > .prompt-field--half,
-  #promptFields > .prompt-field--third {
-    grid-column: 1 / -1;
-  }
-  /* Kotak Tarif Preferensi (tarif-hs.js): 24 jenis COO -- dua per baris */
-  .prompt-dialog--tarif-pref #promptFields > .prompt-field--third {
-    grid-column: span 3;
-  }
-}
-/* Kotak Tarif Preferensi: baris Buka INSW selebar kotak; angka hasil tempelan ditandai */
-#promptFields > .tp-insw {
-  grid-column: 1 / -1;
+/* TAB DI KOTAK ISIAN (showPrompt `tabs`): bergaris bawah seperti tab jenis
+   di riwayat Nomor Dokumen, di luar badan yang digulir. Kotaknya rata atas:
+   tinggi isi tiap tab berbeda, judul & tab-nya tetap di tempat. */
+.prompt-tabs:not([hidden]) {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px 10px;
+  flex-shrink: 0;
+  gap: 22px;
+  padding: 0 var(--sp-6);
+  border-bottom: 1px solid var(--border);
 }
-.tp-insw-ket {
-  font-size: var(--t-xs);
-  color: var(--text-subtle);
+.prompt-tab {
+  margin-bottom: -1px;
+  padding: 8px 2px 9px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  font-size: var(--t-base);
+  font-weight: 600;
+  color: var(--n-500);
 }
-.prompt-dialog--tarif-pref .login-input.is-tempel {
+.prompt-tab:hover {
+  color: var(--tp-700);
+}
+.prompt-tab.active {
+  border-bottom-color: var(--p-600);
+  color: var(--tp-600);
+}
+.prompt-dialog--tab.modal-dialog-centered {
+  align-items: flex-start;
+}
+@media (min-width: 900px) {
+  .prompt-dialog--lebar.prompt-dialog--tab {
+    max-width: 860px;
+  }
+}
+/* Tab Tarif COO kotak HS Code (tarif-hs.js): 24 jenis COO, empat per baris
+   di layar komputer, dua di ponsel; angka hasil tempelan ditandai */
+@media (max-width: 479.98px) {
+  .prompt-isi > :is(.prompt-field--half, .prompt-field--third):not(.prompt-field--tanggal) {
+    flex-basis: 100%;
+  }
+  .prompt-isi.prompt-pane--tarif-coo > .prompt-field.prompt-field--third {
+    flex-basis: calc(50% - 6px);
+  }
+}
+@media (min-width: 900px) {
+  .prompt-pane--tarif-coo > .prompt-field--third {
+    flex-basis: calc((100% - 36px) / 4);
+  }
+  /* Kotak tempel sebaris saja: isinya tidak untuk dibaca */
+  .prompt-pane--tarif-coo .prompt-field textarea.login-input {
+    min-height: 42px;
+    max-width: none;
+  }
+}
+.prompt-teks {
+  margin: 0;
+  font-size: var(--t-sm);
+  line-height: 1.55;
+  color: var(--n-600);
+}
+.prompt-pane--tarif-coo .login-input.is-tempel {
   border-color: var(--s-ok-line);
   background: var(--s-ok-bg);
 }
@@ -1432,7 +1586,8 @@ body.is-viewer .status-select {
 .prompt-checks-kepala .prompt-label {
   margin-bottom: 0;
 }
-.prompt-semua {
+.prompt-semua,
+.prompt-aksi-isian {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -1448,7 +1603,8 @@ body.is-viewer .status-select {
   cursor: pointer;
   user-select: none;
 }
-.prompt-semua:hover {
+.prompt-semua:hover,
+.prompt-aksi-isian:hover {
   border-color: var(--p-300);
 }
 .prompt-semua input {
@@ -1537,6 +1693,11 @@ body.is-viewer .status-select {
   border-radius: var(--r-sm);
   padding: 8px 11px;
   margin-top: var(--sp-3);
+}
+/* Kotak isian: pesannya di luar badan yang digulir, di atas tombolnya */
+.modal-content > .prompt-error {
+  flex-shrink: 0;
+  margin: 0 var(--sp-6) var(--sp-4);
 }
 
 /* Layar sambutan — menutup jeda antara halaman terbuka dan sesi selesai
@@ -1640,8 +1801,11 @@ body.is-viewer .status-select {
   margin: 0;
   padding: var(--sp-5) var(--sp-4) var(--sp-3) var(--sp-6);
 }
-.modal-content > .dialog-head + .dialog-body {
+.modal-content > :is(.dialog-head, .prompt-tabs[hidden]) + .dialog-body {
   padding-top: var(--sp-1);
+}
+.modal-content > .prompt-tabs + .dialog-body {
+  padding-top: var(--sp-4);
 }
 /* Tombol tutup (X) di kepala: sama di semua kotak dialog. Menutup =
    batal tanpa memilih apa pun; Esc & klik di luar kotak berbuat sama. */
@@ -1684,6 +1848,7 @@ body.is-viewer .status-select {
   color: var(--ink);
   margin: 0;
   line-height: 1.25;
+  text-wrap: balance;
 }
 .dialog-text {
   font-size: var(--t-base);
@@ -1696,17 +1861,130 @@ body.is-viewer .status-select {
 .dialog-text:empty {
   display: none;
 }
+/* ISI KOTAK KONFIRMASI (isiKonfirmasiHtml, feedback.js): kalimat utama,
+   lalu datanya berpasangan label | nilai di kotak bertepi, lalu catatan
+   berikon. Kata tidak dipenggal di tengah (kecuali nomor yang memang lebih
+   panjang dari kotaknya) dan baris terakhir tidak menyisakan satu kata. */
+#confirmMessage {
+  white-space: normal;
+  text-wrap: pretty;
+}
+#confirmMessage > * + * {
+  margin-top: 12px;
+}
+.dk-teks {
+  margin: 0;
+  color: var(--ink);
+  /* Baris baru di pesan biasa dipertahankan */
+  white-space: pre-line;
+}
+.dk-rincian {
+  display: grid;
+  grid-template-columns: fit-content(42%) minmax(0, 1fr);
+  gap: 7px 18px;
+  margin: 0;
+  padding: 11px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--n-50);
+  font-size: var(--t-sm);
+  line-height: 1.45;
+}
+.dk-rincian > dt {
+  font-weight: 400;
+  color: var(--n-600);
+}
+.dk-rincian > dd {
+  margin: 0;
+  font-weight: 600;
+  color: var(--ink);
+  overflow-wrap: break-word;
+}
+.dk-rincian > dd > small {
+  display: block;
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--n-600);
+}
+.utuh {
+  white-space: nowrap;
+}
+.dk-tabel-wadah {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  overflow: auto;
+}
+.dk-tabel {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+  line-height: 1.4;
+}
+.dk-tabel :is(th, td) {
+  padding: 8px 12px;
+  text-align: left;
+  vertical-align: top;
+  font-weight: 400;
+  color: var(--ink);
+}
+.dk-tabel tr + tr > *,
+.dk-tabel tbody > tr > * {
+  border-top: 1px solid var(--n-100);
+}
+.dk-tabel thead th {
+  background: var(--n-50);
+  color: var(--n-600);
+}
+.dk-tabel tbody th {
+  font-weight: 600;
+}
+/* Dua jawaban yang sama-sama sah: nama tombolnya, lalu akibatnya */
+.dk-pilihan {
+  margin: 0;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+}
+.dk-pilihan > dt {
+  font-weight: 700;
+  color: var(--ink);
+}
+.dk-pilihan > dd {
+  margin: 1px 0 0;
+  color: var(--n-600);
+}
+.dk-pilihan > dd + dt {
+  margin-top: 10px;
+}
+.dk-catatan {
+  display: flex;
+  gap: 8px;
+  margin: 0;
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  color: var(--n-600);
+}
+.dk-catatan > .bi {
+  flex: none;
+  line-height: 1.5;
+}
+.dk-catatan--bahaya {
+  font-weight: 600;
+  color: var(--ts-danger);
+}
+.dk-catatan + .dk-catatan {
+  margin-top: 6px;
+}
 .dialog-foot {
   border-top: 0;
   padding: 0 var(--sp-6) var(--sp-6);
-  gap: var(--sp-2);
+  gap: var(--sp-3);
 }
 /* Kotak yang badannya bisa digulir: garis tipis memisahkan tombol aksi
    dari isian yang lewat di bawahnya. Kotak konfirmasi (.dialog-ringkas)
    cukup satu-dua kalimat -- tanpa garis, supaya tidak terasa berat. */
 .modal-dialog-scrollable .dialog-foot {
   flex-shrink: 0;
-  border-top: 1px solid var(--n-100);
+  border-top: 1px solid var(--border);
   padding-top: var(--sp-4);
   padding-bottom: var(--sp-5);
 }
@@ -1735,6 +2013,10 @@ body.is-viewer .status-select {
 @media (max-width: 419.98px) {
   .dialog-foot {
     flex-wrap: wrap;
+  }
+  /* Tombolnya panjang -> bertumpuk: tindakan utamanya di atas */
+  .dialog-ringkas .dialog-foot {
+    flex-wrap: wrap-reverse;
   }
   .dialog-foot > .btn,
   .dialog-foot > .btn-quiet,

@@ -325,7 +325,7 @@ function npRingkasPayload(row) {
   const m = npModel(row, shipment);
   if (!m.baris.length) {
     const n = simpan.baris.filter((b) => !npIsianKosong(npIsianBaris(b))).length;
-    return tt(`${n} baris berat tersimpan (jadwalnya belum termuat)`, `${n} weight row(s) saved (schedule not loaded)`);
+    return tt(`${n} berat tersimpan (jadwalnya belum dimuat)`, `${n} weight(s) saved (the schedule is not loaded yet)`);
   }
   const n = m.baris.length;
   return tt(
@@ -657,10 +657,10 @@ function npCetakUntukCipl(row, shipment) {
        ITEM  : <size>    <pattern>                    <mold no>
        CI NO : <nomor invoice>
                                       MADE IN INDONESIA
-   HANYA IKUT DICETAK BERSAMA NAME PLATE (19 Des 2026): tanpa tabel berat
-   di halaman Name Plate (npAdaIsian) Name Plate 2 tidak dicetak dan tidak
-   ada lembar Excel-nya -- sakelar Name Plate 2 tetap menentukan bila
-   beratnya sudah diisi (npNp2Ikut).
+   TERCETAK MENURUT SAKELARNYA SAJA (24 Des 2026, permintaan pengguna):
+   isinya tidak memakai berat, jadi tetap tercetak walau tabel berat di
+   halaman Name Plate belum diisi. (Name Plate 1 memuat beratnya, jadi
+   tetap menunggu tabel itu.)
 
    UKURAN = LEMBAR CONTOH PENGGUNA (DDI - CRBM - MM - 082, 19 Des 2026):
    kolom A 1,5 | B 7,125 | C 2,25 | D 44,25 | E 1,5 -- huruf Normal buku
@@ -754,6 +754,7 @@ function np2BagianItem(it) {
 // Teks ITEM persis seperti sel contohnya: "255/40R18    PS72                    S03"
 const np2TeksItem = (bagian) => (bagian || []).map((b) => b.sela + b.teks).join("");
 
+const NP2_MAKS_TANPA_KEMASAN = 50;
 function np2Model(row, shipment) {
   const p = (row && row.payload) || {};
   const items = npBarang(shipment);
@@ -765,7 +766,8 @@ function np2Model(row, shipment) {
     const carton = marks.replace(/^\s*C\s*#\s*:?\s*/i, "").trim() || marks;
     const bagian = np2BagianItem(it);
     const item = bagian.map((b) => b.teks);
-    const n = Math.max(1, box[i] || 0);
+    // Jadwal tanpa jumlah kemasan: box = Qty, wajar untuk 4 SET mold tetapi bukan 60.000 PCE -- satu label untuk barisnya
+    const n = ciplKoliBarang(it) > 0 || box[i] <= NP2_MAKS_TANPA_KEMASAN ? Math.max(1, box[i] || 0) : 1;
     for (let k = 1; k <= n; k++) label.push({ carton: n > 1 ? `${carton} (${k}/${n})` : carton, item, bagian, teksItem: np2TeksItem(bagian) });
   });
   const atur = typeof ciplAtur === "function" ? ciplAtur(row) : { warnaNp2: "#F2DCDB" };
@@ -811,18 +813,11 @@ function np2UkuranCarton(m, U) {
 }
 const np2UkuranMade = (s, U) => Math.max(7, Math.round((U.hurufMade * s) / U.huruf * 4) / 4);
 
-/* Name Plate 2 ikut (cetak & Excel)? Sakelar Name Plate 2 On DAN tabel
-   berat Name Plate sudah diisi -- Name Plate kosong = Name Plate 2 tidak
-   dicetak (19 Des 2026). */
-function npNp2Ikut(row) {
-  return npAturOn(row, "namePlate2") && npAdaIsian(((row && row.payload) || {}).namePlate);
-}
-
 /* Halaman cetak (gaya & isi) -- disisipkan cetakCipl sesudah name plate,
    sebelum SI. A3 tegak, 3 label per lembar, ukuran contoh x np2Skala()
    (halaman A3 bernama "np2" di dokumen A4). */
 function np2CetakBagian(row, shipment) {
-  if (!shipment || !npNp2Ikut(row)) return null;
+  if (!shipment || !npAturOn(row, "namePlate2")) return null;
   const m = np2Model(row, shipment);
   if (!m.label.length) return null;
   const U = NP2_UKURAN;
@@ -880,7 +875,7 @@ function np2CetakBagian(row, shipment) {
    seperti cetakan aplikasi (Excel tidak pernah MEMBESARKAN lewat "Fit
    to", jadi skalanya ditulis langsung). */
 function np2XlLembar(wb, row, shipment, mdw) {
-  if (!shipment || !npNp2Ikut(row) || typeof ciplXlLebar !== "function") return null;
+  if (!shipment || !npAturOn(row, "namePlate2") || typeof ciplXlLebar !== "function") return null;
   const m = np2Model(row, shipment);
   if (!m.label.length) return null;
   const U = NP2_UKURAN;

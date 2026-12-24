@@ -22,19 +22,22 @@
 
 const BK_TTL_MS = 60 * 1000;
 let bkCache = null;
+let bkVersi = 0; // naik tiap bkLupakan(): bacaan yang dikirim sebelumnya tidak disimpan
 
 /* Dipanggil setiap Pengajuan Dana disimpan / diubah status bayarnya:
    detail kiriman yang dibuka sesudahnya memuat ulang angkanya. */
 function bkLupakan() {
   bkCache = null;
+  bkVersi++;
 }
 
 async function bkAmbilDana(paksa) {
   if (!paksa && bkCache && Date.now() - bkCache.waktu < BK_TTL_MS) return bkCache.rows;
   // Pengajuan Dana (fund-*.js) termasuk modul tunda: ditunggu dulu bila panel dibuka sangat awal
   await muatModulTunda();
+  const versi = bkVersi;
   const rows = await fsumAmbilSemua();
-  bkCache = { waktu: Date.now(), rows };
+  if (versi === bkVersi) bkCache = { waktu: Date.now(), rows };
   return rows;
 }
 // Daftar yang sudah termuat (boleh lewat masa segarnya), tanpa memuat; null = belum pernah dimuat
@@ -48,6 +51,7 @@ function bkTerapkanBaris(id, baris) {
   return realtimePasangBaris(bkCache.rows, id, baris);
 }
 
+// Nilai uang di isian pengajuan ("1,250,000.50" / angka) -> angka, 0 kalau bukan
 const bkAngka = (v) => {
   const n = parseFloat(String(v == null ? "" : v).replace(/[^\d.-]/g, ""));
   return isFinite(n) ? n : 0;
@@ -134,8 +138,8 @@ function bkHtml(s, h) {
   const kunci = bkKunciKiriman(s);
   if (!kunci.length) {
     return `<div class="form-text-note">${escapeHtml(tt(
-      "Isi Master/House B/L atau AWB kiriman ini untuk menautkan biayanya dari Pengajuan Dana.",
-      "Fill in this shipment's Master/House B/L or AWB to link its costs from Fund Requests."))}</div>`;
+      "Isi Master/House B/L atau AWB jadwal ini supaya biayanya diambil dari Pengajuan Dana.",
+      "Fill in this schedule's Master/House B/L or AWB so its costs come from Fund Requests."))}</div>`;
   }
   if (!h.baris.length) {
     return `<div class="form-text-note">${escapeHtml(tt(
@@ -148,7 +152,7 @@ function bkHtml(s, h) {
     tanggal: tt("Tgl Invoice", "Invoice Date"),
     vendor: "Vendor",
     jenis: tt("Jenis", "Type"),
-    dibayar: tt("Dibayar", "Paid amount"),
+    dibayar: tt("Dibayar", "Paid Amount"),
     status: "Status",
   };
   const sel = (kunci, html) => `<td class="bk-${kunci}" data-label="${escapeAttr(judul[kunci])}">${html}</td>`;
@@ -187,8 +191,8 @@ function bkHtml(s, h) {
       </table>
     </div>
     ${h.nilaiBarang ? `<div class="form-text-note">${escapeHtml(tt(
-      `Nilai barang ${bkRp(h.nilaiBarang)} (kurs NDPBM ${bkRp(h.kursBarang)}) — biaya kiriman ini ${angkaLokal(h.persen * 100, "en-US", { maximumFractionDigits: 1 })}% dari nilai barang.`,
-      `Goods value ${bkRp(h.nilaiBarang)} (NDPBM rate ${bkRp(h.kursBarang)}) — this shipment's cost is ${angkaLokal(h.persen * 100, "en-US", { maximumFractionDigits: 1 })}% of the goods value.`))}</div>` : ""}`;
+      `Nilai barang ${bkRp(h.nilaiBarang)} (kurs NDPBM ${bkRp(h.kursBarang)}). Biaya kiriman ini ${angkaLokal(h.persen * 100, "en-US", { maximumFractionDigits: 1 })}% dari nilai barang.`,
+      `Goods value ${bkRp(h.nilaiBarang)} (NDPBM rate ${bkRp(h.kursBarang)}). This shipment's cost is ${angkaLokal(h.persen * 100, "en-US", { maximumFractionDigits: 1 })}% of the goods value.`))}</div>` : ""}`;
 }
 
 /* Bagian di panel detail: kerangka langsung, isinya menyusul. */

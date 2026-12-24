@@ -23,10 +23,12 @@ const CMDK_COMMANDS = [
   { type: "cmd", halaman: "schedule", icon: "ik:jadwal", get title() { return tt("Buka Jadwal", "Open Schedule"); }, get hint() { return tt("Daftar pengiriman", "Shipment list"); }, run: () => (location.hash = "#/") },
   /* Yang tidak mengubah data (marketing, finance) membuka halamannya
      untuk membaca riwayat -- bukan "meminta" nomor. */
-  { type: "cmd", halaman: "docnum", icon: "ik:dokumen", get title() { return canEdit() ? tt("Permintaan Nomor Dokumen", "Request Document Number") : tt("Buka Nomor Dokumen", "Open Document Numbers"); }, get hint() { return tt("Invoice, DO, dana, surat", "Invoice, DO, fund, letter"); }, run: () => (location.hash = "#/docnum") },
-  { type: "cmd", halaman: "checker", icon: "ik:cek", get title() { return tt("Cek PIB/PEB", "PIB/PEB Check"); }, get hint() { return tt("CIPL vs draft CEISA, dibantu jadwal & HS Code", "CIPL vs CEISA draft, backed by the schedule & HS Codes"); }, run: () => (location.hash = "#/cek") },
+  { type: "cmd", halaman: "docnum", icon: "ik:nomor", get title() { return canEdit() ? tt("Permintaan Nomor Dokumen", "Request Document Number") : tt("Buka Nomor Dokumen", "Open Document Numbers"); }, get hint() { return tt("Invoice, DO, dana, surat", "Invoice, DO, fund, letter"); }, run: () => (location.hash = "#/docnum") },
+  { type: "cmd", halaman: "checker", icon: "ik:cek", get title() { return t("nav.checker"); }, get hint() { return tt("PIB/PEB, BL/AWB, manifes, COO, dan asuransi dicocokkan dengan jadwalnya", "PIB/PEB, BL/AWB, manifest, COO and insurance checked against the schedule"); }, run: () => (location.hash = "#/cek") },
   { type: "cmd", halaman: "hscode", icon: "ik:hscode", get title() { return tt("Buka HS Code", "Open HS Code"); }, get hint() { return tt("Database HS Code", "HS Code database"); }, run: () => (location.hash = "#/hscode") },
-  { type: "cmd", halaman: "masterlist", icon: "ik:masterlist", get title() { return tt("Buka Masterlist", "Open Masterlist"); }, get hint() { return tt("Kuota fasilitas & realisasinya", "Facility quota & its realization"); }, run: () => (location.hash = "#/masterlist") },
+  { type: "cmd", halaman: "masterlist", icon: "ik:masterlist", get title() { return tt("Buka Masterlist", "Open Masterlist"); }, get hint() { return tt("Kuota fasilitas Masterlist dan pemakaiannya", "Masterlist quota and how much is used"); }, run: () => (location.hash = "#/masterlist") },
+  { type: "cmd", halaman: "banding", icon: "ik:banding", get title() { return tt("Banding Quotation", "Compare Quotations"); }, get hint() { return tt("Unggah invoice, lalu bandingkan tagihannya dengan vendor lain", "Upload an invoice and compare its charges with other vendors"); }, run: () => (location.hash = "#/banding") },
+  { type: "cmd", halaman: "banding", icon: "ik:hitung", get title() { return tt("Hitung Biaya Import / Export", "Import / Export Cost Calculator"); }, get hint() { return tt("Freight, biaya lokal, dan pajak sebuah kiriman", "Freight, local charges and taxes of a shipment"); }, run: () => (location.hash = "#/banding/biaya") },
   { type: "cmd", halaman: "accounts", icon: "ik:akun", get title() { return tt("Kelola Akun", "Manage Accounts"); }, get hint() { return tt("Pengguna & peran", "Users & roles"); }, run: () => (location.hash = "#/akun") },
   { type: "cmd", halaman: "schedule", icon: "ik:tukar", get title() { return tt("Ganti buku Import / Export", "Switch Import / Export book"); }, get hint() { return tt("Pindah antar mode", "Switch between modes"); }, run: () => switchMode(activeMode === "import" ? "export" : "import") },
   { type: "cmd", halaman: "schedule", icon: "ik:perhatian", get title() { return tt("Saring: perlu tindakan", "Filter: needs action"); }, get hint() { return t("s.lewat.eta.atau.delay"); }, run: () => { location.hash = "#/"; setTimeout(() => setOnlyNeedsAction(true), 60); } },
@@ -54,6 +56,7 @@ function cmdkSearchShipments(q) {
         s.vessel,
         s.voyage,
         s.container,
+        s.seal,
         s.forwarder,
         // Seluruh kolom barang CEISA -- lihat catatan di list.js.
         ...(s.items || []).flatMap(teksCariBarang),

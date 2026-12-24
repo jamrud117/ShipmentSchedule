@@ -49,9 +49,30 @@ function pasangTampilanBarang(mode, simpan) {
   if (typeof autoGrowAllItemNames === "function") requestAnimationFrame(autoGrowAllItemNames);
 }
 
+/* MENU OPSI (23 Des 2026): Kartu / Tabel, Samakan ke Bawah & COO dari PDF
+   dalam satu tombol -- kepala daftar tinggal Opsi + Tambah Barang. */
+function tutupOpsiBarang() {
+  const tombol = document.getElementById("btnBarangOpsi");
+  if (tombol && typeof bootstrap !== "undefined" && bootstrap.Dropdown) bootstrap.Dropdown.getOrCreateInstance(tombol).hide();
+}
 document.addEventListener("click", (e) => {
   const tombol = e.target.closest && e.target.closest("[data-barang-tampilan]");
-  if (tombol) pasangTampilanBarang(tombol.dataset.barangTampilan, true);
+  if (tombol) {
+    pasangTampilanBarang(tombol.dataset.barangTampilan, true);
+    tutupOpsiBarang();
+    return;
+  }
+  const butir = e.target.closest && e.target.closest("#barangOpsi .dropdown-item");
+  if (!butir) return;
+  tutupOpsiBarang();
+  // Menu Samakan dibuka sesudah klik ini selesai (klik yang sama menutup menu yang baru terbuka)
+  if (butir.id === "btnBarangSamakan") setTimeout(() => document.getElementById("btnSamakanMenu").click(), 0);
+});
+// Samakan ke Bawah hanya bila ada baris di bawahnya (aturannya di item-samakan.js: #samakanMenu tersembunyi)
+document.addEventListener("show.bs.dropdown", (e) => {
+  if (!e.target || e.target.id !== "btnBarangOpsi") return;
+  const butir = document.getElementById("btnBarangSamakan");
+  if (butir) butir.hidden = document.getElementById("samakanMenu").hidden;
 });
 
 pasangTampilanBarang(bacaTampilanBarang(), false);

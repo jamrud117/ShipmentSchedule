@@ -17,6 +17,14 @@
 ================================================================== */
 const PEMOHON_BAWAAN = ["Yogi Firgiawan", "Ahmad Riyan"];
 const PEMOHON_UTAMA = "Yogi Firgiawan";
+/* SURAT JALAN peran selain EXIM (23 Des 2026): Pemohon = pemilik akunnya
+   sendiri -- nama itulah yang tercetak sebagai "Dibuat oleh" / "Delivered
+   by" di surat jalan divisinya. */
+function pemohonAkunSj(sel) {
+  if (!sel.closest('[data-docnum-panel="do"]') || typeof canEdit !== "function" || canEdit()) return "";
+  const p = authState.profile || {};
+  return String(p.full_name || p.username || "").trim();
+}
 
 // Nama-nama pilihan (sama untuk semua jenis dokumen)
 function pemohonDaftar() {
@@ -24,16 +32,18 @@ function pemohonDaftar() {
 }
 
 function pemohonIsiSelect(sel) {
-  const daftar = pemohonDaftar();
+  const akun = pemohonAkunSj(sel);
+  const daftar = akun ? [akun] : pemohonDaftar();
+  const utama = akun || PEMOHON_UTAMA;
   const kini = sel.value;
-  // Pilihan kosong "— pilih —" (elemen aslinya: teksnya diterjemahkan i18n) & nama lama yang disisipkan tetap
+  // Pilihan kosong "Pilih…" (elemen aslinya: teksnya diterjemahkan i18n) & nama lama yang disisipkan tetap
   const kosong = [...sel.options].find((o) => o.value === "");
   const lawas = [...sel.options].filter((o) => o.dataset.dnLawas && !daftar.includes(o.value));
   const baru = daftar.map((nama) => {
     const o = document.createElement("option");
     o.value = nama;
     o.textContent = nama;
-    o.defaultSelected = nama === PEMOHON_UTAMA;
+    o.defaultSelected = nama === utama;
     return o;
   });
   sel.replaceChildren(...[kosong].filter(Boolean), ...baru, ...lawas);
@@ -41,7 +51,7 @@ function pemohonIsiSelect(sel) {
      dipertahankan; yang belum disentuh pengguna memakai bawaan. */
   const tetap = sel.dataset.disentuh || (kini && kini !== PEMOHON_UTAMA);
   if (tetap && kini && typeof dnSetelIsian === "function") dnSetelIsian(sel, kini);
-  else sel.value = PEMOHON_UTAMA;
+  else sel.value = utama;
 }
 
 function pemohonTerapkan() {

@@ -215,7 +215,8 @@ table.fund-lines select,
 }
 
 /* NOMOR GANDA (cek-duplikat.js): garis kuning -- peringatan, bukan
-   galat; jadwalnya tetap boleh disimpan. Keterangannya di bawah kotak. */
+   galat; jadwalnya tetap boleh disimpan. Garis merah (.is-dobel): No.
+   Invoice dobel, simpanannya ditahan. Keterangannya di bawah kotak. */
 .form-control.is-ganda {
   border-color: var(--s-warn) !important;
   background: var(--s-warn-bg);
@@ -228,6 +229,17 @@ table.fund-lines select,
   flex-direction: column;
   gap: 4px;
   margin-top: 6px;
+}
+.form-control.is-dobel {
+  border-color: var(--s-danger) !important;
+  background: var(--s-danger-bg);
+}
+.form-control.is-dobel:focus {
+  box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.18) !important;
+}
+.dup-peringatan--tolak .dup-baris,
+.dup-peringatan--tolak .dup-baris i {
+  color: var(--ts-danger);
 }
 .dup-baris {
   display: flex;
@@ -246,11 +258,13 @@ table.fund-lines select,
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* Tepat di belakang kalimatnya, ikut turun bersamanya */
 .dup-lihat {
-  flex-shrink: 0;
+  margin-left: 6px;
   border: 0;
   background: transparent;
   padding: 0 2px;
+  white-space: nowrap;
   color: var(--tp-600);
   font-size: inherit;
   font-weight: 700;
@@ -328,6 +342,12 @@ table.item-table tbody tr,
   font-size: var(--t-sm);
   padding: var(--sp-2) var(--sp-3);
   transition: background-color var(--dur-1) var(--ease);
+}
+.dropdown-header {
+  padding: 6px var(--sp-3) 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-subtle);
 }
 
 /* PENYESUAIAN KONTRAS SETELAH AKSEN JADI NAVY */
@@ -544,6 +564,19 @@ select.acct-role,
 .docnum-tab,
 .btn-light {
   border-color: var(--border-control);
+}
+/* Pilihan yang lebih panjang dari kotaknya: "...", bukan terpotong di tengah huruf */
+select {
+  text-overflow: ellipsis;
+}
+/* Bootstrap memutihkan tombol ini di kedua tema (Muat Ulang & Export riwayat) */
+.btn-light {
+  --bs-btn-color: var(--ink);
+  --bs-btn-bg: var(--surface);
+  --bs-btn-hover-color: var(--ink);
+  --bs-btn-hover-bg: var(--p-50);
+  --bs-btn-active-color: var(--ink);
+  --bs-btn-active-bg: var(--p-100);
 }
 
 /* Isian yang dinonaktifkan / hanya-baca sengaja dibiarkan lebih pucat —

@@ -113,6 +113,9 @@
   color: var(--muted);
   font-family: var(--font-mono);
 }
+.note-stamp > .bi {
+  margin-right: 3px;
+}
 /* Hapus catatan: sebesar tombol ubah di sebelahnya (26px), bukan ikon
    18px yang sulit dikenai. */
 .note-del {
@@ -132,13 +135,6 @@
 .note-del:hover {
   background: var(--s-danger-bg);
   color: var(--ts-danger);
-}
-@media (pointer: coarse) {
-  .note-del,
-  .note-edit {
-    width: 32px;
-    height: 32px;
-  }
 }
 .note-text {
   font-size: 0.85rem;
@@ -307,6 +303,13 @@
 .note-edit:hover {
   background: var(--p-50);
   color: var(--tp-600);
+}
+@media (pointer: coarse) {
+  .note-del,
+  .note-edit {
+    width: 32px;
+    height: 32px;
+  }
 }
 
 /* ==================================================================
@@ -647,13 +650,13 @@ body:not(.punya-kerangka) .toast-stack {
   }
 }
 
-/* Menu "Samakan baris 1" (kepala Daftar Barang): tiap kolom yang
-   berbeda dari baris 1 -- namanya, nilai baris 1, jumlah baris yang
-   berubah. */
+/* Menu "Samakan ke Bawah" (kepala Daftar Barang & tombol ⤓ tiap baris):
+   Seluruh Baris, lalu tiap kolom yang berbeda di baris-baris bawahnya --
+   namanya, nilai baris sumber, jumlah baris yang berubah. */
 .samakan-menu {
-  min-width: 280px;
+  min-width: 0;
   max-width: min(360px, calc(100vw - 32px));
-  max-height: min(60vh, 460px);
+  max-height: min(70vh, 520px);
   overflow-y: auto;
 }
 .samakan-menu .samakan-menu-butir {
@@ -667,13 +670,27 @@ body:not(.punya-kerangka) .toast-stack {
   font-weight: 600;
   color: var(--ink);
 }
+.samakan-menu-penuh .samakan-menu-kolom {
+  color: var(--tp-700);
+}
+/* Lebar menu = tulisan terpanjangnya: nama isian, nilainya, atau baris
+   pintasan. Daftar kolom di bawah "Seluruh Baris" dan keterangan di kaki
+   menu mengikuti lebar itu, tidak ikut melebarkannya (width: 0) -- jadi
+   dibungkus, bukan dipotong. */
 .samakan-menu-nilai {
   grid-column: 1;
+  max-width: 240px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--t-xs);
   color: var(--n-500);
+}
+.samakan-menu-penuh .samakan-menu-nilai,
+.samakan-menu-tip {
+  width: 0;
+  min-width: 100%;
+  white-space: normal;
 }
 .samakan-menu-jumlah {
   grid-column: 2;
@@ -683,15 +700,62 @@ body:not(.punya-kerangka) .toast-stack {
   white-space: nowrap;
 }
 .samakan-menu-kosong,
-.samakan-menu-tip {
+.samakan-menu-kaki {
   margin: 0;
   padding: var(--sp-2) var(--sp-3);
   font-size: var(--t-xs);
   color: var(--n-500);
 }
+.samakan-menu-tip {
+  margin: 0;
+}
+/* Pintasan: satu per baris, tombolnya rata di kiri */
+.samakan-menu-pintasan {
+  display: grid;
+  grid-template-columns: auto minmax(max-content, 1fr);
+  gap: 4px 8px;
+  align-items: center;
+  margin: 6px 0 0;
+}
+.samakan-menu-pintasan dt,
+.samakan-menu-pintasan dd {
+  margin: 0;
+  font-weight: 400;
+}
+.samakan-menu-pintasan kbd {
+  padding: 1px 4px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--n-50);
+  color: var(--n-600);
+  font-size: 0.65rem;
+}
+@media (pointer: coarse) {
+  .samakan-menu-pintasan {
+    display: none;
+  }
+}
+/* Menu tombol ⤓ (salin-baris.js): sebuah jangkar tak terlihat tepat di atas
+   tombol yang ditekan -- satu menu untuk semua daftar */
+.salin-menu {
+  position: fixed;
+  z-index: 1047;
+  pointer-events: none;
+}
+.salin-menu > .dropdown-menu {
+  pointer-events: auto;
+}
+.salin-menu-jangkar {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  opacity: 0;
+}
 
 /* Sel yang baru disamakan / dikembalikan berkedip sebentar */
-table.item-table .is-disamakan {
+.is-disamakan {
   animation: samakan-sorot 1.4s var(--ease);
 }
 
@@ -713,6 +777,10 @@ table.item-table .is-disamakan {
     0 18px 40px -16px rgba(10, 27, 51, 0.7),
     inset 0 0 0 1px rgba(255, 255, 255, 0.08);
   animation: samakan-naik var(--dur-2) var(--ease);
+}
+/* Barisnya di dalam pop-up: bilahnya di atas pop-up itu */
+.samakan-urung.is-di-modal {
+  z-index: 1060;
 }
 .samakan-urung-ikon {
   position: relative;
@@ -869,8 +937,6 @@ table.item-table .is-disamakan {
      .s9            9 lajur  tiga perempat
      .s12           selebar baris (tabel, catatan, judul kelompok)
      .r2            setinggi dua baris (alamat di samping dua baris isian)
-     .m4            sepertiga HANYA di layar sedang (tiga isian pendek
-                    yang memang satu kelompok: Moda / Vessel / Voyage)
 
    Tiap baris disusun berjumlah 12 lajur, jadi tepi isian SEJAJAR dari
    baris ke baris dan tidak ada isian yang melebar tanpa alasan.
@@ -1077,7 +1143,7 @@ table.item-table .is-disamakan {
 .fl-mode .eta-mode-btn {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
   padding: 0 8px;
   font-family: var(--font-body);
   font-size: 0.7rem;
@@ -1105,10 +1171,12 @@ table.item-table .is-disamakan {
 }
 
 /* ISIAN + TANGGALNYA SEPASANG (.fl-bertanggal, sel .s6 / .s8): No. Invoice +
-   Tanggal Invoice, Jenis Surat + Tanggal Surat, ... Isiannya mengisi sisa
-   sel, tanggalnya selebar tanggalnya di ujung kanan -- tepinya sejajar
-   tepi sel di baris lain. Dulu .s4 + .s2: kotak tanggal 140px di sel
-   200-300px, celah kosong di sampingnya. Tiap anak berlabel sendiri
+   Tanggal Invoice, Tanggal Permintaan + Jenis Invoice, ... Tanggalnya
+   selebar tanggalnya, isian di sampingnya mengisi SELURUH sisa sel --
+   tepi pasangannya sejajar tepi sel di baris lain dan tidak pernah ada
+   celah kosong di samping kotak tanggal, selebar apa pun layarnya (23 Des
+   2026: kotak tanggal di sel sendiri menyisakan 115-355px di layar 2.100px
+   ke atas). Tiap anak berlabel sendiri
    seperti sel kisi biasa; anak yang tersembunyi (data-dn-when) tidak
    memakan tempat. Tidak muat sebaris (ponsel, isian < 200px): isiannya
    selebar baris, tanggalnya turun ke bawah. */
@@ -1125,8 +1193,9 @@ table.item-table .is-disamakan {
 .fl-bertanggal > :has(> input[data-kotak-tanggal], > input[type="date"]) {
   flex: 0 0 auto;
 }
-/* Pasangan di sel sempit (Nomor + Tanggal Transaksi PIB): nomornya boleh
-   menyempit sampai 100px sebelum tanggalnya turun ke bawah. */
+/* Pasangan di sel sempit (Nomor + Tanggal Transaksi PIB; Tgl. Barang Masuk +
+   Tgl. Pengiriman + Tenggat PR): isiannya boleh menyempit sampai 100px
+   sebelum tanggalnya turun ke bawah. */
 .fl-bertanggal--rapat > * {
   flex-basis: 100px;
 }
@@ -1215,7 +1284,8 @@ table.item-table .is-disamakan {
    menempel ke table.item-table, jadi di tempat lain tombol ini tampil
    sebagai tombol bawaan peramban -- kotak abu-abu bergaris hitam.
 ================================================================== */
-.rm-row {
+.rm-row,
+.baris-salin {
   flex: 0 0 auto;
   display: inline-grid;
   place-items: center;
@@ -1235,6 +1305,42 @@ table.item-table .is-disamakan {
 .rm-row:hover {
   background: var(--w-bg-fdeaea);
   border-color: var(--s-danger-line);
+}
+
+/* SALIN BARIS KE BAWAH (⤓, js/features/salin-baris.js): tanpa bingkai, di
+   kiri tombol hapus tiap baris yang masih punya baris di bawahnya. Begitu
+   barisnya lebih dari satu (.ada-salin) lajur tombolnya melebar di SEMUA
+   baris -- [⤓][x] -- jadi kolom isian & tombolnya tetap lurus. */
+.baris-salin {
+  border-color: transparent;
+  background: transparent;
+  color: var(--n-500);
+  font-size: 0.95rem;
+}
+.baris-salin:is(:hover, :focus-visible, [aria-expanded="true"]) {
+  border-color: var(--border);
+  background: var(--p-50);
+  color: var(--tp-700);
+}
+.baris-aksi {
+  display: inline-grid;
+  grid-template-columns: repeat(2, 30px);
+  gap: 4px;
+  align-items: center;
+  vertical-align: middle;
+}
+.baris-aksi > .baris-salin {
+  grid-area: 1 / 1;
+}
+.baris-aksi > :not(.baris-salin) {
+  grid-area: 1 / 2;
+}
+/* Deret tombol yang sudah ada (terminal transit, foto lampiran): paling kiri */
+:is(.route-stop-actions, .sl-aksi) > .baris-salin {
+  order: -1;
+}
+.ada-salin {
+  --lajur-aksi: 64px;
 }
 
 /* ==================================================================
@@ -1628,10 +1734,23 @@ table.item-table .is-disamakan {
   height: 0;
 }
 .cetak-meja {
+  position: relative;
   display: flex;
   flex: 1 0 auto;
   flex-direction: column;
   min-height: 240px;
+}
+/* SEDANG DITATA (cetak-modal.js, cetakSiapkanIsi): kertas sudah berisi
+   tetapi belum diukur / ditata / dikecilkan -- tetap ditata peramban
+   (visibility, bukan display: none, supaya siapkan() bisa mengukur) tanpa
+   terlihat dan tanpa memakan tempat; "Menyiapkan surat" tetap di
+   tempatnya. Tampil sekali di ukuran akhirnya (23 Des 2026). */
+.cetak-meja.is-menata > .cetak-ukur {
+  position: absolute;
+  top: 0;
+  left: 0;
+  visibility: hidden;
+  pointer-events: none;
 }
 /* Sedang menyiapkan surat: di tengah area badan */
 .cetak-status {

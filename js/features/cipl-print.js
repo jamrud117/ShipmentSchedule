@@ -1376,7 +1376,7 @@ function ciplSiData(row, shipment, baris) {
     angka: { gw: baris.reduce((s, b) => s + b.bruto, 0), nw: baris.reduce((s, b) => s + b.netto, 0), koli },
     hs: (baris.find((b) => b.hs) || {}).hs || "",
     tanggal: ciplTanggalId(row.doc_date),
-    // Stempel perusahaan di atas "SIGN & STAMP" (sakelar Pengaturan Cetak CIPL, cipl-stempel.js); null = tanpa
+    // Stempel perusahaan di atas "Authorized Signature" (sakelar Pengaturan Cetak CIPL, cipl-stempel.js); null = tanpa
     stempel: typeof ciplStempelSi === "function" ? ciplStempelSi(row) : null,
     payload: p,
     shipment: shipment,
@@ -1411,6 +1411,10 @@ function ciplSiNilaiMentah(def, d) {
    Bingkai 1 px hitam setinggi halaman; isi mengalir dari atas (kop,
    judul, nomor, tujuan, daftar instruksi, penutup), sisa tinggi di
    bawah tanda tangan. Huruf Times New Roman. */
+// Teks di bawah stempel, dan tinggi ruang tanda tangannya (px): dasar + sisa halaman sampai `tambah`, menyisakan `jaga`
+const CIPL_SI_TTD = "Authorized Signature";
+const CIPL_SI_RUANG_TTD = { dasar: 84, tambah: 46, jaga: 8 };
+
 function ciplSiTata(row, shipment, baris) {
   const d = ciplSiData(row, shipment, baris);
   const H = (s, o) => ttH("times", s, Object.assign({ c: "#000000" }, o || {}));
@@ -1495,11 +1499,17 @@ function ciplSiTata(row, shipment, baris) {
   teks(tambah(10.5 * lh), [ttBaris(`Cirebon, ${d.tanggal}`, hBiasa, 10.5 * lh)]);
   teks(tambah(10.5 * lh), [ttBaris("Regards,", hBiasa, 10.5 * lh)]);
   // Ruang tanda tangan -- stempel perusahaan di sini, rata kiri sejajar teks surat (d.stempel)
-  const rRuangTtd = tambah(ttPx(84));
+  const rRuangTtd = tambah(ttPx(CIPL_SI_RUANG_TTD.dasar));
   if (d.stempel) teks(rRuangTtd, []).stempel = d.stempel;
-  teks(tambah(10.5 * lh), [ttBaris("SIGN & STAMP", H(10.5, { b: true, u: true }), 10.5 * lh)]);
+  teks(tambah(10.5 * lh), [ttBaris(CIPL_SI_TTD, H(10.5, { b: true, u: true }), 10.5 * lh)]);
   const rPengisi = tambah(0);
   const rAkhir = tambah(ttPx(22) + ttPx(1));
+  /* Sisa halaman dipakai ruang tanda tangan dulu (24 Des 2026): teksnya
+     turun mendekati bingkai bawah, stempelnya bisa setinggi stempel CI & PL.
+     Surat yang isinya panjang tetap memakai ruang dasarnya -- satu halaman. */
+  const sisa = ttBidang(T).h * 0.998 - T.baris.reduce((n, x) => n + x, 0) - ttPx(CIPL_SI_RUANG_TTD.jaga);
+  T.baris[rRuangTtd] += Math.min(Math.max(sisa, 0), ttPx(CIPL_SI_RUANG_TTD.tambah));
+  d.ruangTtd = T.baris[rRuangTtd];
   ttKotak(T, 0, cA, rAkhir, cF, { warna: "#000000" });
   ttPenuhiHalaman(T, rPengisi);
   return T;

@@ -92,7 +92,7 @@ function pasangSelTempel(it, f, nilai) {
       delete it._hsOtomatis;
       return true;
     case "tarifBm": {
-      const n = v === "" ? null : typeof angkaTarifBm === "function" ? angkaTarifBm(v) : parseLooseNumber(v);
+      const n = v === "" ? null : typeof angkaTarifPersen === "function" ? angkaTarifPersen(v) : parseLooseNumber(v);
       if (v !== "" && n == null) return false;
       // Barang ber-COO: kotak Tarif berisi tarif preferensi COO-nya (tarif-hs.js) -- tempelan mengisinya
       const coo = typeof cooBarang === "function" ? cooBarang(it) : null;
@@ -115,6 +115,8 @@ function pasangSelTempel(it, f, nilai) {
       const j = normalisasiJenisBarang(v);
       if (!JENIS_OPTIONS.includes(j)) return false; // jenis yang tidak dikenal tidak ditebak
       it.jenisBarang = j;
+      it._jenisManual = true;
+      delete it._jenisOtomatis;
       return true;
     }
     case "kondisiBarang": {
@@ -160,6 +162,7 @@ function tempelBarisBarang(teks, html, idx, f, opsi) {
   if (typeof hsOtomatisBarang === "function" && typeof hsCodeRows !== "undefined" && hsCodeRows.length && (kolom.includes("namaBarang") || kolom.includes("tipe")) && !kolom.includes("hsCode")) {
     tabel.forEach((_, r) => hsOtomatisBarang(draftItems[idx + r]));
   }
+  if (typeof jenisIkutHs === "function") tabel.forEach((_, r) => jenisIkutHs(draftItems[idx + r], true));
   if (typeof tanpaTawaranSamakan === "function") tanpaTawaranSamakan(renderItemTable);
   else renderItemTable();
   // Sel yang terisi berkedip sebentar (gaya "samakan")
@@ -173,8 +176,8 @@ function tempelBarisBarang(teks, html, idx, f, opsi) {
   const labelKolom = kolom.length === 1 ? labelKolomTempel(kolom[0]) : tt(`${kolom.length} kolom`, `${kolom.length} columns`);
   showToast(
     tt(
-      `${n} baris ditempel ke ${labelKolom} — baris ${idx + 1}–${idx + n}${tambah ? `, ${tambah} barang baru ditambahkan` : ""}.`,
-      `${n} row${n === 1 ? "" : "s"} pasted into ${labelKolom} — rows ${idx + 1}–${idx + n}${tambah ? `, ${tambah} new item${tambah === 1 ? "" : "s"} added` : ""}.`,
+      `${n} baris ditempel ke ${labelKolom}, baris ${idx + 1}–${idx + n}${tambah ? `, ${tambah} barang baru ditambahkan` : ""}.`,
+      `${n} row(s) pasted into ${labelKolom}, rows ${idx + 1}–${idx + n}${tambah ? `, ${tambah} new item${tambah === 1 ? "" : "s"} added` : ""}.`,
     ),
     "success",
     {

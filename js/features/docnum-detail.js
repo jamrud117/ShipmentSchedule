@@ -68,7 +68,7 @@ const DN_LABEL_FIELD = {
   get sertaAsuransi() { return tt("Pernyataan Nilai Asuransi", "Insurance Value Statement"); },
   get tglPib() { return tt("Tanggal PIB", "PIB Date"); },
   get nilaiCfr() { return tt("Nilai CFR", "CFR Value"); },
-  get nilaiAsuransi() { return tt("Nilai Asuransi (0,5% CFR)", "Insurance Value (0.5% of CFR)"); },
+  get nilaiAsuransi() { return tt("Nilai Asuransi (0.5% CFR)", "Insurance Value (0.5% of CFR)"); },
   get lampiran() { return tt("Lampiran Foto", "Photo Attachments"); },
   get awb() { return "AWB / BL"; },
   get koliBerat() { return tt("Koli / Berat", "Packages / Weight"); },
@@ -94,6 +94,9 @@ const DN_LABEL_FIELD = {
   get amount() { return tt("Nilai", "Amount"); },
   get currency() { return tt("Mata Uang", "Currency"); },
   get incoterm() { return "Incoterms"; },
+  get beratKg() { return tt("Berat (kg)", "Weight (kg)"); }, // kotor; udara: berat tagih
+  get volumeCbm() { return "Volume (CBM)"; },
+  get storageHari() { return tt("Storage (hari)", "Storage (days)"); },
   get purpose() { return tt("Keperluan", "Purpose"); },
   get notes() { return tt("Keterangan", "Notes"); },
   get reference() { return tt("Referensi", "Reference"); },
@@ -146,6 +149,7 @@ const DN_LABEL_FIELD = {
   get ciplNamePlate2() { return "Name Plate 2"; },
   get ciplSi() { return "Shipping Instruction"; },
   get ciplStempel() { return tt("Stempel Perusahaan", "Company Stamp"); },
+  get doStempel() { return tt("Stempel Perusahaan", "Company Stamp"); },
   get ciplWarnaNp2() { return tt("Warna Name Plate 2", "Name Plate 2 Color"); },
   // Pihak invoice (invoice-pihak.js)
   get polaPihak() { return tt("Skema Invoice", "Invoice Scheme"); },
@@ -277,7 +281,7 @@ const DN_DETAIL_SUSUNAN = {
     {
       judul: () => tt("Pengiriman", "Delivery"),
       isian: [
-        "receiver", { k: "shipmentId", lebar: 2 }, "vehicle", "poNo", "categoryWork", "totalNote",
+        "receiver", { k: "shipmentId", lebar: 2 }, { k: "reference", label: () => tt("No. Invoice", "Invoice No.") }, "vehicle", "poNo", "categoryWork", "totalNote", "doStempel",
         "packages", { k: "address", lebar: true },
       ],
     },
@@ -293,7 +297,7 @@ const DN_DETAIL_SUSUNAN = {
       judul: () => tt("Tagihan", "Bill"),
       isian: [
         "payee", "customer", "invoiceNo", "bankName", "trackingNo", "billingNo", "invoiceDate", "invoiceDueDate",
-        "blAwb", "docNo", "currency", "incoterm", { k: "dokumen", lebar: true },
+        "blAwb", "docNo", "currency", "incoterm", "beratKg", "volumeCbm", "storageHari", { k: "dokumen", lebar: true },
       ],
     },
     {
@@ -387,7 +391,7 @@ const DN_DETAIL_SUSUNAN = {
    memang bukan untuk dibaca orang -- tidak diulang di "Lainnya". */
 const DN_DETAIL_TERPAKAI = new Set([
   // kepala: jenis, tanggal, pemohon (Seri Nomor PO = nama jenisnya di kepala, mis. "PO Purchasing")
-  "docDate", "requester", "department", "invoiceKind", "doKind", "letterType",
+  "docDate", "requester", "department", "invoiceKind", "doKind", "letterType", "itemManual",
   "expenseType", "transactionType", "poSeri",
   // tampil bersama PO No. (nomor & tanggalnya berpasangan)
   "poDate", "poNoExtra", "poDateExtra",
@@ -497,6 +501,8 @@ function dndNilai(k, r) {
       ? escapeHtml([awb || tt("(tanpa AWB / B/L)", "(no AWB / B/L)"), dispVal(jadwal.party)].filter((x) => x && x !== "—").join(" · "))
       : `<span class="dnd-redup">${escapeHtml(t("s.jadwal.tidak.ditemukan"))}</span>`;
   }
+  // Surat Jalan tanpa jadwal: No. Invoice yang diketik (DO Lokal lama: milik tiap barangnya)
+  if (k === "reference" && String(r.doc_type || "").startsWith("do")) return p.shipmentId ? "" : dnInvoiceDoDaftar(p).map(escapeHtml).join("<br>");
   if (k === "shipmentId") {
     if (dndKosong(v)) return "";
     const jadwal = typeof sjCariShipment === "function" ? sjCariShipment(v) : null;
@@ -523,16 +529,12 @@ function dndNilai(k, r) {
   if (k === "sertaAsuransi") return v === "ya" ? escapeHtml(tt("Disertakan", "Included")) : "";
   // Tabel berat per box & name plate (invoice Kumho): ringkasan, rinciannya di halamannya sendiri
   if (k === "namePlate") return typeof npRingkasPayload === "function" ? escapeHtml(npRingkasPayload(r)) : "";
-  /* Name Plate & Name Plate 2: status SEBENARNYA invoice export bertautan
-     jadwal (19 Des 2026) -- Name Plate On hanya bila tabel beratnya diisi
-     (dan tidak dimatikan), Name Plate 2 hanya bersama Name Plate berisi. */
-  if ((k === "ciplNamePlate" || k === "ciplNamePlate2") && p.shipmentId && typeof npAdaIsian === "function" &&
+  /* Name Plate invoice export bertautan jadwal: selama tabel beratnya kosong
+     belum tercetak walau On -- disebut di sampingnya. */
+  if (k === "ciplNamePlate" && p.shipmentId && typeof npAdaIsian === "function" &&
     (typeof npBolehDibuat !== "function" || npBolehDibuat(r))) {
-    const redup = (x) => ` <span class="dnd-redup">${escapeHtml(x)}</span>`;
-    if (!npAdaIsian(p.namePlate)) {
-      return "Off" + redup(k === "ciplNamePlate" ? tt("(berat belum diisi)", "(weights not filled in)") : tt("(hanya bersama Name Plate)", "(only with the Name Plate)"));
-    }
-    return escapeHtml(v === "tidak" ? "Off" : "On");
+    return v === "tidak" ? "Off" : npAdaIsian(p.namePlate) ? "On"
+      : `On <span class="dnd-redup">${escapeHtml(tt("(belum tercetak, beratnya belum diisi)", "(not printed yet, weights not filled in)"))}</span>`;
   }
   /* Stempel (cipl-stempel.js): On hanya bila dinyalakan -- invoice lama tanpa
      isian ini tercetak tanpa stempel (tidak ditampilkan). On dengan penanda
@@ -541,9 +543,11 @@ function dndNilai(k, r) {
     if (v !== "ya") return dndKosong(v) ? "" : "Off";
     const pt = String(p.ciplTtdPt || "").trim();
     return pt && typeof stempelPtDdi === "function" && !stempelPtDdi(pt)
-      ? `On <span class="dnd-redup">${escapeHtml(tt("(SI saja — penanda tangan CI & PL bukan PT DDI)", "(SI only — the CI & PL signer is not PT DDI)"))}</span>`
+      ? `On <span class="dnd-redup">${escapeHtml(tt("(hanya di SI, karena penanda tangan CI & PL bukan PT DDI)", "(on the SI only, because the CI & PL signer is not PT DDI)"))}</span>`
       : "On";
   }
+  // Stempel surat jalan Lokal: On / Off; DO lama tanpa isian ini (tanpa stempel) tidak ditampilkan
+  if (k === "doStempel") return dndKosong(v) ? "" : v === "ya" ? "On" : "Off";
   // Pengaturan Cetak CIPL: saklar "ya" / "tidak" -> On / Off (kosong = data lama, bawaan On -- tidak ditampilkan)
   if (["ciplNamePlate", "ciplNamePlate2", "ciplSi", "ciplRef"].includes(k)) return dndKosong(v) ? "" : escapeHtml(v === "tidak" ? "Off" : "On");
   if (k === "ciplJenis") return dndKosong(v) ? "" : escapeHtml(v === "non-mold" ? "Non-Mold" : "Mold");
@@ -557,6 +561,7 @@ function dndNilai(k, r) {
     return `<span class="dnd-warna" style="background:${warna}" aria-hidden="true"></span>${escapeHtml(warna.toUpperCase())}`;
   }
   if (k === "vehicle") return dndDaftarKendaraan(p);
+  if (k === "volumeCbm" && typeof bqVolumeRapi === "function") return escapeHtml(bqVolumeRapi(v));
   if (k === "polaPihak") return INV_POLA_LABEL[v] ? escapeHtml(tt(...INV_POLA_LABEL[v])) : "";
   if (k === "portLoading" || k === "finalDestination") return escapeHtml(portKodeKeAlias(v));
   /* Incoterms pengajuan dana: pengajuan lama tanpa isian ini memakai
@@ -686,12 +691,12 @@ function dndCatatanManualHtml(tot, mata) {
   const nama = { totalNilai: tt("Total Nilai", "Total Amount"), totalDiskon: tt("Total Diskon", "Total Discount"), totalPpn: "Total PPN", pph: "PPH 23" };
   Object.keys(nama).forEach((k) => {
     if (!bagian[k] || !tot.hitungBagian) return;
-    baris.push(tt(`${nama[k]} disesuaikan manual · hitungan sistem ${frNilai(tot.hitungBagian[k], mata)} (selisih ${selisihTeks(tot[k], tot.hitungBagian[k])})`,
-      `${nama[k]} adjusted manually · system total ${frNilai(tot.hitungBagian[k], mata)} (difference ${selisihTeks(tot[k], tot.hitungBagian[k])})`));
+    baris.push(tt(`${nama[k]} diketik sendiri · hitungan aplikasi ${frNilai(tot.hitungBagian[k], mata)} (selisih ${selisihTeks(tot[k], tot.hitungBagian[k])})`,
+      `${nama[k]} typed by hand · app total ${frNilai(tot.hitungBagian[k], mata)} (difference ${selisihTeks(tot[k], tot.hitungBagian[k])})`));
   });
   if (tot.manual) {
-    baris.push(tt(`TOTAL disesuaikan manual · hitungan sistem ${frNilai(tot.grandTotalHitung, mata)} (selisih ${selisihTeks(tot.grandTotal, tot.grandTotalHitung)})`,
-      `TOTAL adjusted manually · system total ${frNilai(tot.grandTotalHitung, mata)} (difference ${selisihTeks(tot.grandTotal, tot.grandTotalHitung)})`));
+    baris.push(tt(`TOTAL diketik sendiri · hitungan aplikasi ${frNilai(tot.grandTotalHitung, mata)} (selisih ${selisihTeks(tot.grandTotal, tot.grandTotalHitung)})`,
+      `TOTAL typed by hand · app total ${frNilai(tot.grandTotalHitung, mata)} (difference ${selisihTeks(tot.grandTotal, tot.grandTotalHitung)})`));
   }
   return baris.map((x) => `<div class="fl-total-catatan"><span><i class="bi bi-pencil-square" aria-hidden="true"></i> ${escapeHtml(x)}</span></div>`).join("");
 }
@@ -737,7 +742,7 @@ function dndBiayaHtml(r) {
       const tarifPph = fundLineKenaPph(b) ? escapeHtml(String(fundLinePphRate(b))) + "%" : "";
       return `<tr${barisDiskon(b) ? ' class="dnd-diskon"' : ""}>
         <td class="dnd-no">${i + 1}</td>
-        <td>${escapeHtml(b.desc || "")}</td>${pakaiAwb ? `<td class="dnd-awb">${teksAwb(b)}</td>` : ""}
+        <td>${escapeHtml(b.desc || "")}${b.mobil ? `<div class="dnd-redup" data-tanpa-judul>${escapeHtml(b.mobil)}${fundRitBaris(b) > 1 ? ` × ${escapeHtml(tt(`${fundRitBaris(b)} rit`, `${fundRitBaris(b)} trips`))}` : ""}</div>` : ""}</td>${pakaiAwb ? `<td class="dnd-awb">${teksAwb(b)}</td>` : ""}
         <td class="dnd-angka">${escapeHtml(polos(nilai[i]))}</td>
         <td class="dnd-tarif">${tarif || (nonPkp ? "PTKP" : "—")}</td>
         <td class="dnd-angka">${escapeHtml(polos(ppn[i]))}${tarif ? `<span class="dnd-tarif-kecil">${tarif}</span>` : ""}</td>
@@ -851,6 +856,7 @@ function dndPenandaTanganHtml(r) {
 function dndBarangSuratJalanHtml(r) {
   const daftar = ((r.payload || {}).items || []).filter(Boolean);
   if (!daftar.length) return "";
+  const ekspor = (r.payload || {}).itemManual === "ya"; // Export manual: keterangan = kemasan
   return dndBagianHtml(
     tt("Daftar Barang", "Item List"),
     `<div class="dnd-tabel-wrap">
@@ -860,7 +866,7 @@ function dndBarangSuratJalanHtml(r) {
           <th>${escapeHtml(tt("Nama Barang", "Item Name"))}</th>
           <th class="dnd-angka">Qty</th>
           <th>${escapeHtml(tt("Satuan", "Unit"))}</th>
-          <th>${escapeHtml(tt("Keterangan", "Notes"))}</th>
+          <th>${escapeHtml(ekspor ? tt("Kemasan", "Package") : tt("Keterangan", "Notes"))}</th>
         </tr></thead>
         <tbody>${daftar
           .map(
@@ -958,7 +964,7 @@ function dndBarangPoPrHtml(r, jenis) {
   const turunan = jenis === "po" && !poBarisBersih("po", p.poItems).length;
   return dndBagianHtml(
     jenis === "pr" ? tt("Daftar Barang PR", "PR Items") : tt("Daftar Barang PO", "PO Items"),
-    `${turunan ? `<p class="dnd-redup dnd-po-turunan">${escapeHtml(tt("Dari daftar barang PR (PO belum diubah sendiri).", "From the PR item list (the PO has not been edited by hand)."))}</p>` : ""}
+    `${turunan ? `<p class="dnd-redup dnd-po-turunan">${escapeHtml(tt("Dari daftar barang PR (PO-nya belum diubah).", "From the PR's item list (the PO was not edited)."))}</p>` : ""}
     <div class="dnd-tabel-wrap">
       <table class="dnd-tabel dnd-tabel--po">
         <thead><tr><th class="dnd-no">No.</th>${kolom.map(([k, label]) => `<th${kelas(k)}>${escapeHtml(judulKolom(k, label))}</th>`).join("")}</tr></thead>
@@ -1205,7 +1211,7 @@ function dndSegarkan(id, dihapus) {
   if (dihapus) {
     const nomor = $("#dnDetailKepala .dnd-nomor");
     if (nomor && !nomor.querySelector(".dnd-dihapus")) {
-      nomor.insertAdjacentHTML("beforeend", ` <span class="dnd-dihapus">${escapeHtml(tt("— baru saja dihapus pengguna lain", "— just deleted by another user"))}</span>`);
+      nomor.insertAdjacentHTML("beforeend", ` <span class="dnd-dihapus">${escapeHtml(tt("Baru saja dihapus pengguna lain", "Just deleted by another user"))}</span>`);
     }
     return;
   }

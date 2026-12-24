@@ -9,7 +9,9 @@
 
      kiri   gambar dokumennya (halaman PDF / foto, ditegakkan seperti OCR-nya:
             halaman lanskap 90° / 270°, scan terbalik 180°) -- pembanding;
-     kanan  isian yang terbaca (vendor, nomor, tanggal, BL/AWB, jenis, Rincian),
+            Diam di tempatnya: yang digulir hanya sisi kanan;
+     kanan  isian yang terbaca (vendor, nomor, tanggal, BL/AWB, jenis, berat,
+            volume, lama storage, incoterms, Rincian),
             rincian biaya (uraian, nilai, tarif PPN), jumlah + GRAND TOTAL yang
             bisa disesuaikan, dan hasil pemeriksaan: total cocok dengan invoice,
             nomor yang belum terbaca, tagihan yang sudah pernah diajukan,
@@ -205,13 +207,13 @@ function drPeriksa(butir) {
   if (!String(h.payee || "").trim()) hasil.push({ jenis: "galat", teks: tt("Dibayarkan Kepada (vendor) belum terisi.", "Pay To (vendor) is empty.") });
   if (billing ? !String(h.billingNo || "").trim() : !String(h.invoiceNo || "").trim()) {
     hasil.push({ jenis: "galat", teks: billing
-      ? tt(`Nomor Billing tidak terbaca — isi dari ${g} di kiri.`, `Billing number could not be read — fill it in from ${g}.`)
-      : tt(`Nomor invoice tidak terbaca — isi dari ${g} di kiri.`, `Invoice number could not be read — fill it in from ${g}.`) });
+      ? tt(`Nomor Billing tidak terbaca. Isi dari ${g} di kiri.`, `The Billing number could not be read. Fill it in from ${g} on the left.`)
+      : tt(`Nomor invoice tidak terbaca. Isi dari ${g} di kiri.`, `The invoice number could not be read. Fill it in from ${g} on the left.`) });
   }
   if (butir.ganda) {
     const r = butir.ganda.baris;
-    hasil.push({ jenis: "galat", teks: tt(`${butir.ganda.nomor} sudah diajukan di ${r.doc_number}${r.doc_date ? ` (${fmtDate(r.doc_date)})` : ""} — lewati invoice ini.`,
-      `${butir.ganda.nomor} was already submitted in ${r.doc_number}${r.doc_date ? ` (${fmtDate(r.doc_date)})` : ""} — skip this invoice.`) });
+    hasil.push({ jenis: "galat", teks: tt(`${butir.ganda.nomor} sudah diajukan di ${r.doc_number}${r.doc_date ? ` (${fmtDate(r.doc_date)})` : ""}. Lewati invoice ini.`,
+      `${butir.ganda.nomor} was already submitted in ${r.doc_number}${r.doc_date ? ` (${fmtDate(r.doc_date)})` : ""}. Skip this invoice.`) });
   }
   if (!billing) {
     if (!h.lines.some((l) => String(l.desc || "").trim() || Number(l.amount))) hasil.push({ jenis: "awas", teks: tt("Belum ada rincian biaya.", "No cost lines yet.") });
@@ -223,19 +225,19 @@ function drPeriksa(butir) {
          selisih sebesar PPh 23-nya di tiap invoice). */
       const sebelumPph = r.pph > 0 && Math.abs(fundBulatSen(r.grandTotal + r.pph - h.totalInvoice)) <= DANA_SELISIH_PEMBULATAN;
       if (selisih && sebelumPph) {
-        hasil.push({ jenis: "ok", teks: tt(`Total cocok dengan invoice: ${drUang(h.totalInvoice, h.currency)} sebelum PPh 23 — GRAND TOTAL ${drUang(r.grandTotal, h.currency)} sesudah dipotong PPh 23 ${drUang(r.pph, h.currency)}.`,
-          `Total matches the invoice: ${drUang(h.totalInvoice, h.currency)} before withholding tax — GRAND TOTAL ${drUang(r.grandTotal, h.currency)} after deducting ${drUang(r.pph, h.currency)} PPh 23.`) });
+        hasil.push({ jenis: "ok", teks: tt(`Total cocok dengan invoice: ${drUang(h.totalInvoice, h.currency)} sebelum PPh 23. GRAND TOTAL ${drUang(r.grandTotal, h.currency)} setelah dipotong PPh 23 ${drUang(r.pph, h.currency)}.`,
+          `The total matches the invoice: ${drUang(h.totalInvoice, h.currency)} before PPh 23. GRAND TOTAL ${drUang(r.grandTotal, h.currency)} after deducting ${drUang(r.pph, h.currency)} PPh 23.`) });
       } else if (!selisih) {
         hasil.push(r.manual && !butir.totalSendiri
           ? { jenis: "ok", teks: tt(`GRAND TOTAL mengikuti invoice ${drUang(h.totalInvoice, h.currency)} (hitungan ${drUang(r.grandTotalHitung, h.currency)}, beda pembulatan).`,
-            `GRAND TOTAL follows the invoice ${drUang(h.totalInvoice, h.currency)} (computed ${drUang(r.grandTotalHitung, h.currency)}, a rounding difference).`) }
+            `GRAND TOTAL follows invoice ${drUang(h.totalInvoice, h.currency)} (calculated ${drUang(r.grandTotalHitung, h.currency)}, rounding differs).`) }
           : { jenis: "ok", teks: tt(`Total cocok dengan invoice: ${drUang(h.totalInvoice, h.currency)}.`, `Total matches the invoice: ${drUang(h.totalInvoice, h.currency)}.`) });
       } else {
-        hasil.push({ jenis: "awas", teks: tt(`TOTAL di invoice ${drUang(h.totalInvoice, h.currency)}, hitungan ${drUang(r.grandTotal, h.currency)} (selisih ${drUang(Math.abs(selisih), h.currency)}) — cek rinciannya dengan ${g}.`,
-          `Invoice TOTAL ${drUang(h.totalInvoice, h.currency)}, computed ${drUang(r.grandTotal, h.currency)} (difference ${drUang(Math.abs(selisih), h.currency)}) — check the lines against ${g}.`) });
+        hasil.push({ jenis: "awas", teks: tt(`TOTAL di invoice ${drUang(h.totalInvoice, h.currency)}, hasil hitungan ${drUang(r.grandTotal, h.currency)} (selisih ${drUang(Math.abs(selisih), h.currency)}). Cocokkan rinciannya dengan ${g}.`,
+          `Invoice TOTAL ${drUang(h.totalInvoice, h.currency)}, calculated ${drUang(r.grandTotal, h.currency)} (difference ${drUang(Math.abs(selisih), h.currency)}). Check the lines against ${g}.`) });
       }
     } else {
-      hasil.push({ jenis: "awas", teks: tt(`TOTAL invoice tidak terbaca — cocokkan jumlahnya dengan ${g}.`, `The invoice TOTAL could not be read — compare the amount with ${g}.`) });
+      hasil.push({ jenis: "awas", teks: tt(`TOTAL di invoice tidak terbaca. Cocokkan jumlahnya dengan ${g}.`, `The invoice TOTAL could not be read. Check the amount against ${g}.`) });
     }
   }
   (h.pulih || []).forEach((p) => hasil.push({ jenis: "info", teks: danaPesanPulih(p) }));
@@ -243,9 +245,9 @@ function drPeriksa(butir) {
   // nilai tepat Qty x Rate -- selama barisnya belum diubah
   (h.tepat || []).filter((x) => h.lines.some((l) => Math.abs(parseRupiah(l.amount) - x.nilai) < 0.005)).forEach((x) => hasil.push({ jenis: "info", ikon: "bi-calculator", teks: danaPesanTepat(x) }));
   (h.belajar || []).forEach((b) => hasil.push({ jenis: "info", ikon: "bi-mortarboard", teks: b.teks }));
-  if (h.ocr) hasil.push({ jenis: "info", ikon: "bi-eye", teks: tt("Dibaca dengan OCR — cocokkan angka & nomornya dengan gambar.", "Read with OCR — compare the numbers with the image.") });
+  if (h.ocr) hasil.push({ jenis: "info", ikon: "bi-eye", teks: tt("Dibaca dari hasil scan. Cocokkan angka dan nomornya dengan gambar.", "Read from a scan. Check the figures and numbers against the image.") });
   // Markdown / teks hasil konversi alat lain: bisa membawa salah baca OCR-nya sendiri
-  if (h.dariTeks) hasil.push({ jenis: "info", ikon: "bi-file-earmark-text", teks: tt("Dibaca dari Markdown / teks — cocokkan angka & nomornya dengan invoice aslinya.", "Read from Markdown / text — compare the numbers with the original invoice.") });
+  if (h.dariTeks) hasil.push({ jenis: "info", ikon: "bi-file-earmark-text", teks: tt("Dibaca dari Markdown / teks. Cocokkan angka dan nomornya dengan invoice asli.", "Read from Markdown / text. Check the figures and numbers against the original invoice.") });
   return hasil;
 }
 
@@ -269,7 +271,7 @@ function drGambar() {
   // Semua yang sudah terbaca selesai direview, berkas masih dibaca: menunggu invoice berikutnya
   if (drSesi.menunggu) {
     badan.innerHTML = `<div class="dr-tunggu"><span class="spinner-border" aria-hidden="true"></span>
-      <p>${escapeHtml(tt("Invoice yang sudah terbaca selesai direview. Invoice berikutnya tampil di sini begitu terbaca.", "All invoices read so far are reviewed. The next one appears here as soon as it is read."))}</p>
+      <p>${escapeHtml(tt("Semua invoice yang terbaca sudah direview. Invoice berikutnya muncul di sini setelah terbaca.", "Every invoice read so far is reviewed. The next one appears here once it is read."))}</p>
       <small id="drTungguTeks">${escapeHtml(drTeksBaca())}</small></div>`;
     drGambarKaki();
     return;
@@ -307,9 +309,9 @@ function drGambarKepala() {
   const butir = drItem();
   const lagi = drSesi.memuat ? tt(" (masih membaca)", " (still reading)") : "";
   sub.textContent = drSesi.selesai && !drSisa()
-    ? tt(`${simpan} dari ${n} invoice tersimpan`, `${simpan} of ${n} invoices saved`)
+    ? tt(`${simpan} dari ${n} invoice tersimpan`, `${simpan} of ${n} invoice(s) saved`)
     : drSesi.menunggu
-      ? tt(`${simpan} dari ${n} invoice tersimpan${lagi}`, `${simpan} of ${n} invoices saved${lagi}`)
+      ? tt(`${simpan} dari ${n} invoice tersimpan${lagi}`, `${simpan} of ${n} invoice(s) saved${lagi}`)
       : tt(`Invoice ${drSesi.i + 1} dari ${n}${lagi}${butir && butir.h.payee ? ` · ${butir.h.payee}` : ""} · ${simpan} tersimpan`,
         `Invoice ${drSesi.i + 1} of ${n}${lagi}${butir && butir.h.payee ? ` · ${butir.h.payee}` : ""} · ${simpan} saved`);
 }
@@ -369,6 +371,27 @@ function drRincianBawaan(h) {
     barang: typeof fundBarangDariAwb === "function" ? fundBarangDariAwb(h.blAwb) : "",
   });
 }
+/* Berat, volume, lama storage & incoterms -- isian yang sama dengan form Pengajuan
+   Dana, terisi dari invoicenya. Kosong = memakai angka jadwalnya (petunjuk di kotaknya).
+   Tidak ada untuk billing, pajak & Trucking (ongkosnya per rit), seperti di form. */
+function drUkuranHtml(butir) {
+  const h = butir.h;
+  if (fundTanpaPecahAwb(h) || danaJenisBilling(h.expenseType) || h.expenseType === "Tax Advance") return "";
+  const kunci = butir.status !== "tunggu" ? " disabled" : "";
+  const nilai = danaUkuranIsian(h);
+  const petunjuk = bqPetunjukUkuran(h.blAwb);
+  const kotak = (k, label) => `
+      <div class="dr-bidang">
+        <label class="dr-label" for="drF-${k}">${escapeHtml(label)}</label>
+        <input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" id="drF-${k}" data-dr-u="${k}" value="${escapeAttr(typeof nilai[k] === "string" ? nilai[k] : bqUkuranTulis("", 0, 1, nilai[k], k === "volumeCbm"))}" placeholder="${escapeAttr(petunjuk[k])}"${kunci}>
+      </div>`;
+  const syarat = h.incoterm != null ? h.incoterm : fundSatuNilai(fundJadwalDariAwb(h.blAwb), ({ s }) => String(s.incoterm || "").toUpperCase()) || (h.ukuran || {}).terms || "";
+  return kotak("beratKg", fundLabelBerat(h.transactionType)) + kotak("volumeCbm", "Volume (CBM)") + kotak("storageHari", tt("Storage (hari)", "Storage (days)")) + `
+      <div class="dr-bidang">
+        <label class="dr-label" for="drF-incoterm">Incoterms</label>
+        <select class="form-select form-select-sm" id="drF-incoterm" data-dr-f="incoterm"${kunci}>${drPilihanForm("incoterm", syarat)}</select>
+      </div>`;
+}
 // Label BL/AWB: "DO" untuk Trucking (nomor DO / Surat Jalan), seperti form
 const drLabelAwb = (h) => (typeof fundTanpaPecahAwb === "function" && fundTanpaPecahAwb({ transactionType: h.transactionType }) ? "DO" : "BL/AWB");
 
@@ -397,6 +420,7 @@ function drIsianHtml(butir) {
       ${bidang("blAwb", drLabelAwb(h), teks("blAwb", h.blAwb))}
       ${bidang("transactionType", tt("Jenis Transaksi", "Transaction Type"), pilih("transactionType", h.transactionType))}
       ${bidang("expenseType", tt("Jenis Pengeluaran", "Expense Type"), pilih("expenseType", h.expenseType))}
+      <div class="dr-ukuran" id="drUkuran">${billing ? "" : drUkuranHtml(butir)}</div>
       ${bidang("notes", tt("Rincian (Subject surat)", "Details (letter subject)"), teks("notes", rincian), "dr-penuh")}
     </div>`;
 }
@@ -413,22 +437,30 @@ function drRincianHtml(butir) {
   }
   const kunci = butir.status !== "tunggu" ? " disabled" : "";
   const satuan = h.currency === "IDR" ? "Rp" : h.currency;
+  const truk = fundTanpaPecahAwb(h);
+  const selMobil = (l, i) => `
+        <td class="dr-mobil"><div class="fl-mobil">
+          <select class="form-select form-select-sm" data-dr-l="mobil" data-tanpa-judul aria-label="${escapeAttr(tt(`Tipe mobil baris ${i + 1}`, `Line ${i + 1} truck type`))}"${kunci}>${fundPilihanMobilHtml(fundMobilBaris(l))}</select>
+          <input type="text" inputmode="numeric" class="form-control form-control-sm" data-dr-l="rit" value="${escapeAttr(l.rit || "")}" placeholder="1" aria-label="${escapeAttr(tt(`Jumlah rit baris ${i + 1}`, `Line ${i + 1} trips`))}"${kunci}>
+        </div></td>`;
   const baris = h.lines.map((l, i) => `
       <tr data-dr-baris="${i}">
         <td class="dr-no">${i + 1}</td>
-        <td><input type="text" class="form-control form-control-sm" data-dr-l="desc" value="${escapeAttr(l.desc || "")}" aria-label="${escapeAttr(tt(`Uraian baris ${i + 1}`, `Line ${i + 1} description`))}"${kunci}></td>
+        <td><input type="text" class="form-control form-control-sm" data-dr-l="desc" value="${escapeAttr(l.desc || "")}" aria-label="${escapeAttr(tt(`Uraian baris ${i + 1}`, `Line ${i + 1} description`))}"${kunci}></td>${truk ? selMobil(l, i) : ""}
         <td class="dr-angka"><input type="text" inputmode="decimal" class="form-control form-control-sm" data-dr-l="amount" value="${escapeAttr(l.amount ? formatNilai(l.amount) : "")}" aria-label="${escapeAttr(tt(`Nilai baris ${i + 1}`, `Line ${i + 1} amount`))}"${kunci}></td>
         <td class="dr-tarif"><select class="form-select form-select-sm" data-dr-l="ppnRate" aria-label="${escapeAttr(tt(`Tarif PPN baris ${i + 1}`, `Line ${i + 1} VAT rate`))}"${kunci}>${DR_TARIF().map((r) => `<option value="${r}"${Number(l.ppnRate) === r ? " selected" : ""}>${String(r).replace(".", ",")}%</option>`).join("")}</select></td>
         <td class="dr-hapus">${kunci ? "" : `<div class="dr-baris-aksi">
-          <button type="button" class="rm-row dr-sisip" data-dr-sisip="${i}" title="${escapeAttr(tt("Sisipkan baris di bawah baris ini (Ctrl+Enter)", "Insert a line below this one (Ctrl+Enter)"))}" aria-label="${escapeAttr(tt(`Sisipkan baris di bawah baris ${i + 1}`, `Insert a line below line ${i + 1}`))}"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
+          <button type="button" class="rm-row dr-sisip" data-dr-sisip="${i}" title="${escapeAttr(tt("Tambahkan baris di bawah baris ini (Ctrl+Enter)", "Add a line below this one (Ctrl+Enter)"))}" aria-label="${escapeAttr(tt(`Sisipkan baris di bawah baris ${i + 1}`, `Insert a line below line ${i + 1}`))}"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
           <button type="button" class="rm-row" data-dr-hapus="${i}" title="${escapeAttr(tt("Hapus baris", "Remove line"))}" aria-label="${escapeAttr(tt(`Hapus baris ${i + 1}`, `Remove line ${i + 1}`))}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+          ${i < h.lines.length - 1 ? tombolSalinHtml() : ""}
         </div>`}</td>
       </tr>`).join("");
   return `
-    <table class="dr-tabel">
+    <table class="dr-tabel dr-tabel--rinci">
       <thead><tr>
         <th class="dr-no">No</th>
-        <th>${escapeHtml(tt("Uraian", "Description"))}</th>
+        <th>${escapeHtml(tt("Uraian", "Description"))}</th>${truk ? `
+        <th class="dr-mobil">${escapeHtml(fundJudulMobil())}</th>` : ""}
         <th class="dr-angka">${escapeHtml(tt("Nilai", "Amount"))} (${escapeHtml(satuan)})</th>
         <th class="dr-tarif">PPN</th>
         <th class="dr-hapus"><span class="visually-hidden">${escapeHtml(tt("Hapus", "Remove"))}</span></th>
@@ -453,9 +485,9 @@ function drGambarJumlah() {
   const kunci = butir.status !== "tunggu";
   const kotak = kunci
     ? `<b>${uang(r.grandTotal)}</b>`
-    : `<label class="fl-total-ubah${x.manual ? " is-manual" : ""}" title="${escapeAttr(tt("GRAND TOTAL bisa diubah bila berbeda pembulatan dengan invoice / hitungan finance", "GRAND TOTAL can be changed when its rounding differs from the invoice / finance"))}"><input type="text" inputmode="decimal" autocomplete="off" class="fl-total-input" data-dr-total size="${formatNilai(r.grandTotal).length + 1}" value="${escapeAttr(formatNilai(r.grandTotal))}" aria-label="${escapeAttr(tt("GRAND TOTAL (bisa diubah)", "GRAND TOTAL (editable)"))}"><i class="bi bi-pencil fl-total-pensil" aria-hidden="true"></i></label>`;
+    : `<label class="fl-total-ubah${x.manual ? " is-manual" : ""}" title="${escapeAttr(tt("Ubah GRAND TOTAL kalau pembulatannya berbeda dengan invoice atau hitungan Finance", "Change the GRAND TOTAL if its rounding differs from the invoice or Finance"))}"><span class="fl-total-satuan">${escapeHtml(h.currency === "IDR" ? "Rp." : h.currency)}</span> <input type="text" inputmode="decimal" autocomplete="off" class="fl-total-input" data-dr-total size="${formatNilai(r.grandTotal).length + 1}" value="${escapeAttr(formatNilai(r.grandTotal))}" aria-label="${escapeAttr(tt("GRAND TOTAL (bisa diubah)", "GRAND TOTAL (editable)"))}"><i class="bi bi-pencil fl-total-pensil" aria-hidden="true"></i></label>`;
   const catatan = x.manual
-    ? `<div class="fl-total-catatan"><span><i class="bi bi-pencil-square" aria-hidden="true"></i> ${escapeHtml(tt(`Disesuaikan · hitungan sistem ${drUang(x.grandTotalHitung, h.currency)}`, `Adjusted · system total ${drUang(x.grandTotalHitung, h.currency)}`))}</span>${kunci ? "" : `<button type="button" class="btn-quiet fl-total-kembali" data-dr-total-kembali><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> ${escapeHtml(tt("Kembalikan", "Reset"))}</button>`}</div>`
+    ? `<div class="fl-total-catatan"><span><i class="bi bi-pencil-square" aria-hidden="true"></i> ${escapeHtml(tt(`Diketik sendiri · hitungan aplikasi ${drUang(x.grandTotalHitung, h.currency)}`, `Typed by hand · calculated ${drUang(x.grandTotalHitung, h.currency)}`))}</span>${kunci ? "" : `<button type="button" class="btn-quiet fl-total-kembali" data-dr-total-kembali><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> ${escapeHtml(tt("Kembalikan", "Reset"))}</button>`}</div>`
     : "";
   wadah.innerHTML = `
       <div class="fl-sum"><span>${escapeHtml(tt("Total Nilai", "Total Amount"))}</span><b>${uang(r.totalNilai)}</b></div>
@@ -475,7 +507,7 @@ function drGambarPeriksa() {
   const daftar = butir.status === "simpan"
     ? [{ jenis: "ok", teks: tt(`Tersimpan sebagai ${butir.nomor}.`, `Saved as ${butir.nomor}.`) }]
     : butir.status === "lewat"
-      ? [{ jenis: "info", ikon: "bi-skip-forward-circle", teks: tt("Dilewati — tidak disimpan. Klik Kembalikan untuk mereview lagi.", "Skipped — not saved. Click Restore to review it again.") }]
+      ? [{ jenis: "info", ikon: "bi-skip-forward-circle", teks: tt("Dilewati, jadi tidak disimpan. Klik Kembalikan untuk mereviewnya lagi.", "Skipped, so it is not saved. Click Restore to review it again.") }]
       : drPeriksa(butir);
   ul.innerHTML = daftar.map((x) => `<li class="dr-cek dr-cek--${x.jenis}"><i class="bi ${x.ikon || ikon[x.jenis]}" aria-hidden="true"></i><span>${escapeHtml(x.teks)}</span></li>`).join("");
 }
@@ -525,7 +557,7 @@ function drGambarKaki() {
       ? butir.galat
       : tunggu && drTertahan(butir)
         ? tt("Lengkapi yang bertanda merah dulu.", "Complete the items marked red first.")
-        : tunggu && drPapanKetik() ? tt("Ctrl+Enter = simpan · di rincian: sisipkan baris", "Ctrl+Enter = save · in a line: insert a line below") : "";
+        : tunggu && drPapanKetik() ? tt("Ctrl+Enter = simpan · di rincian: tambah baris", "Ctrl+Enter = save · in a line: add a line below") : "";
   }
 }
 
@@ -544,7 +576,7 @@ function drRingkasanHtml() {
   const simpan = drSesi.daftar.filter((x) => x.status === "simpan").length;
   return `
     <div class="dr-ringkasan">
-      <p class="dr-ringkasan-judul"><i class="bi bi-check2-all" aria-hidden="true"></i> ${escapeHtml(tt(`${simpan} pengajuan tersimpan dari ${drSesi.daftar.length} invoice.`, `${simpan} request${simpan === 1 ? "" : "s"} saved from ${drSesi.daftar.length} invoices.`))}</p>
+      <p class="dr-ringkasan-judul"><i class="bi bi-check2-all" aria-hidden="true"></i> ${escapeHtml(tt(`${simpan} pengajuan tersimpan dari ${drSesi.daftar.length} invoice.`, `${simpan} request${simpan === 1 ? "" : "s"} saved from ${drSesi.daftar.length} invoice(s).`))}</p>
       <table class="dr-tabel">
         <thead><tr><th>No</th><th>${escapeHtml(tt("Invoice", "Invoice"))}</th><th class="dr-angka">GRAND TOTAL</th><th>${escapeHtml(tt("Nomor pengajuan", "Request number"))}</th></tr></thead>
         <tbody>${baris}</tbody>
@@ -831,7 +863,9 @@ function drSetelahUbahIsian(k) {
   if (k === "transactionType") {
     const label = document.querySelector('label[for="drF-blAwb"]');
     if (label) label.textContent = drLabelAwb(butir.h);
+    drEl("drRincian").innerHTML = drRincianHtml(butir); // kolom tipe mobil hanya untuk Trucking
   }
+  if (["transactionType", "expenseType", "blAwb"].includes(k) && butir.h.jenisDokumen !== "billing") drEl("drUkuran").innerHTML = drUkuranHtml(butir);
   drGambarKepala();
   drGambarLangkah();
   drGambarPeriksa();
@@ -862,6 +896,10 @@ function drSetelahUbahIsian(k) {
       if (el.tagName !== "SELECT") drSetelahUbahIsian(k);
       return;
     }
+    if (el.dataset.drU) {
+      butir.h.ukuranKetik = Object.assign({}, butir.h.ukuranKetik, { [el.dataset.drU]: el.value.trim() });
+      return;
+    }
     const f = el.dataset.drL;
     const tr = el.closest("[data-dr-baris]");
     if (f && tr) {
@@ -872,8 +910,13 @@ function drSetelahUbahIsian(k) {
         l.amount = typeof v === "number" ? v : 0;
       } else if (f === "desc") {
         l.desc = el.value;
+        const mobil = tr.querySelector('[data-dr-l="mobil"]');
+        if (mobil) mobil.value = fundMobilBaris(l);
         return;
-      } else return;
+      } else {
+        if (f === "rit") l.rit = el.value;
+        return;
+      }
       drSelaraskanTotal(butir);
       drGambarJumlah();
       drGambarPeriksa();
@@ -887,6 +930,19 @@ function drSetelahUbahIsian(k) {
     if (el.tagName === "SELECT" && el.dataset.drF) {
       butir.h[el.dataset.drF] = el.value;
       drSetelahUbahIsian(el.dataset.drF);
+      return;
+    }
+    if (el.dataset.drL === "mobil") {
+      const l = butir.h.lines[Number(el.closest("[data-dr-baris]").dataset.drBaris)];
+      const pakai = (nama) => {
+        l.mobil = nama;
+        drEl("drRincian").innerHTML = drRincianHtml(butir);
+      };
+      if (el.value !== FUND_MOBIL_LAIN) l.mobil = el.value;
+      else {
+        el.value = fundMobilBaris(l);
+        fundMobilTambah(pakai);
+      }
       return;
     }
     if (el.dataset.drL === "ppnRate") {

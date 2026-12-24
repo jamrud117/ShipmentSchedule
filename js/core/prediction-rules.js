@@ -200,7 +200,7 @@ function predictionMatchScore(match, ctx) {
    Kalau skornya seri, yang lebih dulu tertulis yang menang — jadi
    urutan di berkas ini tetap bermakna. */
 function rankPredictionRules(rules, ctx) {
-  return rankPredictionRulesBerskor(rules, ctx).map((x) => x.r);
+  return memoPeringkat("biasa", rules, ctx, () => rankPredictionRulesBerskor(rules, ctx).map((x) => x.r));
 }
 
 /* Sama dengan rankPredictionRules(), dengan skornya: [{ r, skor, i }]. */
@@ -261,51 +261,42 @@ function balikKonteksRute(ctx) {
   };
 }
 
-/* PERINGKAT ATURAN RUTE DIINGAT SELAMA SATU HITUNGAN MASSAL.
+/* PERINGKAT ATURAN DIINGAT.
 
-   applyPredictionToAll menghitung seluruh papan sekaligus, dan kiriman
-   yang rutenya sama (asal, tujuan, moda, pelayaran, forwarder) menjalani
-   pencocokan SEMUA aturan rute -- dua arah -- berulang-ulang dengan hasil
-   yang sama: bagian terberat menyelaraskan prediksi saat papan dimuat.
-   Di dalam denganMemoAturanRute() hasilnya diingat per kunci konteks
-   (hanya kunci yang dibaca pencocokan). Ingatannya dibuang begitu
-   hitungan massalnya selesai: di luar itu (form, kartu, uji yang
-   mengubah PREDICTION_CONFIG) peringkat selalu dihitung baru, jadi
-   aturan yang diubah tidak pernah terbaca basi. */
-let memoAturanRute = null; // Map(rules -> { kunci: [...], hasil: Map }) atau null
-function denganMemoAturanRute(fn) {
-  if (memoAturanRute) return fn();
-  memoAturanRute = new Map();
-  try {
-    return fn();
-  } finally {
-    memoAturanRute = null;
-  }
-}
-function memoPeringkatRute(rules) {
-  let m = memoAturanRute.get(rules);
-  if (!m) {
+   Penyelarasan papan, kartu, panel detail, lonceng, dan Ringkasan
+   mencocokkan konteks tiap kiriman dengan SEMUA aturan rute -- dua arah --
+   dan kiriman yang rutenya sama (asal, tujuan, moda, pelayaran, forwarder)
+   selalu mendapat jawaban yang sama. Hasilnya diingat per kunci konteks
+   (hanya kunci yang dibaca pencocokan) selama daftar aturannya sama;
+   daftar yang ditambah, dikurangi, atau diganti dihitung baru. Angka di
+   dalam aturan (`days`) dibaca pemanggil dari aturannya sendiri, jadi
+   selalu yang berlaku. */
+const MEMO_ATURAN = new WeakMap(); // daftar aturan -> { n, awal, akhir, kunci: [...], hasil: Map }
+const MEMO_ATURAN_MAKS = 2000; // forwarder diketik huruf demi huruf di form = kunci baru tiap ketikan
+function memoPeringkat(jenis, rules, ctx, susun) {
+  if (!Array.isArray(rules) || !rules.length || !ctx) return susun();
+  const n = rules.length;
+  let m = MEMO_ATURAN.get(rules);
+  if (!m || m.n !== n || m.awal !== rules[0] || m.akhir !== rules[n - 1] || m.hasil.size > MEMO_ATURAN_MAKS) {
     // Kunci konteks yang dibaca: semua kunci `match` aturannya + pelabuhan induk (arah sebaliknya ikut darinya)
     const kunci = new Set(["fromPort", "toPort", "fromMetro", "toMetro", "fromCountry", "toCountry"]);
     rules.forEach((r) => {
       for (const k in (r && r.match) || {}) kunci.add(k);
     });
-    m = { kunci: [...kunci], hasil: new Map() };
-    memoAturanRute.set(rules, m);
+    m = { n, awal: rules[0], akhir: rules[n - 1], kunci: [...kunci], hasil: new Map() };
+    MEMO_ATURAN.set(rules, m);
   }
-  return m;
+  const kunci = m.kunci.reduce((teks, k) => teks + "\u0001" + (ctx[k] == null ? "" : ctx[k]), jenis);
+  let hasil = m.hasil.get(kunci);
+  if (!hasil) m.hasil.set(kunci, (hasil = susun()));
+  return hasil;
 }
 
 /* [{ r, skor, i, balik }] berperingkat; `balik` = cocok lewat arah
-   sebaliknya. Hasilnya hanya DIBACA pemanggil (di dalam hitungan massal
-   larik yang sama dipakai bersama). */
+   sebaliknya. Hasilnya hanya DIBACA pemanggil (larik yang sama dipakai
+   bersama). */
 function rankRouteRules(rules, ctx) {
-  if (!memoAturanRute || !Array.isArray(rules) || !ctx) return rankRouteRulesBaru(rules, ctx);
-  const m = memoPeringkatRute(rules);
-  const kunci = m.kunci.map((k) => (ctx[k] == null ? "" : String(ctx[k]))).join("\u0001");
-  let hasil = m.hasil.get(kunci);
-  if (!hasil) m.hasil.set(kunci, (hasil = rankRouteRulesBaru(rules, ctx)));
-  return hasil;
+  return memoPeringkat("rute", rules, ctx, () => rankRouteRulesBaru(rules, ctx));
 }
 function rankRouteRulesBaru(rules, ctx) {
   const maju = rankPredictionRulesBerskor(rules, ctx).map((x) => ({ r: x.r, skor: x.skor, i: x.i, balik: false }));

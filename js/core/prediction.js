@@ -111,13 +111,9 @@ function applyPredictionToShipment(s) {
 
 function applyPredictionToAll(list) {
   let n = 0;
-  // Peringkat aturan rute diingat selama hitungan ini saja (prediction-rules.js)
-  const jalankan = () =>
-    (list || []).forEach((s) => {
-      if (applyPredictionToShipment(s).length) n++;
-    });
-  if (typeof denganMemoAturanRute === "function") denganMemoAturanRute(jalankan);
-  else jalankan();
+  (list || []).forEach((s) => {
+    if (applyPredictionToShipment(s).length) n++;
+  });
   return n;
 }
 

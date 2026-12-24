@@ -209,7 +209,7 @@ function ciplDariMesin(c, sumber, lama) {
   if (catat.pendek.length) catatanHs.push(t("y.hs.cipl.belum.8.digit", { no: daftar(catat.pendek) }));
   if (raw.some((it) => !it.hsCode)) catatanHs.push(t("y.sebagian.tanpa.hs.code.cipl"));
   notes.push(...catatanHs);
-  (c.warnings || []).slice(0, 6).forEach((w) => notes.push(w));
+  (c.warnings || []).slice(0, 6).forEach((w) => notes.push(mesinCatatan(w)));
   notes.push(t("y.cipl.dibaca.mesin.exim", { format: c.sourceFormat || (pdf ? "PDF" : "Excel") }));
 
   return {
@@ -436,12 +436,22 @@ function tanyaRencanaCipl(cipl) {
       selesai(r);
     };
     showConfirm(
-      t("y.cipl.tanya.invoice.lain", { lama: nomorLama, n: nBarang, baru: nomorBaru, ke }),
+      {
+        teks: tt("Jadwal ini sudah berisi invoice lain. Satu PIB memang bisa memuat beberapa invoice.", "This schedule already has another invoice. One PIB can hold several invoices."),
+        rincian: [
+          [tt("Di Jadwal", "In the Schedule"), tt(`${nomorLama} (${nBarang} barang)`, `${nomorLama} (${nBarang} item(s))`)],
+          [tt("CIPL Ini", "This CIPL"), nomorBaru],
+        ],
+        pilihan: [
+          [t("y.cipl.tanya.tambah", { ke }), tt("Barangnya ditambahkan di bawah barang yang sudah ada.", "Its items are added below the existing ones.")],
+          [t("y.cipl.tanya.ganti"), tt("Invoice sekarang dan barangnya dihapus dari form.", "The current invoice and its items are removed from the form.")],
+        ],
+      },
       () => jawab("tambah"),
       {
         title: t("y.cipl.tanya.invoice.lain.judul"),
         confirmText: t("y.cipl.tanya.tambah", { ke }),
-        cancelText: t("y.cipl.tanya.ganti", { lama: nomorLama }),
+        cancelText: t("y.cipl.tanya.ganti"),
         onCancel: () => jawab("gantiSemua"),
         tone: "primary",
         icon: "bi-files",
@@ -453,8 +463,10 @@ function tanyaRencanaCipl(cipl) {
   });
 }
 
-/* Satu berkas -> { hasil } (PIB / PEB / draft CEISA, sudah dibaca) atau
-   { cipl } (bahan CIPL, dibaca bersama berkas CIPL lainnya). */
+/* Satu berkas -> { hasil } (PIB / PEB / draft CEISA, sudah dibaca),
+   { cipl } (bahan CIPL, dibaca bersama berkas CIPL lainnya),
+   { manifes } (manifes BC 1.1, manifes-form.js) atau { coo } (berkas COO,
+   dibaca coo-pdf.js). */
 async function bacaBerkasImport(file) {
   const isPdf =
     file.type === "application/pdf" || /\.pdf$/i.test(file.name || "");
@@ -474,11 +486,20 @@ async function bacaBerkasImport(file) {
       return { cipl: { name: file.name, pages, text, pagesItems } };
     }
 
+    /* Manifes BC 1.1 inward / outward: Master B/L, kontainer, seal & muatan
+       (manifes-form.js). PIB & PEB yang menyebut manifes tidak ikut:
+       dkJenis() mengenali judul keduanya lebih dulu. */
+    if (/MANIFE(S|ST)\b/i.test(text) && typeof bacaManifesForm === "function") {
+      const manifes = await bacaManifesForm(file);
+      if (manifes) return { manifes };
+    }
+
     // PEB dicek sebelum PIB: keduanya dokumen bea cukai berformat mirip
     if (isPebPdfText(text)) return { hasil: parsePebPdfText(text, pagesItems) };
 
     const pib = parsePibPdfText(text, pagesItems);
     if (!pib.isPib && !pib.fields.docNo && !pib.items.length) {
+      if (dkJenis(text) === "COO") return { coo: file };
       throw new Error(
         t("y.bukan.format.dikenali", { nama: file.name }),
       );
@@ -565,9 +586,12 @@ async function prosesBerkasImport(files) {
   btn.classList.add("is-loading");
   btn.disabled = true;
   btn.innerHTML = `<i class="bi bi-arrow-repeat spin"></i> ${escapeHtml(files.length > 1 ? t("y.membaca.n.file", { n: files.length }) : t("y.membaca.file"))}`;
+  let coo = [];
   try {
     const dibaca = [];
     for (const f of files) dibaca.push(await bacaBerkasImport(f));
+    coo = dibaca.filter((x) => x.coo).map((x) => x.coo);
+    if (coo.length === dibaca.length) return;
 
     /* CIPL dikumpulkan dulu: CI & PL di dua berkas dibaca sebagai satu
        CIPL. Hasilnya diterapkan PALING AWAL, apa pun urutan berkasnya:
@@ -601,6 +625,16 @@ async function prosesBerkasImport(files) {
       allNotes = allNotes.concat(notes);
       if (bedaCipl) bedaCiplDicatat = true;
     });
+    // Manifes BC 1.1 PALING AKHIR: kontainer, seal & Master B/L-nya yang dipakai
+    for (const { manifes } of dibaca.filter((x) => x.manifes)) {
+      const h = await terapkanManifesForm(manifes);
+      if (!h) {
+        allNotes.push(pesanManifesBatal(manifes));
+        continue;
+      }
+      summaries.push(h.summary);
+      allNotes = allNotes.concat(h.notes);
+    }
     /* Invoice & Packing List yang berbeda karena datang dari DUA berkas
        (mis. CIPL + draft CEISA) -- tiap berkasnya sendiri konsisten. */
     if (!bedaCiplDicatat && typeof bedaInvoicePackingList === "function") {
@@ -626,5 +660,7 @@ async function prosesBerkasImport(files) {
     btn.classList.remove("is-loading");
     btn.disabled = false;
     btn.innerHTML = originalHtml;
+    // COO paling akhir, sesudah barangnya terisi: jenis & barangnya dipastikan di kotaknya sendiri
+    if (coo.length) cooDariPdf(coo);
   }
 }

@@ -33,7 +33,7 @@ function tampilkanPetunjukRute(r, manual, catatan) {
     return;
   }
   if (manual) {
-    el.innerHTML = `<i class="bi bi-hand-index"></i> ${escapeHtml(tt("Tipe rute dipilih manual — tidak diubah otomatis lagi.", "Route type chosen manually — no longer set automatically."))}`;
+    el.innerHTML = `<i class="bi bi-hand-index"></i> ${escapeHtml(tt("Tipe Rute dipilih sendiri, jadi tidak diubah otomatis lagi.", "The Route Type was chosen by hand, so it no longer changes by itself."))}`;
     el.classList.remove("d-none");
     return;
   }
@@ -43,7 +43,7 @@ function tampilkanPetunjukRute(r, manual, catatan) {
     return;
   }
   const via = r.via && r.via.length ? ` via ${r.via.map((v) => resolvePortCode(v) || v).join(", ")}` : "";
-  el.innerHTML = `<i class="bi bi-magic"></i> <b>${escapeHtml(tt("Rute otomatis", "Automatic route"))}:</b> ${escapeHtml((r.routeType === "transit" ? "Transit" : "Direct") + via)} — ${escapeHtml(r.reason)}`;
+  el.innerHTML = `<i class="bi bi-magic"></i> <b>${escapeHtml(tt("Rute otomatis", "Automatic route"))}:</b> ${escapeHtml((r.routeType === "transit" ? "Transit" : "Direct") + via)}. ${escapeHtml(r.reason.replace(/([^.!?])$/, "$1."))}`;
   el.classList.remove("d-none");
 }
 

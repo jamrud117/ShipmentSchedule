@@ -1,10 +1,8 @@
 "use strict";
 
 /* CARD RENDERING */
-function renderCard(s) {
-  return isArrived(s)
-    ? renderCollapsedCard(s)
-    : renderExpandedCard(s);
+function renderCard(s, lipat) {
+  return isArrived(s) ? renderCollapsedCard(s, lipat) : renderExpandedCard(s, lipat);
 }
 
 function hasMeaningfulValue(v) {
@@ -61,14 +59,6 @@ function itemNamesSummary(s, maxShown = 4) {
   return [...names.slice(0, maxShown), tt(`+${names.length - maxShown} lainnya`, `+${names.length - maxShown} more`)];
 }
 
-// Requirement D: "Tampilkan info delay di card dashboard juga: berapa hari delay-nya
-function delayBadgeHtml(s) {
-  if (s.status !== "delayed") return "";
-  const info = shipmentDelayInfo(s);
-  if (!info || info.days <= 0) return "";
-  return `<span class="tag tag-delay"><i class="bi bi-clock-history"></i> ${tt(`Mundur ${info.days} hari dari ${info.basis}`, `Delayed ${info.days} day(s) from ${info.basis}`)}</span>`;
-}
-
 /* STRIP TANGGAL UPDATE DELAY (hanya saat status DELAY) */
 function delayDeltaText(baseline, update, basis) {
   const d = delayDaysBetween(baseline, update);
@@ -101,7 +91,7 @@ function delayStripHtml(s) {
         <i class="bi bi-clock-history" aria-hidden="true"></i> ${
           delay
             ? tt("Tanggal Update Delay", "Delay Update Dates")
-            : tt("Tanggal revisi yang masih berlaku — mengubah ETD/ETA di atas menggantikannya", "Revised dates still in force — changing ETD/ETA above replaces them")
+            : tt("Tanggal revisi yang berlaku sekarang. Mengubah ETD/ETA di atas akan menggantikannya", "The revised date in use now. Changing the ETD/ETA above replaces it")
         }
       </div>
       <div class="delay-strip-fields">${kotak("etdUpdate", tt("Update ETD", "Updated ETD"), s.etd, "ETD")}${kotak("etaUpdate", tt("Update ETA", "Updated ETA"), s.eta, "ETA")}
@@ -149,24 +139,6 @@ function tagKebutuhanHtml(s) {
   if (k.kind === "mepet")
     return `<span class="tag tag-butuh tag-butuh--mepet" title="${judul}"><i class="bi bi-alarm"></i> ${tt(`Mepet: butuh ${tgl}, cadangan ${k.selisih} hari`, `Tight: needed ${tgl}, ${k.selisih}-day margin`)}</span>`;
   return `<span class="tag tag-butuh" title="${judul}"><i class="bi bi-alarm"></i> ${tt(`Butuh ${tgl}`, `Needed ${tgl}`)}${k.kind === "aman" ? tt(` · cadangan ${k.selisih} hari`, ` · ${k.selisih}-day margin`) : ""}</span>`;
-}
-
-/* LARTAS (core/lartas.js): PI / LS yang wajib menurut barangnya tapi
-   belum ada nomornya di jadwal. */
-function tagLartasHtml(s) {
-  const kurang = typeof lartasKurang === "function" ? lartasKurang(s) : [];
-  if (!kurang.length) return "";
-  const perlu = kebutuhanLartas(s);
-  const sebab = kurang
-    .map((k) => {
-      const hs = [...new Set(perlu[k].filter((a) => a.sebab === "hs").map((a) => a.hs))];
-      const bekas = perlu[k].some((a) => a.sebab === "bukanBaru");
-      return `${k}: ${[hs.length ? "HS " + hs.join(", ") : "", bekas ? tt("barang bukan baru", "used goods") : ""].filter(Boolean).join(" · ")}`;
-    })
-    .join("; ");
-  return `<span class="tag tag-lartas" title="${escapeAttr(tt(`Lartas — wajib ${sebab}`, `Restricted — required ${sebab}`))}"><i class="bi bi-shield-exclamation"></i> ${escapeHtml(
-    tt(`${kurang.join(" & ")} belum ada`, `${kurang.join(" & ")} missing`),
-  )}</span>`;
 }
 
 /* LENCANA DOKUMEN PELENGKAP (Des 2026, permintaan pengguna): setiap
@@ -253,12 +225,22 @@ function infoItemHtml(ikon, label, nilaiHtml) {
   return `<div class="info-item"><div class="info-label"><i class="bi ${ikon}"></i> ${label}</div><div class="info-value">${nilaiHtml}</div></div>`;
 }
 
-/* Sel peti kemas: laut = No. Kontainer/Seal + jenis muatannya; udara
+/* Sel peti kemas: laut = No. Kontainer + jenis muatannya (bila belum
+   tertulis di nomornya, "FFAU8190213 / 40 / FCL"), di bawahnya -- redup,
+   seperti PIC di bawah Forwarder -- tipe peti kemas & No. Seal; udara
    tidak berkontainer, selnya diisi Master AWB (House AWB di sel lain). */
 function infoKontainerHtml(s) {
   if (s.transport === "udara") return infoItemHtml("bi-file-earmark-text", "Master AWB", escapeHtml(dispVal(s.masterBL)));
+  const kontainer = kontainerKiriman(s).trim();
   const muatan = muatanKiriman(s);
-  return infoItemHtml("bi-upc-scan", t("f.kontainer"), escapeHtml(dispVal(kontainerKiriman(s))) + (muatan ? " · " + escapeHtml(muatan) : ""));
+  const muatanTertulis = muatan && new RegExp(`(^|[^A-Z])${muatan}([^A-Z]|$)`, "i").test(kontainer);
+  const atas = [kontainer, muatanTertulis ? "" : muatan].filter(Boolean).join(" · ");
+  const tipe = tipeKontainerKiriman(s);
+  const seal = segelKiriman(s).trim();
+  const bawah = [tipe ? labelTipeKontainer(tipe) : "", seal ? `Seal ${seal}` : ""].filter(Boolean);
+  /* Tiap keterangan satu blok sebaris: yang tidak muat turun UTUH ("Seal KSC885714" tidak
+     terbelah); titik pemisahnya di CSS, jadi tidak menggantung di ujung baris */
+  return infoItemHtml("bi-upc-scan", t("f.kontainer"), escapeHtml(atas || "—") + (bawah.length ? `<br><span class="muted-value info-kontainer-ket">${bawah.map((x) => `<span>${escapeHtml(x)}</span>`).join("")}</span>` : ""));
 }
 
 /* BADAN KARTU — rincian di kiri, nama barang di kanan.
@@ -426,7 +408,7 @@ function kotakTanggalKartu(s, kolom, label, opsi) {
   const kelas = ["date-field", o.kelas || "", ganti ? "date-field--diganti" : ""].filter(Boolean).join(" ");
   const ket = ganti ? ` <span class="date-diganti-ket">· ${tt("rencana awal", "original plan")}</span>` : "";
   const judul = ganti
-    ? ` title="${escapeAttr(tt(`Rencana awal — diganti ${ganti.label} ${fmtDate(ganti.tanggal)}`, `Original plan — replaced by ${ganti.label} ${fmtDate(ganti.tanggal)}`))}"`
+    ? ` title="${escapeAttr(tt(`Rencana awal, diganti ${ganti.label} ${fmtDate(ganti.tanggal)}`, `Original plan, replaced by ${ganti.label} ${fmtDate(ganti.tanggal)}`))}"`
     : "";
   /* Judul + lencana mode sebaris (.date-kepala); keterangan satu baris
      butir (.date-caption-isi) -- hanya digambar kalau ada isinya. */
@@ -488,11 +470,12 @@ function shipJourneyHtml(s, dSiap) {
     </div>`;
 }
 
-/* Yang menuntut perhatian -- telat dari jadwal, kebutuhan pabrik,
-   lartas yang belum ada -- tepat di bawah judul, bukan di antara
-   lencana keterangan. */
+/* Kebutuhan pabrik yang masih aman ("Butuh 25-12-2026 · cadangan 5 hari"):
+   keterangan di kepala rincian. Yang telat / mepet, mundur & lartas adalah
+   TANDA BARISNYA (papanTandaHtml), terlihat tertutup maupun dibuka. */
 function cardAlertsHtml(s) {
-  const isi = `${delayBadgeHtml(s)}${tagKebutuhanHtml(s)}${tagLartasHtml(s)}`;
+  const k = statusKebutuhan(s);
+  const isi = k && k.kind !== "telat" && k.kind !== "mepet" ? tagKebutuhanHtml(s) : "";
   return isi ? `<div class="ship-alerts">${isi}</div>` : "";
 }
 
@@ -523,10 +506,10 @@ function cardRefsHtml(s) {
    Rincian (perjalanan dengan kotak tanggal yang bisa diketik, tahap
    dokumen, rincian kiriman, kronologi, tombol aksi) dilipat di bawahnya,
    dibuka dengan tombol panah atau klik di mana saja pada baris ringkas
-   (card-events.js). Rinciannya SELALU digambar dan hanya disembunyikan
-   CSS saat terlipat: membuka/menutup tidak menggambar ulang apa pun,
-   kotak tanggalnya sudah dipasang render(), dan pencarian di halaman,
-   fokus, serta tes yang membaca isi kartu tetap menemukannya.
+   (card-events.js). Selama terlipat rinciannya TIDAK digambar (`lipat`):
+   itu empat perlima isi tiap baris, dan sebagian besar tidak pernah
+   dibuka. Dibuka -> isiRincianPapan() merakitnya sekali; ditutup lagi,
+   isinya tetap di tempatnya sampai papan digambar ulang.
    ================================================================== */
 
 /* Baris yang sedang terbuka, per id: tetap terbuka setelah render()
@@ -611,7 +594,7 @@ function selActualPapan(s, d) {
     ket = "In Factory" + (s.factoryDate && s.factoryDate !== s.actual ? " " + tglPapan(s.factoryDate) : "");
   } else if (d) {
     if (d.ok && d.shifted) {
-      ket = tt(`Telat ${d.overdueDays} Hari`, `${d.overdueDays} Days Late`);
+      ket = tt(`Telat ${d.overdueDays} Hari`, `${d.overdueDays} Day(s) Late`);
       kelas = "pr-ket--merah";
     } else ket = hariTanggalKartu(s.actual);
     judul = !d.ok || d.source !== "manual"
@@ -652,23 +635,37 @@ function papanRuteHtml(s) {
       </div>`;
 }
 
-/* Tanda yang menuntut perhatian, pendek, di bawah nama barang: telat
+/* TANDA BARIS PAPAN, di bawah nomor invoice: mundur dari jadwalnya, telat
    atau mepet dari kebutuhan pabrik, PI / LS lartas yang belum ada.
-   Kalimat lengkapnya di tooltip dan di rincian (cardAlertsHtml). */
+   SATU TEMPAT, baris tertutup maupun dibuka (24 Des 2026): dulu tanda ini
+   disembunyikan begitu baris dibuka dan digambar lagi sebagai lencana lain
+   di kepala rincian -- tampak seperti hilang --, dan "Mundur" hanya ada di
+   rincian. Alasan lengkapnya di judul mengambang; tanggal kebutuhannya
+   ikut tertulis selama baris dibuka (.pr-tanda-ket). */
 function papanTandaHtml(s) {
+  const tanda = (jenis, warna, ikon, teks, judul, ket) =>
+    `<span class="pr-tanda pr-tanda--${warna}" data-tanda="${jenis}" title="${escapeAttr(judul)}"><i class="bi ${ikon}" aria-hidden="true"></i>${escapeHtml(teks)}${ket ? `<span class="pr-tanda-ket">${escapeHtml(ket)}</span>` : ""}</span>`;
   const isi = [];
-  const k = typeof statusKebutuhan === "function" ? statusKebutuhan(s) : null;
+  const mundur = s.status === "delayed" ? shipmentDelayInfo(s) : null;
+  if (mundur && mundur.days > 0)
+    isi.push(tanda("mundur", "merah", "bi-clock-history", tt(`Mundur ${mundur.days} hari dari ${mundur.basis}`, `Delayed ${mundur.days} day(s) from ${mundur.basis}`), `${mundur.basis} ${fmtDate(mundur.from)} → ${fmtDate(mundur.to)}`));
+  const k = statusKebutuhan(s);
   if (k && !k.fakta && (k.kind === "telat" || k.kind === "mepet")) {
-    const judul = tt(`Dibutuhkan di pabrik ${fmtDate(k.butuh)}`, `Needed at the factory ${fmtDate(k.butuh)}`);
-    isi.push(
-      k.kind === "telat"
-        ? `<span class="pr-tanda pr-tanda--merah" title="${escapeAttr(judul)}"><i class="bi bi-alarm" aria-hidden="true"></i>${escapeHtml(tt(`Telat ${-k.selisih} Hari dari Kebutuhan`, `${-k.selisih} Days Past Need Date`))}</span>`
-        : `<span class="pr-tanda pr-tanda--kuning" title="${escapeAttr(judul)}"><i class="bi bi-alarm" aria-hidden="true"></i>${escapeHtml(tt("Mepet Kebutuhan", "Tight for Need Date"))}</span>`,
-    );
+    const butuh = fmtDate(k.butuh);
+    const judul = tt(`Dibutuhkan di pabrik ${butuh} · Est. Delivery ${fmtDate(k.sampai)}`, `Needed at the factory ${butuh} · Est. Delivery ${fmtDate(k.sampai)}`);
+    isi.push(k.kind === "telat"
+      ? tanda("butuh", "merah", "bi-alarm", tt(`Telat ${-k.selisih} hari dari kebutuhan`, `${-k.selisih} day(s) past the need date`), judul, butuh)
+      : tanda("butuh", "kuning", "bi-alarm", tt("Mepet kebutuhan", "Tight for the need date"), judul, butuh));
   }
-  const kurang = typeof lartasKurang === "function" ? lartasKurang(s) : [];
-  if (kurang.length)
-    isi.push(`<span class="pr-tanda pr-tanda--merah"><i class="bi bi-shield-exclamation" aria-hidden="true"></i>${escapeHtml(tt(`${kurang.join(" & ")} Belum Ada`, `${kurang.join(" & ")} Missing`))}</span>`);
+  const kurang = lartasKurang(s);
+  if (kurang.length) {
+    const perlu = kebutuhanLartas(s);
+    const sebab = kurang.map((j) => {
+      const hs = [...new Set(perlu[j].map((a) => a.hs).filter(Boolean))];
+      return `${j}: ${[hs.length ? "HS " + hs.join(", ") : "", perlu[j].some((a) => a.bekas) ? tt("barang bukan baru", "goods not new") : ""].filter(Boolean).join(" · ")}`;
+    }).join("; ");
+    isi.push(tanda("lartas", "merah", "bi-shield-exclamation", tt(`${kurang.join(" & ")} belum ada`, `${kurang.join(" & ")} missing`), tt(`Lartas: wajib ${sebab}`, `Restricted: needs ${sebab}`)));
+  }
   return isi.length ? `<div class="pr-tandaan">${isi.join("")}</div>` : "";
 }
 
@@ -711,7 +708,11 @@ function papanBarangHtml(s) {
     : adaPihak
       ? ""
       : `<span class="pr-nama">${escapeHtml(dispVal(s.party))}</span>`;
-  const inv = hasMeaningfulValue(s.invoice) ? `<div class="pr-sub"><span class="pr-inv">${escapeHtml(s.invoice)}</span></div>` : "";
+  // No. Invoice yang juga dipakai jadwal lain dengan pihak yang sama (cek-duplikat.js)
+  const dobel = invoiceDobelBuku().has(s)
+    ? `<span class="pr-tanda pr-tanda--merah" data-invoice-dobel title="${escapeAttr(tt("Jadwal lain dengan perusahaan yang sama juga memakai No. Invoice ini", "Another schedule for the same company uses this Invoice No."))}">${escapeHtml(tt("Dobel", "Duplicate"))}</span>`
+    : "";
+  const inv = hasMeaningfulValue(s.invoice) ? `<div class="pr-sub"><span class="pr-inv">${escapeHtml(s.invoice)}</span>${dobel}</div>` : "";
   return `<div class="pr-barang${adaPihak ? "" : " pr-barang--tanpa-pihak"}"${sisa > 0 ? ` title="${escapeAttr(semua.join("\n"))}"` : ""}>
         ${pihak}
         ${nama ? `<div class="pr-nama-wadah">${nama}</div>` : ""}
@@ -745,7 +746,6 @@ function papanRingkasHtml(s, d) {
   const terbuka = papanTerbuka.has(String(s.id));
   const namaUtama = itemNamesSummary(s, 1)[0];
   const buka = terbuka ? tt("Tutup Rincian", "Hide Details") : tt("Buka Rincian", "Show Details");
-  const ubah = tt("Ubah", "Edit");
   const etd = effectiveEtd(s);
   const eta = effectiveEta(s);
   const etdKet = ketTanggalPapan(s, etd);
@@ -756,29 +756,43 @@ function papanRingkasHtml(s, d) {
       ${selTanggalPapan("pr-eta", "ETA", eta, ketTanggalPapan(s, eta), isArrived(s) ? "" : "pr-ket--status", asalRevisiPapan(s, "eta", "etaUpdate"))}
       ${selActualPapan(s, d)}
       ${papanDokHtml(s)}
-      <div class="pr-status pr-status--${effectiveStatus(s)}">${statusSelectHtml(s)}</div>
-      <div class="pr-aksi">
-        <button type="button" class="pr-tombol" data-action="edit" data-id="${s.id}" title="${ubah}" aria-label="${escapeAttr(`${ubah}: ${namaUtama}`)}"><i class="bi bi-pencil" aria-hidden="true"></i></button>
+      <div class="pr-status pr-status--${effectiveStatus(s)}">${statusSelectHtml(s)}
+        ${papanMenuHtml(s, namaUtama)}
         <button type="button" class="pr-tombol pr-buka" data-papan-buka aria-expanded="${terbuka}" aria-controls="${idRincianPapan(s)}" title="${buka}" aria-label="${escapeAttr(`${buka}: ${namaUtama}`)}"><i class="bi bi-chevron-down" aria-hidden="true"></i></button>
       </div>
     </div>`;
 }
 
-/* Bilah aksi di kepala rincian (papanBarisHtml) -- tombol berlabel
-   pendek: Lihat, Salin, Hapus. UBAH tidak ada di sini: tombol pensil di
-   baris ringkas, tepat di atasnya, sudah melakukannya -- satu tombol per
-   aksi. Menu Salin (templat Excel) memakai posisi fixed: rincian yang
-   dilipat ber-overflow hidden, menu yang membalik ke atas (dekat dasar
-   layar) tidak terpotong olehnya. */
-function papanAksiHtml(s) {
-  return `<div class="pr-aksi-bilah">
-        <button type="button" class="pr-tombol-teks" data-action="viewDetail" data-id="${s.id}" title="${escapeAttr(tt("Lihat Detail Lengkap", "View Full Details"))}"><i class="bi bi-eye" aria-hidden="true"></i>${escapeHtml(tt("Lihat", "View"))}</button>
-        <div class="dropdown copy-template-dropdown">
-          <button type="button" class="pr-tombol-teks" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" title="${escapeAttr(t("v.salin.ke.excel"))}"><i class="bi bi-clipboard" aria-hidden="true"></i>${escapeHtml(tt("Salin", "Copy"))}<i class="bi bi-chevron-down pr-caret" aria-hidden="true"></i></button>
-          <ul class="dropdown-menu copy-template-menu">${copyTemplateMenuHtml(s.id)}</ul>
-        </div>
-        <button type="button" class="pr-tombol-teks pr-tombol-teks--hapus" data-action="delete" data-id="${s.id}"><i class="bi bi-trash3" aria-hidden="true"></i>${escapeHtml(tt("Hapus", "Delete"))}</button>
-      </div>`;
+/* AKSI BARIS DALAM SATU TOMBOL "..." di samping kapsul status: Lihat, Ubah,
+   Salin (templat Excel), Hapus. Dulu empat tombol ikon berderet di bawah
+   kapsulnya -- bersama panah buka, lima kotak di tiap baris papan.
+   Peran baca-saja hanya punya satu aksi: langsung ikon mata, tanpa menu.
+
+   Isinya dirakit SAAT DIBUKA (papanMenuIsiHtml, lewat show.bs.dropdown di
+   card-events.js), bukan ikut tiap baris yang digambar. Posisi menunya
+   fixed: menu yang membalik ke atas (dekat dasar layar) tidak terpotong
+   kartunya. */
+function papanMenuHtml(s, namaUtama) {
+  const nama = (teks) => `title="${escapeAttr(teks)}" aria-label="${escapeAttr(namaUtama ? `${teks}: ${namaUtama}` : teks)}"`;
+  if (!canEdit())
+    return `<button type="button" class="pr-tombol" data-action="viewDetail" data-id="${s.id}" ${nama(tt("Lihat Detail", "View Details"))}><i class="bi bi-eye" aria-hidden="true"></i></button>`;
+  return `<div class="dropdown pr-menu">
+          <button type="button" class="pr-tombol" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' aria-expanded="false" ${nama(tt("Aksi: Lihat, Ubah, Salin, Hapus", "Actions: View, Edit, Copy, Delete"))}><i class="bi bi-three-dots" aria-hidden="true"></i></button>
+          <ul class="dropdown-menu dropdown-menu-end copy-template-menu" data-menu-baris="${s.id}"></ul>
+        </div>`;
+}
+
+function papanMenuIsiHtml(id) {
+  const butir = (aksi, ikon, teks, kelas) =>
+    `<li><button type="button" class="dropdown-item${kelas ? " " + kelas : ""}" data-action="${aksi}" data-id="${escapeAttr(id)}"><i class="bi ${ikon}" aria-hidden="true"></i> ${escapeHtml(teks)}</button></li>`;
+  const garis = '<li><hr class="dropdown-divider"></li>';
+  return `${butir("viewDetail", "bi-eye", tt("Lihat Detail", "View Details"))}
+    ${butir("edit", "bi-pencil", tt("Ubah Jadwal", "Edit Schedule"))}
+    ${garis}
+    <li><h6 class="dropdown-header">${escapeHtml(t("v.salin.ke.excel"))}</h6></li>
+    ${copyTemplateMenuHtml(escapeAttr(id))}
+    ${garis}
+    ${butir("delete", "bi-trash3", tt("Hapus Jadwal", "Delete Schedule"), "is-hapus")}`;
 }
 
 /* Baris yang baru diubah dari papan (status, tanggal, tahap dokumen):
@@ -795,7 +809,7 @@ const barisBaruBerubah = (s) => !!papanBerubah && papanBerubah.id === String(s.i
 
    Rincian MENGALIR dari atas ke bawah, seperti kartu jadwal sebelum
    papan -- bukan tiga panel berdampingan:
-     kepala   No. dokumen · No. Aju · peringatan     [Lihat][Salin][Hapus]
+     kepala   No. dokumen · No. Aju · peringatan
      perjalanan (judul keadaan, jalur selebar baris), ETD / ETA / Est.
      ────────
      rincian (Rute, Forwarder, ...)                  | Nama Barang
@@ -804,25 +818,36 @@ const barisBaruBerubah = (s) => !!papanBerubah && papanBerubah.id === String(s.i
      Progres Dokumen  ①──②──③──...                              9 / 9
      ────────
      Kronologi & Catatan
-   Aksi lebih dulu di DOM (urutan Tab sesudah tombol buka); tampilannya
-   di kanan (css/peta-laut.css, flex row-reverse). `meta` = keterangan
-   tambahan di depan nomor dokumen (tanggal tiba jadwal selesai). */
-function papanBarisHtml(s, kelasKartu, d, rincian, meta) {
+   Aksinya (menu "..." -- Lihat, Ubah, Salin, Hapus) di baris ringkas, bukan di sini.
+   `meta` = keterangan tambahan di depan nomor dokumen (tanggal tiba
+   jadwal selesai). `rincian` & `meta`: fungsi, hanya dipanggil bila
+   rinciannya digambar. */
+function papanBarisHtml(s, kelasKartu, lipat, isi) {
   const terbuka = papanTerbuka.has(String(s.id));
+  const d = prediksiPapan(s);
   return `
   <div class="ship-card ${kelasKartu} papan-baris${terbuka ? " is-buka" : ""}${barisBaruBerubah(s) ? " baru-berubah" : ""}" data-id="${s.id}">
     ${papanRingkasHtml(s, d)}
-    <div class="papan-rincian" id="${idRincianPapan(s)}">
+    <div class="papan-rincian" id="${idRincianPapan(s)}">${lipat && !terbuka ? "" : isiRincianHtml(s, isi(d))}</div>
+  </div>`;
+}
+function isiRincianHtml(s, { meta, rincian }) {
+  return `
       <div class="papan-rincian-isi">
       <div class="pr-rincian-kepala">
-        ${papanAksiHtml(s)}
         <div class="pr-rincian-ref">${meta || ""}${cardRefsHtml(s)}${cardAlertsHtml(s)}</div>
       </div>
       ${rincian}
       ${cardNotesHtml(s)}
-      </div>
-    </div>
-  </div>`;
+      </div>`;
+}
+// Rincian baris yang baru dibuka (bukaTutupBarisPapan, card-events.js)
+function isiRincianPapan(baris) {
+  const wadah = baris.querySelector(".papan-rincian");
+  const s = wadah && !wadah.firstElementChild && currentList().find((x) => String(x.id) === baris.dataset.id);
+  if (!s) return;
+  wadah.innerHTML = isiRincianHtml(s, (isArrived(s) ? isiRincianSelesai : isiRincianBerjalan)(s, prediksiPapan(s)));
+  if (typeof pasangSemuaKotakTanggal === "function") pasangSemuaKotakTanggal(wadah);
 }
 
 /* Prediksi Est. Delivery dihitung SEKALI per baris: sel ringkas ("Auto
@@ -831,13 +856,14 @@ function papanBarisHtml(s, kelasKartu, d, rincian, meta) {
 const prediksiPapan = (s) =>
   deliveryPredictionAppliesTo(s) && tampilkanMekanikaPrediksi() ? predictDelivery(s) : null;
 
-function renderExpandedCard(s) {
-  const d = prediksiPapan(s);
-  const rincian = `
+const isiRincianBerjalan = (s, d) => ({
+  rincian: `
       ${shipJourneyHtml(s, d)}
       ${cardBodySplitHtml(s, itemTotals(s))}
-      ${cardDokumenHtml(s, buildTags(s), "tag-row")}`;
-  return papanBarisHtml(s, `ship-card--${effectiveStatus(s)}`, d, rincian);
+      ${cardDokumenHtml(s, buildTags(s), "tag-row")}`,
+});
+function renderExpandedCard(s, lipat) {
+  return papanBarisHtml(s, `ship-card--${effectiveStatus(s)}`, lipat, (d) => isiRincianBerjalan(s, d));
 }
 
 /* ETD & ETA pada kartu yang sudah Arrived / Delivered.
@@ -860,8 +886,8 @@ function collapsedDatesHtml(s) {
   const mundur =
     (s.etdUpdate && s.etdUpdate !== s.etd) || (s.etaUpdate && s.etaUpdate !== s.eta);
   const catatan = mundur
-    ? tt(` Jadwal ini pernah dimundurkan — lihat Tanggal Update Delay lewat tombol pensil.`,
-        ` This schedule has been postponed — see the Delay Update Dates via the pencil button.`)
+    ? tt(" Jadwal ini pernah diundur. Lihat Tanggal Update Delay lewat tombol pensil.",
+        " This schedule was postponed. See the Delay Update Dates with the pencil button.")
     : "";
   /* Nilai biasa (kt-nilai), bukan kotak isian: tanpa bingkai & tanpa
      ikon kalender -- tidak ada yang bisa diubah di sini. */
@@ -869,7 +895,7 @@ function collapsedDatesHtml(s) {
       <div class="date-field date-field--locked">
         <label for="${idTglKartu(s, "kunci-" + label)}">${label}</label>
         <input ${atributKotakTanggal(nilai)} class="kt-nilai" id="${idTglKartu(s, "kunci-" + label)}" readonly tabindex="-1"
-               title="${tt("Hanya baca. Tekan tombol pensil untuk mengubahnya.", "Read-only. Press the pencil button to change it.")}${catatan}">
+               title="${tt("Hanya bisa dilihat. Tekan tombol pensil untuk mengubahnya.", "View only. Press the pencil button to change it.")}${catatan}">
       </div>`;
 
   return `
@@ -889,17 +915,18 @@ function collapsedDatesHtml(s) {
 /* Jadwal yang sudah Arrived / Delivered: baris ringkas yang sama; di
    rinciannya tanggal HANYA BISA DIBACA (collapsedDatesHtml) -- mengubah
    tanggal kiriman yang sudah beres harus disengaja, lewat tombol pensil. */
-function renderCollapsedCard(s) {
-  const lbl = ML();
-  const d = prediksiPapan(s);
+function isiRincianSelesai(s) {
   /* Tanggal yang MEMBUATNYA selesai (kolomPenyebabTiba): Export = ETD
      yang berlaku (kapal berangkat), bukan Stuffing; Import = In Factory. */
-  const tiba = `<div class="collapsed-meta"><span class="po-ref po-ref--tiba"><span class="po-ref-label">${lbl.arrivedStat}:</span> <b>${fmtDate(
+  const meta = `<div class="collapsed-meta"><span class="po-ref po-ref--tiba"><span class="po-ref-label">${ML().arrivedStat}:</span> <b>${fmtDate(
     s.mode === "export" ? effectiveEtd(s) : s.factoryDate,
   )}</b></span></div>`;
   const rincian = `
       <div class="ship-journey ship-journey--selesai"><div class="lane">${buildLaneHtml(s)}</div>${collapsedDatesHtml(s)}</div>
       ${cardBodySplitHtml(s, itemTotals(s))}
       ${cardDokumenHtml(s, buildTags(s), "tag-row tag-row--collapsed")}`;
-  return papanBarisHtml(s, "ship-card--arrived ship-card--collapsed", d, rincian, tiba);
+  return { meta, rincian };
+}
+function renderCollapsedCard(s, lipat) {
+  return papanBarisHtml(s, "ship-card--arrived ship-card--collapsed", lipat, () => isiRincianSelesai(s));
 }

@@ -136,14 +136,14 @@ function fnPeriksa(pola, digit) {
   const asing = p.replace(FN_KODE_RE, "").match(/\{[^{}]*\}/);
   if (asing)
     return tt(
-      `Kode ${asing[0]} tidak dikenal — pakai {SEQ}, {YYYY}, {YY}, {MM}, {ROM}, {DD}, {YYYYMMDD}, {YYMMDD}, {YYYYMM} atau {YYMM}.`,
-      `Unknown code ${asing[0]} — use {SEQ}, {YYYY}, {YY}, {MM}, {ROM}, {DD}, {YYYYMMDD}, {YYMMDD}, {YYYYMM} or {YYMM}.`,
+      `Kode ${asing[0]} tidak dikenal. Kode yang bisa dipakai: {SEQ}, {YYYY}, {YY}, {MM}, {ROM}, {DD}, {YYYYMMDD}, {YYMMDD}, {YYYYMM}, dan {YYMM}.`,
+      `Code ${asing[0]} is not recognised. Available codes: {SEQ}, {YYYY}, {YY}, {MM}, {ROM}, {DD}, {YYYYMMDD}, {YYMMDD}, {YYYYMM} and {YYMM}.`,
     );
   const seq = (p.match(/\{SEQ\}/g) || []).length;
   if (seq !== 1)
     return seq
       ? tt("Nomor urut {SEQ} hanya boleh sekali.", "The sequence {SEQ} may appear only once.")
-      : tt("Tidak ada nomor urut — tulis {SEQ}, atau sertakan angka nomor urut di contohnya (mis. 001).", "No sequence number — write {SEQ}, or include the sequence digits in the example (e.g. 001).");
+      : tt("Nomor urutnya belum ada. Tulis {SEQ}, atau sertakan angkanya di contoh, mis. 001.", "The sequence number is missing. Write {SEQ}, or include its digits in the example, e.g. 001.");
   const d = Number(digit);
   if (!Number.isInteger(d) || d < FORMAT_NOMOR_DIGIT[0] || d > FORMAT_NOMOR_DIGIT[1])
     return tt(`Digit nomor urut harus ${FORMAT_NOMOR_DIGIT[0]}–${FORMAT_NOMOR_DIGIT[1]}.`, `The sequence digits must be ${FORMAT_NOMOR_DIGIT[0]}–${FORMAT_NOMOR_DIGIT[1]}.`);
@@ -240,7 +240,7 @@ async function formatNomorSimpan(kunci, nilaiBaru) {
     console.error(galat);
     formatNomorTerapkan(sebelum);
     showToast(
-      tt("Format nomor gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan.", "The number format could not be saved. Make sure migration-report-settings.sql has been run."),
+      tt("Format nomor gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.", "The number format could not be saved. Make sure migration-report-settings.sql has been run in Supabase."),
       "danger",
     );
     return false;
@@ -301,10 +301,10 @@ function formatNomorBukaUbah() {
   const seq = (typeof counterCtx !== "undefined" && counterCtx.lastSeq ? counterCtx.lastSeq : 0) + 1;
   const kodeTeks = "{SEQ} nomor urut · {YYYY} / {YY} tahun · {MM} bulan 01–12 · {ROM} bulan romawi · {DD} tanggal · {YYYYMMDD}, {YYMMDD}, {YYYYMM}, {YYMM}";
   showPrompt({
-    title: tt(`Format nomor — ${k.nama}`, `Number format — ${k.nama}`),
+    title: tt(`Format Nomor: ${k.nama}`, `Number Format: ${k.nama}`),
     desc: tt(
-      `Ketik dengan kode, atau ketik contoh nomor HARI INI apa adanya (mis. ${fnContoh(k.bawaan, k.digit, seq)}) — tanggal di dalamnya dikenali sendiri, angka terakhir jadi nomor urut. Kosongkan untuk kembali ke bawaan (${k.bawaan}). Nomor urut tidak dimulai ulang. Kode: ${kodeTeks}.`,
-      `Type it with codes, or type TODAY's number as is (e.g. ${fnContoh(k.bawaan, k.digit, seq)}) — its date parts are recognised, the last number becomes the sequence. Leave empty to return to the default (${k.bawaan}). The sequence does not restart. Codes: ${kodeTeks}.`,
+      `Paling mudah: ketik nomor hari ini apa adanya, mis. ${fnContoh(k.bawaan, k.digit, seq)}. Tanggalnya dikenali sendiri, dan angka terakhirnya jadi nomor urut. Bisa juga dengan kode: ${kodeTeks}. Kosongkan untuk kembali ke format bawaan (${k.bawaan}).`,
+      `Easiest: type today's number as it is, e.g. ${fnContoh(k.bawaan, k.digit, seq)}. The date is recognised and the last digits become the sequence. Codes work too: ${kodeTeks}. Leave it empty to go back to the default format (${k.bawaan}).`,
     ),
     icon: "bi-hash",
     okText: tt("Simpan", "Save"),

@@ -81,8 +81,13 @@ function mulaiPeringatanSesi() {
   sesiSisaDetik = SESI_PERINGATAN_DETIK;
 
   showConfirm(pesanHitungMundur(), lanjutkanSesi, {
-    title: tt("Sesi Akan Berakhir", "Session Expiring"),
-    confirmText: tt("Lanjutkan Sesi", "Continue Session"),
+    title: tt("Masih Memakai Aplikasi?", "Still There?"),
+    confirmText: tt("Lanjutkan Sesi", "Stay Signed In"),
+    cancelText: tt("Keluar Sekarang", "Sign Out Now"),
+    onCancel: () => {
+      hentikanTimerSesi();
+      signOut();
+    },
     tone: "primary",
     icon: "bi-clock-history",
   });
@@ -90,7 +95,7 @@ function mulaiPeringatanSesi() {
   clearInterval(sesiTimerHitung);
   sesiTimerHitung = setInterval(() => {
     sesiSisaDetik -= 1;
-    const kotak = $("#confirmMessage");
+    const kotak = $("#confirmMessage .dk-teks");
     if (kotak) kotak.textContent = pesanHitungMundur();
     if (sesiSisaDetik <= 0) {
       clearInterval(sesiTimerHitung);
@@ -108,7 +113,7 @@ function pesanHitungMundur() {
 /* "8 jam", bukan "480 menit". */
 function lamaDiamTerbaca() {
   const m = sesiDiamDipakai;
-  if (m < 60) return tt(`${m} menit`, `${m} minutes`);
+  if (m < 60) return tt(`${m} menit`, `${m} minute(s)`);
   const jam = m / 60;
   const sisa = m % 60;
   return sisa === 0

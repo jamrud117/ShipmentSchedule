@@ -292,7 +292,7 @@ function poGambarStatus() {
   const tombol = document.getElementById("btnPoSalinPr");
   const adaPr = poBarisBersih("pr", poPrItemsTaut()).length > 0;
   if (ket) {
-    ket.textContent = !adaPr ? "" : poManual ? tt("Diubah sendiri — tidak lagi mengikuti PR", "Edited by hand — no longer follows the PR") : tt("Mengikuti PR otomatis", "Follows the PR automatically");
+    ket.textContent = !adaPr ? "" : poManual ? tt("Diubah sendiri, jadi tidak mengikuti PR lagi", "Edited by hand, so it no longer follows the PR") : tt("Mengikuti PR otomatis", "Follows the PR automatically");
     ket.classList.toggle("is-manual", poManual && adaPr);
   }
   if (tombol) tombol.hidden = !(poManual && adaPr);
@@ -318,9 +318,9 @@ function poDocNoKeterangan() {
   if (!ket || !kotak) return;
   const bawaan = poDocNoAdalahBawaan(kotak.value) || !kotak.value.trim();
   ket.textContent = bawaan
-    ? tt("Ganti 0000 dengan nomor urut Doc No Groupware — selama 0000, nomor ini belum tersimpan dan PO mencetak bawaan ini.",
-      "Replace 0000 with the Groupware Doc No sequence — while it is 0000, it is not saved and the PO prints this default.")
-    : tt("Tersimpan & tercetak di PO, di kanan judul PURCHASE ORDER.", "Saved & printed on the PO, to the right of the PURCHASE ORDER title.");
+    ? tt("Ganti 0000 dengan nomor urut Doc No dari Groupware. Selama masih 0000, nomor ini belum tersimpan dan PO tercetak apa adanya.",
+      "Replace 0000 with the Doc No sequence from Groupware. While it is 0000, this number is not saved and the PO prints it as it is.")
+    : tt("Tersimpan dan tercetak di PO, di kanan judul PURCHASE ORDER.", "Saved and printed on the PO, to the right of the PURCHASE ORDER title.");
 }
 
 // Kotak kosong / masih bawaan -> bawaan bulan Tanggal PO
@@ -377,7 +377,7 @@ function poTerapkanSeri() {
   // Penanda kunci deret: tab riwayat (docnum-view.js) tidak memindahkan pilihan ini
   sel.toggleAttribute("data-seri-terkunci", !bebas);
   sel.title = bebas
-    ? tt("Deret nomor PO: tiap role punya format & nomor awal sendiri (Atur Nomor Urut)", "PO number series: each role has its own format & starting number (Set Sequence Number)")
+    ? tt("Tiap role punya format dan nomor awal PO sendiri. Ubah lewat Atur Nomor Urut.", "Each role has its own PO format and starting number. Change them with Set Sequence Number.")
     : tt(`PO ${seri} memakai deret nomornya sendiri`, `${seri} POs use their own number series`);
 }
 
@@ -471,7 +471,7 @@ function poLabelPr(r) {
   if (tgl) bagian.push(fmtDate(tgl));
   let label = bagian.join(" · ");
   const lain = poPrDipakaiLain(r.id);
-  if (lain.length) label += tt(` — dipakai PO ${lain.map((x) => x.nomor).join(", ")}`, ` — used by PO ${lain.map((x) => x.nomor).join(", ")}`);
+  if (lain.length) label += tt(` (dipakai PO ${lain.map((x) => x.nomor).join(", ")})`, ` (used by PO ${lain.map((x) => x.nomor).join(", ")})`);
   return label;
 }
 
@@ -485,7 +485,7 @@ function poGambarPilihanPr() {
     daftar.unshift({ id: pilih, doc_number: poPrTaut.nomor || pilih, doc_date: (poPrTaut.payload || {}).prTanggal, payload: poPrTaut.payload });
   }
   const html =
-    `<option value="">${escapeHtml(tt("— Tanpa PR —", "— No PR —"))}</option>` +
+    `<option value="">${escapeHtml(tt("Tanpa PR", "No PR"))}</option>` +
     daftar.map((r) => `<option value="${escapeAttr(String(r.id))}">${escapeHtml(poLabelPr(r))}</option>`).join("");
   if (sel.dataset.pilihanHtml !== html) {
     sel.innerHTML = html;
@@ -608,14 +608,14 @@ function poPilihPr(id) {
   poGambarRingkasPr();
   poGambarStatus();
   showConfirm(
-    tt("Ganti daftar barang PO dengan barang PR ini? Daftar PO yang diubah sendiri akan diganti.",
-      "Replace the PO item list with this PR's items? The hand-edited PO list will be replaced."),
+    tt("Anda sudah mengubah daftar barang PO ini. Kalau diganti, perubahannya hilang.",
+      "You already edited this PO's item list. Replacing it discards your changes."),
     terapkan,
     {
-      title: tt("Pakai Barang PR?", "Use PR Items?"),
+      title: tt("Ganti dengan Barang PR Ini?", "Replace with This PR's Items?"),
       tone: "primary",
       icon: "bi-cart-check",
-      confirmText: tt("Ganti dengan Barang PR", "Replace With PR Items"),
+      confirmText: tt("Pakai Barang PR", "Use PR Items"),
       cancelText: tt("Pertahankan Daftar PO", "Keep PO List"),
     },
   );
@@ -631,7 +631,7 @@ async function poBuatDariPr(id) {
   const sel = poIsian("prId");
   if (!sel) return;
   if (!poPrDaftar.some((r) => String(r.id) === String(id))) {
-    showToast(tt("PR itu tidak ditemukan — mungkin baru saja dihapus.", "That PR was not found — it may have just been deleted."), "danger");
+    showToast(tt("PR itu tidak ditemukan. Mungkin baru saja dihapus.", "That PR was not found. It may have just been deleted."), "danger");
     return;
   }
   sel.value = String(id);
@@ -666,7 +666,7 @@ function poValidasi() {
   const panel = poPanel();
   const kotak = panel && panel.querySelector('#poPoBody [data-pl-f="produk"]');
   if (kotak) kotak.classList.add("is-invalid");
-  return [tt("Isi sedikitnya satu barang di daftar PO, atau pilih PR yang ditautkan.", "Fill in at least one item in the PO list, or choose a linked PR.")];
+  return [tt("Isi minimal satu barang di daftar PO, atau pilih PR-nya di Linked PR.", "Fill in at least one item in the PO list, or choose its PR under Linked PR.")];
 }
 
 function prValidasi() {

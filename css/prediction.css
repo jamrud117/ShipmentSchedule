@@ -182,67 +182,127 @@
 /* ------------------------------------------------------------------
    PANEL DI FORM
 ------------------------------------------------------------------ */
-.pred-panel {
+/* MESIN PREDIKSI | DIBUTUHKAN DI PABRIK: satu baris berdampingan, kiri
+   hitungan mesin, kanan tanggal kebutuhan. Lebar layar:
+     >= 992px   berdampingan, sama tinggi;
+     < 992px    bertumpuk, kotak isian tanggalnya lebih dulu.
+   Lapis-lapis di Mesin Prediksi mengikuti lebar KOTAKNYA sendiri: tiga
+   lajur, dua lajur (Lapis 0 & 1 | Lapis 2-4), atau satu. */
+.prediksi-pabrik {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.pred-panel,
+.rencana-mundur {
+  padding: 12px 16px;
   border: 1px solid var(--sec-200);
   border-radius: var(--r-lg);
+}
+.pred-panel {
+  container: panel-prediksi / inline-size;
   background: linear-gradient(180deg, var(--sec-50), var(--surface));
-  padding: var(--sp-3) var(--sp-4);
 }
-.pred-panel:empty {
-  display: none;
+.rencana-mundur {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-content: start;
+  gap: 0 24px;
+  border-color: var(--border);
+  background: var(--n-50);
 }
-.pred-panel-head {
+@media (max-width: 767.98px) {
+  .rencana-mundur {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  .rencana-mundur .pred-kepala {
+    margin-bottom: 0;
+  }
+}
+@media (min-width: 992px) {
+  .prediksi-pabrik {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+  .prediksi-pabrik > .pred-panel {
+    grid-area: 1 / 1;
+  }
+}
+@media (min-width: 1200px) {
+  .prediksi-pabrik {
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 1fr);
+  }
+}
+.pred-kepala {
+  grid-column: 1 / -1;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px var(--sp-3);
-  font-family: var(--font-display);
-  font-size: var(--t-xs);
-  font-weight: 700;
-  letter-spacing: 0.07em;
-  color: var(--n-500);
-  padding-bottom: var(--sp-2);
-  margin-bottom: var(--sp-3);
-  border-bottom: 1px solid var(--sec-200);
+  gap: 6px;
+  margin-bottom: 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
 }
-.pred-panel-head i {
+.pred-kepala .form-label {
+  margin: 0;
+}
+.pred-kepala i {
+  color: var(--tp-500);
+}
+.pred-panel .pred-kepala {
+  border-color: var(--sec-200);
+}
+.pred-panel .pred-kepala i {
   color: var(--tsec-600);
 }
-/* Judulnya tidak dipatahkan dua baris di layar sempit -- jenis
-   pengirimannya yang turun ke baris berikutnya. */
-.pred-panel-head > span:first-child {
-  white-space: nowrap;
-}
-.pred-panel-type {
-  font-family: var(--font-mono);
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--tp-600);
-}
-/* minmax(0, ...): isi kolom (tanggal & penanda tak terbungkus) tidak
-   boleh melebarkan kolomnya melewati panel -- di layar 320px meluber 27px. */
 .pred-panel-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--sp-4);
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px 28px;
 }
-@media (max-width: 820px) {
+@container panel-prediksi (min-width: 560px) {
   .pred-panel-grid {
-    grid-template-columns: minmax(0, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
   }
+  .pred-panel-col:nth-child(2) {
+    grid-area: 2 / 1;
+  }
+  .pred-panel-col:nth-child(3) {
+    grid-area: 1 / 2 / span 2;
+  }
+}
+@container panel-prediksi (min-width: 1000px) {
+  .pred-panel-grid {
+    grid-template: auto / minmax(0, 0.9fr) minmax(0, 1.2fr) minmax(0, 1.4fr);
+  }
+  .pred-panel-col:nth-child(n) {
+    grid-area: auto;
+  }
+}
+.pred-panel-type {
+  margin-left: auto;
+  font-family: var(--font-mono);
+  font-size: var(--t-xs);
+  font-weight: 700;
+  color: var(--tp-600);
+}
+.pred-panel-type .pred-muted {
+  font-family: var(--font-body);
+  font-size: inherit;
+  font-weight: 400;
 }
 .pred-panel-label {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
   gap: var(--sp-2);
+  min-height: 22px; /* setinggi chip Auto: isi semua lajur mulai di garis yang sama */
   font-family: var(--font-display);
   font-size: var(--t-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--n-500);
-  margin-bottom: 6px;
+  margin-bottom: 4px;
 }
 .pred-panel-val {
   font-size: var(--t-base);
@@ -252,6 +312,7 @@
 .pred-panel-val b {
   font-family: var(--font-mono);
   color: var(--n-900);
+  white-space: nowrap;
 }
 /* Rentang: sengaja lebih redup daripada tanggal utamanya. Ia keterangan
    tentang seberapa yakin, bukan tanggal kedua yang setara. */
@@ -323,6 +384,36 @@
   font-family: var(--font-mono);
   color: var(--n-800);
   white-space: nowrap;
+}
+/* Di form: satu langkah per baris, tanggalnya berderet di kanan -- tanpa
+   garis, rapat, supaya kotaknya tetap pendek */
+.pred-panel .pred-steps {
+  margin-top: 4px;
+  border-top: 0;
+}
+.pred-panel .pred-steps li {
+  padding: 1px 0;
+  border-bottom: 0;
+  font-weight: 400;
+}
+.pred-panel :is(.pred-step-label em, .pred-step-src) {
+  margin: 0 4px 0 0;
+}
+/* Hari tutup yang dilewati: baris sendiri di bawah langkahnya */
+.pred-panel .pred-step-libur {
+  display: block;
+}
+.pred-panel .pred-step-date {
+  font-weight: 600;
+}
+.pred-panel :is(.pred-remaining, .pred-compare) {
+  display: block;
+  margin-top: 2px;
+  padding-top: 0;
+  border-top: 0;
+}
+.pred-panel :is(.pred-note-manual, .pred-note-final) {
+  margin-top: 4px;
 }
 
 .pred-note-final {
@@ -444,15 +535,9 @@
 /* ------------------------------------------------------------------
    LAPIS 0 & LAPIS 4
 ------------------------------------------------------------------ */
-.pred-layer {
-  padding: 6px 0 10px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid var(--sec-200);
-}
 .pred-layer-tag {
   display: inline-block;
   padding: 0 6px;
-  margin-right: 6px;
   border-radius: var(--r-sm);
   background: var(--d-900);
   color: #fff;
@@ -463,17 +548,17 @@
   vertical-align: middle;
 }
 .pred-route {
-  display: inline;
   font-size: var(--t-base);
   color: var(--n-800);
+  line-height: 1.5;
 }
 .pred-route b {
   font-family: var(--font-mono);
 }
 .pred-gaps {
-  margin-top: 4px;
   font-size: var(--t-sm);
   color: var(--n-500);
+  line-height: 1.6;
 }
 
 /* Penanda keterlambatan: memakai warna peringatan, bukan kuningan
@@ -499,14 +584,20 @@
    utama, jadi ukurannya lebih kecil dan warnanya lebih redup. */
 .pred-src-tag {
   display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 1px 7px;
-  border-radius: var(--r-pill);
+  gap: 6px;
+  /* Sudut 12px: satu baris tetap berbentuk pil, dua baris tidak memotong
+     ruang di dekat huruf pertama & terakhirnya */
+  padding: 4px 10px;
+  border-radius: 12px;
   border: 1px solid;
   font-size: 0.7rem;
+  line-height: 1.45;
   /* Kalimat sumbernya boleh turun baris di panel sempit */
   max-width: 100%;
+  vertical-align: middle;
+}
+.pred-route > .pred-src-tag {
+  margin-top: 4px;
 }
 .pred-src-tag--learned {
   background: var(--p-50);
@@ -533,6 +624,7 @@
   color: var(--n-800);
 }
 .pred-compare-diff {
+  display: block;
   color: var(--tsec-600);
   font-weight: 600;
 }

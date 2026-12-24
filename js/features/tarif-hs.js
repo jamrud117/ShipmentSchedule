@@ -34,26 +34,9 @@ const BERKAS_MIGRASI_TARIF_HS = "migration-hs-tarif-bm.sql";
 
 const kunciHsTarif = (kode) => String(kode == null ? "" : kode).replace(/\D/g, "");
 
-/* Angka tarif (persen) atau null: kosong / bukan angka / di luar 0-100.
-   Pembaca KETAT, bukan parseLooseNumber: penebak itu membaca "abc" sebagai
-   0 -- huruf yang salah ketik diam-diam menjadi tarif 0%. Tarif tidak
-   pernah butuh pemisah ribuan, jadi satu koma / titik = desimal
-   ("2,5" = "2.5"). */
-function angkaTarifBm(v) {
-  if (v === "" || v == null) return null;
-  let n;
-  if (typeof v === "number") n = v;
-  else {
-    const teks = String(v).replace("%", "").trim().replace(",", ".");
-    if (!/^\d+(\.\d+)?$/.test(teks)) return null;
-    n = Number(teks);
-  }
-  return isFinite(n) && n >= 0 && n <= 100 ? n : null;
-}
-
 // Tarif tersimpan barang ini (null = belum ada -> bawaan 5%)
 function tarifBmBarang(it) {
-  return angkaTarifBm(it && it.dataPabean ? it.dataPabean.tarifBm : null);
+  return angkaTarifPersen(it && it.dataPabean ? it.dataPabean.tarifBm : null);
 }
 
 function pasangTarifBmBarang(it, nilai) {
@@ -75,7 +58,7 @@ function petaTarifHs() {
   const hitung = new Map(); // hs -> Map(tarif -> jumlah)
   rows.forEach((r) => {
     const kunci = kunciHsTarif(r.hs_code);
-    const n = angkaTarifBm(r.tarif_bm);
+    const n = angkaTarifPersen(r.tarif_bm);
     if (!kunci || n == null) return;
     if (!hitung.has(kunci)) hitung.set(kunci, new Map());
     const m = hitung.get(kunci);
@@ -164,7 +147,7 @@ function segarkanTarifOtomatis(it, kecualiId) {
    menampilkan 0 sebagai kotak kosong dan menghitungnya 5%, dan Bulk
    Import menulis 0 untuk sel TARIF yang kosong. */
 function tarifJadwalLama(v) {
-  const n = angkaTarifBm(v);
+  const n = angkaTarifPersen(v);
   return n ? n : null;
 }
 
@@ -203,9 +186,11 @@ function tarifRingkasJadwal(items) {
         dipakai bersama semua pengguna. Terisi dari draft CEISA yang
         diimpor (tarif BM barang ber-COO di draft = tarif preferensi
         hitungan CEISA; catatTarifPreferensiDraft) dan dari halaman HS Code
-        (diketik / ditempel dari INSW: insw.go.id/intr -> Detail
-        Komoditas -> Tarif Preferensi; bukaTarifPreferensiHs).
-     2. Riwayat: tarif preferensi terakhir untuk HS + skema yang sama di
+        (tab Tarif COO: diketik / ditempel dari INSW, insw.go.id/intr ->
+        Detail Komoditas -> Tarif Preferensi; pasangTabTarifCoo).
+     2. Bawaan aplikasi: tarif INSW HS Code yang dipakai perusahaan
+        (core/tarif-preferensi-data.js), juga sebelum tabelnya ada.
+     3. Riwayat: tarif preferensi terakhir untuk HS + skema yang sama di
         jadwal Import lain.
    Aturannya sama dengan Tarif BM di atas: yang diketik sendiri tidak
    ditimpa; yang otomatis (it._tarifPrefOtomatis) mengikuti HS Code +
@@ -261,22 +246,46 @@ function tarifPrefSiap() {
   return tarifPrefJanji;
 }
 
-// "hs|skema" -> baris tabel; disusun ulang hanya bila isi tabelnya berubah
-let petaTarifPrefSimpan = { versi: -1, rows: null, peta: new Map() };
+/* JADWAL TARIF. Tarif preferensi turun menurut tahun tarifnya: tempelan
+   INSW menyimpan tarif yang mulai kelak di `keterangan` ("4.6% sejak
+   01-12-2026, 4.3% sejak 01-01-2027"), jadi tarifnya berganti sendiri di
+   tanggal itu. Tanpa jadwal: kolom `tarif`. */
+const teksJadwalTarif = (jadwal) => jadwal.map((j) => `${j.tarif}% sejak ${j.sejak.split("-").reverse().join("-")}`).join(", ");
+function tarifBarisPref(r, tanggal) {
+  let hasil = angkaTarifPersen(r.tarif);
+  String(r.keterangan || "").replace(/(\d{1,3}(?:\.\d+)?)% sejak (\d{2})-(\d{2})-(\d{4})/g, (_, n, h, b, th) => {
+    if (`${th}-${b}-${h}` <= tanggal) hasil = angkaTarifPersen(n);
+    return "";
+  });
+  return hasil;
+}
+
+/* "hs|skema" -> baris tarifnya hari ini: bawaan INSW, ditimpa baris tabel.
+   Disusun ulang hanya bila isi tabelnya / tanggalnya berganti. */
+let petaTarifPrefSimpan = { versi: -1, rows: null, hari: "", peta: new Map() };
 function petaTarifPreferensi() {
-  if (petaTarifPrefSimpan.versi === versiTarifPref && petaTarifPrefSimpan.rows === tarifPrefRows) return petaTarifPrefSimpan.peta;
+  const hari = todayISO();
+  const s = petaTarifPrefSimpan;
+  if (s.versi === versiTarifPref && s.rows === tarifPrefRows && s.hari === hari) return s.peta;
   const peta = new Map();
+  Object.keys(INSW_ACUAN.hs).forEach((hs) =>
+    INSW_ACUAN.skema.forEach((skema) => {
+      const a = tarifAcuanInsw(hs, skema, hari);
+      if (a && a.tarif != null) peta.set(`${hs}|${skema}`, { hs_code: hs, skema, tarif: a.tarif, sumber: "insw", dicek: INSW_ACUAN.dibaca, keterangan: null, bawaan: true });
+    }),
+  );
   tarifPrefRows.forEach((r) => {
     const hs = kunciHsTarif(r.hs_code);
     const skema = skemaCooBaku(r.skema);
-    if (hs && skema && angkaTarifBm(r.tarif) != null) peta.set(`${hs}|${skema}`, r);
+    const tarif = tarifBarisPref(r, hari);
+    if (hs && skema && tarif != null) peta.set(`${hs}|${skema}`, tarif === angkaTarifPersen(r.tarif) ? r : Object.assign({}, r, { tarif }));
   });
-  petaTarifPrefSimpan = { versi: versiTarifPref, rows: tarifPrefRows, peta };
+  petaTarifPrefSimpan = { versi: versiTarifPref, rows: tarifPrefRows, hari, peta };
   return peta;
 }
 const barisTarifPreferensi = (hs, skema) => petaTarifPreferensi().get(kunciTarifPref(hs, skema)) || null;
 
-// Baris tabel satu HS Code, urut SKEMA_COO -- halaman HS Code
+// Tarif satu HS Code yang diketahui, urut SKEMA_COO -- halaman HS Code
 function tarifPreferensiHs(hs) {
   const kunci = kunciHsTarif(hs);
   if (!kunci) return [];
@@ -300,7 +309,7 @@ function indeksTarifPrefRiwayat(kecualiId) {
       .forEach((s) => {
         s.items.forEach((it) => {
           const c = cooBarang(it);
-          const n = c ? angkaTarifBm(c.tarif) : null;
+          const n = c ? angkaTarifPersen(c.tarif) : null;
           const kunci = kunciTarifPrefBarang(it);
           if (n == null || /^\||\|$/.test(kunci) || peta.has(kunci)) return;
           peta.set(kunci, { tarif: n, sumber: "riwayat", docNo: s.docNo || "" });
@@ -319,7 +328,7 @@ function tarifPrefUntuk(hs, skema, kecualiId) {
   const kunci = kunciTarifPref(hs, skema);
   if (/^\||\|$/.test(kunci)) return null;
   const r = petaTarifPreferensi().get(kunci);
-  if (r) return { tarif: angkaTarifBm(r.tarif), sumber: "tabel", asal: r.sumber || "", dicek: r.dicek || "", keterangan: r.keterangan || "" };
+  if (r) return { tarif: angkaTarifPersen(r.tarif), sumber: "tabel", asal: r.sumber || "", dicek: r.dicek || "", keterangan: r.keterangan || "" };
   return indeksTarifPrefRiwayat(kecualiId).get(kunci) || null;
 }
 
@@ -336,7 +345,7 @@ function segarkanTarifPreferensi(it, kecualiId) {
   const kunci = kunciTarifPrefBarang(it);
   // Otomatis sesi ini & isi tabelnya sudah berganti -> dicari ulang; tersimpan / diketik -> tetap
   if (auto && auto.kunci === kunci && !(auto.sesi && auto.versi !== versiTarifPref)) return false;
-  const kini = angkaTarifBm(c.tarif);
+  const kini = angkaTarifPersen(c.tarif);
   if (!auto && kini != null) return false;
   const hasil = tarifPrefUntuk(it.hsCode, c.skema, kecualiId === undefined ? idJadwalForm() : kecualiId);
   if (hasil && hasil.tarif != null) {
@@ -346,7 +355,7 @@ function segarkanTarifPreferensi(it, kecualiId) {
     if (auto) delete c.tarif;
     delete it._tarifPrefOtomatis;
   }
-  return kini !== angkaTarifBm(c.tarif);
+  return kini !== angkaTarifPersen(c.tarif);
 }
 
 // Baris barang di tabel isian (bukan baris fasilitasnya)
@@ -412,38 +421,38 @@ function judulTarifBmCoo(it) {
   const c = cooBarang(it);
   if (!c) {
     return tt(
-      "Barang ber-COO memakai tarif preferensi jenis COO-nya untuk HS Code barang itu (0%, 5%, dst.). Belum diketahui = 0%.",
-      "Items with a COO use the preferential rate of their COO type for the item's HS Code (0%, 5%, etc.). Unknown = 0%.",
+      "Barang dengan COO memakai tarif preferensi jenis COO-nya. Selama belum diketahui, dihitung 0%.",
+      "Items with a COO use the preferential rate of their COO type. Until it is known, 0% is used.",
     );
   }
   const skema = skemaCooBaku(c.skema);
   const nama = skema ? `COO ${labelSkemaCoo(skema)}` : "COO";
-  const pref = angkaTarifBm(c.tarif);
+  const pref = angkaTarifPersen(c.tarif);
   if (pref == null) {
     return skema
       ? tt(
-          `${nama}: tarif preferensi HS ini belum diketahui, jadi dihitung 0%. Ketik tarifnya di sini (cek di INSW: Detail Komoditas → Tarif Preferensi), atau isi di halaman HS Code.`,
-          `${nama}: the preferential rate for this HS is not known yet, so 0% is used. Type the rate here (check INSW: Commodity Detail → Preferential Tariff), or fill it in on the HS Code page.`,
+          `${nama}: tarif preferensinya belum diketahui, jadi dihitung 0%. Ketik tarifnya di sini, atau isi sekali di halaman HS Code, tab Tarif COO.`,
+          `${nama}: its preferential rate is not known yet, so 0% is used. Type the rate here, or fill it in once on the HS Code page, COO Rates tab.`,
         )
       : tt(
-          "Barang ini memakai COO: pilih jenis COO-nya (Form D, Form E, Form AK, …) di Fasilitas supaya tarif preferensinya dicari. Sampai itu dihitung 0%.",
-          "This item uses a COO: pick its COO type (Form D, Form E, Form AK, …) under Facilities so its preferential rate can be looked up. Until then 0% is used.",
+          "Barang ini memakai COO. Pilih jenis COO-nya (Form D, Form E, Form AK, …) di Fasilitas supaya tarifnya terisi. Sebelum itu dihitung 0%.",
+          "This item uses a COO. Choose its COO type (Form D, Form E, Form AK, …) under Facilities to fill in the rate. Until then 0% is used.",
         );
   }
   const a = it._tarifPrefOtomatis;
   let teks;
   if (a && a.sumber === "tabel") {
     const asal = asalTarifPrefTeks(a);
-    teks = tt(`${nama}: tarif preferensi dari Tabel Tarif Preferensi${asal ? ` (${asal})` : ""}. Ketik untuk mengganti.`, `${nama}: preferential rate from the Preferential Tariff Table${asal ? ` (${asal})` : ""}. Type to replace it.`);
+    teks = tt(`${nama}: diambil dari Tabel Tarif Preferensi${asal ? ` (${asal})` : ""}. Ketik untuk mengganti.`, `${nama}: taken from the Preferential Tariff Table${asal ? ` (${asal})` : ""}. Type to replace it.`);
   } else if (a && a.sumber === "riwayat") {
     teks = tt(
-      `${nama}: tarif preferensi terakhir untuk HS ini${a.docNo ? ` (jadwal ${a.docNo})` : ""}. Ketik untuk mengganti.`,
-      `${nama}: the last preferential rate used for this HS${a.docNo ? ` (schedule ${a.docNo})` : ""}. Type to replace it.`,
+      `${nama}: tarif preferensi yang terakhir dipakai untuk HS ini${a.docNo ? ` (jadwal ${a.docNo})` : ""}. Ketik untuk mengganti.`,
+      `${nama}: the preferential rate last used for this HS${a.docNo ? ` (schedule ${a.docNo})` : ""}. Type to replace it.`,
     );
   } else if (a && a.sumber === "draft") {
     teks = tt(`${nama}: tarif preferensi dari draft CEISA yang diimpor. Ketik untuk mengganti.`, `${nama}: preferential rate from the imported CEISA draft. Type to replace it.`);
   } else if (a && a.sumber === "jadwal") {
-    teks = tt(`${nama}: tarif preferensi tersimpan di jadwal ini. Ganti HS Code / jenis COO untuk mencari ulang, atau ketik untuk mengganti.`, `${nama}: preferential rate saved with this schedule. Change the HS Code / COO type to look it up again, or type to replace it.`);
+    teks = tt(`${nama}: tarif preferensi yang tersimpan di jadwal ini. Ketik untuk mengganti, atau ganti HS Code / jenis COO untuk mencarinya lagi.`, `${nama}: the preferential rate saved with this schedule. Type to replace it, or change the HS Code / COO type to look it up again.`);
   } else teks = tt(`${nama}: tarif preferensi diisi sendiri.`, `${nama}: preferential rate entered manually.`);
   const berlaku = tarifBmBarangBerlaku(it, TARIF_BM_BAWAAN);
   if (berlaku.asal === "coo-mfn")
@@ -458,17 +467,17 @@ function judulTarifBm(it) {
   const a = it && it._tarifOtomatis;
   if (!a || tarifBmBarang(it) == null) {
     return tarifBmBarang(it) == null
-      ? tt(`Kosong = tarif bawaan ${TARIF_BM_BAWAAN}%. Terisi otomatis bila HS Code-nya punya tarif di Database HS Code.`, `Empty = default rate ${TARIF_BM_BAWAAN}%. Filled automatically when the HS Code has a rate in the HS Code Database.`)
+      ? tt(`Kosong berarti memakai tarif bawaan ${TARIF_BM_BAWAAN}%. Terisi sendiri kalau HS Code-nya punya tarif di halaman HS Code.`, `Empty means the default rate of ${TARIF_BM_BAWAAN}%. It fills in by itself when the HS Code has a rate on the HS Code page.`)
       : tt("Tarif diisi sendiri.", "Rate entered manually.");
   }
-  if (a.sumber === "database") return tt("Diisi otomatis dari Database HS Code. Ketik untuk mengganti.", "Filled automatically from the HS Code Database. Type to replace it.");
+  if (a.sumber === "database") return tt("Terisi dari Database HS Code. Ketik untuk mengganti.", "Filled in from the HS Code Database. Type to replace it.");
   if (a.sumber === "riwayat") {
     return tt(
-      `Diisi otomatis: tarif terakhir untuk HS Code ini${a.docNo ? ` (jadwal ${a.docNo})` : ""}. Ketik untuk mengganti.`,
-      `Filled automatically: the last rate used for this HS Code${a.docNo ? ` (schedule ${a.docNo})` : ""}. Type to replace it.`,
+      `Terisi sendiri dari tarif terakhir HS Code ini${a.docNo ? ` (jadwal ${a.docNo})` : ""}. Ketik untuk mengganti.`,
+      `Filled in from the last rate used for this HS Code${a.docNo ? ` (schedule ${a.docNo})` : ""}. Type to replace it.`,
     );
   }
-  return tt("Tarif tersimpan di jadwal ini. Ganti HS Code untuk mencari ulang, atau ketik untuk mengganti.", "Rate saved with this schedule. Change the HS Code to look it up again, or type to replace it.");
+  return tt("Tarif yang tersimpan di jadwal ini. Ketik untuk mengganti, atau ganti HS Code untuk mencarinya lagi.", "The rate saved with this schedule. Type to replace it, or change the HS Code to look it up again.");
 }
 
 const kelasTarifBm = (it) => {
@@ -485,7 +494,7 @@ const kelasTarifBm = (it) => {
    preferensi COO-nya (kosong = belum diketahui, dihitung 0%). */
 const angkaKotakTarifBm = (it) => (barangPakaiCoo(it) ? tarifPreferensiCoo(it) : tarifBmBarang(it));
 const labelKotakTarifBm = (it) =>
-  barangPakaiCoo(it) ? tt("Tarif preferensi Bea Masuk (%) — COO", "Preferential import duty rate (%) — COO") : tt("Tarif Bea Masuk (%)", "Import duty rate (%)");
+  barangPakaiCoo(it) ? tt("Tarif preferensi Bea Masuk (%) dengan COO", "Preferential import duty rate (%) with a COO") : tt("Tarif Bea Masuk (%)", "Import duty rate (%)");
 
 // Sel Tarif (Bea Masuk, %) di tabel/kartu barang -- buku Import saja (.import-col)
 function isianTarifBmHtml(it) {
@@ -530,7 +539,7 @@ function segarkanTarifBaris(tr, it) {
    ber-COO: tarif preferensi COO-nya (kosong = belum diketahui, 0%). */
 function ketikTarifBm(el, it) {
   const teks = String(el.value || "").trim();
-  const n = teks === "" ? null : angkaTarifBm(teks);
+  const n = teks === "" ? null : angkaTarifPersen(teks);
   if (barangPakaiCoo(it)) {
     const c = cooBarang(it);
     delete it._tarifPrefOtomatis;
@@ -588,10 +597,10 @@ async function catatTarifPreferensiDraft(items, info) {
     const c = cooBarang(it);
     const hs = kunciHsTarif(it.hsCode);
     const skema = skemaCooBaku(c && c.skema);
-    const tarif = c ? angkaTarifBm(c.tarif) : null;
+    const tarif = c ? angkaTarifPersen(c.tarif) : null;
     if (!hs || !skema || tarif == null) return;
     const lama = barisTarifPreferensi(hs, skema);
-    if (lama && angkaTarifBm(lama.tarif) === tarif) return;
+    if (lama && angkaTarifPersen(lama.tarif) === tarif) return;
     if (lama && lama.dicek && String(lama.dicek).slice(0, 10) > dicek) return;
     kirim.set(`${hs}|${skema}`, { hs_code: hs, skema, tarif, sumber: "draft", dicek, keterangan });
   });
@@ -605,7 +614,7 @@ async function catatTarifPreferensiDraft(items, info) {
     if (typeof renderHsCodes === "function" && document.getElementById("hsCodeList")) renderHsCodes();
   }
   showToast(
-    tt(`Tarif preferensi ${kirim.size} HS Code dari draft CEISA dicatat ke Tabel Tarif Preferensi.`, `Preferential rates for ${kirim.size} HS Code(s) from the CEISA draft were recorded in the Preferential Tariff Table.`),
+    tt(`Tarif preferensi ${kirim.size} HS Code dari draft CEISA disimpan ke Tabel Tarif Preferensi.`, `Preferential rates for ${kirim.size} HS Code(s) from the CEISA draft were saved to the Preferential Tariff Table.`),
     "dark",
   );
   return kirim.size;
@@ -640,7 +649,7 @@ function bacaTempelTarifPreferensi(teks) {
   const adaPersen = /\d%/.test(isi);
   const angka = (tok) => {
     const m = adaPersen ? /^(\d{1,3}(?:[.,]\d+)?)%$/.exec(tok) : /^(\d{1,3}(?:[.,]\d+)?)%?$/.exec(tok);
-    return m ? angkaTarifBm(m[1]) : null;
+    return m ? angkaTarifPersen(m[1]) : null;
   };
   let tertunda = null;
   let sisaBaris = 0;
@@ -687,18 +696,95 @@ function bacaTempelTarifPreferensi(teks) {
   return hasil;
 }
 
-/* ------------------------------------------------------------------
-   KOTAK TARIF PREFERENSI SATU HS CODE (halaman HS Code, tombol %)
+/* HALAMAN INSW SEKARANG (sejak 2026): satu blok per perjanjian --
+     ICACEPA (Indonesia–Canada Comprehensive Economic Partnership ...)
+     Regulasi PMK Nomor 83 Tahun 2026
+     Mulai Berlaku : 2026-12-01
+     2026 : 4.6% (01 Desember 2026 s/d 31 Desember 2026)
+     2027 : 4.3%
+     * Tarif tahun berikutnya sesuai PMK yang berlaku
+   Yang diambil: tarif yang berlaku pada `hari`; yang mulai sesudahnya
+   ikut sebagai jadwalnya. "Baca Peraturan" = tarifnya di lampiran PMK,
+   tidak ditebak. BM umum (BM MFN) & HS Code di halaman itu ikut terbaca.
+   Bentuk lain (tabel lama, ketikan) lewat bacaTempelTarifPreferensi.
+   Hasil: { tarif: Map(kode -> %), jadwal: Map(kode -> [{ tarif, sejak }]),
+   mfn, hs: [kode 8 angka] }. */
+const INSW_BULAN = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
+const INSW_RE_TARIF = /^(?:TAHUN\s+)?(20\d\d|TARIF SAAT INI)\s*:\s*(?:(\d{1,3}(?:[.,]\d+)?)\s*%|BACA PERATURAN)(?:\s*\(\s*(\d{1,2})\s+([A-Z]{3})[A-Z]*\s+(20\d\d))?/;
+function skemaBarisInsw(baris) {
+  const nama = baris.split("(")[0].trim();
+  if (!nama || nama.length > 26 || /[:%]/.test(nama)) return "";
+  if (/^RCEP\b/.test(nama)) {
+    const mitra = RCEP_MITRA_KATA.find(([re]) => re.test(nama.slice(4)));
+    return mitra ? mitra[1] : "";
+  }
+  return SKEMA_COO_ALIAS_PETA.get(kunciSkemaCoo(nama)) || "";
+}
+function bacaTempelInsw(teks, hari) {
+  const isi = String(teks == null ? "" : teks).replace(/\u00a0/g, " ");
+  const hasil = { tarif: new Map(), jadwal: new Map(), mfn: null, hs: [...new Set(isi.match(/\b\d{8}\b/g) || [])] };
+  if (!/(?:20\d\d|TARIF SAAT INI)\s*:\s*(?:\d{1,3}(?:[.,]\d+)?\s*%|BACA PERATURAN)/i.test(isi)) {
+    hasil.tarif = bacaTempelTarifPreferensi(isi);
+    return hasil;
+  }
+  const tanggal = hari || todayISO();
+  const semua = new Map(); // skema -> [{ sejak, tarif }]
+  let skema = "";
+  let tungguMfn = 0;
+  isi
+    .toUpperCase()
+    // Tempelan sebaris: tiap bagian blok jadi baris sendiri
+    .replace(/\s+(?=REGULASI\b|MULAI BERLAKU\b|TAHUN\s+20\d\d\s*:|TARIF SAAT INI\s*:|\*\s*TARIF TAHUN)/g, "\n")
+    .replace(/(YANG BERLAKU)\s+/g, "$1\n")
+    .split(/\r?\n/)
+    .map((x) => x.trim())
+    .filter(Boolean)
+    .forEach((baris) => {
+      if (/^BM MFN\b/.test(baris)) tungguMfn = 4;
+      if (tungguMfn > 0) {
+        const n = /(\d{1,3}(?:[.,]\d+)?)\s*%/.exec(baris);
+        if (n) hasil.mfn = angkaTarifPersen(n[1]);
+        tungguMfn = n ? 0 : tungguMfn - 1;
+        if (n) return;
+      }
+      const kepala = skemaBarisInsw(baris);
+      if (kepala) {
+        skema = kepala;
+        return;
+      }
+      const m = skema && INSW_RE_TARIF.exec(baris);
+      if (!m || m[2] == null) return;
+      const bulan = m[4] ? INSW_BULAN.indexOf(m[4]) + 1 : 0;
+      const sejak = bulan ? `${m[5]}-${String(bulan).padStart(2, "0")}-${m[3].padStart(2, "0")}` : /^\d/.test(m[1]) ? `${m[1]}-${/^RCEP/.test(skema) ? "04" : "01"}-01` : "2000-01-01";
+      if (!semua.has(skema)) semua.set(skema, []);
+      semua.get(skema).push({ sejak, tarif: angkaTarifPersen(m[2]) });
+    });
+  semua.forEach((daftar, kode) => {
+    const urut = daftar.filter((x) => x.tarif != null).sort((a, b) => a.sejak.localeCompare(b.sejak));
+    const kini = urut.filter((x) => x.sejak <= tanggal).pop();
+    if (!kini) return;
+    hasil.tarif.set(kode, kini.tarif);
+    const nanti = urut.filter((x) => x.sejak > tanggal && x.tarif !== kini.tarif);
+    if (nanti.length) hasil.jadwal.set(kode, [kini].concat(nanti));
+  });
+  return hasil;
+}
 
-   Satu kotak isian per jenis COO (SKEMA_COO): angka = tarif preferensi
-   HS ini dalam skema itu, kosong = belum diketahui. Diisi dengan
-   mengetik, atau menempel teks Tarif Preferensi dari INSW (kotak Tempel
-   -> angkanya langsung mengisi kotaknya, bacaTempelTarifPreferensi).
-   Tombol "Buka INSW" membuka INTR di tab baru & menyalin HS Code-nya
-   (tempel di kotak pencarian INSW). Simpan: upsert yang berubah, hapus
-   yang dikosongkan -- sumber "insw" untuk angka hasil tempelan yang
-   tidak diubah lagi, selain itu "manual"; tanggal dicek = hari ini.
-   Hanya peran yang boleh mengubah data (RLS: EXIM).
+/* ------------------------------------------------------------------
+   TAB "TARIF COO" DI KOTAK TAMBAH / UBAH HS CODE (hscode-view.js)
+
+   Satu kotak isian per jenis COO (SKEMA_COO): angka = tarif BM HS ini bila
+   barangnya memakai COO itu, kosong = belum diketahui. Di bawahnya: negara
+   mitranya & BM-nya turun dari berapa ke berapa. Tarifnya milik HS
+   Code-nya, jadi berlaku untuk semua barang ber-HS itu; kotaknya mengikuti
+   HS Code & Tarif BM yang sedang diketik di tab Detail. HS yang ada di
+   tarif bawaan INSW (core/tarif-preferensi-data.js) langsung terisi. Yang
+   lain: diketik, atau tempel seluruh halaman Detail INSW (bacaTempelInsw)
+   -- HS Code & Tarif BM yang masih kosong ikut terisi dari halaman itu.
+   Simpan: upsert yang berubah, hapus yang dikosongkan -- sumber "insw"
+   untuk angka hasil tempelan yang tidak diubah lagi (jadwal tarif
+   berikutnya ikut di `keterangan`), selain itu "manual"; tanggal dicek =
+   hari ini. Hanya peran yang boleh mengubah data (RLS: EXIM).
 ------------------------------------------------------------------ */
 const INSW_INTR = "https://insw.go.id/intr";
 const formatHsTitik = (hs) => {
@@ -714,98 +800,175 @@ async function bukaInswHs(hs) {
     /* Papan klip ditolak peramban: INSW tetap dibuka */
   }
   window.open(INSW_INTR, "_blank", "noopener");
-  if (kode) showToast(tt(`HS Code ${kode} disalin — tempel di kotak pencarian INSW, lalu buka Detail Komoditas → Tarif Preferensi.`, `HS Code ${kode} copied — paste it into INSW's search box, then open Commodity Detail → Preferential Tariff.`), "dark");
+  if (kode) showToast(tt(`HS Code ${kode} disalin. Tempel di kotak cari INSW, lalu buka Detail Komoditas → Tarif Preferensi.`, `HS Code ${kode} copied. Paste it into the INSW search box, then open Detail Komoditas → Tarif Preferensi.`), "dark");
 }
 
-function bukaTarifPreferensiHs(hs, nama) {
-  const kunci = kunciHsTarif(hs);
-  if (!kunci || (typeof requireEdit === "function" && !requireEdit())) return;
-  tarifPrefSiap().then((ok) => {
-    if (ok) return tampilkanKotakTarifPreferensi(kunci, nama);
-    showToast(
-      tarifPrefKeadaan === "tanpa-tabel"
-        ? tt(`Tabel Tarif Preferensi belum ada di database. Jalankan ${BERKAS_MIGRASI_TARIF_PREF} di Supabase.`, `The Preferential Tariff Table does not exist in the database yet. Run ${BERKAS_MIGRASI_TARIF_PREF} in Supabase.`)
-        : tt("Tabel Tarif Preferensi gagal dimuat. Coba lagi.", "Failed to load the Preferential Tariff Table. Please try again."),
-      tarifPrefKeadaan === "tanpa-tabel" ? "warning" : "danger",
+// BM umum (MFN) sebuah HS: Tarif BM di Database HS Code, selain itu yang tercatat dari INSW
+function bmUmumHs(hs) {
+  const n = petaTarifHs().get(kunciHsTarif(hs));
+  return n == null ? bmUmumAcuan(hs) : n;
+}
+
+/* Keterangan satu jenis COO: "BM 5% → 0%", "tidak turun", atau kenapa
+   tarifnya kosong. */
+function ketTarifPref(hs, skema, tarif, bmUmum) {
+  if (tarif != null) {
+    if (bmUmum == null) return `${tt("BM", "Duty")} ${fmtTarif(tarif)}`;
+    return tarif < bmUmum ? `${tt("BM", "Duty")} ${fmtTarif(bmUmum)} → ${fmtTarif(tarif)}`.replace(/ /g, "\u00a0") : tt("BM tidak turun", "No lower duty");
+  }
+  if (bmUmum === 0) return tt("BM umum sudah 0%", "General duty is already 0%");
+  const a = tarifAcuanInsw(hs, skema, todayISO());
+  if (a && a.ket === "peraturan") return tt("lihat lampiran PMK-nya", "see the PMK annex");
+  return a && a.ket === "tidak-ada" ? tt("tanpa tarif khusus", "no special rate") : tt("belum diketahui", "not known yet");
+}
+
+// Isiannya untuk showPrompt; angka & keterangannya diisi pasangTabTarifCoo
+function isianTarifCooHs() {
+  return [
+    { key: "tarifCooKet", tab: "tarif", type: "teks" },
+    {
+      key: "tempel",
+      tab: "tarif",
+      type: "textarea",
+      rows: 1,
+      label: tt("Tempel dari INSW", "Paste from INSW"),
+      aksi: { label: tt("Buka INSW", "Open INSW"), icon: "bi-box-arrow-up-right", onClick: () => bukaInswHs(document.getElementById("prompt_kode").value) },
+      placeholder: tt("Buka Detail HS ini di INSW, salin seluruh halamannya (Ctrl+A lalu Ctrl+C), tempel di sini.", "Open the Detail of this HS on INSW, copy the whole page (Ctrl+A, then Ctrl+C) and paste it here."),
+      hint: tt("Semua tarifnya terisi sekaligus.", "All the rates are entered at once."),
+    },
+    ...SKEMA_COO.map((s) => ({ key: "t_" + s.kode, tab: "tarif", label: labelSkemaCoo(s.kode), placeholder: "—", inputmode: "decimal", lebar: "sepertiga", hint: tt(s.mitra[0], s.mitra[1]) })),
+  ];
+}
+
+/* Dipanggil sesudah showPrompt. Kotak yang sudah diubah / ditempel pengguna
+   tidak tertimpa saat HS Code-nya diganti. Hasil: `baca(v)` -> { baru:
+   Map(kode -> tarif | null) } atau { galat, isian }; `baru` null selama
+   tabelnya belum bisa diisi (kotaknya terkunci). `tempelan`: Map(kode ->
+   { tarif, jadwal }) untuk simpanTarifPreferensiHs. */
+function pasangTabTarifCoo() {
+  const el = (kunci) => document.getElementById("prompt_" + kunci);
+  const panel = document.getElementById("promptPane-tarif");
+  const diubah = new Set();
+  const tempelan = new Map();
+  let hs = "";
+  let siap = false;
+  const bmUmum = () => {
+    const n = angkaTarifPersen(el("tarif").value);
+    return n == null ? bmUmumAcuan(hs) : n;
+  };
+  const ketKotak = (kotak) => kotak.closest(".prompt-field").querySelector(".prompt-hint");
+  const tulisKet = (s) => {
+    const kotak = el("t_" + s.kode);
+    ketKotak(kotak).textContent = `${tt(s.mitra[0], s.mitra[1])} · ${ketTarifPref(hs, s.kode, angkaTarifPersen(kotak.value), bmUmum())}`;
+  };
+  const ketPanel = (asal) => {
+    if (tarifPrefKeadaan === "tanpa-tabel") return tt(`Tabel Tarif Preferensi belum ada. Jalankan ${BERKAS_MIGRASI_TARIF_PREF} di Supabase.`, `The Preferential Tariff Table does not exist yet. Run ${BERKAS_MIGRASI_TARIF_PREF} in Supabase.`);
+    if (tarifPrefKeadaan === "galat") return tt("Tarifnya gagal dimuat. Tutup kotak ini, lalu buka lagi.", "The rates could not be loaded. Close this dialog, then open it again.");
+    if (!siap) return tt("Memuat tarif…", "Loading rates…");
+    if (hs.length !== HSCODE_MAKS_ANGKA) return tt("Isi HS Code 8 angka di tab Detail dulu, atau langsung tempel halaman INSW-nya.", "Fill in the 8-digit HS Code in the Details tab first, or paste its INSW page right away.");
+    return (
+      tt(`Tarif BM (%) HS ${formatHsTitik(hs)} kalau barangnya memakai COO itu. Berlaku untuk semua barang dengan HS ini. Yang kosong dihitung 0%.`, `The duty rate (%) of HS ${formatHsTitik(hs)} when the goods use that COO. It applies to every item with this HS. Empty counts as 0%.`) +
+      (asal.length ? " " + tt(`Sumber: ${asal.join("; ")}.`, `Source: ${asal.join("; ")}.`) : "")
     );
-  });
-}
+  };
+  // Tarif yang tercatat untuk HS Code di tab Detail
+  const isi = () => {
+    hs = kunciHsTarif(el("kode").value);
+    const lama = new Map(tarifPreferensiHs(hs).map((r) => [skemaCooBaku(r.skema), r]));
+    const asalBaris = (r) => asalTarifPrefTeks({ asal: r.sumber, dicek: r.dicek });
+    SKEMA_COO.forEach((s) => {
+      const r = lama.get(s.kode);
+      if (!diubah.has(s.kode)) {
+        el("t_" + s.kode).value = r ? formatNumberValue(angkaTarifPersen(r.tarif)) || "0" : "";
+        el("t_" + s.kode).title = r ? asalBaris(r) : "";
+      }
+      tulisKet(s);
+    });
+    // Tanggal sumbernya tidak terpotong di tanda hubungnya
+    el("tarifCooKet").innerHTML = escapeHtml(ketPanel([...new Set([...lama.values()].map(asalBaris).filter(Boolean))])).replace(/\d\d-\d\d-\d{4}/g, '<span class="text-nowrap">$&</span>');
+  };
+  const segarkan = () => {
+    if (!panel.isConnected) return;
+    siap = tarifPrefKeadaan === "siap";
+    panel.querySelectorAll("input, textarea").forEach((x) => (x.disabled = !siap));
+    isi();
+  };
+  const janji = tarifPrefKeadaan === "siap" ? null : tarifPrefSiap();
+  segarkan();
+  if (janji) janji.then(segarkan, segarkan);
 
-function tampilkanKotakTarifPreferensi(hs, nama) {
-  const lama = new Map(tarifPreferensiHs(hs).map((r) => [skemaCooBaku(r.skema), r]));
-  const tempelan = new Map(); // kode -> angka hasil tempelan (sumber "insw" bila tidak diubah lagi)
-  const fields = SKEMA_COO.map((s) => {
-    const r = lama.get(s.kode);
-    const asal = r ? asalTarifPrefTeks({ asal: r.sumber, dicek: r.dicek }) : "";
-    return {
-      key: "t_" + s.kode,
-      label: labelSkemaCoo(s.kode),
-      value: r ? formatNumberValue(angkaTarifBm(r.tarif)) || "0" : "",
-      placeholder: "—",
-      inputmode: "decimal",
-      lebar: "sepertiga",
-      hint: asal || tt(s.mitra[0], s.mitra[1]),
-    };
+  el("kode").addEventListener("input", isi);
+  el("tarif").addEventListener("input", () => SKEMA_COO.forEach(tulisKet));
+  SKEMA_COO.forEach((s) => {
+    const kotak = el("t_" + s.kode);
+    kotak.addEventListener("input", () => {
+      diubah.add(s.kode);
+      kotak.classList.remove("is-tempel");
+      tulisKet(s);
+    });
   });
-  fields.push({
-    key: "tempel",
-    type: "textarea",
-    rows: 3,
-    label: tt("Tempel dari INSW (opsional)", "Paste from INSW (optional)"),
-    placeholder: tt("Salin tabel Tarif Preferensi di INSW (Detail Komoditas), tempel di sini — angka tiap jenis COO langsung mengisi kotaknya.", "Copy the Preferential Tariff table on INSW (Commodity Detail) and paste it here — each COO type's rate fills its box."),
+  const ta = el("tempel");
+  const petunjuk = ketKotak(ta).textContent;
+  let ikut = []; // isian tab Detail yang tadinya kosong & terisi dari halaman itu
+  ta.addEventListener("input", () => {
+    const b = bacaTempelInsw(ta.value);
+    const kosong = !ta.value.trim();
+    if (kosong) ikut = [];
+    if (!hs && b.hs.length === 1 && b.tarif.size) {
+      el("kode").value = b.hs[0];
+      isi();
+      ikut.push("HS Code");
+    }
+    // Halaman HS lain yang tertempel: tidak diisikan
+    const hsLain = b.hs.length && !b.hs.includes(hs) ? b.hs[0] : "";
+    if (!hsLain && b.mfn != null && !el("tarif").value.trim()) {
+      el("tarif").value = formatNumberValue(b.mfn) || "0";
+      SKEMA_COO.forEach(tulisKet);
+      ikut.push(tt("Tarif BM", "Duty Rate"));
+    }
+    if (!hsLain)
+      b.tarif.forEach((n, kode) => {
+        const kotak = el("t_" + kode);
+        kotak.value = formatNumberValue(n) || "0";
+        kotak.classList.add("is-tempel");
+        diubah.add(kode);
+        tempelan.set(kode, { tarif: n, jadwal: b.jadwal.get(kode) || null });
+        tulisKet(SKEMA_COO_PER_KODE.get(kode));
+      });
+    ta.classList.toggle("is-invalid", !!hsLain || (!kosong && !b.tarif.size));
+    const bm = angkaTarifPersen(el("tarif").value);
+    ketKotak(ta).textContent = kosong
+      ? petunjuk
+      : !b.tarif.size
+        ? tt("Tidak ada tarif yang terbaca. Salin seluruh halaman Detail-nya.", "No rates could be read. Copy the whole Detail page.")
+        : hsLain
+          ? tt(`Teks ini milik HS ${formatHsTitik(hsLain)}, sedangkan HS Code di tab Detail ${formatHsTitik(hs) || "kosong"}.`, `This text is for HS ${formatHsTitik(hsLain)}, but the HS Code in the Details tab is ${formatHsTitik(hs) || "empty"}.`)
+          : (ikut.length
+              ? tt(`${b.tarif.size} tarif terisi, berikut ${ikut.join(" dan ")} di tab Detail.`, `${b.tarif.size} rate(s) entered, along with the ${ikut.join(" and ")} in the Details tab.`)
+              : tt(`${b.tarif.size} tarif terisi.`, `${b.tarif.size} rate(s) entered.`)) +
+            (b.mfn != null && bm != null && b.mfn !== bm ? " " + tt(`Tarif BM di INSW ${fmtTarif(b.mfn)}, di tab Detail ${fmtTarif(bm)}. Periksa mana yang benar.`, `The duty rate is ${fmtTarif(b.mfn)} on INSW but ${fmtTarif(bm)} in the Details tab. Check which one is right.`) : "");
   });
-  showPrompt({
-    title: tt(`Tarif Preferensi · HS ${formatHsTitik(hs)}`, `Preferential Tariff · HS ${formatHsTitik(hs)}`),
-    icon: "bi-percent",
-    desc: [nama, tt("Tarif BM per jenis COO untuk HS ini (%). Kosong = belum diketahui (barang ber-COO-nya dihitung 0%). Dipakai otomatis oleh Daftar Barang semua jadwal.", "Import duty rate per COO type for this HS (%). Empty = not known (its COO items use 0%). Used automatically by every schedule's Item List.")].filter(Boolean).join(" — "),
-    okText: tt("Simpan", "Save"),
-    fields,
-    onSubmit: (v) => {
+
+  return {
+    tempelan,
+    baca: (v) => {
+      if (!siap) return { baru: null };
       const baru = new Map();
       for (const s of SKEMA_COO) {
         const teks = String(v["t_" + s.kode] || "").trim();
-        const n = teks === "" ? null : angkaTarifBm(teks);
-        if (teks !== "" && n == null) return tt(`${labelSkemaCoo(s.kode)}: tarif harus angka 0–100.`, `${labelSkemaCoo(s.kode)}: the rate must be a number from 0–100.`);
+        const n = teks === "" ? null : angkaTarifPersen(teks);
+        if (teks !== "" && n == null) return { galat: tt(`${labelSkemaCoo(s.kode)}: tarif harus angka 0–100.`, `${labelSkemaCoo(s.kode)}: the rate must be a number from 0–100.`), isian: "t_" + s.kode };
         baru.set(s.kode, n);
       }
-      return simpanTarifPreferensiHs(hs, baru, tempelan);
+      return { baru };
     },
-  });
-  const dialog = document.querySelector("#promptModal .modal-dialog");
-  if (dialog) {
-    dialog.classList.add("prompt-dialog--tarif-pref");
-    const el = document.getElementById("promptModal");
-    const lepas = () => {
-      dialog.classList.remove("prompt-dialog--tarif-pref");
-      el.removeEventListener("hidden.bs.modal", lepas);
-    };
-    if (el) el.addEventListener("hidden.bs.modal", lepas);
-  }
-  // Baris atas: buka INSW (kotak tetap terbuka) -- disisipkan sebelum isian pertama
-  const wadah = document.getElementById("promptFields");
-  if (wadah) {
-    const insw = document.createElement("div");
-    insw.className = "prompt-field tp-insw";
-    insw.innerHTML = `<button type="button" class="btn btn-sm btn-outline-secondary tp-insw-btn"><i class="bi bi-box-arrow-up-right" aria-hidden="true"></i> ${escapeHtml(tt("Buka INSW", "Open INSW"))}</button><span class="tp-insw-ket">${escapeHtml(tt("HS Code-nya disalin; di INSW buka Detail Komoditas → Tarif Preferensi.", "The HS Code is copied; on INSW open Commodity Detail → Preferential Tariff."))}</span>`;
-    insw.querySelector("button").addEventListener("click", () => bukaInswHs(hs));
-    wadah.insertBefore(insw, wadah.firstChild);
-  }
-  const ta = document.getElementById("prompt_tempel");
-  if (ta) {
-    ta.addEventListener("input", () => {
-      const peta = bacaTempelTarifPreferensi(ta.value);
-      peta.forEach((n, kode) => {
-        const kotak = document.getElementById("prompt_t_" + kode);
-        if (!kotak) return;
-        kotak.value = formatNumberValue(n) || "0";
-        kotak.classList.add("is-tempel");
-        tempelan.set(kode, n);
-      });
-    });
-  }
+  };
 }
 
-async function simpanTarifPreferensiHs(hs, baru, tempelan) {
+/* Simpan tarif satu HS Code. Hasil: null = tersimpan / tidak ada yang
+   berubah, selain itu galatnya untuk showPrompt. */
+async function simpanTarifPreferensiHs(hsCode, baru, tempelan) {
+  const hs = kunciHsTarif(hsCode);
   const lama = new Map(tarifPreferensiHs(hs).map((r) => [skemaCooBaku(r.skema), r]));
   const hari = todayISO();
   const upsert = [];
@@ -813,39 +976,44 @@ async function simpanTarifPreferensiHs(hs, baru, tempelan) {
   baru.forEach((n, kode) => {
     const r = lama.get(kode);
     if (n == null) {
-      if (r) hapus.push(kode);
+      if (r && !r.bawaan) hapus.push(kode);
       return;
     }
-    if (r && angkaTarifBm(r.tarif) === n) return;
-    upsert.push({ hs_code: hs, skema: kode, tarif: n, sumber: tempelan && tempelan.get(kode) === n ? "insw" : "manual", dicek: hari, keterangan: null });
+    const tp = tempelan && tempelan.get(kode);
+    const dariInsw = !!tp && tp.tarif === n;
+    const keterangan = dariInsw && tp.jadwal ? teksJadwalTarif(tp.jadwal) : null;
+    // Angka yang sama tidak ditulis lagi, kecuali tempelannya membawa jadwal tarif yang belum tercatat
+    if (r && angkaTarifPersen(r.tarif) === n && (r.bawaan || !keterangan || r.keterangan === keterangan)) return;
+    upsert.push({ hs_code: hs, skema: kode, tarif: n, sumber: dariInsw ? "insw" : "manual", dicek: hari, keterangan });
   });
-  if (!upsert.length && !hapus.length) return true;
+  if (!upsert.length && !hapus.length) return null;
+  if (upsert.length && hs.length !== HSCODE_MAKS_ANGKA) return { galat: tt("Tarif COO butuh HS Code 8 angka. Lengkapi HS Code-nya dulu.", "COO rates need an 8-digit HS Code. Complete the HS Code first."), isian: "kode" };
   if (upsert.length) {
     const { error } = await supabaseClient.from("hs_tarif_preferensi").upsert(upsert, { onConflict: "hs_code,skema" });
     if (error) {
       console.error(error);
-      return tarifPrefTabelBelumAda(error)
-        ? tt(`Tabel Tarif Preferensi belum ada di database. Jalankan ${BERKAS_MIGRASI_TARIF_PREF} di Supabase.`, `The Preferential Tariff Table does not exist yet. Run ${BERKAS_MIGRASI_TARIF_PREF} in Supabase.`)
-        : tt("Gagal menyimpan tarif preferensi. Coba lagi.", "Failed to save the preferential rates. Please try again.");
+      return tt("Tarif COO gagal disimpan. Coba lagi.", "The COO rates could not be saved. Try again.");
     }
   }
   if (hapus.length) {
     const { error } = await supabaseClient.from("hs_tarif_preferensi").delete().eq("hs_code", hs).in("skema", hapus);
     if (error) {
       console.error(error);
-      return tt("Tarif yang dikosongkan gagal dihapus. Coba lagi.", "Failed to remove the cleared rates. Please try again.");
+      return tt("Tarif COO yang dikosongkan gagal dihapus. Coba lagi.", "The cleared COO rates could not be removed. Try again.");
     }
   }
   await ambilTarifPreferensi();
-  if (typeof renderHsCodes === "function" && document.getElementById("hsCodeList")) renderHsCodes();
   segarkanTarifPreferensiForm();
-  showToast(tt(`Tarif preferensi HS ${formatHsTitik(hs)} tersimpan.`, `Preferential rates for HS ${formatHsTitik(hs)} saved.`), "dark");
-  return true;
+  return null;
 }
 
-// Ringkasan tarif preferensi satu HS Code untuk tabel HS Code: "ACFTA 5% · AKFTA 0%"
-function ringkasTarifPreferensiHs(hs) {
-  return tarifPreferensiHs(hs)
-    .map((r) => `${skemaCooBaku(r.skema)} ${fmtTarif(angkaTarifBm(r.tarif))}`)
-    .join(" · ");
+/* Tarif jenis COO-nya masih perlu dilengkapi? Yang sudah dibaca dari INSW
+   (bawaan / tempelan halamannya) tidak: sisanya "Baca Peraturan" atau
+   memang tidak ada. Selain itu draft CEISA & ketikan mencatat satu-satu.
+   HS yang BM umumnya sudah 0% juga tidak: COO tidak menurunkan apa pun. */
+const TARIF_PREF_CUKUP = 12;
+function tarifPrefKurang(hs) {
+  if (!kunciHsTarif(hs) || bmUmumHs(hs) === 0) return false;
+  const daftar = tarifPreferensiHs(hs);
+  return daftar.length < TARIF_PREF_CUKUP && !daftar.some((r) => r.sumber === "insw");
 }

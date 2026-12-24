@@ -16,11 +16,10 @@
                      (Non-Commercial tidak punya nilai dagang)
      ciplRef         kotak Other references dicetak (ya / tidak)
      ciplNamePlate   Name Plate (tabel berat per box) ikut tercetak bersama
-                     CIPL -- On SENDIRI begitu tabel beratnya diisi di
-                     halaman Name Plate; selama kosong sakelarnya terkunci
-                     Off (tidak tersimpan, ciplAturBeratNp -- 19 Des 2026)
+                     CIPL -- begitu tabel beratnya diisi di halaman Name
+                     Plate; selama kosong tidak ada yang tercetak
      ciplNamePlate2  Name Plate 2 (label karton, otomatis dari jadwal) --
-                     hanya ikut bila Name Plate berisi (npNp2Ikut)
+                     tercetak juga selama tabel berat Name Plate kosong
      ciplSi          Shipping Instruction ikut tercetak
      ciplStempel     stempel perusahaan di tanda tangan CI, PL & SI
                      (cipl-stempel.js, 21 Des 2026) -- CI & PL hanya bila
@@ -121,7 +120,7 @@ function ciplTtdUntuk(row) {
   if (a.stempel && typeof stempelSpek === "function" && stempelPtDdi(a.ttdPt)) ttd.stempel = stempelSpek(STEMPEL_CIPL_MM, "tengah");
   return ttd;
 }
-// Stempel di atas "SIGN & STAMP" Shipping Instruction (surat berkop PT DDI: ikut sakelarnya saja); null = tanpa
+// Stempel di atas "Authorized Signature" Shipping Instruction (surat berkop PT DDI: ikut sakelarnya saja); null = tanpa
 function ciplStempelSi(row) {
   return ciplAtur(row).stempel && typeof stempelSpek === "function" ? stempelSpek(STEMPEL_SI_MM, "kiri") : null;
 }
@@ -138,8 +137,7 @@ function ciplAturBaca(panel) {
   CIPL_ATUR_ISIAN.forEach((k) => {
     const el = ciplAturKotak(panel, k);
     if (!el) return;
-    // Sakelar terkunci (Name Plate tanpa berat): pilihan penggunanya, bukan Off paksaannya
-    out[k] = el.type === "checkbox" ? (typeof dnBacaSaklar === "function" ? dnBacaSaklar(el) : el.checked ? "ya" : "tidak") : String(el.value || "").replace(/\r\n/g, "\n").trim();
+    out[k] = el.type === "checkbox" ? (el.checked ? "ya" : "tidak") : String(el.value || "").replace(/\r\n/g, "\n").trim();
   });
   return out;
 }
@@ -150,10 +148,8 @@ function ciplAturTulis(panel, isian) {
     if (CIPL_ATUR_ISIAN.indexOf(k) < 0) return;
     const el = ciplAturKotak(panel, k);
     if (!el) return;
-    if (el.type === "checkbox") {
-      if (typeof dnTulisSaklar === "function") dnTulisSaklar(el, isian[k] !== "tidak");
-      else el.checked = isian[k] !== "tidak";
-    } else el.value = isian[k] == null ? "" : String(isian[k]);
+    if (el.type === "checkbox") el.checked = isian[k] !== "tidak";
+    else el.value = isian[k] == null ? "" : String(isian[k]);
   });
   ciplAturOtomatis = ciplAturBaca(panel);
   ciplAturSelaraskan(panel);
@@ -181,19 +177,17 @@ function ciplAturSelaraskan(panel) {
       f.disabled = !ci;
     });
   });
-  // Name Plate terkunci Off selama tabel beratnya kosong; Name Plate 2 ikut Name Plate
-  const tanpaBerat = ciplAturKunciNp(p);
   // Warna Name Plate 2 redup selama Name Plate 2 tidak dicetak
   const np2 = ciplAturKotak(p, "ciplNamePlate2");
-  p.querySelectorAll(".cipl-warna").forEach((el) => el.classList.toggle("is-redup", !!np2 && (!np2.checked || tanpaBerat)));
+  p.querySelectorAll(".cipl-warna").forEach((el) => el.classList.toggle("is-redup", !!np2 && !np2.checked));
   ciplAturStempelUi(p);
   ciplAturGambarPreset();
 }
 
 /* SAKELAR STEMPEL: contoh kecil stempelnya di samping sakelar (gambarnya
    dari cipl-stempel.js, bukan disalin ke index.html), redup selama Off;
-   nama PT tanda tangan selain PT. DYNAMIC DESIGN INDONESIA -> catatan "CI
-   & PL tanpa stempel" (SI tetap berstempel: suratnya berkop PT DDI). */
+   nama PT tanda tangan selain PT. DYNAMIC DESIGN INDONESIA -> tanda "hanya
+   di SI" (suratnya berkop PT DDI). */
 function ciplAturStempelUi(panel) {
   const el = ciplAturKotak(panel, "ciplStempel");
   const butir = el && el.closest(".cipl-saklar-butir");
@@ -214,53 +208,8 @@ function ciplAturStempelLama(panel, row) {
   const p = panel || ciplAturPanel();
   const el = p && ciplAturKotak(p, "ciplStempel");
   if (!el || !row) return;
-  if (!("ciplStempel" in ((row && row.payload) || {}))) {
-    if (typeof dnTulisSaklar === "function") dnTulisSaklar(el, false);
-    else el.checked = false;
-  }
+  if (!("ciplStempel" in ((row && row.payload) || {}))) el.checked = false;
   ciplAturStempelUi(p);
-}
-
-/* NAME PLATE ON BILA BERATNYA DIISI (19 Des 2026). Halaman Name Plate
-   dibuka dari nomor invoice yang SUDAH terbit, jadi invoice baru selalu
-   tanpa tabel berat: sakelar Name Plate terkunci Off -- nonaktif, tidak
-   tersimpan, pilihan penggunanya disimpan (dnTulisSaklar). Begitu
-   beratnya diisi, Name Plate ikut tercetak (On) kecuali dimatikan sendiri
-   di form ubah nomornya. Name Plate 2 hanya ikut bila Name Plate berisi
-   (npNp2Ikut, name-plate.js) -- sakelarnya tetap bisa diubah, ditandai
-   "hanya bersama Name Plate" selama Name Plate kosong.
-   ciplAturBeratNp(panel, row): dipanggil form ubah nomor (mulaiUbahDocNum)
-   dengan baris yang dibuka; form baru (ciplAturTerapkanBawaan) tanpa baris. */
-function ciplAturBeratNp(panel, row) {
-  const p = panel || ciplAturPanel();
-  if (!p) return;
-  const ada = !!row && typeof npAdaIsian === "function" && npAdaIsian(((row && row.payload) || {}).namePlate);
-  p.dataset.npBerat = ada ? "ya" : "tidak";
-  ciplAturKunciNp(p);
-}
-// Kunci / buka sakelar Name Plate menurut panel.dataset.npBerat; true = tanpa berat (terkunci)
-function ciplAturKunciNp(panel) {
-  const tanpaBerat = panel.dataset.npBerat !== "ya";
-  const np = ciplAturKotak(panel, "ciplNamePlate");
-  if (np) {
-    if (tanpaBerat && np.dataset.kunci !== "1") {
-      np.dataset.pilihan = np.checked ? "ya" : "tidak";
-      np.dataset.kunci = "1";
-      np.checked = false;
-      np.disabled = true;
-    } else if (!tanpaBerat && np.dataset.kunci === "1") {
-      np.checked = np.dataset.pilihan !== "tidak";
-      delete np.dataset.kunci;
-      delete np.dataset.pilihan;
-      np.disabled = false;
-    }
-    const butir = np.closest(".cipl-saklar-butir");
-    if (butir) butir.classList.toggle("is-tanpa-berat", tanpaBerat);
-  }
-  const np2 = ciplAturKotak(panel, "ciplNamePlate2");
-  const butir2 = np2 && np2.closest(".cipl-saklar-butir");
-  if (butir2) butir2.classList.toggle("is-ikut-np", tanpaBerat);
-  return tanpaBerat;
 }
 
 /* ---------------- PENGATURAN TERSIMPAN ---------------- */
@@ -314,7 +263,7 @@ function ciplAturGambarPreset() {
   const pilih = sel.value;
   const daftar = ciplAturTersimpan.preset;
   sel.innerHTML =
-    `<option value="">${escapeHtml(daftar.length ? tt("— Pilih pengaturan tersimpan —", "— Choose a saved setting —") : tt("Belum ada pengaturan tersimpan", "No saved settings yet"))}</option>` +
+    `<option value="">${escapeHtml(daftar.length ? tt("Pilih pengaturan tersimpan…", "Select a saved setting…") : tt("Belum ada pengaturan tersimpan", "No saved settings yet"))}</option>` +
     daftar
       .map((x) => {
         const bawaan = kunciAlnum(x.nama) === kunciAlnum(ciplAturTersimpan.bawaan);
@@ -343,8 +292,6 @@ function ciplAturTerapkanPreset(nama, opsi) {
 function ciplAturTerapkanBawaan(panel) {
   const p = panel || ciplAturPanel();
   if (!p) return;
-  // Form kosong = belum ada tabel berat: Name Plate terkunci Off (ciplAturBeratNp)
-  p.dataset.npBerat = "tidak";
   ciplAturOtomatis = null;
   const sel = document.getElementById("ciplPresetPilih");
   if (sel) sel.value = "";
@@ -379,8 +326,8 @@ function ciplAturSimpanPreset() {
     title: tt("Simpan Pengaturan Cetak CIPL", "Save CIPL Print Setting"),
     icon: "bi-bookmark-plus",
     desc: tt(
-      "Jenis barang, nama PT tanda tangan, Other references, sakelar halaman & stempel, serta warna Name Plate 2 tersimpan untuk semua pengguna. Nama yang sama dengan customer diterapkan sendiri saat customer itu dipilih.",
-      "Goods type, signing company, Other references, page & stamp switches and the Name Plate 2 colour are saved for everyone. A name equal to a customer is applied automatically when that customer is chosen.",
+      "Semua pengaturan cetak di form ini disimpan untuk semua pengguna. Beri nama sesuai customer supaya terpilih sendiri saat customer itu dipilih.",
+      "All print settings in this form are saved for everyone. Name it after a customer to have it chosen with that customer.",
     ),
     okText: tt("Simpan", "Save"),
     fields: [
@@ -412,8 +359,8 @@ function ciplAturSimpanPreset() {
       } catch (e) {
         console.error(e);
         return tt(
-          "Pengaturan belum tersimpan — periksa sambungan, dan pastikan migration-report-settings.sql sudah dijalankan.",
-          "The setting was not saved — check the connection, and make sure migration-report-settings.sql has been run.",
+          "Pengaturan belum tersimpan. Periksa koneksi internet, dan pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
+          "The setting was not saved. Check your connection, and make sure migration-report-settings.sql has been run in Supabase.",
         );
       }
       return null;
@@ -426,7 +373,11 @@ function ciplAturHapusPreset() {
   const x = sel && ciplAturCariPreset(sel.value);
   if (!x) return;
   showConfirm(
-    tt(`Pengaturan "${x.nama}" dibuang untuk semua pengguna. Invoice yang sudah terbit tidak berubah.`, `Setting "${x.nama}" is removed for everyone. Issued invoices do not change.`),
+    {
+      teks: tt("Pengaturan ini dihapus untuk semua pengguna.", "This setting is removed for everyone."),
+      rincian: [[tt("Pengaturan", "Setting"), x.nama]],
+      catatan: tt("Invoice yang sudah terbit tidak berubah.", "Issued invoices do not change."),
+    },
     async () => {
       try {
         const kini = await ciplAturBacaDb();
@@ -438,10 +389,10 @@ function ciplAturHapusPreset() {
         showToast(tt(`Pengaturan "${x.nama}" dibuang.`, `Setting "${x.nama}" removed.`), "success");
       } catch (e) {
         console.error(e);
-        showToast(tt("Pengaturan gagal dibuang. Periksa sambungan lalu coba lagi.", "The setting could not be removed. Check the connection and try again."), "danger");
+        showToast(tt("Pengaturan gagal dihapus. Periksa koneksi internet, lalu coba lagi.", "The setting could not be deleted. Check your internet connection, then try again."), "danger");
       }
     },
-    { title: tt("Buang Pengaturan?", "Remove Setting?"), confirmText: tt("Buang", "Remove"), icon: "bi-trash3" },
+    { title: tt("Hapus Pengaturan?", "Remove Setting?"), confirmText: tt("Hapus Pengaturan", "Remove Setting"), icon: "bi-trash3" },
   );
 }
 
@@ -459,7 +410,7 @@ function ciplAturHapusPreset() {
     if (el.matches('[data-dn="ciplStempel"], [data-dn="ciplTtdPt"]')) ciplAturStempelUi(el.closest("[data-docnum-panel]"));
     if (el.matches('[data-dn="customer"]')) ciplAturUntukCustomer(el.closest("[data-docnum-panel]"), el.value);
   });
-  // Nama PT tanda tangan diketik: catatan "CI & PL tanpa stempel" langsung mengikuti
+  // Nama PT tanda tangan diketik: tanda "hanya di SI" langsung mengikuti
   document.addEventListener("input", (e) => {
     const el = e.target;
     if (dalam(el) && el.matches('[data-dn="ciplTtdPt"]')) ciplAturStempelUi(el.closest("[data-docnum-panel]"));

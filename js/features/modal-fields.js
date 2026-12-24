@@ -43,7 +43,7 @@ function bukaIsianJadwal(id, letak, opsi) {
   kembaliSesudahForm = o.kembali || "";
   location.hash = tujuan;
   if (o.kembali)
-    showToast(tt("Isi isiannya lalu Simpan Jadwal — halaman kembali ke Cek PIB/PEB dan diperiksa ulang.", "Fill in the field, then Save Schedule — you return to the PIB/PEB Check and it runs again."), "info");
+    showToast(tt("Isi data yang kurang, lalu tekan Simpan Jadwal. Anda kembali ke Cek Dokumen dan hasilnya diperiksa ulang.", "Fill in the missing data, then press Save Schedule. You return to Docs Check and it runs again."), "info");
 }
 
 function tujuIsianForm(letak) {
@@ -120,8 +120,6 @@ $("#fRouteType").addEventListener("change", () => {
 });
 function applyTransportLabels() {
   const air = $("#fTransport").value === "udara";
-  // Saran pelabuhan/bandara ikut moda yang dipilih
-  if (typeof refreshUnlocodeDatalist === "function") refreshUnlocodeDatalist();
   // Requirement B (label dinamis): moda LAUT -> "Nama Vessel" jadi "Nama Voyager", "No
   const transport = air ? "udara" : "laut";
   /* Awalannya lewat kamus, kata bendanya dari vesselNoun (Vessel /
@@ -149,10 +147,9 @@ function applyTransportLabels() {
      dikosongkan, supaya tidak ada isian laut nyasar ikut tersimpan pada
      jadwal pesawat (kartu & detail juga tidak menampilkannya). */
   $("#fAngkutCard").classList.toggle("is-udara", air);
-  ["#fMuatanWrap", "#fContainerWrap"].forEach((sel) => $(sel).classList.toggle("d-none", air));
+  ["#fMuatanWrap", "#fContainerWrap", "#fSealWrap", "#fContainerTypeWrap"].forEach((sel) => $(sel).classList.toggle("d-none", air));
   if (air) {
-    $("#fContainer").value = "";
-    $("#fMuatan").value = "";
+    ["#fContainer", "#fSeal", "#fContainerType", "#fMuatan"].forEach((sel) => ($(sel).value = ""));
   }
   // Vessel/Voyage di atas hanya "leg terakhir" kalau rutenya transit DAN sudah ada minimal 1 kartu
   const showFinalLegHint =
@@ -430,15 +427,15 @@ function gambarKetAjuKurir() {
     const isi = $("#fNoAju").value.trim();
     const kosong = !isi || AJU_TANDA_KOSONG.test(isi);
     if ($("#fNoAju").dataset.auto === "cn") {
-      teks = tt(`Otomatis: kiriman kurir bernilai ${fmtUSD(nilai)} (di bawah USD 1.500) memakai Consignment Note.`, `Automatic: a courier shipment worth ${fmtUSD(nilai)} (under USD 1,500) uses a Consignment Note.`);
+      teks = tt(`Terisi sendiri: kiriman kurir senilai ${fmtUSD(nilai)} (di bawah USD 1,500) memakai Consignment Note.`, `Filled in for you: a courier shipment worth ${fmtUSD(nilai)} (under USD 1,500) uses a Consignment Note.`);
     } else if (nilai >= AMBANG_KURIR_TANPA_PIB) {
-      teks = tt(`Kiriman kurir bernilai ${fmtUSD(nilai)} (USD 1.500 ke atas): wajib PIB, bukan CONSIGNEE NOTE.`, `Courier shipment worth ${fmtUSD(nilai)} (USD 1,500 or more): a PIB is required, not a CONSIGNEE NOTE.`);
+      teks = tt(`Kiriman kurir senilai ${fmtUSD(nilai)} (USD 1,500 ke atas) wajib PIB, bukan CONSIGNEE NOTE.`, `A courier shipment worth ${fmtUSD(nilai)} (USD 1,500 or more) needs a PIB, not a CONSIGNEE NOTE.`);
     } else if (!nilai) {
-      if (kosong) teks = tt("Kiriman kurir: isi harga barang — di bawah USD 1.500, No. Aju terisi CONSIGNEE NOTE sendiri.", "Courier shipment: fill in the item prices — under USD 1,500 the Aju No. becomes CONSIGNEE NOTE by itself.");
+      if (kosong) teks = tt("Kiriman kurir: isi harga barangnya dulu. Di bawah USD 1,500, No. Aju terisi CONSIGNEE NOTE sendiri.", "Courier shipment: fill in the item prices first. Under USD 1,500 the Aju No. becomes CONSIGNEE NOTE by itself.");
     } else if (!kosong && isi.toUpperCase() !== AJU_CONSIGNEE_NOTE) {
       teks = tt(
-        `Kiriman kurir bernilai ${fmtUSD(nilai)} (di bawah USD 1.500) biasanya CONSIGNEE NOTE — kosongkan No. Aju untuk mengisinya otomatis.`,
-        `A courier shipment worth ${fmtUSD(nilai)} (under USD 1,500) is usually a CONSIGNEE NOTE — clear the Aju No. to fill it automatically.`,
+        `Kiriman kurir senilai ${fmtUSD(nilai)} (di bawah USD 1,500) biasanya memakai CONSIGNEE NOTE. Kosongkan No. Aju supaya terisi sendiri.`,
+        `Courier shipments worth ${fmtUSD(nilai)} (under USD 1,500) usually use a CONSIGNEE NOTE. Clear the Aju No. to have it filled in.`,
       );
     }
   }

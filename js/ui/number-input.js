@@ -352,7 +352,7 @@ function terapkanRumusAngka(el) {
   const hasil = hitungRumus(el.value);
   if (!isFinite(hasil)) {
     el.classList.add("fl-rumus-salah");
-    el.title = tt("Rumus tidak valid. Contoh: 1+1, 1250*4, (12.5+3)/2, 1,000-15%", "Invalid formula. Examples: 1+1, 1250*4, (12.5+3)/2, 1,000-15%");
+    el.title = tt("Rumusnya salah. Contoh: 1+1, 1250*4, (12.5+3)/2, 1,000-15%", "Invalid formula. Examples: 1+1, 1250*4, (12.5+3)/2, 1,000-15%");
     return false;
   }
   el.classList.remove("fl-rumus-salah");

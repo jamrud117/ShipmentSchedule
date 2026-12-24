@@ -42,10 +42,10 @@ function fundVendorKotak() {
 }
 
 /* Tidak ada pilihan bertanda `selected` di HTML-nya, jadi mengosongkan
-   form (resetDocNumForm) kembali ke "— pilih vendor —". */
+   form (resetDocNumForm) kembali ke "Pilih vendor…". */
 function fundVendorGambar(el) {
   pilihanGambar(el || fundVendorKotak(), fundVendorDaftar(), {
-    kosong: tt("— pilih vendor —", "— choose a vendor —"),
+    kosong: tt("Pilih vendor…", "Select a vendor…"),
     tambah: tt("+ Tambah vendor baru…", "+ Add a new vendor…"),
     sentinel: FUND_VENDOR_BARU,
   });
@@ -81,6 +81,8 @@ async function fundVendorMuat() {
     (async () => {
       try {
         const rows = typeof bkAmbilDana === "function" ? await bkAmbilDana() : [];
+        // Tipe mobil Trucking yang pernah dipakai ikut jadi pilihan (fund-lines.js)
+        (rows || []).forEach((r) => ((r && r.payload && r.payload.lines) || []).forEach((l) => l && l.mobil && fundMobilCatat(l.mobil)));
         return (rows || []).map((r) => (r && r.payload && r.payload.payee) || "");
       } catch (e) {
         return null;
@@ -121,8 +123,8 @@ async function fundVendorSimpan(nama) {
     console.error(galat);
     showToast(
       tt(
-        `${nama} dipakai untuk pengajuan ini, tetapi belum tersimpan ke daftar vendor. Pastikan migration-report-settings.sql sudah dijalankan.`,
-        `${nama} is used for this request but was not saved to the vendor list. Make sure migration-report-settings.sql has been run.`,
+        `${nama} dipakai untuk pengajuan ini, tetapi belum masuk daftar vendor. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.`,
+        `${nama} is used for this request, but was not added to the vendor list. Make sure migration-report-settings.sql has been run in Supabase.`,
       ),
       "warning",
     );
@@ -137,8 +139,8 @@ function fundVendorTambah(el) {
     title: tt("Tambah vendor baru", "Add a new vendor"),
     icon: "bi-building-add",
     desc: tt(
-      "Nama ini langsung terpilih, dan tersimpan ke daftar vendor untuk pengajuan berikutnya.",
-      "This name is selected right away and saved to the vendor list for the next requests.",
+      "Nama ini langsung terpilih dan masuk daftar vendor untuk pengajuan berikutnya.",
+      "This name is selected right away and added to the vendor list for later requests.",
     ),
     okText: tt("Tambah", "Add"),
     fields: [
@@ -155,7 +157,7 @@ function fundVendorTambah(el) {
         return tt(`Nama vendor paling panjang ${FUND_VENDOR_MAKS_HURUF} huruf.`, `The vendor name can have at most ${FUND_VENDOR_MAKS_HURUF} characters.`);
       const sudah = [...el.options].find((o) => o.value && !o.hasAttribute("data-pilihan-tambah") && fundVendorKunci(o.value) === fundVendorKunci(nama));
       fundVendorPilih(el, nama);
-      if (sudah) showToast(tt(`${sudah.value} sudah ada di daftar — langsung dipilih.`, `${sudah.value} is already on the list — selected.`), "info");
+      if (sudah) showToast(tt(`${sudah.value} sudah ada di daftar, jadi langsung dipilih.`, `${sudah.value} is already on the list, so it was selected.`), "info");
       else fundVendorSimpan(nama);
       return true;
     },

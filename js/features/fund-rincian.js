@@ -116,8 +116,8 @@ function fundSelaraskanRincian(panel) {
 
 /* ISI DARI BL/AWB -- isian PERTAMA form Pengajuan Dana.
 
-   Begitu BL/AWB diketik, jadwal yang BL/AWB-nya (Master / House) cocok
-   mengisi:
+   BL/AWB dipilih dari saran, atau selesai diketik (kotaknya
+   ditinggalkan): jadwal yang BL/AWB-nya (Master / House) cocok mengisi:
      Jenis Transaksi    moda (laut -> Sea, udara -> Air) + buku (Import /
                         Export) -> "Sea Import", "Air Export", dst.
      Dibayarkan Kepada  forwarder jadwal, dipetakan ke vendor di daftar
@@ -220,9 +220,14 @@ function fundIsiDariAwb(panel) {
   return hasil.some(Boolean);
 }
 
+/* Selagi diketik (kotak berfokus) belum ada yang diisi: daftar sarannya
+   menampilkan jadwalnya untuk dipilih (fund-saran-awb.js). Dulu nomor yang
+   baru separuh diketik pun sudah mengisi vendor & jenis transaksi begitu
+   kebetulan sama dengan nomor jadwal lain. Isian yang dipasang tanpa
+   diketik (impor invoice, draf) langsung diisi. */
 document.addEventListener("input", (e) => {
   const el = e.target.closest('[data-docnum-panel="fund"] [data-dn="blAwb"]');
-  if (el) fundIsiDariAwb(el.closest("[data-docnum-panel]"));
+  if (el && document.activeElement !== el) fundIsiDariAwb(el.closest("[data-docnum-panel]"));
 });
 // Dipilih / diketik sendiri (bukan oleh fundIsiOtomatisAwb): bukan otomatis lagi
 document.addEventListener("change", (e) => {

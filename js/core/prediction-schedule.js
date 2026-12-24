@@ -699,9 +699,7 @@ function predictDelivery(src) {
     date: hasil.date,
     range: rentang,
     source: digeser ? "today" : sumber,
-    sourceLabel: digeser
-      ? `${PREDICTION_SOURCE_LABEL.today} (${tt("dari", "from")} ${PREDICTION_SOURCE_LABEL[sumber] || sumber})`
-      : PREDICTION_SOURCE_LABEL[sumber] || sumber,
+    sourceLabel: (PREDICTION_SOURCE_LABEL[sumber] || sumber) + (digeser ? tt(", dihitung dari hari ini", ", counted from today") : ""),
     confidence: predictionConfidencePercent({
       baseKey: baseKey,
       routeResolved: rute.routeResolved,

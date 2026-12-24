@@ -843,8 +843,8 @@ async function cetakFundRequest(rowId) {
       diubah: (dok) => frHitungUlangCetakan(dok, mataUang),
       rapikan: (dok) => frRapikanUangCetakan(dok, mataUang),
       petunjuk: tt(
-        "Angka yang diubah ikut menghitung ulang SUBTOTAL, TOTAL, GRAND TOTAL & Terbilang (biru). PPN & PPH tidak dihitung ulang dari AMOUNT.",
-        "Changed amounts also update SUBTOTAL, TOTAL, GRAND TOTAL & Terbilang (blue). PPN & PPH are not recalculated from AMOUNT.",
+        "Angka yang Anda ubah ikut menghitung ulang SUBTOTAL, TOTAL, GRAND TOTAL, dan Terbilang (biru). PPN dan PPH tetap.",
+        "Figures you change also recalculate SUBTOTAL, TOTAL, GRAND TOTAL and the amount in words (blue). VAT and PPH stay the same.",
       ),
     },
     muat: async () => {

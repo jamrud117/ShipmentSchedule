@@ -93,8 +93,8 @@ function inferRoute(src, opsi) {
     return Object.assign(r, {
       source: "sarana",
       reason: tt(
-        `${r.n} kiriman ${udara ? "penerbangan" : "kapal"} ini di rute yang sama tercatat transit`,
-        `${r.n} shipment(s) on this ${udara ? "flight" : "vessel"} and route were recorded as transit`,
+        `${r.n} kiriman dengan ${udara ? "penerbangan" : "kapal"} ini di rute yang sama tercatat transit`,
+        `${r.n} shipment(s) on this ${udara ? "flight" : "vessel"} and route were transit`,
       ),
     });
   }
@@ -104,7 +104,7 @@ function inferRoute(src, opsi) {
       source: "carrier",
       reason: tt(
         `${r.n} kiriman ${ctx.carrier} di rute yang sama tercatat transit`,
-        `${r.n} ${ctx.carrier} shipments on this route were recorded as transit`,
+        `${r.n} ${ctx.carrier} shipment(s) on this route were transit`,
       ),
     });
   }
@@ -120,8 +120,8 @@ function inferRoute(src, opsi) {
       return {
         routeType: "transit", via: viaHub ? [viaHub] : [], n: 0, source: "maskapai",
         reason: tt(
-          `${ctx.carrier} bukan maskapai negara asal/tujuan — kargonya lazim singgah di hub ${hub}`,
-          `${ctx.carrier} is not based in the origin/destination country — its cargo usually connects via its ${hub} hub`,
+          `${ctx.carrier} bukan maskapai negara asal atau tujuan, jadi kargonya biasanya singgah di ${hub}`,
+          `${ctx.carrier} is not based in the origin or destination country, so its cargo usually stops at ${hub}`,
         ),
       };
     }
@@ -130,8 +130,8 @@ function inferRoute(src, opsi) {
       return {
         routeType: "transit", via: viaHub ? [viaHub] : [], n: 0, source: "maskapai",
         reason: tt(
-          `${ujungRumah} bukan hub ${ctx.carrier} — penerbangan internasionalnya lewat ${hub}`,
-          `${ujungRumah} is not a ${ctx.carrier} hub — its international flights go via ${hub}`,
+          `${ujungRumah} bukan bandara utama ${ctx.carrier}, yang penerbangan internasionalnya lewat ${hub}`,
+          `${ujungRumah} is not ${ctx.carrier}'s main airport; its international flights go through ${hub}`,
         ),
       };
     }
@@ -144,8 +144,8 @@ function inferRoute(src, opsi) {
     return {
       routeType: "transit", via: [], n: 0, source: "rute",
       reason: tt(
-        "Rusia ↔ Indonesia tidak punya layanan kapal langsung yang rutin — umumnya transshipment di Cina atau Korea",
-        "Russia ↔ Indonesia has no regular direct vessel service — usually transshipped in China or Korea",
+        "Belum ada kapal langsung rutin antara Rusia dan Indonesia. Biasanya transit di Cina atau Korea",
+        "No regular direct vessel runs between Russia and Indonesia. Shipments usually transit in China or Korea",
       ),
     };
   }
@@ -161,26 +161,26 @@ function routeInferenceNote(src) {
   const ke = ctx.toMetro || ctx.toPort;
   if (!dari || !ke) {
     return tt(
-      "Isi Terminal Asal & Tujuan — rute ditentukan setelah keduanya terbaca.",
-      "Fill in the Origin & Destination Terminals — the route is determined once both are recognised.",
+      "Isi Terminal Asal dan Tujuan dulu. Rutenya ditentukan setelah keduanya terisi.",
+      "Fill in the Origin and Destination Terminals first. The route is set once both are filled in.",
     );
   }
   if (ctx.transport === "udara") {
     const net = typeof airlineNetwork === "function" ? airlineNetwork(ctx.carrier) : null;
     if (!ctx.carrier) {
-      return tt("Maskapai belum dikenali — isi nama maskapai atau No. Flight (mis. OZ761).",
-        "Airline not recognised yet — enter the airline name or Flight No. (e.g. OZ761).");
+      return tt("Maskapainya belum dikenali. Isi nama maskapai atau No. Flight, mis. OZ761.",
+        "The airline is not recognised yet. Enter its name or the Flight No., e.g. OZ761.");
     }
     if (net && net.hubs.length) {
       return tt(
-        `Tidak ada tanda transit: ${ctx.carrier} terbang dari/ke hub-nya (${net.hubs.join("/")}). Tipe Rute dibiarkan Direct.`,
-        `No sign of transit: ${ctx.carrier} flies from/to its hub (${net.hubs.join("/")}). Route Type stays Direct.`,
+        `Tidak ada tanda transit, karena ${ctx.carrier} terbang dari/ke ${net.hubs.join("/")}. Tipe Rute tetap Direct.`,
+        `No sign of transit, because ${ctx.carrier} flies from/to ${net.hubs.join("/")}. The Route Type stays Direct.`,
       );
     }
-    return tt(`Belum ada data hub untuk ${ctx.carrier} — Tipe Rute dibiarkan.`, `No hub data for ${ctx.carrier} yet — Route Type left as is.`);
+    return tt(`Belum ada data transit untuk ${ctx.carrier}, jadi Tipe Rute tidak diubah.`, `No transit data for ${ctx.carrier} yet, so the Route Type was not changed.`);
   }
   return tt(
-    "Belum ada transit yang tercatat untuk kapal/pelayaran ini di rute ini — Tipe Rute dibiarkan.",
-    "No transit recorded for this vessel/line on this route yet — Route Type left as is.",
+    "Belum ada catatan transit untuk kapal atau pelayaran ini, jadi Tipe Rute tidak diubah.",
+    "No transit is on record for this vessel or line, so the Route Type was not changed.",
   );
 }

@@ -67,8 +67,8 @@ function modaOtomatisDariAngkut() {
   kotak.dispatchEvent(new Event("change", { bubbles: true }));
   showToast(
     tt(
-      `Moda diubah ke ${tebak.moda === "udara" ? "Udara (Pesawat)" : "Laut (Vessel)"} — dikenali dari ${tebak.alasan}. Pilih sendiri di Moda Transportasi bila keliru.`,
-      `Mode changed to ${tebak.moda === "udara" ? "Air (Aircraft)" : "Sea (Vessel)"} — recognised from the ${tebak.alasan}. Pick it yourself under Transport Mode if this is wrong.`,
+      `Moda diubah ke ${tebak.moda === "udara" ? "Udara (Pesawat)" : "Laut (Vessel)"}, dikenali dari ${tebak.alasan}. Kalau keliru, pilih sendiri di Moda Transportasi.`,
+      `Mode changed to ${tebak.moda === "udara" ? "Air (Aircraft)" : "Sea (Vessel)"}, recognised from the ${tebak.alasan}. If that is wrong, choose it yourself under Transport Mode.`,
     ),
     "info",
     { judul: tt("Moda Dikenali Otomatis", "Mode Recognised Automatically") },

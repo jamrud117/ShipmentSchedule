@@ -256,7 +256,8 @@ function tipJadwalkan(el, dariSorot, tunda) {
   tipCalon = el;
   tipTimer = setTimeout(() => {
     tipCalon = null;
-    tipTampilkan(el, dariSorot);
+    // Menunya sudah terbuka: tooltip hanya akan menutupi butir-butirnya
+    if (!el.matches('[data-bs-toggle="dropdown"][aria-expanded="true"]')) tipTampilkan(el, dariSorot);
   }, tunda);
 }
 
@@ -293,6 +294,9 @@ document.addEventListener("mouseout", (e) => {
 document.addEventListener("focusin", (e) => {
   const el = e.target.closest && e.target.closest(TIP_SASARAN);
   if (!el || !tipFokusPapanKetik(el)) return;
+  // Kotak dialog yang baru terbuka memfokus tombolnya sendiri: tooltipnya hanya menutupi isi kotak itu
+  const dari = e.relatedTarget;
+  if (el.closest(".dialog-foot") && !(dari && dari.closest && dari.closest(".modal.show .modal-content"))) return;
   tipJadwalkan(el, false, 120);
 });
 document.addEventListener("focusout", (e) => {

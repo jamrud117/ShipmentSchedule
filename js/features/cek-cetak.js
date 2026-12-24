@@ -1105,15 +1105,15 @@ const ppBaris = (label, isi) => `<div class="pp-b"><span class="pp-l">${label}</
 
 function ppLembarKoreksi(m, temuan, res, k) {
   const nilai = (x, sisi) => {
-    const v = sisi === "draft" ? (x.pib_display != null ? x.pib_display : x.pib) : x.cipl_display != null ? x.cipl_display : x.cipl;
+    const v = cekNilaiTampil(x)[sisi === "draft" ? 1 : 0];
     if (x.numeric && v !== "" && v != null && Number.isFinite(Number(v))) return cekAngka(v);
     return ppTeks(v);
   };
   const sumber = (x) => {
-    const s = ppTeks(x.left_source) || (res.cipl ? "CIPL" : "Jadwal");
+    const s = ppTeks(mesinNilai(x.left_source)) || (res.cipl ? "CIPL" : "Jadwal");
     return /^(Schedule|Jadwal)$/i.test(s) ? "Jadwal" : s;
   };
-  const letak = (tm) => [...new Set(tm.slot.map((s) => ppLabelSlot(s, m.dok)).filter(Boolean))].join("; ") || ppTeks(tm.x.field);
+  const letak = (tm) => [...new Set(tm.slot.map((s) => ppLabelSlot(s, m.dok)).filter(Boolean))].join("; ") || ppTeks(mesinIsian(tm.x.field, true));
   const jadwal = res.jadwal;
   const pembanding = [
     jadwal ? `Jadwal: ${[ppTeks(jadwal.party), ppTeks(jadwal.invoice), ppTeks(jadwal.noAju)].filter(Boolean).join(" · ")}` : "",
@@ -1126,7 +1126,7 @@ function ppLembarKoreksi(m, temuan, res, k) {
       <td>${escapeHtml(letak(tm))}</td>
       <td><mark class="pp-stb">${escapeHtml(nilai(tm.x, "draft") || "—")}</mark></td>
       <td>${escapeHtml(nilai(tm.x, "seharusnya") || "—")}<div class="pp-sumber">${escapeHtml(sumber(tm.x))}</div></td>
-      <td class="pp-kecil">${escapeHtml(ppTeks(tm.x.expected_note))}</td>
+      <td class="pp-kecil">${escapeHtml(ppTeks(mesinCatatan(tm.x.expected_note)))}</td>
     </tr>`);
   return `<section class="pp-koreksi">
   <table class="pp-tabel">

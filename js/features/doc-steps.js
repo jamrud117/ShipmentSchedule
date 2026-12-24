@@ -107,8 +107,8 @@ const DOC_STEP_MANIFEST = {
   bisaDraft: true,
   keteranganDraft: (nama) =>
     tt(
-      `${nama}. Draft dari forwarder dicatat sebagai Draft; begitu BC 1.1 terbit, ubah ke Asli / final dan isi tanggal BC 1.1-nya — tanggal itulah yang dipakai mesin prediksi.`,
-      `${nama}. A draft from the forwarder is recorded as Draft; once the BC 1.1 is issued, change it to Original / final and enter the BC 1.1 date — that date is what the prediction engine uses.`,
+      `${nama}. Masih draft dari forwarder: pilih Draft. BC 1.1 sudah terbit: ubah ke Asli / Final dan isi tanggal BC 1.1-nya, karena Est. Delivery dihitung dari tanggal itu.`,
+      `${nama}. Still the forwarder's draft: choose Draft. BC 1.1 issued: change it to Original / Final and enter the BC 1.1 date, because Est. Delivery is worked out from it.`,
     ),
 };
 
@@ -137,8 +137,8 @@ const DOC_STEP_BILLING = {
   perluDikejar: true,
   kata: () => ({
     status: tt("Status billing", "Billing status"),
-    opsiDraft: tt("Billing diterima — belum dibayar", "Billing received — not paid yet"),
-    opsiAsli: tt("Sudah dibayar — bukti bayar ada", "Paid — proof of payment in hand"),
+    opsiDraft: tt("Billing diterima, belum dibayar", "Billing received, not paid yet"),
+    opsiAsli: tt("Sudah dibayar, ada bukti bayarnya", "Paid, with proof of payment"),
     tglDraft: tt("Tanggal billing diterima", "Billing received date"),
     tglAsli: tt("Tanggal bayar", "Payment date"),
     keadaan: tt("belum dibayar", "not paid yet"),
@@ -149,8 +149,8 @@ const DOC_STEP_BILLING = {
     begitu: tt("Begitu billingnya dibayar", "Once the billing is paid"),
     baru: (nama) =>
       tt(
-        `${nama}. Billing yang baru diterima dicatat sebagai "belum dibayar"; begitu dibayar, ubah ke "sudah dibayar" dan isi tanggal bayarnya — tanggal itulah yang dipakai mesin prediksi.`,
-        `${nama}. A billing just received is recorded as "not paid yet"; once it is paid, change it to "paid" and enter the payment date — that date is what the prediction engine uses.`,
+        `${nama}. Billing baru diterima: pilih Belum Dibayar. Setelah dibayar: ubah ke Sudah Dibayar dan isi tanggal bayarnya, karena Est. Delivery dihitung dari tanggal itu.`,
+        `${nama}. Billing just received: choose Unpaid. Once paid: change it to Paid and enter the payment date, because Est. Delivery is worked out from it.`,
       ),
   }),
 };
@@ -296,7 +296,7 @@ function berthLabel(s) {
 function berthFull(s) {
   return s && s.transport === "udara"
     ? tt("Pesawat tiba di bandara tujuan (ATA)", "Aircraft arrived at the destination airport (ATA)")
-    : tt("Kapal sandar di pelabuhan tujuan / berths (ATA)", "Vessel berthed at the destination port (ATA)");
+    : tt("Kapal sandar di pelabuhan tujuan (ATA)", "Vessel berthed at the destination port (ATA)");
 }
 
 /* Kosakata dua keadaan tahap kedatangan: Estimasi (draft) / Aktual.
@@ -311,11 +311,11 @@ function kataBerth(s) {
   return {
     status: tt("Status kedatangan", "Arrival status"),
     opsiDraft: udara
-      ? tt("Estimasi — jadwal tiba, belum aktual", "Estimate — scheduled arrival, not actual yet")
-      : tt("Estimasi — jadwal sandar, belum aktual", "Estimate — scheduled berthing, not actual yet"),
+      ? tt("Estimasi: jadwal tiba", "Estimated: scheduled arrival")
+      : tt("Estimasi: jadwal sandar", "Estimated: scheduled berthing"),
     opsiAsli: udara
-      ? tt("Aktual — pesawat sudah tiba", "Actual — aircraft has arrived")
-      : tt("Aktual — kapal sudah sandar", "Actual — vessel has berthed"),
+      ? tt("Aktual: pesawat sudah tiba", "Actual: aircraft has arrived")
+      : tt("Aktual: kapal sudah sandar", "Actual: vessel has berthed"),
     tglDraft: udara
       ? tt("Tanggal estimasi tiba", "Estimated arrival date")
       : tt("Tanggal estimasi sandar", "Estimated berthing date"),
@@ -335,14 +335,14 @@ function kataBerth(s) {
         ? ""
         : dariBawaan
           ? tt(
-              "Perkiraan, bukan kejadian — tanggalnya boleh ke depan. Terisi dari ETA jadwal; ubah sesuai kabar terakhir dari forwarder.",
-              "An estimate, not an event — the date may be in the future. Filled from the schedule's ETA; change it to the forwarder's latest news.",
+              "Ini masih perkiraan, jadi tanggalnya boleh ke depan. Ubah sesuai kabar terakhir dari forwarder.",
+              "This is still an estimate, so a future date is fine. Update it with the forwarder's latest news.",
             )
-          : tt("Perkiraan, bukan kejadian — tanggalnya boleh ke depan.", "An estimate, not an event — the date may be in the future."),
+          : tt("Ini masih perkiraan, jadi tanggalnya boleh ke depan.", "This is still an estimate, so a future date is fine."),
     baru: (nama) =>
       tt(
-        `${nama}. Jadwal dari forwarder / agen dicatat sebagai Estimasi (tanggalnya boleh ke depan); begitu benar-benar tiba, ubah ke Aktual dan isi tanggal kejadiannya — hanya yang Aktual dipakai mesin prediksi dan kiriman lain di kapal yang sama.`,
-        `${nama}. A schedule from the forwarder / agent is recorded as an Estimate (the date may be in the future); once it has actually arrived, change it to Actual and enter the real date — only Actual is used by the prediction engine and by other shipments on the same vessel.`,
+        `${nama}. Jadwal dari forwarder: pilih Estimasi, tanggalnya boleh ke depan. Setelah benar-benar tiba: ubah ke Aktual dan isi tanggalnya. Est. Delivery hanya memakai yang Aktual.`,
+        `${nama}. The forwarder's schedule: choose Estimated, a future date is fine. Once it has really arrived: change it to Actual and enter the date. Est. Delivery only uses the Actual date.`,
       ),
   };
 }
@@ -360,16 +360,16 @@ function blFull(s) {
 /* Status PIB / PEB: "asli"-nya dokumen yang sudah DIDAFTARKAN (bernomor
    pendaftaran), draft-nya yang masih diperiksa sebelum diajukan. */
 function labelDraftPabean() {
-  return tt("Draft — sudah dicek, belum didaftarkan", "Draft — checked, not yet lodged");
+  return tt("Draft: sudah dicek, belum terdaftar", "Draft: checked, not registered yet");
 }
 function labelAsliPabean() {
-  return tt("Terdaftar — sudah bernomor pendaftaran", "Lodged — registration number issued");
+  return tt("Terdaftar: sudah ada nomor pendaftaran", "Registered: has a registration number");
 }
 // Keterangan kotak PIB (milestone prediksi yang mengenal draft) yang belum dicatat
 function keteranganDraftPabean(nama) {
   return tt(
-    `${nama}. Draft yang sudah dicek dicatat sebagai Draft; begitu terdaftar, isi tanggal pendaftarannya — tanggal itulah yang dipakai mesin prediksi.`,
-    `${nama}. A checked draft is recorded as Draft; once lodged, enter its registration date — that date is what the prediction engine uses.`,
+    `${nama}. Draft yang sudah dicek: pilih Draft. Setelah terdaftar: isi tanggal pendaftarannya, karena Est. Delivery dihitung dari tanggal itu.`,
+    `${nama}. A checked draft: choose Draft. Once registered: enter the registration date, because Est. Delivery is worked out from it.`,
   );
 }
 
@@ -405,14 +405,14 @@ function petunjukFumigasi(s) {
   const kayu = bahan.filter((x) => x.b === "kayu").map((x) => x.j);
   if (kayu.length) {
     return tt(
-      `Kemasan ${kayu.join(", ")} — kemasan kayu umumnya wajib fumigasi / cap ISPM-15 di negara tujuan.`,
-      `${kayu.join(", ")} packaging — wooden packaging generally needs fumigation / an ISPM-15 mark at the destination.`,
+      `Kemasan ${kayu.join(", ")} termasuk kayu, jadi biasanya wajib fumigasi atau cap ISPM-15 di negara tujuan.`,
+      `${kayu.join(", ")} packaging is wood, so the destination country usually requires fumigation or an ISPM-15 mark.`,
     );
   }
   if (bahan.every((x) => x.b === "bukan")) {
     return tt(
-      `Kemasan ${jenis.join(", ")} bukan kayu — fumigasi biasanya tidak perlu; tandai "Tidak dipakai" kalau memang tidak ada.`,
-      `${jenis.join(", ")} packaging is not wood — fumigation is usually not needed; mark it "Not used" if there is none.`,
+      `Kemasan ${jenis.join(", ")} bukan kayu, jadi biasanya tidak perlu fumigasi. Tandai "Tidak dipakai" kalau memang tidak ada.`,
+      `${jenis.join(", ")} packaging is not wood, so fumigation is usually not needed. Mark it "Not used" if there is none.`,
     );
   }
   return "";
@@ -474,11 +474,6 @@ function kataTahap(st, s) {
   return st && typeof st.kata === "function" ? st.kata(s) : null;
 }
 const kapitalAwal = (teks) => String(teks || "").charAt(0).toUpperCase() + String(teks || "").slice(1);
-
-function docProgressOf(s) {
-  const p = s && s.docProgress;
-  return p && typeof p === "object" && !Array.isArray(p) ? p : {};
-}
 
 /* Entri sebuah tahap SEPERTI YANG BERLAKU -- satu-satunya tempat yang
    menimbang aturan induk, dipakai stepper, hitungan, saran berikutnya,
@@ -556,9 +551,9 @@ function docStepJudul(s, st, entri, kini) {
     if (entri.ikutInduk) {
       const induk = docStepsFor(s).find((x) => x.key === st.induk);
       const namaInduk = induk ? stepText(induk.label, s) : st.induk;
-      return tt(`${nama} — tidak dipakai, mengikuti ${namaInduk}`, `${nama} — not used, follows ${namaInduk}`);
+      return tt(`${nama}: tidak dipakai, mengikuti ${namaInduk}`, `${nama}: not used, follows ${namaInduk}`);
     }
-    return tt(`${nama} — tidak dipakai untuk pengiriman ini`, `${nama} — not used for this shipment`);
+    return tt(`${nama}: tidak dipakai untuk kiriman ini`, `${nama}: not used for this shipment`);
   }
   if (entri) {
     const by = entri.by || "";
@@ -569,31 +564,31 @@ function docStepJudul(s, st, entri, kini) {
       const oleh =
         (jalur ? tt(` · jalur ${jalur.label}`, ` · ${jalur.label} lane`) : "") +
         (entri.sumber === "ceisa" ? tt(" · dari impor dokumen pabean", " · from the customs document import") : "") +
-        (nLampiran ? tt(` · ${nLampiran} lampiran`, ` · ${nLampiran} attachment${nLampiran === 1 ? "" : "s"}`) : "") +
+        (nLampiran ? tt(` · ${nLampiran} lampiran`, ` · ${nLampiran} attachment(s)`) : "") +
         (by ? tt(` · dicatat oleh ${by}`, ` · recorded by ${by}`) : "");
       // Billing / Berths: kosakata keadaannya sendiri (belum dibayar, estimasi)
       const k = kataTahap(st, s);
       if (entri.draft) {
-        if (k) return `${nama} — ${k.draftSaat} ${tgl} · ${k.menunggu}${oleh}`;
-        return tt(`${nama} — draft diterima ${tgl} · menunggu asli${oleh}`, `${nama} — draft received ${tgl} · awaiting the original${oleh}`);
+        if (k) return `${nama}: ${k.draftSaat} ${tgl} · ${k.menunggu}${oleh}`;
+        return tt(`${nama}: draft diterima ${tgl} · menunggu asli${oleh}`, `${nama}: draft received ${tgl} · waiting for the original${oleh}`);
       }
       const draft = entri.tglDraft
         ? k
           ? ` (${k.draftSaat} ${fmtDate(entri.tglDraft)})`
           : tt(` (draft ${fmtDate(entri.tglDraft)})`, ` (draft ${fmtDate(entri.tglDraft)})`)
         : "";
-      if (st.peristiwa) return `${nama} — ${tgl}${k ? draft : ""}${oleh}`;
-      if (k) return `${nama} — ${k.asliSaat} ${tgl}${draft}${oleh}`;
-      return tt(`${nama} — diterima ${tgl}${draft}${oleh}`, `${nama} — received ${tgl}${draft}${oleh}`);
+      if (st.peristiwa) return `${nama}: ${tgl}${k ? draft : ""}${oleh}`;
+      if (k) return `${nama}: ${k.asliSaat} ${tgl}${draft}${oleh}`;
+      return tt(`${nama}: diterima ${tgl}${draft}${oleh}`, `${nama}: received ${tgl}${draft}${oleh}`);
     }
     const belum = st.peristiwa
       ? tt("tanggalnya belum dicatat", "date not recorded")
       : tt("tanggal diterima belum dicatat", "date received not recorded");
-    if (!entri.at) return `${nama} — ${belum}`;
+    if (!entri.at) return `${nama}: ${belum}`;
     const stempel = fmtNoteStamp(entri.at);
     return by
-      ? tt(`${nama} — ${belum} (dikonfirmasi ${stempel} oleh ${by})`, `${nama} — ${belum} (confirmed ${stempel} by ${by})`)
-      : tt(`${nama} — ${belum} (dikonfirmasi ${stempel})`, `${nama} — ${belum} (confirmed ${stempel})`);
+      ? tt(`${nama}: ${belum} (dikonfirmasi ${stempel} oleh ${by})`, `${nama}: ${belum} (confirmed ${stempel} by ${by})`)
+      : tt(`${nama}: ${belum} (dikonfirmasi ${stempel})`, `${nama}: ${belum} (confirmed ${stempel})`);
   }
   /* stepText(), BUKAN st.full langsung.
 
@@ -605,7 +600,7 @@ function docStepJudul(s, st, entri, kini) {
      asal barangnya (lartas.js), Fumigasi menyebut kemasannya. */
   const petunjuk = st.petunjuk ? st.petunjuk(s) : "";
   if (kini) return t("x.klik.kalau.berkasnya.ada", { x: nama, opsional: st.optional ? t("x.atau.tandai.tidak.dipakai") : "" }) + (petunjuk ? `. ${petunjuk}` : "");
-  return tt(`${nama} — menunggu tahap sebelumnya`, `${nama} — waiting for the previous step`) + (petunjuk ? ` · ${petunjuk}` : "");
+  return tt(`${nama}: menunggu tahap sebelumnya`, `${nama}: waiting for the previous step`) + (petunjuk ? ` · ${petunjuk}` : "");
 }
 
 /* ------------------------------------------------------------------
@@ -775,11 +770,11 @@ function docStepHtml(s, opsi) {
       <span class="docsteps-hitung">${balok && balok.total ? `<span class="pr-blok docsteps-blok" aria-hidden="true">${balok.html}</span>` : ""}<span class="docsteps-count">${hitung.selesai} / ${hitung.berlaku}</span>${
         lengkap ? `<span class="docsteps-lengkap">${escapeHtml(tt("Lengkap", "Complete"))}</span>` : ""
       }${
-        jumlahDraft ? `<span class="docsteps-draft" title="${escapeAttr(tt("Draft sudah disetujui, aslinya masih ditunggu", "Draft approved, the original is still awaited"))}"><i class="bi bi-hourglass-split" aria-hidden="true"></i> ${jumlahDraft} draft</span>` : ""
+        jumlahDraft ? `<span class="docsteps-draft" title="${escapeAttr(tt("Draft sudah disetujui, menunggu aslinya", "Draft approved, waiting for the original"))}"><i class="bi bi-hourglass-split" aria-hidden="true"></i> ${jumlahDraft} draft</span>` : ""
       }${menungguKhusus
         .map(
           ({ st, k }) =>
-            `<span class="docsteps-draft" title="${escapeAttr(`${stepText(st.full, s)} — ${k.menunggu}`)}"><i class="bi bi-hourglass-split" aria-hidden="true"></i> ${escapeHtml(stepText(st.label, s))}: ${escapeHtml(k.keadaan)}</span>`,
+            `<span class="docsteps-draft" title="${escapeAttr(`${stepText(st.full, s)}: ${k.menunggu}`)}"><i class="bi bi-hourglass-split" aria-hidden="true"></i> ${escapeHtml(stepText(st.label, s))}: ${escapeHtml(k.keadaan)}</span>`,
         )
         .join("")}${
         tahapBerikut ? `<span class="docsteps-next">${tt("Berikutnya", "Next")}: <b>${escapeHtml(stepText(tahapBerikut.label, s))}</b></span>` : ""
@@ -819,7 +814,7 @@ function docTanggalDariAju(st, s) {
 }
 const docTanggalBawaan = (st, s) => docTanggalDariAju(st, s) || todayISO();
 const docHintDariAju = (st, s) =>
-  docTanggalDariAju(st, s) ? tt("Terisi dari tanggal di nomor aju — ubah kalau berbeda.", "Filled from the date in the aju number — change it if it differs.") : "";
+  docTanggalDariAju(st, s) ? tt("Diambil dari tanggal di nomor aju. Ubah kalau berbeda.", "Taken from the date in the aju number. Change it if it differs.") : "";
 
 /* JALUR PIB — ditanyakan di konfirmasi PIB (terdaftar), Billing, dan SPPB.
 
@@ -838,8 +833,8 @@ function docIsianJalur(s) {
       ...(PREDICTION_CONFIG.customsLanes || []).map((l) => ({ value: l.key, label: l.label })),
     ],
     hint: tt(
-      "Dipakai memperkirakan lama clearance sampai SPPB. Jalur Merah menambah tahap SPJM sebelum SPPB.",
-      "Used to estimate how long clearance takes until SPPB. The Red lane adds an SPJM step before SPPB.",
+      "Dipakai untuk memperkirakan lama proses sampai SPPB. Di Jalur Merah ada tahap SPJM sebelum SPPB.",
+      "Used to estimate how long it takes until SPPB. The Red Lane has an SPJM step before SPPB.",
     ),
   };
 }
@@ -880,12 +875,12 @@ function opsiStatusTahap(st, s) {
   const opsi = [];
   const k = kataTahap(st, s);
   if (st.bisaDraft) {
-    opsi.push({ value: "draft", label: k ? k.opsiDraft : st.labelDraft ? st.labelDraft() : tt("Draft — disetujui, menunggu asli", "Draft — approved, awaiting the original") });
+    opsi.push({ value: "draft", label: k ? k.opsiDraft : st.labelDraft ? st.labelDraft() : tt("Draft: disetujui, menunggu asli", "Draft: approved, waiting for the original") });
     opsi.push({ value: "ada", label: k ? k.opsiAsli : st.labelAsli ? st.labelAsli() : tt("Asli / final", "Original / final") });
   } else if (st.optional) {
     opsi.push({ value: "ada", label: tt("Sudah diterima", "Received") });
   }
-  if (st.optional) opsi.push({ value: "lewati", label: tt("Tidak dipakai — lewati tahap ini", "Not used — skip this step") });
+  if (st.optional) opsi.push({ value: "lewati", label: tt("Tidak dipakai: lewati tahap ini", "Not used: skip this step") });
   return opsi;
 }
 
@@ -908,12 +903,12 @@ function ringkasanEntriTahap(s, st, entri) {
       );
     }
     return tt(
-      `Draft diterima ${tgl}${oleh}. Begitu yang asli datang, ubah statusnya ke "${asli}".`,
-      `Draft received ${tgl}${oleh}. Once the original arrives, change its status to "${asli}".`,
+      `Draft diterima ${tgl}${oleh}. Setelah yang asli datang, ubah statusnya ke "${asli}".`,
+      `Draft received ${tgl}${oleh}. When the original arrives, change its status to "${asli}".`,
     );
   }
   const draft = entri.tglDraft ? ` (${k ? k.draftSaat : "draft"} ${fmtDate(entri.tglDraft)})` : "";
-  if (st.peristiwa) return `${stepText(st.full, s)} — ${tgl}${k ? draft : ""}${oleh}.`;
+  if (st.peristiwa) return `${stepText(st.full, s)}: ${tgl}${k ? draft : ""}${oleh}.`;
   if (k && tgl) return `${kapitalAwal(k.asliSaat)} ${tgl}${draft}${oleh}.`;
   return tgl
     ? tt(`Diterima ${tgl}${draft}${oleh}.`, `Received ${tgl}${draft}${oleh}.`)
@@ -938,8 +933,8 @@ async function toggleDocStep(id, stepKey) {
     const namaInduk = induk ? stepText(induk.label, s) : st.induk;
     showToast(
       tt(
-        `${label} mengikuti ${namaInduk} yang ditandai tidak dipakai. Ubah tahap ${namaInduk} dulu kalau ternyata dipakai.`,
-        `${label} follows ${namaInduk}, which is marked as not used. Change the ${namaInduk} step first if it is used after all.`,
+        `${label} mengikuti ${namaInduk}, yang ditandai tidak dipakai. Kalau ternyata dipakai, ubah tahap ${namaInduk} dulu.`,
+        `${label} follows ${namaInduk}, which is marked as not used. If it is used after all, change the ${namaInduk} step first.`,
       ),
       "info",
     );
@@ -1166,16 +1161,17 @@ function bukaTahapDokumen(s, st) {
 function batalkanTahapDokumen(s, st) {
   const label = stepText(st.label, s);
   const lampiran = rapikanBerkas((docProgressOf(s)[st.key] || {}).berkas).map((b) => b.path);
-  const ekor = lampiran.length
-    ? tt(` ${lampiran.length} lampiran berkasnya ikut dihapus.`, ` Its ${lampiran.length} attachment${lampiran.length === 1 ? "" : "s"} will be deleted too.`)
-    : "";
-  showConfirm(tt(`Batalkan konfirmasi ${label}?`, `Cancel the ${label} confirmation?`) + ekor, () => {
+  showConfirm({
+    teks: tt(`Tanda selesai di tahap ${label} dihapus. Tahap lain tidak berubah.`, `The ${label} step is no longer marked as done. Other steps do not change.`),
+    rincian: [[tt("Lampiran", "Attachments"), lampiran.length ? tt(`${lampiran.length} berkas ikut dihapus`, `${lampiran.length} file(s) deleted too`) : ""]],
+  }, () => {
     const tanpa = { ...docProgressOf(s) };
     delete tanpa[st.key];
     simpanDocStep(s, tanpa, { dihapus: lampiran });
   }, {
-    title: t("c.batalkan.tahap.dokumen"),
-    confirmText: tt("Ya, Batalkan", "Yes, cancel"),
+    title: tt(`Batalkan Tahap ${label}?`, `Undo the ${label} Step?`),
+    confirmText: tt("Batalkan Tahap", "Undo Step"),
+    cancelText: tt("Tutup", "Close"),
     tone: lampiran.length ? "warning" : "primary",
     icon: "bi-arrow-counterclockwise",
   });
@@ -1296,8 +1292,8 @@ function catatProgresImporForm(parsed) {
     return `${nama}${keadaan} ${fmtDate(e.date)}${jalur ? tt(` · jalur ${jalur.label}`, ` · ${jalur.label} lane`) : ""}`;
   });
   return tt(
-    `Progres Dokumen ikut dicentang dari berkas: ${teks.join(", ")} — tersimpan bersama jadwal saat Simpan.`,
-    `Document Progress ticked from the file: ${teks.join(", ")} — saved with the schedule on Save.`,
+    `Progres Dokumen ikut dicentang dari berkasnya: ${teks.join(", ")}. Tersimpan saat Anda menekan Simpan.`,
+    `Document Progress was ticked from the file: ${teks.join(", ")}. It is saved when you press Save.`,
   );
 }
 
@@ -1390,7 +1386,7 @@ async function simpanDocStep(s, progresBaru, lampiran) {
     if (ikut.length) {
       pesanPrediksi += tt(
         ` ${ikut.length} kiriman lain di kapal yang sama ikut diperbarui.`,
-        ` ${ikut.length} other shipment(s) on the same vessel updated too.`,
+        ` ${ikut.length} other shipment(s) on the same vessel were updated too.`,
       );
     }
   }

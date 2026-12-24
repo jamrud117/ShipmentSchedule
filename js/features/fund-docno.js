@@ -97,12 +97,12 @@ function fundDocNoPeriksa(teks) {
     return tt(`Nama vendor paling panjang ${FUND_DOCNO_MAKS_HURUF} huruf.`, `The vendor name can have at most ${FUND_DOCNO_MAKS_HURUF} characters.`);
   if (fundDocNoKata(rapi).every((k) => FUND_DOCNO_KATA_UMUM.indexOf(k) >= 0))
     return tt(
-      `"${rapi}" ada di hampir semua nama vendor — Doc No tidak akan tercetak di semua pengajuan. Tulis nama vendornya, mis. PRIME.`,
-      `"${rapi}" appears in almost every vendor name — Doc No would not be printed on any request. Enter the vendor's own name, e.g. PRIME.`,
+      `"${rapi}" ada di hampir semua nama vendor, jadi Doc No tidak akan tercetak di pengajuan mana pun. Tulis nama vendornya, mis. PRIME.`,
+      `"${rapi}" is in almost every vendor name, so Doc No would not be printed on any request. Write the vendor's name, e.g. PRIME.`,
     );
   if (fundDocNoTanpa.indexOf(rapi) >= 0) return tt(`${rapi} sudah ada di daftar.`, `${rapi} is already on the list.`);
   if (fundDocNoTanpa.length >= FUND_DOCNO_MAKS)
-    return tt(`Daftar sudah penuh (${FUND_DOCNO_MAKS} vendor).`, `The list is full (${FUND_DOCNO_MAKS} vendors).`);
+    return tt(`Daftar sudah penuh (${FUND_DOCNO_MAKS} vendor).`, `The list is full (${FUND_DOCNO_MAKS} vendor(s)).`);
   return "";
 }
 
@@ -228,15 +228,15 @@ function fundDocNoPolaPeriksa(pola) {
   const asing = sisa.match(/\{[^{}]*\}/);
   if (asing)
     return tt(
-      `Kode ${asing[0]} tidak dikenal — pakai {YYMM}, {YYYYMM}, {YYYY}, {YY} atau {MM}.`,
-      `Unknown code ${asing[0]} — use {YYMM}, {YYYYMM}, {YYYY}, {YY} or {MM}.`,
+      `Kode ${asing[0]} tidak dikenal. Kode yang bisa dipakai: {YYMM}, {YYYYMM}, {YYYY}, {YY}, atau {MM}.`,
+      `Code ${asing[0]} is not recognised. Available codes: {YYMM}, {YYYYMM}, {YYYY}, {YY} or {MM}.`,
     );
   /* Harus ada huruf / tanda selain angka: pola "{YYMM}" saja membuat
      setiap Doc No 4 angka yang diketik dianggap bawaan -- tidak tersimpan. */
   if (!/[^\d\s]/.test(sisa))
     return tt(
-      "Doc No bawaan harus memuat huruf atau tanda selain tahun, bulan & angka, mis. Distribution-2611-0000.",
-      "The default Doc No must contain letters or symbols besides the year, month & digits, e.g. Distribution-2611-0000.",
+      "Doc No bawaan harus memuat kata, bukan hanya angka. Contoh: Distribution-2611-0000.",
+      "The default Doc No needs a word, not only digits. Example: Distribution-2611-0000.",
     );
   return "";
 }
@@ -341,12 +341,12 @@ function fundDocNoKeterangan(panel) {
   const urut = pengenal.urut;
   ket.textContent = urut
     ? tt(
-        `Ganti ${urut} dengan nomor urut Doc No — dibiarkan ${urut}, Doc No tidak ikut tersimpan.`,
-        `Replace ${urut} with the Doc No sequence number — left as ${urut}, no Doc No is saved.`,
+        `Ganti ${urut} dengan nomor urut Doc No. Kalau tetap ${urut}, Doc No tidak ikut tersimpan.`,
+        `Replace ${urut} with the Doc No sequence number. If it stays ${urut}, no Doc No is saved.`,
       )
     : tt(
-        "Lengkapi Doc No bawaan ini — dibiarkan begini, Doc No tidak ikut tersimpan.",
-        "Complete this default Doc No — left as is, no Doc No is saved.",
+        "Lengkapi Doc No bawaan ini. Kalau dibiarkan begini, Doc No tidak ikut tersimpan.",
+        "Complete this default Doc No. If it stays like this, no Doc No is saved.",
       );
 }
 
@@ -423,8 +423,8 @@ function fundDocNoPolaPratinjau(pola) {
   const nanti = fundDocNoIsiPola(pola, fundDocNoBulanDepan(iso));
   return kini === nanti
     ? tt(
-        `Form baru: ${kini} — sama setiap bulan. Kode {YYMM}, {YYYY} atau {MM} mengikuti bulan berjalan.`,
-        `New forms: ${kini} — the same every month. The codes {YYMM}, {YYYY} or {MM} follow the current month.`,
+        `Form baru: ${kini}, sama setiap bulan. Pakai kode {YYMM}, {YYYY}, atau {MM} supaya berganti tiap bulan.`,
+        `New forms: ${kini}, the same every month. Use the codes {YYMM}, {YYYY} or {MM} to have it change monthly.`,
       )
     : tt(`Bulan ini: ${kini} · bulan depan: ${nanti}`, `This month: ${kini} · next month: ${nanti}`);
 }
@@ -434,7 +434,7 @@ function fundDocNoPolaGambar() {
   const nilai = $("#fundDocNoPolaNilai");
   if (!nilai) return;
   const contoh = fundDocNoBawaan();
-  nilai.textContent = contoh || tt("tidak ada — form baru dibiarkan kosong", "none — new forms are left empty");
+  nilai.textContent = contoh || tt("Tidak ada, jadi form baru dibiarkan kosong", "None, so new forms are left empty");
   nilai.classList.toggle("is-kosong", !contoh);
   nilai.title = contoh && contoh !== fundDocNoPolaBerlaku ? tt(`Pola: ${fundDocNoPolaBerlaku}`, `Pattern: ${fundDocNoPolaBerlaku}`) : "";
   const tombol = $("#btnFundDocNoPola");
@@ -518,8 +518,8 @@ async function fundDocNoPolaSimpan(polaBaru) {
     fundDocNoPolaTerapkan(sebelum);
     showToast(
       tt(
-        "Doc No bawaan gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan.",
-        "The default Doc No could not be saved. Make sure migration-report-settings.sql has been run.",
+        "Doc No bawaan gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
+        "The default Doc No could not be saved. Make sure migration-report-settings.sql has been run in Supabase.",
       ),
       "danger",
     );
@@ -528,8 +528,8 @@ async function fundDocNoPolaSimpan(polaBaru) {
   const contoh = fundDocNoBawaan();
   showToast(
     contoh
-      ? tt(`Doc No bawaan disimpan: form baru bulan ini berisi ${contoh}.`, `Default Doc No saved: new forms this month get ${contoh}.`)
-      : tt("Doc No bawaan dikosongkan: form baru tidak diisi Doc No.", "Default Doc No cleared: new forms get no Doc No."),
+      ? tt(`Doc No bawaan disimpan. Form baru bulan ini berisi ${contoh}.`, `Default Doc No saved. New forms this month get ${contoh}.`)
+      : tt("Doc No bawaan dikosongkan. Form baru tidak diisi Doc No.", "Default Doc No cleared. New forms get no Doc No."),
     "success",
   );
   return true;
@@ -546,8 +546,8 @@ function fundDocNoPolaBukaUbah() {
   showPrompt({
     title: tt("Doc No bawaan", "Default Doc No"),
     desc: tt(
-      `Diisikan ke kotak Doc No setiap form Pengajuan Dana baru — angka di ujungnya tinggal diganti nomor urut. Ketik Doc No bulan ini apa adanya, mis. ${teladan}: tahun & bulannya otomatis ikut berganti tiap bulan. Kosongkan bila form baru tidak perlu diisi.`,
-      `Filled into the Doc No box of every new Fund Request form — just replace the trailing number with the sequence number. Type this month's Doc No as is, e.g. ${teladan}: its year & month change automatically every month. Leave it empty if new forms need no Doc No.`,
+      `Terisi di setiap pengajuan baru; angka di ujungnya tinggal Anda ganti. Ketik Doc No bulan ini, mis. ${teladan}. Tahun dan bulannya berganti sendiri. Kosongkan kalau tidak perlu.`,
+      `Filled in on every new request; you only replace the last digits. Type this month's Doc No, e.g. ${teladan}. Its year and month change by themselves. Leave it empty if you don't need it.`,
     ),
     icon: "bi-input-cursor-text",
     okText: tt("Simpan", "Save"),
@@ -590,7 +590,7 @@ function fundDocNoGambar() {
               aria-label="${escapeAttr(tt(`Hapus ${v} dari daftar`, `Remove ${v} from the list`))}"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>`,
         )
         .join("")
-    : `<span class="dn-aturan-kosong">${escapeHtml(tt("Daftar kosong — Doc No dicetak untuk semua vendor.", "The list is empty — Doc No is printed for every vendor."))}</span>`;
+    : `<span class="dn-aturan-kosong">${escapeHtml(tt("Daftarnya kosong, jadi Doc No dicetak untuk semua vendor.", "The list is empty, so the Doc No is printed for every vendor."))}</span>`;
   const kotak = $("#fundDocNoBox");
   if (kotak) kotak.classList.toggle("is-sibuk", fundDocNoSibuk);
   // Baris Doc No bawaan di kotak yang sama (juga saat bahasa berganti)
@@ -678,8 +678,8 @@ async function fundDocNoSimpan(daftarBaru) {
     fundDocNoTerapkan();
     showToast(
       tt(
-        "Aturan Doc No gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan.",
-        "The Doc No rule could not be saved. Make sure migration-report-settings.sql has been run.",
+        "Aturan Doc No gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
+        "The Doc No rule could not be saved. Make sure migration-report-settings.sql has been run in Supabase.",
       ),
       "danger",
     );
@@ -701,7 +701,7 @@ async function fundDocNoTambah() {
   const vendor = fundDocNoRapikan(kotak.value);
   if (await fundDocNoSimpan(fundDocNoTanpa.concat([vendor]))) {
     kotak.value = "";
-    showToast(tt(`${vendor} ditambahkan: Doc No tidak dicetak untuk vendor ini.`, `${vendor} added: Doc No is not printed for this vendor.`), "dark");
+    showToast(tt(`${vendor} ditambahkan. Doc No tidak dicetak untuk vendor ini.`, `${vendor} added. The Doc No is not printed for this vendor.`), "dark");
   }
   kotak.focus();
 }
@@ -709,7 +709,7 @@ async function fundDocNoTambah() {
 async function fundDocNoHapus(vendor) {
   if (!requireEdit()) return;
   if (await fundDocNoSimpan(fundDocNoTanpa.filter((v) => v !== vendor))) {
-    showToast(tt(`${vendor} dihapus dari daftar: Doc No kembali dicetak untuk vendor ini.`, `${vendor} removed: Doc No is printed for this vendor again.`), "dark");
+    showToast(tt(`${vendor} dihapus dari daftar. Doc No kembali dicetak untuk vendor ini.`, `${vendor} removed. The Doc No is printed for this vendor again.`), "dark");
   }
 }
 

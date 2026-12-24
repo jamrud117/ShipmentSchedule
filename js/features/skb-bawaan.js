@@ -1,5 +1,21 @@
 "use strict";
 
+/* Nama TAMPIL jenis fasilitas. Nilai tersimpannya tetap "E-COO" (data
+   lama & hasil impor PDF/CEISA memakainya), tapi di layar & salinan
+   fasilitas itu disebut COO -- "E-COO" kini nama tahap tersendiri di
+   Progres Dokumen (COO elektronik), dan dua hal berbeda tidak boleh
+   bernama sama. */
+function skbJenisLabel(jenis) {
+  if (jenis === "E-COO") return "COO";
+  if (jenis === "Lainnya") return tt("Lainnya", "Other");
+  return jenis;
+}
+function skbEntryLabel(sk) {
+  if (sk.jenis === "Lainnya")
+    return (sk.jenisLainnya || "").trim() || tt("Lainnya", "Other");
+  return skbJenisLabel(sk.jenis);
+}
+
 /* ------------------------------------------------------------------
    SKB PPh BAWAAN UNTUK BARANG BARU (buku Import)
 
@@ -82,8 +98,8 @@ function skbBawaanGambar() {
   let teks;
   if (!b.nomor) {
     teks = tt(
-      "<b>SKB PPh bawaan belum diatur.</b> Atur sekali, lalu tiap barang baru otomatis membawa SKB PPh beserta tanggalnya.",
-      "<b>No default SKB PPh yet.</b> Set it once and every new item automatically carries the SKB PPh and its date.",
+      "<b>SKB PPh bawaan belum diatur.</b> Atur sekali saja; tiap barang baru langsung membawa SKB PPh dan tanggalnya.",
+      "<b>The default SKB PPh is not set.</b> Set it once; every new item then carries the SKB PPh and its date.",
     );
   } else {
     const nomor = `<b>${escapeHtml(b.nomor)}</b>`;
@@ -93,19 +109,19 @@ function skbBawaanGambar() {
       : "";
     teks = lewat
       ? tt(
-          `SKB PPh bawaan ${nomor}${tgl} <b>sudah lewat masa berlakunya</b>${sampai} — tidak lagi dipasang otomatis. Perbarui dengan SKB yang baru.`,
-          `The default SKB PPh ${nomor}${tgl} <b>has expired</b>${sampai} — it is no longer added automatically. Update it with the new SKB.`,
+          `SKB PPh bawaan ${nomor}${tgl} <b>sudah habis masa berlakunya</b>${sampai}, jadi tidak lagi dipasang otomatis. Ganti dengan SKB yang baru.`,
+          `The default SKB PPh ${nomor}${tgl} <b>has expired</b>${sampai}, so it is no longer added. Replace it with the new SKB.`,
         )
       : tt(`SKB PPh bawaan untuk barang baru: ${nomor}${tgl}${sampai}`, `Default SKB PPh for new items: ${nomor}${tgl}${sampai}`);
   }
   const tombol = [];
   if (b.nomor && !lewat && Array.isArray(draftItems) && draftItems.some((it) => !(it.skb || []).some((sk) => sk.jenis === "PPH")))
     tombol.push(
-      `<button type="button" class="btn-quiet" data-skb-bawaan="pasang">${escapeHtml(tt("Pasang ke semua barang", "Apply to all items"))}</button>`,
+      `<button type="button" class="skb-bawaan-tautan" data-skb-bawaan="pasang">${escapeHtml(tt("Pasang ke semua barang", "Apply to all items"))}</button>`,
     );
   if (bolehUbah)
     tombol.push(
-      `<button type="button" class="btn-quiet" data-skb-bawaan="ubah"><i class="bi bi-pencil" aria-hidden="true"></i> ${escapeHtml(
+      `<button type="button" class="skb-bawaan-tautan" data-skb-bawaan="ubah">${escapeHtml(
         b.nomor ? (lewat ? tt("Perbarui", "Update") : tt("Ubah", "Change")) : tt("Atur", "Set"),
       )}</button>`,
     );
@@ -143,8 +159,8 @@ function skbBawaanBukaUbah() {
   showPrompt({
     title: tt("SKB PPh bawaan", "Default SKB PPh"),
     desc: tt(
-      "Dipasang otomatis ke tiap barang baru di buku Import (jadwal baru, Tambah Barang, impor CIPL). Barang yang sudah tersimpan tidak berubah. Kosongkan nomornya untuk berhenti memasang otomatis.",
-      "Added automatically to every new Import item (new schedule, Add Item, CIPL import). Saved items are not changed. Clear the number to stop adding it automatically.",
+      "Dipasang ke tiap barang baru di jadwal Import. Barang yang sudah tersimpan tidak berubah. Masa berlakunya boleh kosong. Untuk berhenti memakainya, kosongkan nomornya.",
+      "Added to every new item on Import schedules. Saved items do not change. The expiry date is optional. To stop using it, clear the number.",
     ),
     icon: "bi-patch-check",
     okText: tt("Simpan", "Save"),
@@ -153,7 +169,7 @@ function skbBawaanBukaUbah() {
       { key: "tanggal", label: tt("Tanggal SKB", "SKB date"), type: "date", value: b.tanggal, lebar: "setengah" },
       {
         key: "berlakuSampai",
-        label: tt("Berlaku sampai (boleh kosong)", "Valid until (optional)"),
+        label: tt("Berlaku sampai", "Valid until"),
         type: "date",
         value: b.berlakuSampai,
         lebar: "setengah",
@@ -253,8 +269,8 @@ async function skbBawaanSimpan(baru) {
     skbBawaanTerapkan(sebelum);
     showToast(
       tt(
-        "SKB PPh bawaan gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan.",
-        "The default SKB PPh could not be saved. Make sure migration-report-settings.sql has been run.",
+        "SKB PPh bawaan gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
+        "The default SKB PPh could not be saved. Make sure migration-report-settings.sql has been run in Supabase.",
       ),
       "danger",
     );
@@ -264,8 +280,8 @@ async function skbBawaanSimpan(baru) {
   skbBawaanGambar();
   showToast(
     skbBawaan.nomor
-      ? tt(`SKB PPh bawaan disimpan: ${skbBawaan.nomor}. Barang baru otomatis membawanya.`, `Default SKB PPh saved: ${skbBawaan.nomor}. New items carry it automatically.`)
-      : tt("SKB PPh bawaan dikosongkan: barang baru tidak lagi membawa SKB PPh otomatis.", "Default SKB PPh cleared: new items no longer carry an SKB PPh automatically."),
+      ? tt(`SKB PPh bawaan disimpan: ${skbBawaan.nomor}. Barang baru langsung membawanya.`, `Default SKB PPh saved: ${skbBawaan.nomor}. New items get it automatically.`)
+      : tt("SKB PPh bawaan dikosongkan. Barang baru tidak lagi diisi SKB PPh.", "The default SKB PPh was cleared. New items no longer get an SKB PPh."),
     "success",
   );
   return true;

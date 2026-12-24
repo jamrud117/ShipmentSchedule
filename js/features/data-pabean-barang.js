@@ -175,7 +175,7 @@ function dpbbBarisTarifHtml() {
   const baris = [
     ["BM", coo ? dpbbTarifCoo() : dpbbIsianTarif("tarifBm", tt(`${formatNumberValue(tarifJadwal) || "0"} (bawaan)`, `${formatNumberValue(tarifJadwal) || "0"} (default)`)), seri ? seri.bm : 0, seri && seri.bebas.BM],
     ["PPN", `<span class="dpbb-tetap">12% × DPP 11/12</span>`, seri ? seri.ppn : 0, seri && seri.bebas.PPN],
-    ["PPh", dpbbIsianTarif("tarifPph", tt("2,5", "2.5")), seri ? seri.pph : 0, seri && seri.bebas.PPh],
+    ["PPh", dpbbIsianTarif("tarifPph", "2.5"), seri ? seri.pph : 0, seri && seri.bebas.PPh],
   ];
   return `<div class="dpb-tabel-gulir"><table class="dpb-tabel dpbb-tarif"><thead><tr><th scope="col">${tt("Pungutan", "Levy")}</th><th scope="col">${tt("Tarif (%)", "Rate (%)")}</th>
     <th scope="col">${tt("Fasilitas", "Facility")}</th><th scope="col" class="dpb-angka">${tt("Dibayar (Rp)", "Paid (IDR)")}</th><th scope="col" class="dpb-angka">${tt("Dibebaskan (Rp)", "Exempted (IDR)")}</th></tr></thead>
@@ -251,10 +251,10 @@ function dpbbRender() {
       + dpbBagian(tt("Tarif & Fasilitas", "Rates & Facilities"), dpbbBarisTarifHtml(), {
         mentah: true,
         catatan: ckDaftar([
-          tt("<b>Tarif kosong</b> = Tarif (%) jadwal untuk BM, 2,5% untuk PPh.", "<b>Empty rate</b> = the schedule's Rate (%) for BM, 2.5% for PPh."),
-          tt("<b>Dibayar / Dibebaskan</b> — bawaannya mengikuti fasilitas barang di Daftar Barang (SKB BM, Masterlist, PPN, PPh).", "<b>Paid / Exempted</b> — defaults to the item's facilities on the Item List (BM SKB, Masterlist, VAT, Income Tax)."),
-          tt("Pilih <b>Dibebaskan</b> bila ada SKEP yang membebaskan pungutan itu (mis. SKEP BM jadi 0).", "Choose <b>Exempted</b> when an SKEP exempts that levy (e.g. an SKEP setting BM to 0)."),
-          tt("Barang yang memakai COO bertarif preferensi jenis COO-nya untuk HS Code barang itu (mis. 0% atau 5%) — diisi di kolom Tarif Daftar Barang; belum diketahui = 0%.", "An item that uses a COO has the preferential rate of its COO type for the item's HS Code (e.g. 0% or 5%) — set in the Item List's Tariff column; unknown = 0%."),
+          tt("<b>Tarif kosong</b>: memakai tarif bawaan (BM dari jadwalnya, PPh 2.5%).", "<b>Empty rate</b>: uses the default rate (BM from the schedule, PPh 2.5%)."),
+          tt("<b>Dibayar</b> atau <b>Dibebaskan</b> mengikuti fasilitas barangnya di Daftar Barang.", "<b>Paid</b> or <b>Exempted</b> follows the item's facilities on the Item List."),
+          tt("Pilih <b>Dibebaskan</b> kalau ada SKEP yang membebaskan pungutan itu.", "Choose <b>Exempted</b> when an SKEP waives that charge."),
+          DPB_KET_COO(),
         ]),
       })
       + dpbBagian(tt("Voluntary Declaration", "Voluntary Declaration"), dpbbIsian("jenisVd", "s6") + dpbbIsian("nilaiVd") + dpbbIsian("jatuhTempo"));

@@ -90,42 +90,35 @@ function butirKeteranganHtml(isi, kelas, judul) {
 }
 function judulModeEta(mode) {
   return mode === "manual"
-    ? tt("Manual — diisi sendiri (biasanya dari forwarder), mesin tidak menggesernya", "Manual — entered by hand (usually from the forwarder), the engine won't move it")
-    : tt("Auto — dihitung mesin: ETD + lama perjalanan rute ini", "Auto — calculated by the engine: ETD + this route's transit time");
+    ? tt("Diisi sendiri, biasanya dari forwarder, jadi tidak dihitung ulang", "Typed by hand, usually from the forwarder, so it is not recalculated")
+    : tt("Dihitung otomatis: ETD + lama perjalanan rute ini", "Calculated: ETD + this route's transit time");
 }
 function judulModeDelivery(mode) {
   return mode === "manual"
-    ? tt("Manual — dikunci untuk laporan, mesin tidak menggesernya", "Manual — locked for reports, the engine won't move it")
-    : tt("Auto — dihitung mesin dari tahap dokumen terakhir yang dikonfirmasi", "Auto — calculated by the engine from the latest confirmed document step");
+    ? tt("Diisi sendiri dan dikunci untuk laporan, jadi tidak dihitung ulang", "Typed by hand and locked for reports, so it is not recalculated")
+    : tt("Dihitung otomatis dari tahap dokumen terakhir yang sudah selesai", "Calculated from the last completed document step");
 }
 /* Ringkasan Lapis 0. Kalau ETA terlihat aneh, pertanyaan pertamanya
-   selalu "rutenya kebaca benar tidak" — dan ini yang menjawabnya. */
-
+   selalu "rutenya kebaca benar tidak" — dan ini yang menjawabnya. Selama
+   kedua pelabuhannya kosong, cukup daftar isian yang belum diisi. */
 function routeLayerHtml(rute) {
+  const redup = (teks) => `<span class="pred-muted">${escapeHtml(teks)}</span>`;
+  const sisi = (kode, nama) => (kode ? `<b>${escapeHtml(kode)}</b>${nama ? ` ${redup(nama)}` : ""}` : redup(t("c.belum.dikenali")));
   const bagian = [];
-  const sisi = (kode, nama) =>
-    kode
-      ? `<b>${escapeHtml(kode)}</b>${nama ? ` <span class="pred-muted">${escapeHtml(nama)}</span>` : ""}`
-      : `<span class="pred-muted">${t("c.belum.dikenali")}</span>`;
-  bagian.push(
-    `${sisi(rute.fromPort, rute.originName)} → ${sisi(rute.toPort, rute.destinationName)}`,
-  );
-  bagian.push(
-    `<span class="pred-muted">${escapeHtml(rute.shipmentTypeLabel)} · ${rute.routeType === "transit" ? "Transit" : "Direct"}</span>`,
-  );
-  const c = typeof detectCarrier === "function" ? detectCarrier(rute) : null;
-  if (c) {
+  if (rute.origin || rute.destination)
     bagian.push(
-      c.detected
-        ? `<span class="pred-src-tag pred-src-tag--carrier"><i class="bi bi-buildings"></i> ${escapeHtml(c.name)} (${escapeHtml(c.code)})</span>`
-        : `<span class="pred-src-tag pred-src-tag--unknown"><i class="bi bi-question-circle"></i> Carrier: ${escapeHtml(c.reason)}</span>`,
+      `${sisi(rute.fromPort, rute.originName)} → ${sisi(rute.toPort, rute.destinationName)}`,
+      redup(`· ${rute.routeType === "transit" ? "Transit" : "Direct"}`),
     );
-  }
-
-  const celah = (rute.gaps || []).length
-    ? `<div class="pred-gaps"><i class="bi bi-info-circle"></i> ${escapeHtml(rute.gaps.join(" · "))}</div>`
-    : "";
-  return `<div class="pred-route">${bagian.join(" ")}</div>${celah}`;
+  const c = typeof detectCarrier === "function" ? detectCarrier(rute) : null;
+  // Kodenya hanya kalau namanya belum memuatnya / belum berkurung: "Evergreen Line (EMC)", bukan "HMM (Hyundai …) (HMM)"
+  const kode = c && c.detected && !/\(/.test(c.name) && c.name.toUpperCase().indexOf(c.code) < 0 ? ` (${c.code})` : "";
+  if (c && c.detected)
+    bagian.push(`<span class="pred-src-tag pred-src-tag--carrier"><i class="bi bi-buildings"></i> ${escapeHtml(c.name + kode)}</span>`);
+  else if (c && (rute.vessel || rute.voyage))
+    bagian.push(`<span class="pred-src-tag pred-src-tag--unknown"><i class="bi bi-question-circle"></i> Carrier: ${escapeHtml(c.reason)}</span>`);
+  const celah = rute.gaps.concat(rute.kosong.length ? `${tt("Belum diisi", "Missing")}: ${rute.kosong.join(", ")}` : []);
+  return `${bagian.length ? `<div class="pred-route">${bagian.join(" ")}</div>` : ""}${celah.length ? `<div class="pred-gaps">${escapeHtml(celah.join(" · "))}</div>` : ""}`;
 }
 function etaModeChipHtml(mode) {
   if (!tampilkanMekanikaPrediksi()) return "";
@@ -162,7 +155,7 @@ function transitSourceHtml(e) {
     const asal = e.sekapal.sumber || {};
     bagian.push(
       `<span class="pred-src-tag pred-src-tag--learned"><i class="bi bi-link-45deg"></i> ${escapeHtml(
-        `${e.ruleLabel}${asal.party ? ` — ${asal.party}` : ""}`,
+        `${e.ruleLabel}${asal.party ? `: ${asal.party}` : ""}`,
       )}</span>`,
     );
     return bagian.join(" ");
@@ -175,20 +168,20 @@ function transitSourceHtml(e) {
     const geser = `${g > 0 ? "+" : ""}${g}`;
     bagian.push(
       `<span class="pred-src-tag pred-src-tag--learned" title="${escapeHtml(tt(
-        `Rute ini belum punya riwayat. ${tr.learned.samples} kiriman rute lain ${tr.learned.scope === "negara" ? "dari negara yang sama" : "searah"} rata-rata meleset ${geser} hari dari tabel; asumsi rute ini ikut digeser.`,
-        `This route has no history yet. ${tr.learned.samples} shipments on other ${tr.learned.scope === "negara" ? "routes from the same country" : "routes in this direction"} ran ${geser} days off the table on average; this route's assumption is shifted too.`,
+        `Rute ini belum punya riwayat. ${tr.learned.samples} kiriman di rute lain ${tr.learned.scope === "negara" ? "dari negara yang sama" : "searah"} rata-rata meleset ${geser} hari, jadi perkiraan rute ini ikut digeser.`,
+        `This route has no history yet. ${tr.learned.samples} shipment(s) on other ${tr.learned.scope === "negara" ? "routes from the same country" : "routes in this direction"} were off by ${geser} day(s) on average, so this route's estimate is shifted too.`,
       ))}"><i class="bi bi-mortarboard-fill"></i> ${tt(
-        `Riwayat ${tr.learned.samples} kiriman rute lain${tr.learned.scope === "negara" ? " (negara sama)" : ""} · ${geser} hari dari tabel`,
-        `History of ${tr.learned.samples} shipments on other routes${tr.learned.scope === "negara" ? " (same country)" : ""} · ${geser} days vs table`,
+        `Riwayat ${tr.learned.samples} kiriman di rute lain${tr.learned.scope === "negara" ? " (negara sama)" : ""} · meleset ${geser} hari`,
+        `History of ${tr.learned.samples} shipment(s) on other routes${tr.learned.scope === "negara" ? " (same country)" : ""} · ${geser} day(s) off`,
       )}</span>`,
     );
   } else if (tr.learned) {
     bagian.push(
       `<span class="pred-src-tag pred-src-tag--learned" title="${escapeHtml(
-        t("z.ringkasan.belajar", { avg: tr.learned.avg, min: tr.learned.min, maks: tr.learned.max, sd: tr.learned.stdDev, buang: tr.learned.dropped, metode: tr.learned.method }),
+        t("z.ringkasan.belajar", { avg: tr.learned.avg, min: tr.learned.min, maks: tr.learned.max, bobot: Math.round((tr.learned.weight != null ? tr.learned.weight : 1) * 100) }),
       )}"><i class="bi bi-mortarboard-fill"></i> ${tt(
-        `Riwayat ${tr.learned.samples} pengiriman${tr.learned.scope === "carrier" ? " (pelayaran ini)" : ""} · ${tr.learned.min}–${tr.learned.max} hari · bobot ${Math.round((tr.learned.weight != null ? tr.learned.weight : 1) * 100)}%`,
-        `History of ${tr.learned.samples} shipments${tr.learned.scope === "carrier" ? " (this carrier)" : ""} · ${tr.learned.min}–${tr.learned.max} days · weight ${Math.round((tr.learned.weight != null ? tr.learned.weight : 1) * 100)}%`,
+        `Riwayat ${tr.learned.samples} pengiriman${tr.learned.scope === "carrier" ? " (pelayaran ini)" : ""}: ${predRentangHari(tr.learned.min, tr.learned.max)} hari`,
+        `History of ${tr.learned.samples} shipment(s)${tr.learned.scope === "carrier" ? " (this carrier)" : ""}: ${predRentangHari(tr.learned.min, tr.learned.max)} day(s)`,
       )}</span>`,
     );
   }
@@ -197,8 +190,8 @@ function transitSourceHtml(e) {
      padahal ia sedang mengumpulkan. */
   if (tr.learningProgress) {
     const lp = tr.learningProgress;
-    const teks = tt(`Riwayat ${lp.samples}/${lp.need} kiriman — belum cukup untuk dipakai`,
-      `History ${lp.samples}/${lp.need} shipments — not enough to use yet`);
+    const teks = tt(`Riwayat ${lp.samples} dari ${lp.need} kiriman, belum cukup untuk dipakai`,
+      `${lp.samples} of ${lp.need} past shipment(s), not enough to use yet`);
     bagian.push(
       `<span class="pred-src-tag pred-src-tag--unknown"><i class="bi bi-hourglass-split"></i> ${escapeHtml(teks)}</span>`,
     );
@@ -206,11 +199,14 @@ function transitSourceHtml(e) {
   if (tr.carrierDays) {
     const tanda = tr.carrierDays > 0 ? "+" : "";
     bagian.push(
-      `<span class="pred-src-tag pred-src-tag--carrier"><i class="bi bi-truck"></i> ${tanda}${tr.carrierDays} ${tt("hari", "days")} — ${escapeHtml(tr.carrierLabel || tt("penyesuaian carrier", "carrier adjustment"))}</span>`,
+      `<span class="pred-src-tag pred-src-tag--carrier"><i class="bi bi-truck"></i> ${escapeHtml(tr.carrierLabel || tt("Penyesuaian pelayaran", "Carrier adjustment"))}: ${tt(`${tanda}${tr.carrierDays} hari`, `${tanda}${tr.carrierDays} day(s)`)}</span>`,
     );
   }
   return bagian.join(" ");
 }
+
+// "8–12", atau "8" kalau tercepat = terlama
+const predRentangHari = (min, maks) => (min === maks ? `${min}` : `${min}–${maks}`);
 
 // Lama transit: "8–12 hari" kalau rentang, "11 hari" kalau angka pasti.
 /* "8–12 hari kalender" / "8–12 calendar days". Dulu jumlah hari &
@@ -232,26 +228,39 @@ function satuanHariTunggal(n, satuan) {
    langkah hari kerja. Tanpa keterangan ini, "1 hari kerja" yang
    ternyata jatuh sepekan kemudian (Lebaran) terbaca seperti mesin
    yang salah hitung. */
+const PRED_LIBUR_EN = [
+  [/^Tahun Baru (\d{4})/, "New Year $1"], [/Imlek/, "Chinese New Year"], [/Muharam/, "Islamic New Year"], [/Nyepi/, "Nyepi"],
+  [/^Isra/, "Isra Mi'raj"], [/^Idulfitri/, "Eid al-Fitr"], [/^Iduladha/, "Eid al-Adha"], [/^Maulid/, "Prophet Muhammad's Birthday"],
+  [/^Wafat/, "Good Friday"], [/^Kebangkitan/, "Easter"], [/^Kenaikan/, "Ascension Day"], [/^Kelahiran/, "Christmas"],
+  [/Waisak/, "Vesak"], [/Buruh/, "Labour Day"], [/Pancasila/, "Pancasila Day"], [/Kemerdekaan/, "Independence Day"],
+];
+// Nama hari libur di kalender (SKB 3 Menteri) berbahasa Indonesia; di tampilan Inggris diterjemahkan
+function predNamaLibur(nama) {
+  const p = activeLang === "en" ? PRED_LIBUR_EN.find(([pola]) => pola.test(nama)) : null;
+  return p ? p[1].replace("$1", (/\d{4}/.exec(nama) || [""])[0]) : nama;
+}
 function predLiburHtml(st, ctx) {
   if (st.days == null || !st.from || !st.to || legUsesCalendarDays(st.key)) return "";
   const hari = hariTutupDiAntara(st.from, st.to, hariTutupLangkah(st.key, ctx));
   if (!hari.length) return "";
   const nama = [];
   hari.forEach((h) => {
-    const label = h.kind === "cuti" ? tt(`cuti bersama ${h.name}`, `collective leave ${h.name}`) : h.name;
+    const libur = predNamaLibur(h.name);
+    const label = h.kind === "cuti" ? tt(`cuti bersama ${libur}`, `${libur} holiday leave`) : libur;
     if (label && nama.indexOf(label) < 0) nama.push(label);
   });
   const teks =
-    tt(`melewati ${hari.length} hari tutup`, `skips ${hari.length} closed ${hari.length === 1 ? "day" : "days"}`) +
+    tt(`melewati ${hari.length} hari tutup`, `skips ${hari.length} closed day(s)`) +
     (nama.length ? `: ${nama.slice(0, 5).join(", ")}${nama.length > 5 ? "…" : ""}` : "");
-  return ` <span class="pred-step-src pred-step-libur"><i class="bi bi-calendar-x"></i> ${escapeHtml(teks)}</span>`;
+  return ` <span class="pred-step-src pred-step-libur"><i class="bi bi-calendar-x"></i>\u00a0${escapeHtml(teks)}</span>`;
 }
 
-// Rincian "ETA + 2 hari kerja + 2 hari kerja" yang bisa ditelusuri pengguna.
-function predStepsHtml(d) {
+/* Rincian "ETA + 2 hari kerja + 2 hari kerja" yang bisa ditelusuri pengguna.
+   acuan: dasarnya disebut "Acuan: ..." (form). */
+function predStepsHtml(d, acuan) {
   const baris = [];
   baris.push(
-    `<li><span class="pred-step-label">${escapeHtml(d.baseLabel)}</span>
+    `<li><span class="pred-step-label">${acuan ? `${tt("Acuan", "Basis")}: ` : ""}${escapeHtml(d.baseLabel)}</span>
       <span class="pred-step-date">${fmtDate(d.base)}</span></li>`,
   );
   (d.steps || []).forEach((st) => {
@@ -270,12 +279,12 @@ function predStepsHtml(d) {
     const sumber = asal
       ? ` <span class="pred-step-src">${escapeHtml(
           asal.scope === "forwarder"
-            ? tt(`riwayat forwarder ini · ${asal.samples} kiriman`, `this forwarder's history · ${asal.samples} shipments`)
-            : tt(`riwayat rute · ${asal.samples} kiriman`, `route history · ${asal.samples} shipments`),
+            ? tt(`riwayat forwarder ini · ${asal.samples} kiriman`, `this forwarder's history · ${asal.samples} shipment(s)`)
+            : tt(`riwayat rute · ${asal.samples} kiriman`, `route history · ${asal.samples} shipment(s)`),
         )}</span>`
       : "";
     baris.push(
-      `<li><span class="pred-step-label">+ ${escapeHtml(st.label)}${durasi}${sumber}${predLiburHtml(st, d.ctx)}</span>
+      `<li><span class="pred-step-label">+\u00a0${escapeHtml(st.label)}${durasi}${sumber}${predLiburHtml(st, d.ctx)}</span>
        <span class="pred-step-date">${fmtDate(st.to)}</span></li>`,
     );
   });
@@ -297,9 +306,8 @@ function predStepsHtml(d) {
    Sumber disebut hanya untuk Auto ("dari ETA", "dari PIB"); Manual
    sumbernya memang orang yang mengetiknya. Perkiraan yang sudah terlewat
    dan dihitung ulang dari hari ini: "◷ Telat 36 hari" menggantikan
-   sumbernya -- kalimat lengkapnya di tooltip -- bukan baris tersendiri,
-   dan bukan "dari Hari Ini (dari ETA)". Rentang tanggalnya di tooltip
-   keyakinan. Bukan pita tersendiri yang menulis Estimated Delivery &
+   sumbernya -- kalimat lengkapnya di tooltip -- bukan baris tersendiri.
+   Rentang tanggalnya di tooltip keyakinan. Bukan pita tersendiri yang menulis Estimated Delivery &
    tanggalnya sekali lagi. */
 /* dSiap: hasil predictDelivery(s) yang sudah dihitung baris papan
    (cards.js, prediksiPapan) -- tidak dihitung dua kali per baris. */
@@ -330,8 +338,8 @@ function deliveryKartuHtml(s, dSiap) {
         `<i class="bi bi-clock-history" aria-hidden="true"></i>${escapeHtml(tt(`Telat ${d.overdueDays} hari`, `${d.overdueDays} day(s) late`))}`,
         "pred-late",
         tt(
-          `Perkiraan sebelumnya sudah terlewat ${d.overdueDays} hari — tanggal ini dihitung ulang dari hari ini`,
-          `The previous estimate passed ${d.overdueDays} day(s) ago — this date is recalculated from today`,
+          `Perkiraan sebelumnya sudah lewat ${d.overdueDays} hari, jadi tanggal ini dihitung ulang dari hari ini`,
+          `The previous estimate passed ${d.overdueDays} day(s) ago, so this date is counted from today`,
         ),
       )
     : manual
@@ -368,7 +376,7 @@ function predictionDetailHtml(s) {
         <div class="pred-detail-val">${escapeHtml(tipe)}${predictionTypeIsAssumed(s) ? ` <span class="pred-muted">${escapeHtml(t("c.jenis.muatan.belum.diisi.dianggap.fcl"))}</span>` : ""}</div>
       </div>
       <div class="pred-detail-row">
-        <div class="pred-detail-key">${tt("ETA Hitungan Mesin", "Engine-calculated ETA")}</div>
+        <div class="pred-detail-key">${tt("ETA Hitungan Otomatis", "Calculated ETA")}</div>
         <div class="pred-detail-val">${barisEta}</div>
       </div>
       <div class="pred-detail-row">
@@ -390,7 +398,7 @@ function predictionDetailHtml(s) {
           ? (() => {
               const auto = predictDelivery(Object.assign({}, s, { deliveryMode: "auto" }));
               return auto.ok
-                ? `<div class="pred-detail-row"><div class="pred-detail-key">${tt("Hitungan Mesin", "Engine Calculation")}</div>
+                ? `<div class="pred-detail-row"><div class="pred-detail-key">${tt("Hitungan Otomatis", "Calculated")}</div>
                      <div class="pred-detail-val"><span class="pred-muted">${fmtDate(auto.date)} · ${escapeHtml(auto.sourceLabel)}</span></div></div>`
                 : "";
             })()
@@ -410,20 +418,14 @@ function sisaPekerjaanHtml(src, d) {
   const sisa = typeof remainingMilestonesOf === "function"
     ? remainingMilestonesOf(src)
     : [];
+  // Tanggal yang dipatok manual tidak punya langkah: jumlah harinya tidak ditulis ("0 hari")
   return `
     <div class="pred-remaining">
-      <span>${tt(`<b>${hari}</b> hari proses tersisa`, `<b>${hari}</b> processing days left`)}</span>
-      ${
+      ${(d.steps || []).length ? `<span>${tt(`<b>${hari}</b> hari proses tersisa`, `<b>${hari}</b> processing days left`)} ·</span>` : ""}
+      <span class="pred-muted">${
         sisa.length
-          ? `<span class="pred-muted">· ${tt("Belum dikonfirmasi", "Not yet confirmed")}: ${escapeHtml(sisa.map((m) => m.label).join(", "))}</span>`
-          : `<span class="pred-muted">${t("c.semua.milestone.sudah.dikonfirmasi")}</span>`
-      }
+          ? `${tt("Belum dikonfirmasi", "Not yet confirmed")}: ${escapeHtml(sisa.map((m) => String(m.label).replace(/ /g, "\u00a0")).join(", "))}`
+          : t("c.semua.milestone.sudah.dikonfirmasi")
+      }</span>
     </div>`;
-}
-/* Sumber Estimated Delivery ditampilkan bersama acuannya. */
-
-function deliveryBaseHtml(d) {
-  return d && d.baseLabel
-    ? `<span class="pred-muted">· ${tt("Acuan", "Basis")}: ${escapeHtml(d.baseLabel)} ${fmtDate(d.base)}</span>`
-    : "";
 }

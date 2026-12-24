@@ -468,7 +468,7 @@ function buildSuratJalanHtml(row, shipment, ke) {
       </tr>
       <tr>
         <td class="sj-info-k">REF</td>
-        <td class="sj-info-v">${escapeHtml((shipment && shipment.invoice) || p.reference || "")}</td>
+        <td class="sj-info-v">${escapeHtml((shipment && shipment.invoice) || pecahNomorInvoice(p.reference).join(", "))}</td>
       </tr>
     </table>
 
@@ -548,11 +548,12 @@ function cetakSuratJalan(rowId) {
 <title>Surat Jalan ${escapeHtml(nomor)}</title>
 <style>${lokal ? suratJalanLokalCss() : suratJalanCss()}</style></head>
 <body>${lokal ? buildSuratJalanLokalHtml(row) : buildSuratJalanHtml(row, shipment, ke)}</body></html>`;
-  /* Surat jalan memenuhi kertas A4: ruang kosong tabel dilebarkan
-     (Export; daftar yang panjang dirapatkan dulu) / baris kosong
-     ditambah (Lokal) sampai tanda tangan jatuh di dasar halaman. Harus
-     SESUDAH tata letak jadi -- ia mengukur -- jadi lewat siapkan(). */
-  const siapkan = (dok) => (lokal ? sjlIsiKertas(dok) : sjIsiKertas(dok));
+  /* Surat jalan Export memenuhi kertas A4: ruang kosong tabel dilebarkan
+     (daftar yang panjang dirapatkan dulu) sampai tanda tangan jatuh di
+     dasar halaman. Harus SESUDAH tata letak jadi -- ia mengukur -- jadi
+     lewat siapkan(). Lokal (21 Des 2026) tidak perlu: tabelnya sebanyak
+     barangnya dan tanda tangan turun sendiri lewat ruang lentur CSS. */
+  const siapkan = lokal ? undefined : (dok) => sjIsiKertas(dok);
   /* DUA MOBIL ATAU LEBIH (Export): satu surat jalan PER SOPIR -- lembar
      yang sama (semua barang & nopol), "Diterima oleh" = sopir itu; tiap
      sopir menandatangani lembarnya sendiri. Dipilih di kepala kotak

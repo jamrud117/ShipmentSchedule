@@ -257,9 +257,7 @@ function ringkasSampel(sampel, prior, tipe, raguPrior) {
     avg: Math.round(rata * 10) / 10,
     min: Math.min.apply(null, nilaiBersih),
     max: Math.max.apply(null, nilaiBersih),
-    stdDev: Math.round(sd * 10) / 10,
     stdError: Math.round((sd / Math.sqrt(totalBobot)) * 100) / 100,
-    method: cfg.method === "median" ? "median" : t("z.rata.rata.pencilan.dibuang"),
   };
 }
 
@@ -301,13 +299,20 @@ const selisihKalender = (a, b) => calendarDaysBetweenISO(a, b);
 /* Kunci forwarder: "PT. Freight Express Indonesia" dan "FREIGHT
    EXPRESS" adalah forwarder yang sama. Bentuk badan usaha & kata yang
    ditempel di hampir semua nama dibuang, sisanya dibandingkan utuh. */
+const KUNCI_FORWARDER = new Map(); // nama -> kunci: belasan nama untuk ratusan jadwal
 function kunciForwarder(nama) {
-  return String(nama || "")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]+/g, " ")
-    .split(" ")
-    .filter((k) => k && ["PT", "CV", "TBK", "LTD", "CO", "INDONESIA", "INTERNATIONAL", "INTL"].indexOf(k) < 0)
-    .join(" ");
+  const teks = String(nama || "");
+  let kunci = KUNCI_FORWARDER.get(teks);
+  if (kunci == null) {
+    kunci = teks
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, " ")
+      .split(" ")
+      .filter((k) => k && ["PT", "CV", "TBK", "LTD", "CO", "INDONESIA", "INTERNATIONAL", "INTL"].indexOf(k) < 0)
+      .join(" ");
+    KUNCI_FORWARDER.set(teks, kunci);
+  }
+  return kunci;
 }
 
 /* Asumsi konfigurasi sebuah kiriman riwayat hanya bergantung pada
@@ -512,8 +517,6 @@ function geserDariRuteLain(ctx, cadangan, dari, ke) {
         scope: pilih.scope,
         samples: pilih.h.samples,
         used: pilih.h.used,
-        dropped: pilih.h.dropped,
-        stdDev: pilih.h.stdDev,
         weight: pilih.h.weight,
       }
     : null;
@@ -615,14 +618,11 @@ function hitungTransitDariRiwayat(ctx, prior, info) {
       center: Math.round(nilai * 10) / 10,
       samples: geser.samples,
       used: geser.used,
-      dropped: geser.dropped,
       effective: geser.samples,
       avg: Math.round(nilai * 10) / 10,
       min: hari,
       max: hari,
-      stdDev: geser.stdDev,
       stdError: 0,
-      method: cfg.method === "median" ? "median" : t("z.rata.rata.pencilan.dibuang"),
       scope: geser.scope,
       shift: Math.round(geser.nilai * 10) / 10,
       routeSamples: rute.samples,

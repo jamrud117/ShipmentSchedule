@@ -98,7 +98,7 @@ function gambarDaftarPihak(saring) {
         : `<span>${escapeHtml(o.nama)}</span>${dipilih ? '<i class="bi bi-check2" aria-hidden="true"></i>' : ""}`;
       return `<div class="pilih-pihak-opsi${o.baru ? " is-baru" : ""}" id="fPartyOpsi${i}" role="option" data-i="${i}" aria-selected="${dipilih}">${isi}</div>`;
     }).join("")
-    : `<div class="pilih-pihak-kosong">${escapeHtml(tt("Belum ada nama tersimpan — ketik nama baru.", "No saved names yet — type a new one."))}</div>`;
+    : `<div class="pilih-pihak-kosong">${escapeHtml(tt("Belum ada nama tersimpan. Ketik nama baru.", "No saved names yet. Type a new one."))}</div>`;
   // Sorotan: hasil teratas (sedang menyaring) atau nama yang sedang terpilih (daftar lengkap)
   const terpilih = p.tampil.findIndex((o) => !o.baru && kunciAlnum(o.nama) === kini);
   sorotPihak(q ? 0 : terpilih, true);

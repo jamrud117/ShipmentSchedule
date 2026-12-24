@@ -297,10 +297,12 @@ function parseBcExcelWorkbook(wb) {
     .join(", ");
 
   /* PETI KEMAS (sheet KONTAINER): Nomor, Ukuran, Jenis Muatan & Tipe --
-     isian peti kemas CEISA. Ke Container/Seal Number jadwal satu
-     kontainer per bagian (teksKontainer, helpers.js) -- bentuk yang
-     dibaca balik Cek PIB/PEB. Jenis Muatan F/L mengisi Jenis Muatan
-     (FCL/LCL) jadwal. */
+     isian peti kemas CEISA. Ke isian Container jadwal satu kontainer per
+     bagian, "NOMOR / UKURAN / MUATAN" (teksKontainer, helpers.js) --
+     bentuk yang dibaca balik Cek PIB/PEB. KODE JENIS KONTAINER (8 FCL,
+     7 LCL, 4 Empty) mengisi Jenis Muatan jadwal, KODE TIPE KONTAINER
+     (1 General/Dry Cargo ... 99) Tipe Kontainer -- masing-masing hanya
+     bila semua kontainernya sama. Nomor segel tidak ada di draft. */
   const daftarKontainer = kontainer
     .map((r) => ({
       nomor: excelStr(r["NOMOR KONTINER"] != null ? r["NOMOR KONTINER"] : r["NOMOR KONTAINER"]),
@@ -311,6 +313,7 @@ function parseBcExcelWorkbook(wb) {
     .filter((k) => k.nomor);
   const containerStr = daftarKontainer.map(teksKontainer).join(", ");
   const muatanKontainer = [...new Set(daftarKontainer.map((k) => muatanDariKode(k.jenis)).filter(Boolean))];
+  const tipeKontainer = [...new Set(daftarKontainer.map((k) => kodeTipeKontainer(k.tipe)).filter(Boolean))];
 
   /* Tanggal SPPB = TANGGAL RESPON pada baris KODE RESPON 2003; tanggal
      SPJM (jalur merah) dari baris 2005 -- lihat RESPON CEISA di atas. */
@@ -422,8 +425,9 @@ function parseBcExcelWorkbook(wb) {
     transport,
     package: packageStr,
     container: containerStr,
-    // Semua kontainer satu jenis muatan -> Jenis Muatan jadwal; campuran dibiarkan
+    // Semua kontainer satu jenis muatan / satu tipe -> Jenis Muatan / Tipe Kontainer jadwal; campuran dibiarkan
     muatan: muatanKontainer.length === 1 ? muatanKontainer[0] : "",
+    containerType: tipeKontainer.length === 1 ? tipeKontainer[0] : "",
     bm: bulatkanBm(bmDasar),
     ppn: ppnFinal,
     pph: pphFinal,

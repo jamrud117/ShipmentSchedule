@@ -2,22 +2,6 @@
 
 /* ITEM TABLE (draft, inside modal) */
 
-/* Nama TAMPIL jenis fasilitas. Nilai tersimpannya tetap "E-COO" (data
-   lama & hasil impor PDF/CEISA memakainya), tapi di layar & salinan
-   fasilitas itu disebut COO -- "E-COO" kini nama tahap tersendiri di
-   Progres Dokumen (COO elektronik), dan dua hal berbeda tidak boleh
-   bernama sama. */
-function skbJenisLabel(jenis) {
-  if (jenis === "E-COO") return "COO";
-  if (jenis === "Lainnya") return tt("Lainnya", "Other");
-  return jenis;
-}
-function skbEntryLabel(sk) {
-  if (sk.jenis === "Lainnya")
-    return (sk.jenisLainnya || "").trim() || tt("Lainnya", "Other");
-  return skbJenisLabel(sk.jenis);
-}
-
 /* Hitungan fasilitas: COO tersendiri, semua jenis lain dihitung SKB. */
 function hitungFasilitas(daftar) {
   const semua = daftar || [];
@@ -45,17 +29,17 @@ function facilitiesButtonLabel(it) {
    kotak yang diisi otomatis & tombol cari untuk nama yang cocok dengan
    beberapa kode. */
 function judulHsOtomatis(nama) {
-  return tt(`Diisi otomatis dari Database HS Code ("${nama}"). Ketik untuk mengganti.`, `Filled automatically from the HS Code Database ("${nama}"). Type to replace it.`);
+  return tt(`Terisi dari Database HS Code ("${nama}"). Ketik untuk mengganti.`, `Filled in from the HS Code Database ("${nama}"). Type to replace it.`);
 }
 function judulTombolCariHs(it) {
   return it._hsSaran
-    ? tt(`Beberapa HS Code cocok untuk "${it._hsSaran}" — pilih salah satu.`, `Several HS Codes match "${it._hsSaran}" — pick one.`)
+    ? tt(`Ada beberapa HS Code untuk "${it._hsSaran}". Pilih salah satu.`, `Several HS Codes match "${it._hsSaran}". Choose one.`)
     : t("s.cari.hs.code.dari.database.berdasarkan.nama.ba");
 }
 
 // Pilihan PI kosong: barang BARU memang tidak memakai PI
 function labelTanpaPi(it) {
-  return kodeKondisiBarang(it.kondisiBarang) === "1" ? tt("Tidak Menggunakan PI", "No PI Used") : tt("— Pilih PI —", "— Select PI —");
+  return kodeKondisiBarang(it.kondisiBarang) === "1" ? tt("Tidak Menggunakan PI", "No PI Used") : tt("Pilih PI…", "Select PI…");
 }
 
 /* PI BARANG INI (buku Import): dipilih dari daftar PI jadwal (kartu
@@ -79,7 +63,7 @@ function piBarangHtml(it, idx) {
             <label>${tt("No. item di PI", "Item no. in PI")}
               <input type="text" data-fac="piNoItem" data-idx="${idx}" value="${escapeAttr(it.piNoItem || "")}" inputmode="numeric" placeholder="${escapeAttr(tt("mis. 5", "e.g. 5"))}"${kini ? "" : " disabled"}>
             </label>
-            ${daftar.length ? "" : `<span class="item-fac-pi-catatan">${tt("Nomor PI diisi di kartu Dokumen Pelengkap Pabean, tab 3.", "PI numbers are entered in the Supporting Customs Documents card, tab 3.")}</span>`}
+            ${daftar.length ? "" : `<span class="item-fac-pi-catatan">${tt("Nomor PI diisi di tab 3, kartu Dokumen Pelengkap Pabean.", "Enter PI numbers on tab 3, in the Supporting Customs Documents card.")}</span>`}
           </div>`;
 }
 
@@ -107,7 +91,19 @@ function pilihanSkemaCooHtml(it, sk, idx, skIdx) {
   const isi = cocok.length
     ? `<optgroup label="${escapeAttr(tt(`Negara asal ${negara}`, `Origin ${negara}`))}">${opsi(cocok)}</optgroup><optgroup label="${escapeAttr(tt("Lainnya", "Others"))}">${opsi(lain)}</optgroup>`
     : opsi(lain);
-  return `<select class="skb-skema-coo" data-fac="skema" data-idx="${idx}" data-skidx="${skIdx}" aria-label="${escapeAttr(tt("Jenis COO (skema tarif preferensi)", "COO type (preferential tariff scheme)"))}" title="${escapeAttr(tt("Jenis COO menentukan tarif preferensi BM barang ini bersama HS Code-nya.", "The COO type sets this item's preferential duty rate together with its HS Code."))}"><option value=""${kini ? "" : " selected"}>${escapeHtml(tt("— Jenis COO —", "— COO type —"))}</option>${isi}</select>`;
+  return `<select class="skb-skema-coo" data-fac="skema" data-idx="${idx}" data-skidx="${skIdx}" aria-label="${escapeAttr(tt("Jenis COO (skema tarif preferensi)", "COO type (preferential tariff scheme)"))}" title="${escapeAttr(tt("Jenis COO dan HS Code menentukan tarif bea masuk barang ini.", "The COO type and the HS Code set this item's import duty rate."))}"><option value=""${kini ? "" : " selected"}>${escapeHtml(tt("Pilih jenis COO", "Select COO type"))}</option>${isi}</select>`;
+}
+
+/* COO YANG JENISNYA TERPILIH SENDIRI (ditambah manual, buku Import): menurut
+   negara asal barangnya -- Korea AKFTA, China ACFTA (skemaCooBawaan,
+   lartas.js) -- dan ikut berganti bersama negaranya, sampai jenisnya dipilih
+   sendiri. Hasil: jenisnya berganti. */
+function isiSkemaCooOtomatis(it) {
+  const c = activeMode === "export" ? null : cooBarang(it);
+  if (!c || !c._skemaOtomatis) return false;
+  const lama = c.skema || "";
+  c.skema = skemaCooBawaan(it.negaraAsal);
+  return c.skema !== lama;
 }
 
 function facilitiesPanelHtml(it, idx) {
@@ -357,7 +353,7 @@ function keteranganNegara(kode) {
   return {
     salah,
     teks: salah ? "" : nama,
-    judul: salah ? tt("Kode negara tidak dikenal — pilih dari daftar.", "Unknown country code — pick one from the list.") : nama ? `${kode} — ${nama}` : "",
+    judul: salah ? tt("Kode negaranya tidak dikenal. Pilih dari daftar.", "The country code is not recognised. Choose it from the list.") : nama ? `${kode} — ${nama}` : "",
   };
 }
 
@@ -431,8 +427,17 @@ function bakukanIsianNegara(el, idx) {
   const teks = el.value.trim();
   const nilai = kodeNegara(teks) || teks.toUpperCase();
   if (el.value !== nilai) el.value = nilai;
-  if (draftItems[idx]) draftItems[idx].negaraAsal = nilai;
   tulisKeteranganNegara(el, nilai);
+  const it = draftItems[idx];
+  if (!it) return;
+  it.negaraAsal = nilai;
+  if (!isiSkemaCooOtomatis(it)) return;
+  // Hanya pilihannya & tarifnya yang ditulis ulang: kursor sedang berpindah kotak
+  const c = cooBarang(it);
+  const skIdx = it.skb.indexOf(c);
+  const pilihan = $(`select[data-fac="skema"][data-idx="${idx}"][data-skidx="${skIdx}"]`);
+  if (pilihan) pilihan.outerHTML = pilihanSkemaCooHtml(it, c, idx, skIdx);
+  tarifPrefSiap().then(segarkanTarifPreferensiForm);
 }
 
 /* JUDUL BAGIAN KARTU BARANG. Kartu (form.css + desain.css, @container
@@ -440,12 +445,14 @@ function bakukanIsianNegara(el, idx) {
    (HS Code, Tarif BM, kolom barang CEISA), klasifikasi & fasilitas, lalu
    jumlah, nilai & kemasan. Judulnya sel <td> tersendiri -- elemen lain di
    dalam <tr> dipindahkan pengurai HTML ke luar tabel -- yang di mode
-   Tabel disembunyikan (tidak ada kolomnya di kepala tabel). */
+   Tabel disembunyikan (tidak ada kolomnya di kepala tabel). Tulisannya
+   digambar CSS dari data-label, di luar jangkauan judul-kata.js: ditulis
+   Title Case di sini. */
 function grupKartuHtml(k) {
   const judul = {
-    identitas: tt("Identitas barang", "Item identity"),
-    klasifikasi: tt("Klasifikasi & fasilitas", "Classification & facilities"),
-    jumlah: tt("Jumlah, nilai & kemasan", "Quantity, value & packaging"),
+    identitas: tt("Identitas Barang", "Item Identity"),
+    klasifikasi: tt("Klasifikasi & Fasilitas", "Classification & Facilities"),
+    jumlah: tt("Jumlah, Nilai & Kemasan", "Quantity, Value & Packaging"),
   }[k];
   return `<td class="kartu-grup kartu-grup--${k}" data-k="grup-${k}" data-label="${escapeAttr(judul)}" aria-hidden="true"></td>`;
 }
@@ -458,17 +465,18 @@ function renderItemTable() {
     if (typeof syncFormValidity === "function") syncFormValidity();
     amatiTabelBarang();
   }, 0);
+  // Negara Asal yang masih kosong = negara tab Dokumen (Import; barang baru, tempelan, impor)
+  isiNegaraKosongDariDokumen();
   // Tarif BM per barang mengikuti HS Code-nya (tarif-hs.js): hasil impor, pilihan pencarian, penyamaan
   const idJadwal = idJadwalForm();
   draftItems.forEach((it) => {
+    isiSkemaCooOtomatis(it);
     segarkanTarifOtomatis(it, idJadwal);
     // Barang ber-COO: tarif preferensi menurut HS Code + jenis COO-nya
     segarkanTarifPreferensi(it, idJadwal);
   });
   // Tabel Tarif Preferensi dimuat sekali begitu ada barang ber-COO berjenis (lalu dicari ulang)
   muatTarifPrefUntukForm();
-  // Negara Asal yang masih kosong = negara tab Dokumen (Import; barang baru, tempelan, impor)
-  isiNegaraKosongDariDokumen();
   const kolom = kolomIsianBarang();
   const tbody = $("#itemTableBody");
   tbody.innerHTML = draftItems
@@ -494,7 +502,9 @@ function renderItemTable() {
       ${isianNegaraHtml(it)}
       ${isianBarangHtml(it, "marks", "Marks", tt("otomatis", "auto"), "export-col")}
       <td class="jenis-col" data-k="jenisBarang" data-label="${escapeAttr(t("f.jenis.barang"))}">
-        <select data-f="jenisBarang" aria-label="${escapeAttr(t("f.jenis.barang"))}">
+        <select data-f="jenisBarang" aria-label="${escapeAttr(t("f.jenis.barang"))}"${
+          typeof judulJenisOtomatis === "function" && judulJenisOtomatis(it) ? ` class="hs-otomatis" title="${escapeAttr(judulJenisOtomatis(it))}"` : ""
+        }>
           ${jenisOptionsUntuk(it.jenisBarang).map((o) => `<option value="${escapeAttr(o)}" ${o === normalisasiJenisBarang(it.jenisBarang) ? "selected" : ""}>${escapeHtml(labelJenisBarang(o))}</option>`).join("")}
         </select>
       </td>
@@ -532,7 +542,7 @@ function renderItemTable() {
         <input type="text" class="cbm-readonly" readonly value="${computeItemCbm(it)}" aria-label="CBM (m³)">
       </td>
       <td class="subtotal-col" data-k="subtotal" data-label="${escapeAttr(t("f.subtotal.usd"))}"><input type="text" class="subtotal" readonly value="${fmtUSD(parseLooseNumber(it.qty) * parseLooseNumber(it.harga))}" aria-label="${escapeAttr(t("f.subtotal.usd"))}"></td>
-      <td class="hapus-col" data-k="hapus"><button type="button" class="rm-row" data-idx="${idx}" title="${tt("Hapus barang ini", "Remove this item")}" aria-label="${tt("Hapus barang ini", "Remove this item")}"><i class="bi bi-x-lg" aria-hidden="true"></i></button></td>
+      <td class="hapus-col" data-k="hapus"><span class="baris-aksi"><button type="button" class="rm-row" data-idx="${idx}" title="${tt("Hapus barang ini", "Remove this item")}" aria-label="${tt("Hapus barang ini", "Remove this item")}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>${idx < draftItems.length - 1 ? tombolSalinHtml() : ""}</span></td>
     </tr>`;
       return mainRow + (it._facOpen ? facilitiesPanelHtml(it, idx) : "");
     })
@@ -816,6 +826,7 @@ $("#itemTableBody").addEventListener("change", (e) => {
     const entry = it && it.skb[Number(e.target.dataset.skidx)];
     if (!entry) return;
     entry.skema = skemaCooBaku(e.target.value);
+    delete entry._skemaOtomatis;
     renderItemTable();
     if (entry.skema && typeof tarifPrefSiap === "function") tarifPrefSiap().then((ok) => ok && segarkanTarifPreferensiForm());
     return;
@@ -829,11 +840,8 @@ $("#itemTableBody").addEventListener("change", (e) => {
     if (entry.jenis !== "E-COO") {
       delete entry.skema;
       delete entry.tarif;
-    } else if (!entry.skema && activeMode !== "export") {
-      // Negara asal barang hanya punya SATU jenis COO (mis. IN -> AIFTA): langsung dipilih
-      const calon = skemaCooNegara(draftItems[idx].negaraAsal);
-      if (calon.length === 1) entry.skema = calon[0];
-    }
+      delete entry._skemaOtomatis;
+    } else if (!entry.skema && activeMode !== "export") entry._skemaOtomatis = true; // isiSkemaCooOtomatis
     renderItemTable();
     if (entry.jenis === "Lainnya" || entry.jenis === "E-COO") {
       const focusField = entry.jenis === "Lainnya" ? "jenisLainnya" : "nomor";

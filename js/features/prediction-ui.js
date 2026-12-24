@@ -216,12 +216,12 @@ function manualDeliveryRefHtml(src) {
 
   return `
     <div class="pred-note-manual">
-      <i class="bi bi-lock-fill"></i> ${tt("Tanggal dikunci untuk laporan. Mesin tidak akan menimpanya.", "Date locked for reporting. The engine will not overwrite it.")}
+      <i class="bi bi-lock-fill"></i> ${tt("Tanggal ini dikunci untuk laporan, jadi tidak dihitung ulang.", "This date is locked for reports, so it is not recalculated.")}
     </div>
     ${
       d.ok
         ? `<div class="pred-compare">
-             <span class="pred-muted">${tt("Hitungan mesin saat ini", "Current engine calculation")}:</span>
+             <span class="pred-muted">${tt("Hitungan otomatis sekarang", "Current calculation")}:</span>
              <b>${fmtDate(d.date)}</b>
              <span class="pred-muted">· ${escapeHtml(d.sourceLabel)}</span>
              ${banding ? `<span class="pred-compare-diff">${escapeHtml(banding)}</span>` : ""}
@@ -292,55 +292,47 @@ function syncPredictionForm() {
        ${e.hasRange ? predRangeHtml(e.etaEarliest, e.etaLatest, tt("Paling cepat–paling lambat", "Earliest–latest")) : ""}`
     : `<span class="pred-muted">${escapeHtml(e.reason)}</span>`;
 
-  const rute = resolveRouteLayer(src);
+  // Tiap lapis: label di atas, isinya di bawah; susunan lajurnya menurut lebar panel (css/prediction.css)
+  const lapis = (tanda, judul, isi) => `
+      <div class="pred-panel-col">
+        <div class="pred-panel-label"><span class="pred-layer-tag">${tanda}</span> ${judul}</div>
+        ${isi}
+      </div>`;
+  const perkiraan = d && d.ok
+    ? `<b>${fmtDate(d.date)}</b> <span class="pred-muted">· ${tt("Sumber", "Source")}: ${escapeHtml(d.sourceLabel)}</span>
+       ${d.range ? predRangeHtml(d.range.earliest, d.range.latest, tt("Paling cepat–paling lambat", "Earliest–latest")) : ""}`
+    : `<span class="pred-muted">${escapeHtml((d && d.reason) || tt("Belum bisa dihitung.", "Cannot be calculated yet."))}</span>`;
+  const berjalan = d && d.ok && !d.arrived;
   panel.innerHTML = `
-    <div class="pred-panel-head">
-      <span><i class="bi bi-graph-up-arrow"></i> ${tt("Mesin Prediksi", "Prediction Engine")}</span>
-      <span class="pred-panel-type">${escapeHtml(tipe)}${predictionTypeIsAssumed(src) ? t("w.muatan.belum.diisi") : ""}</span>
-    </div>
-    <div class="pred-layer">
-      <span class="pred-layer-tag">${tt("Lapis 0 · Rute", "Layer 0 · Route")}</span>
-      ${routeLayerHtml(rute)}
+    <div class="pred-kepala">
+      <i class="bi bi-graph-up-arrow" aria-hidden="true"></i>
+      <span class="form-label">${tt("Mesin Prediksi", "Prediction Engine")}</span>
+      <span class="pred-panel-type">${escapeHtml(tipe)}${predictionTypeIsAssumed(src) ? ` <span class="pred-muted">${tt("(dianggap)", "(assumed)")}</span>` : ""}</span>
     </div>
     <div class="pred-panel-grid">
-      <div class="pred-panel-col">
-        <div class="pred-panel-label"><span class="pred-layer-tag">${tt("Lapis 1", "Layer 1")}</span> ${tt("Prediksi ETA", "ETA Prediction")} ${etaModeChipHtml(formEtaMode)}</div>
+      ${lapis(tt("Lapis 0", "Layer 0"), tt("Rute", "Route"), routeLayerHtml(resolveRouteLayer(src)))}
+      ${lapis(tt("Lapis 1", "Layer 1"), `${tt("Prediksi ETA", "ETA Prediction")} ${etaModeChipHtml(formEtaMode)}`, `
         <div class="pred-panel-val">${barisEta}</div>
         ${barisDelay}
         ${
           formEtaMode === "manual" && e.ok && e.eta !== $("#fEta").value
-            ? `<div class="pred-muted mt-1">${tt(`Hitungan mesin ${fmtDate(e.eta)} — ETA manual dibiarkan apa adanya.`, `Engine calculation ${fmtDate(e.eta)} — the manual ETA is left as is.`)}</div>`
+            ? `<div class="pred-muted mt-1">${tt(`Menurut hitungan ${fmtDate(e.eta)}. ETA yang diisi sendiri tidak diubah.`, `Calculated: ${fmtDate(e.eta)}. The ETA typed by hand is not changed.`)}</div>`
             : ""
-        }
-      </div>
-      <div class="pred-panel-col">
-        <div class="pred-panel-label">
-          <span class="pred-layer-tag">${tt("Lapis 2–4", "Layers 2–4")}</span> Est. Delivery
-          ${deliveryModeChipHtml(formDeliveryMode)}
-          ${d && d.ok ? confidenceChipHtml(d.confidence, "") : ""}
-        </div>
-        <div class="pred-panel-val">
-          ${
-            d && d.ok
-              ? `<b>${fmtDate(d.date)}</b> <span class="pred-muted">· ${tt("Sumber", "Source")}: ${escapeHtml(d.sourceLabel)}</span>
-                 ${deliveryBaseHtml(d)}
-                 ${d.range ? predRangeHtml(d.range.earliest, d.range.latest, tt("Paling cepat–paling lambat", "Earliest–latest")) : ""}`
-              : `<span class="pred-muted">${escapeHtml((d && d.reason) || tt("Belum bisa dihitung.", "Cannot be calculated yet."))}</span>`
-          }
-        </div>
+        }`)}
+      ${lapis(tt("Lapis 2–4", "Layers 2–4"), `Est. Delivery ${deliveryModeChipHtml(formDeliveryMode)} ${d && d.ok ? confidenceChipHtml(d.confidence, "") : ""}`, `
+        <div class="pred-panel-val">${perkiraan}</div>
         ${
           d && d.shifted
             ? `<div class="pred-late"><i class="bi bi-clock-history"></i> ${tt(
-              `Perkiraan sebelumnya sudah terlewat ${d.overdueDays} hari — dasar hitungan digeser ke hari ini${d.delayBuffer ? `, plus penyangga ${d.delayBuffer} hari kerja` : ""}.`,
-              `The previous estimate passed ${d.overdueDays} days ago — the basis was moved to today${d.delayBuffer ? `, plus a ${d.delayBuffer}-working-day buffer` : ""}.`,
+              `Perkiraan sebelumnya sudah lewat ${d.overdueDays} hari, jadi sekarang dihitung dari hari ini${d.delayBuffer ? `, plus penyangga ${d.delayBuffer} hari kerja` : ""}.`,
+              `The previous estimate passed ${d.overdueDays} day(s) ago, so it is now counted from today${d.delayBuffer ? `, plus a ${d.delayBuffer}-working-day buffer` : ""}.`,
             )}</div>`
             : ""
         }
-        ${d && d.ok && !d.arrived && formDeliveryMode !== "manual" ? predStepsHtml(d) : ""}
-        ${d && d.ok && !d.arrived ? sisaPekerjaanHtml(src, d) : ""}
+        ${berjalan && formDeliveryMode !== "manual" ? predStepsHtml(d, true) : ""}
+        ${berjalan ? sisaPekerjaanHtml(src, d) : ""}
         ${formDeliveryMode === "manual" ? manualDeliveryRefHtml(src) : ""}
-        ${d && d.arrived ? `<div class="pred-note-final"><i class="bi bi-check-circle-fill"></i> ${t("c.tanggal.in.factory.sudah.terisi")}</div>` : ""}
-      </div>
+        ${d && d.arrived ? `<div class="pred-note-final"><i class="bi bi-check-circle-fill"></i> ${t("c.tanggal.in.factory.sudah.terisi")}</div>` : ""}`)}
     </div>`;
   renderRencanaMundurForm();
 }
@@ -348,7 +340,7 @@ function syncPredictionForm() {
 /* ------------------------------------------------------------------
    RENCANA MUNDUR DI FORM (core/prediction-mundur.js)
 
-   Di samping kotak Dibutuhkan di Pabrik: ETA & ETD paling lambat untuk
+   Di kotak Dibutuhkan di Pabrik: ETA & ETD paling lambat untuk
    tanggal itu, dari rute, jenis muatan & jalur yang sedang diisi -- lalu
    dua pembanding: Estimated Delivery form ini (cadangan / telat) dan ETD
    yang berlaku (masih dalam batas atau sudah lewat). Ikut dihitung
@@ -364,8 +356,8 @@ function renderRencanaMundurForm() {
   const butuh = $("#fNeededDate").value;
   if (!butuh) {
     box.innerHTML = `<div class="rm-kosong"><i class="bi bi-calendar2-range" aria-hidden="true"></i> ${tt(
-      "Isi tanggal barang ini dibutuhkan produksi — ETA & ETD paling lambat dihitung mundur dari tanggal itu.",
-      "Enter the date production needs these goods — the latest ETA & ETD are calculated backwards from it.",
+      "Isi kapan barang ini dibutuhkan produksi. ETA dan ETD paling lambat dihitung mundur dari tanggal itu.",
+      "Enter when production needs these goods. The latest ETA and ETD are worked out backwards from that date.",
     )}</div>`;
     return;
   }
@@ -382,7 +374,7 @@ function renderRencanaMundurForm() {
     ? tt(`transit maks. ${hari(r.transit.max)}`, `transit up to ${hari(r.transit.max)}`) +
       (r.transit.min < r.transit.max ? ` (${r.transit.min}–${r.transit.max})` : "") +
       (r.transit.belajar ? tt(" · dari riwayat", " · from history") : "")
-    : tt("lama transit rute ini belum diketahui — ETD belum bisa dihitung", "this route's transit time is unknown — the ETD cannot be calculated yet");
+    : tt("lama perjalanan rute ini belum diketahui, jadi ETD belum bisa dihitung", "this route's transit time is unknown, so the ETD can't be worked out yet");
   const darat = r.langkah
     .filter((l) => l.days > 0)
     .map((l) => `${l.label} ${l.days} ${l.unit || ""}`.trim())
@@ -393,16 +385,16 @@ function renderRencanaMundurForm() {
   if (k && k.fakta) {
     baris.push(
       k.kind === "tepat"
-        ? { kelas: "aman", ikon: "bi-check-circle-fill", teks: tt(`Sudah masuk pabrik ${fmtDate(k.sampai)} — ${hari(k.selisih)} sebelum dibutuhkan.`, `Entered the factory ${fmtDate(k.sampai)} — ${hari(k.selisih)} before needed.`) }
-        : { kelas: "telat", ikon: "bi-x-circle-fill", teks: tt(`Masuk pabrik ${fmtDate(k.sampai)} — ${hari(-k.selisih)} sesudah dibutuhkan.`, `Entered the factory ${fmtDate(k.sampai)} — ${hari(-k.selisih)} after needed.`) },
+        ? { kelas: "aman", ikon: "bi-check-circle-fill", teks: tt(`Sudah masuk pabrik ${fmtDate(k.sampai)}, ${hari(k.selisih)} sebelum dibutuhkan.`, `Reached the factory ${fmtDate(k.sampai)}, ${hari(k.selisih)} before it was needed.`) }
+        : { kelas: "telat", ikon: "bi-x-circle-fill", teks: tt(`Masuk pabrik ${fmtDate(k.sampai)}, ${hari(-k.selisih)} setelah dibutuhkan.`, `Reached the factory ${fmtDate(k.sampai)}, ${hari(-k.selisih)} after it was needed.`) },
     );
   } else if (k && k.sampai) {
     baris.push(
       k.kind === "telat"
-        ? { kelas: "telat", ikon: "bi-exclamation-triangle-fill", teks: tt(`Est. Delivery ${fmtDate(k.sampai)} — ${hari(-k.selisih)} lewat dari kebutuhan.`, `Est. Delivery ${fmtDate(k.sampai)} — ${hari(-k.selisih)} past the need date.`) }
+        ? { kelas: "telat", ikon: "bi-exclamation-triangle-fill", teks: tt(`Est. Delivery ${fmtDate(k.sampai)}, lewat ${hari(-k.selisih)} dari tanggal dibutuhkan.`, `Est. Delivery ${fmtDate(k.sampai)}, ${hari(-k.selisih)} after it is needed.`) }
         : k.kind === "mepet"
-          ? { kelas: "mepet", ikon: "bi-exclamation-circle-fill", teks: tt(`Est. Delivery ${fmtDate(k.sampai)} — cadangan hanya ${hari(k.selisih)}.`, `Est. Delivery ${fmtDate(k.sampai)} — only a ${hari(k.selisih)} margin.`) }
-          : { kelas: "aman", ikon: "bi-check-circle-fill", teks: tt(`Est. Delivery ${fmtDate(k.sampai)} — cadangan ${hari(k.selisih)}.`, `Est. Delivery ${fmtDate(k.sampai)} — ${hari(k.selisih)} margin.`) },
+          ? { kelas: "mepet", ikon: "bi-exclamation-circle-fill", teks: tt(`Est. Delivery ${fmtDate(k.sampai)}, hanya ${hari(k.selisih)} lebih awal.`, `Est. Delivery ${fmtDate(k.sampai)}, only ${hari(k.selisih)} early.`) }
+          : { kelas: "aman", ikon: "bi-check-circle-fill", teks: tt(`Est. Delivery ${fmtDate(k.sampai)}, ${hari(k.selisih)} lebih awal.`, `Est. Delivery ${fmtDate(k.sampai)}, ${hari(k.selisih)} early.`) },
     );
   }
   // ETD yang berlaku vs batasnya -- selama barangnya belum sampai
@@ -411,7 +403,7 @@ function renderRencanaMundurForm() {
     const lewat = calendarDaysBetweenISO(r.etd, etdKini);
     baris.push(
       lewat > 0
-        ? { kelas: "telat", ikon: "bi-exclamation-triangle-fill", teks: tt(`ETD ${fmtDate(etdKini)} — ${hari(lewat)} lewat dari ETD paling lambat.`, `ETD ${fmtDate(etdKini)} — ${hari(lewat)} after the latest ETD.`) }
+        ? { kelas: "telat", ikon: "bi-exclamation-triangle-fill", teks: tt(`ETD ${fmtDate(etdKini)}, lewat ${hari(lewat)} dari ETD paling lambat.`, `ETD ${fmtDate(etdKini)}, ${hari(lewat)} after the latest ETD.`) }
         : { kelas: "aman", ikon: "bi-check-circle-fill", teks: tt(`ETD ${fmtDate(etdKini)} masih dalam batas${lewat < 0 ? ` (${hari(-lewat)} lebih awal)` : ""}.`, `ETD ${fmtDate(etdKini)} is within the limit${lewat < 0 ? ` (${hari(-lewat)} earlier)` : ""}.`) },
     );
   }
@@ -422,7 +414,7 @@ function renderRencanaMundurForm() {
       ${angka(tt("ETD paling lambat", "Latest ETD"), r.etd)}
     </div>
     <div class="rm-ket">${escapeHtml(transit)}${darat ? ` · ${escapeHtml(darat)}` : ""}</div>
-    ${baris.map((b) => `<div class="rm-status rm-status--${b.kelas}"><i class="bi ${b.ikon}" aria-hidden="true"></i> ${escapeHtml(b.teks)}</div>`).join("")}`;
+    <div class="rm-daftar">${baris.map((b) => `<div class="rm-status rm-status--${b.kelas}"><i class="bi ${b.ikon}" aria-hidden="true"></i> ${escapeHtml(b.teks)}</div>`).join("")}</div>`;
 }
 const elNeededForm = $("#fNeededDate");
 if (elNeededForm) {
@@ -519,6 +511,9 @@ if (elActualForm) {
         setFormDeliveryMode("manual");
         showToast(t("m.estimated.delivery.dikunci.mode.berpindah.ke.m"), "info");
       }
+    } else if (formDeliveryMode === "manual") {
+      // Tanggal yang sudah dipatok diganti lagi: panel & pembandingnya ikut
+      syncPredictionForm();
     }
   });
 }
@@ -565,7 +560,10 @@ async function handleCardDateChange(s, field) {
   const mempengaruhiEta = field === "etd";
   if (mempengaruhiEta && etaModeOf(s) === "manual") {
     showConfirm(
-      t("x.eta.mode.manual", { tgl: fmtDate(s.eta) }),
+      {
+        teks: tt("ETA jadwal ini diisi sendiri, jadi tidak ikut berubah saat ETD-nya diganti.", "This schedule's ETA was typed by hand, so it does not change with the new ETD."),
+        rincian: [[tt("ETA Manual", "Manual ETA"), fmtDate(s.eta)], [tt("ETD Baru", "New ETD"), s.etd ? fmtDate(s.etd) : ""]],
+      },
       async () => {
         s.etaMode = "auto";
         await persistFields(s.id, { etaMode: "auto" });
@@ -573,8 +571,8 @@ async function handleCardDateChange(s, field) {
         showToast(t("m.eta.dihitung.ulang.otomatis"), "success");
       },
       {
-        title: tt("ETA Mode Manual", "Manual ETA Mode"),
-        confirmText: tt("Hitung Ulang Otomatis", "Recalculate Automatically"),
+        title: tt("Hitung Ulang ETA?", "Recalculate the ETA?"),
+        confirmText: tt("Hitung Ulang", "Recalculate"),
         cancelText: tt("Pertahankan ETA Manual", "Keep Manual ETA"),
         tone: "primary",
         icon: "bi-magic",

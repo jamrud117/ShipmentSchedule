@@ -60,8 +60,6 @@ body {
 
   /* ---- Permukaan gelap (identitas merek) ---- */
   --d-900: #0b1d33;
-  --d-800: #112a47;
-  --d-700: #183a5f;
   --d-600: #1f4e80;
 
   /* Status: semantik, bukan dekorasi */
@@ -95,9 +93,7 @@ body {
   --text-placeholder: #687583;
 
   /* ---- Ukuran kontrol: tombol & isian satu baris ---- */
-  --ctl-h-sm: 32px;
   --ctl-h: 38px;
-  --ctl-h-lg: 42px;
 
   /* ---- Radius ---- */
   --r-xs: 4px;
@@ -122,7 +118,6 @@ body {
   --sh-sm: 0 1px 2px rgba(11, 29, 51, 0.08);
   --sh-md: 0 6px 16px -8px rgba(11, 29, 51, 0.2), 0 1px 3px rgba(11, 29, 51, 0.06);
   --sh-lg: 0 18px 40px -16px rgba(11, 29, 51, 0.32), 0 3px 8px rgba(11, 29, 51, 0.07);
-  --sh-panel: -22px 0 60px -30px rgba(11, 29, 51, 0.45);
   --sh-focus: 0 0 0 3px rgba(31, 98, 194, 0.28);
 
   /* ---- Fokus: satu warna untuk seluruh aplikasi (lihat FOKUS di
@@ -159,8 +154,6 @@ body {
   --t-md: 0.9375rem;
   --t-lg: 1.0625rem;
   --t-xl: 1.375rem;
-  --t-2xl: 1.875rem;
-  --t-3xl: 2.5rem;
 
   /* ---- Ukuran kerangka aplikasi ---- */
   --topbar-h: 56px; /* bilah atas ponsel & tablet; 0 di desktop (shell.css) */
@@ -230,9 +223,7 @@ body {
   --w-bg-e7f0ff: #e7f0ff;
   --w-bg-e8f5ee: #e8f5ee;
   --w-bg-e9f9ee: #e9f9ee;
-  --w-bg-edf7f1: #edf7f1;
   --w-bg-eef2fc: #eef2fc;
-  --w-bg-eff2fb: #eff2fb;
   --w-bg-f2fbf8: #f2fbf8;
   --w-bg-f3c6c6: #f3c6c6;
   --w-bg-f3eefe: #f3eefe;
@@ -240,7 +231,6 @@ body {
   --w-bg-f8fafc: #f8fafc;
   --w-bg-fbfcfe: #fbfcfe;
   --w-bg-fbfdff: #fbfdff;
-  --w-bg-fde2de: #fde2de;
   --w-bg-fde7e4: #fde7e4;
   --w-bg-fdeaea: #fdeaea;
   --w-bg-ffefcc: #ffefcc;
@@ -250,7 +240,6 @@ body {
   --w-bg-fff7ed: #fff7ed;
   --w-bg-fff8f7: #fff8f7;
   --w-bg-fffaf0: #fffaf0;
-  --w-bg-fffafa: #fffafa;
   --w-garis-b7e0c8: #b7e0c8;
   --w-garis-bfe0cc: #bfe0cc;
   --w-garis-c9d3f0: #c9d3f0;
@@ -355,7 +344,6 @@ body {
     --sh-sm: 0 1px 3px rgba(0, 0, 0, 0.4), 0 1px 2px rgba(0, 0, 0, 0.3);
     --sh-md: 0 4px 12px -4px rgba(0, 0, 0, 0.55), 0 2px 4px rgba(0, 0, 0, 0.3);
     --sh-lg: 0 14px 32px -14px rgba(0, 0, 0, 0.7), 0 4px 8px rgba(0, 0, 0, 0.35);
-    --sh-panel: -22px 0 60px -30px rgba(0, 0, 0, 0.8);
     --sh-focus: 0 0 0 3px rgba(126, 174, 234, 0.38);
     --focus-ring: #7eaeea;
 
@@ -364,9 +352,7 @@ body {
     --w-bg-e7f0ff: #1d283a;
     --w-bg-e8f5ee: #24382d;
     --w-bg-e9f9ee: #1f3b27;
-    --w-bg-edf7f1: #23352a;
     --w-bg-eef2fc: #1d2539;
-    --w-bg-eff2fb: #1d2439;
     --w-bg-f2fbf8: #1e362e;
     --w-bg-f3c6c6: #482424;
     --w-bg-f3eefe: #251c38;
@@ -374,7 +360,6 @@ body {
     --w-bg-f8fafc: #202831;
     --w-bg-fbfcfe: #1a2334;
     --w-bg-fbfdff: #1a2734;
-    --w-bg-fde2de: #3d231f;
     --w-bg-fde7e4: #3c221e;
     --w-bg-fdeaea: #3a1d1d;
     --w-bg-ffefcc: #423821;
@@ -384,7 +369,6 @@ body {
     --w-bg-fff7ed: #382c1c;
     --w-bg-fff8f7: #351e1b;
     --w-bg-fffaf0: #372e1c;
-    --w-bg-fffafa: #341a1a;
     --w-garis-b7e0c8: #3e654e;
     --w-garis-bfe0cc: #40624d;
     --w-garis-c9d3f0: #344167;

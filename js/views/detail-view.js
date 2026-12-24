@@ -36,21 +36,23 @@ function itemFacilitiesCellHtml(it, mode) {
 /* Satu dokumen "nomor · tanggal" (+ lampirannya, PI & LS bisa langsung
    dibuka); beberapa dokumen sejenis (PI, LS, Polis) satu baris masing-
    masing. */
-const dokumenHtml = (d) =>
-  `<div>${escapeHtml(dispVal(d.nomor))}${d.tanggal ? ` <span class="text-muted text-nowrap">· ${fmtDate(d.tanggal)}</span>` : ""}${tautanLampiranHtml(d.berkas)}</div>`;
+const dokumenHtml = (d) => `<div>${detailNomorTanggal(d.nomor, d.tanggal)}${tautanLampiranHtml(d.berkas)}</div>`;
 const daftarDokumenHtml = (daftar) => (daftar || []).map(dokumenHtml).join("") || "—";
+
+/* Nomor dokumen + tanggalnya dalam satu isian: "DD-INV-01 · 16-09-2026".
+   Tanggalnya tidak terpotong di tanda pisah: pindah baris utuh. */
+const detailNomorTanggal = (nomor, tanggal) =>
+  escapeHtml(dispVal(nomor)) + (tanggal ? ` <span class="text-muted text-nowrap">· ${fmtDate(tanggal)}</span>` : "");
 
 /* No. Invoice & No. Packing List. Satu invoice: dua baris seperti dulu.
    Beberapa invoice (dokInvoiceJadwal, helpers.js): tiap invoice satu
    baris -- nomor · tanggal, Packing List-nya di bawahnya bila nomor /
    tanggalnya tidak sama dengan invoicenya -- beserta barang miliknya. */
 function detailBarisInvoice(s) {
-  const nomorTanggal = (nomor, tanggal) =>
-    escapeHtml(dispVal(nomor)) + (tanggal ? ` <span class="text-muted text-nowrap">· ${fmtDate(tanggal)}</span>` : "");
   const daftar = dokInvoiceJadwal(s);
   if (daftar.filter((d) => d.nomor).length < 2) {
     const d = daftar[0] || {};
-    return [detailBaris("No. Invoice", nomorTanggal(d.nomor, d.tanggal)), detailBaris("No. Packing List", nomorTanggal(d.pl, d.plTanggal))];
+    return [detailBaris("No. Invoice", detailNomorTanggal(d.nomor, d.tanggal)), detailBaris("No. Packing List", detailNomorTanggal(d.pl, d.plTanggal))];
   }
   const tanda = kunciInvoiceBarang(s.items || [], daftar);
   const rentang = (k) => {
@@ -63,8 +65,8 @@ function detailBarisInvoice(s) {
   return daftar.map((d, i) => {
     const plSendiri = d.pl && (kunciInvoice(d.pl) !== kunciInvoice(d.nomor) || (d.plTanggal && d.plTanggal !== d.tanggal));
     const isi = [
-      `<div>${nomorTanggal(d.nomor, d.tanggal)}</div>`,
-      plSendiri ? `<div class="text-muted">PL ${nomorTanggal(d.pl, d.plTanggal)}</div>` : "",
+      `<div>${detailNomorTanggal(d.nomor, d.tanggal)}</div>`,
+      plSendiri ? `<div class="text-muted">PL ${detailNomorTanggal(d.pl, d.plTanggal)}</div>` : "",
       rentang(kunciInvoice(d.nomor)) ? `<div class="text-muted">${escapeHtml(rentang(kunciInvoice(d.nomor)))}</div>` : "",
     ].join("");
     return detailBaris(`Invoice ${i + 1} & Packing List`, isi);
@@ -151,11 +153,6 @@ function buildDetailHtml(s) {
     )} </span>${tglJam(revisi)}</span>`;
   };
 
-  /* Nomor dokumen + tanggalnya dalam satu isian: "DD-INV-01 · 16-09-2026".
-     Tanggalnya tidak terpotong di tanda pisah: pindah baris utuh. */
-  const nomorTanggal = (nomor, tanggal) =>
-    escapeHtml(dispVal(nomor)) + (tanggal ? ` <span class="text-muted text-nowrap">· ${fmtDate(tanggal)}</span>` : "");
-
   /* Kolom Daftar Barang: judulnya dipakai <th> sekaligus label tiap sel
      (data-label) saat panelnya sempit dan tiap barang jadi kartu. HS Code
      PALING KIRI, lalu Nama Barang -- urutan dokumen pabean (PIB/PEB per
@@ -196,7 +193,7 @@ function buildDetailHtml(s) {
     ])}`;
 
   if (!cif && !fob) {
-    customsHtml += `<div class="form-text-note detail-kv-catatan">${tt("Incoterm ini bukan CIF maupun FOB — nilai CIF, CIF Rupiah, dan FOB Rupiah otomatis 0.", "This incoterm is neither CIF nor FOB — CIF, CIF Rupiah and FOB Rupiah are 0.")}</div>`;
+    customsHtml += `<div class="form-text-note detail-kv-catatan">${tt("Incoterm ini bukan CIF maupun FOB, jadi nilai CIF, CIF Rupiah, dan FOB Rupiah dianggap 0.", "This incoterm is neither CIF nor FOB, so CIF, CIF Rupiah and FOB Rupiah count as 0.")}</div>`;
   }
 
   if (lbl.showDuty) {
@@ -314,8 +311,8 @@ function buildDetailHtml(s) {
     ${detailDaftar([
       detailBaris("No. Aju", escapeHtml(dispVal(s.noAju))),
       ...detailBarisInvoice(s),
-      detailBaris(udara ? "Master AWB" : "Master B/L", nomorTanggal(s.masterBL, s.masterBLDate)),
-      detailBaris(udara ? "House AWB" : "House B/L", nomorTanggal(s.houseBL, s.houseBLDate)),
+      detailBaris(udara ? "Master AWB" : "Master B/L", detailNomorTanggal(s.masterBL, s.masterBLDate)),
+      detailBaris(udara ? "House AWB" : "House B/L", detailNomorTanggal(s.houseBL, s.houseBLDate)),
       /* Hanya Import. Di Export kolom ini tidak dipakai lagi — muatan
          dicatat lewat kolom Stuffing (s.actual), dan menampilkan
          keduanya membuat orang menebak-nebak mana yang berlaku. */
@@ -330,9 +327,11 @@ function buildDetailHtml(s) {
     ${detailDaftar([
       detailBaris(tt("Moda Transportasi", "Transport Mode"), udara ? tt("Udara", "Air") : tt("Laut", "Sea")),
       detailBaris(vesselNoun(s.transport) + (isTransitRoute(s) ? tt(" (Leg Terakhir)", " (Last Leg)") : ""), escapeHtml(dispVal(carrierNameFromShipment(s)))),
-      // Peti kemas & jenis muatan hanya kiriman laut
-      !udara && detailBaris(tt("No. Kontainer/Seal", "Container/Seal Number"), escapeHtml(dispVal(s.container))),
-      !udara && detailBaris(tt("Jenis Muatan", "Load Type"), escapeHtml(s.muatan || "—")),
+      // Peti kemas, segel, tipe & jenis muatan hanya kiriman laut
+      !udara && detailBaris(tt("No. Kontainer", "Container No."), escapeHtml(dispVal(s.container))),
+      !udara && detailBaris(tt("No. Seal", "Seal No."), escapeHtml(dispVal(s.seal))),
+      !udara && detailBaris(tt("Tipe Kontainer", "Container Type"), escapeHtml(dispVal(teksTipeKontainer(s.containerType)))),
+      !udara && detailBaris(tt("Jenis Muatan", "Load Type"), escapeHtml(s.muatan === "EMPTY" ? "Empty" : s.muatan || "—")),
       detailBaris(tt("No. Kendaraan", "Vehicle No."), escapeHtml(dispVal(s.vehicleNo))),
       detailBaris(tt("Tipe Rute", "Route Type"), isTransitRoute(s)
         ? tt(`Transit (${jumlahSinggah} Terminal Singgah)`, `Transit (${jumlahSinggah} stopover terminal${jumlahSinggah === 1 ? "" : "s"})`)
@@ -380,7 +379,7 @@ function muatRiwayatJadwal(el) {
   if (!el) return;
   const gagal = () => {
     const isi = el.querySelector(".dv-riwayat-isi");
-    if (isi) isi.innerHTML = `<div class="form-text-note">${escapeHtml(tt("Riwayat tidak bisa dimuat (koneksi terputus?).", "The history could not be loaded (connection lost?)."))}</div>`;
+    if (isi) isi.innerHTML = `<div class="form-text-note">${escapeHtml(tt("Riwayatnya tidak bisa dimuat, mungkin koneksinya terputus.", "The history could not be loaded, perhaps the connection dropped."))}</div>`;
   };
   muatModulTunda().then(() => (typeof isiRiwayatJadwal === "function" ? isiRiwayatJadwal(el) : gagal()), gagal);
 }
@@ -490,7 +489,7 @@ function segarkanDetailView() {
   const s = kirimanDenganId(currentDetailId);
   if (!s) {
     closeDetailView();
-    showToast(tt("Jadwal yang sedang dibuka baru saja dihapus pengguna lain.", "The schedule you had open was just deleted by another user."), "warning");
+    showToast(tt("Jadwal yang sedang Anda buka baru saja dihapus pengguna lain.", "Another user just deleted the schedule you had open."), "warning");
     return;
   }
   const badan = $("#detailViewBody");

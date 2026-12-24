@@ -6,6 +6,7 @@ const PAGE_VIEWS = {
   accounts: "#viewAccounts",
   hscode: "#viewHsCode",
   masterlist: "#viewMasterlist",
+  banding: "#viewBanding",
   checker: "#viewChecker",
   overview: "#viewOverview",
   schedule: "#viewList",
@@ -20,6 +21,15 @@ const PAGE_VIEWS = {
    Nomor Dokumen boleh membukanya (bolehBuka, session.js), dan menu yang
    menyala tetap Nomor Dokumen. */
 const HALAMAN_INDUK = { nameplate: "docnum" };
+
+/* Tanda halaman aktif di menu. Di sini, bukan di modul tunda: halaman yang
+   dibuka langsung dari alamatnya (atau F5) tampil sebelum modul tunda
+   termuat, dan dulu yang menyala tetap "Jadwal". */
+function setActivePageNav(page) {
+  document.querySelectorAll("[data-page]").forEach((el) => {
+    el.classList.toggle("active", el.dataset.page === page);
+  });
+}
 
 function showPage(page) {
   Object.entries(PAGE_VIEWS).forEach(([key, sel]) => {
@@ -40,9 +50,7 @@ function showPage(page) {
   // Menu akun ikut ditutup saat berpindah halaman -- kalau tidak, ia
   // tetap menggantung terbuka di atas halaman yang baru.
   if (typeof tutupUserMenu === "function") tutupUserMenu();
-  if (typeof setActivePageNav === "function" && page !== "form") {
-    setActivePageNav(HALAMAN_INDUK[page] || page);
-  }
+  if (page !== "form") setActivePageNav(HALAMAN_INDUK[page] || page);
 }
 
 function showListView() {
@@ -108,6 +116,8 @@ const HALAMAN_HASH = {
   "#/akun": "accounts",
   "#/hscode": "hscode",
   "#/masterlist": "masterlist",
+  "#/banding": "banding",
+  "#/banding/biaya": "banding",
   "#/cek": "checker",
   "#/docnum": "docnum",
   "#/new": "form",
@@ -166,12 +176,7 @@ function router() {
       () => {
         // Layar pembuka yang menunggu modulnya ditutup supaya pesannya terbaca
         if (typeof hideBootScreen === "function") hideBootScreen();
-        showToast(
-          tt("Bagian aplikasi ini gagal dimuat (koneksi terputus?). Muat ulang halaman untuk mencoba lagi.",
-            "This part of the app failed to load (connection lost?). Reload the page to try again."),
-          "danger",
-          { tetap: true, aksi: aksiMuatUlangHalaman() },
-        );
+        modulTundaGagal();
       },
     );
     return;
@@ -201,6 +206,12 @@ function router() {
   // Masterlist: kuota fasilitas & realisasinya
   if (hash === "#/masterlist") {
     showMasterlistView();
+    return;
+  }
+
+  // Banding Quotation: invoice vendor vs semua invoice yang sudah diinput, & tab Hitung Biaya (khusus EXIM)
+  if (halaman === "banding") {
+    showBandingView(hash === "#/banding/biaya" ? "biaya" : "banding");
     return;
   }
 
@@ -347,12 +358,12 @@ function tandaiFormDiubahLain(id, dihapus) {
   ket.dataset.id = id;
   $("#formRemoteTeks").innerHTML = dihapus
     ? tt("<b>Jadwal ini baru saja dihapus pengguna lain.</b> Isian di form ini tidak bisa disimpan lagi.",
-        "<b>This schedule was just deleted by another user.</b> The form can no longer be saved.")
+        "<b>Another user just deleted this schedule.</b> This form can no longer be saved.")
     : simpanAtomikAktif()
-      ? tt("<b>Jadwal ini baru saja diubah pengguna lain.</b> Saat disimpan, perubahan mereka tetap dipertahankan; isian yang sama-sama diubah ditanyakan dulu.",
-          "<b>This schedule was just changed by another user.</b> Saving keeps their changes; fields you both changed are asked about first.")
-      : tt("<b>Jadwal ini baru saja diubah pengguna lain.</b> Form ini belum memuat perubahan itu — kalau disimpan, isian di form ini yang dipakai.",
-          "<b>This schedule was just changed by another user.</b> This form does not include that change yet — saving it keeps what is in this form.");
+      ? tt("<b>Jadwal ini baru saja diubah pengguna lain.</b> Saat disimpan, perubahan mereka tetap dipertahankan. Isian yang sama-sama diubah akan ditanyakan dulu.",
+          "<b>Another user just changed this schedule.</b> Their changes are kept when you save. You are asked first about fields you both changed.")
+      : tt("<b>Jadwal ini baru saja diubah pengguna lain.</b> Form ini belum memuat perubahannya. Kalau disimpan, isian di form ini yang dipakai.",
+          "<b>Another user just changed this schedule.</b> This form does not show those changes yet. If you save, this form's entries are used.");
   $("#btnFormRemoteMuat").hidden = !!dihapus;
   ket.classList.remove("d-none");
 }
@@ -460,16 +471,16 @@ function penjagaFormMenahan() {
     /* tanpa riwayat (berkas lokal): halaman tetap form */
   }
   showConfirm(
-    tt("Isian di form jadwal ini belum disimpan. Kalau ditinggalkan sekarang, perubahannya hilang.",
-      "This schedule form has unsaved changes. Leaving now discards them."),
+    tt("Isian di form jadwal ini belum disimpan. Kalau ditinggalkan, perubahannya hilang.",
+      "This schedule form has unsaved changes. If you leave, they are lost."),
     () => {
       lewatiPenjagaForm = true;
       location.hash = hash;
     },
     {
-      title: tt("Perubahan Belum Disimpan", "Unsaved Changes"),
+      title: tt("Tinggalkan Tanpa Menyimpan?", "Leave Without Saving?"),
       confirmText: tt("Tinggalkan", "Leave"),
-      cancelText: tt("Tetap Di Sini", "Stay Here"),
+      cancelText: tt("Tetap di Sini", "Stay Here"),
       tone: "warning",
       icon: "bi-exclamation-triangle-fill",
     },
@@ -498,12 +509,16 @@ function pesanBentrok(bentrok, nama, pada, mode) {
         ? tt(`${b[sisi]} barang`, `${b[sisi]} item${b[sisi] === 1 ? "" : "s"}`)
         : tt(`${b[sisi]} terminal`, `${b[sisi]} terminal${b[sisi] === 1 ? "" : "s"}`)
       : nilaiKolomTampil(b.kolom, b[sisi]);
-  const baris = bentrok.map((b) => `• ${labelKolomJadwal(b.kolom, mode)} — ${tt("Anda", "You")}: ${nilai(b, "saya")} · ${nama}: ${nilai(b, "mereka")}`);
   const waktu = pada ? ` (${fmtWaktuJadwal(pada)})` : "";
-  return tt(
-    `${nama} menyimpan jadwal ini${waktu} sesudah form ini dibuka. Isian yang sama-sama diubah:\n${baris.join("\n")}\n\nPerubahan ${nama} di isian lain tetap dipertahankan.`,
-    `${nama} saved this schedule${waktu} after this form was opened. Fields you both changed:\n${baris.join("\n")}\n\n${nama}'s changes to other fields are kept.`,
-  );
+  return {
+    teks: tt(`${nama} menyimpan jadwal ini${waktu} setelah Anda membuka formnya. Isian ini sama-sama diubah:`,
+      `${nama} saved this schedule${waktu} after you opened the form. You both changed these fields:`),
+    tabel: {
+      kepala: [tt("Isian", "Field"), tt("Isian Anda", "Your Entry"), nama],
+      baris: bentrok.map((b) => [labelKolomJadwal(b.kolom, mode), nilai(b, "saya"), nilai(b, "mereka")]),
+    },
+    catatan: tt(`Perubahan ${nama} di isian lain tetap dipertahankan.`, `${nama}'s changes to other fields are kept.`),
+  };
 }
 
 function saatSimpanBentrok(hasil, ctx, laporan) {
@@ -645,6 +660,8 @@ function renderFormPage(id) {
     $("#fVessel").value = s.vessel || "";
     $("#fVoyage").value = s.voyage || "";
     $("#fContainer").value = s.container || "";
+    $("#fSeal").value = s.seal || "";
+    $("#fContainerType").value = kodeTipeKontainer(s.containerType);
     $("#fVehicleNo").value = s.vehicleNo || "";
     $("#fMuatan").value = s.muatan || "";
     $("#fOrigin").value = s.origin || "";
@@ -687,6 +704,8 @@ function renderFormPage(id) {
     draftItems = JSON.parse(
       JSON.stringify(s.items && s.items.length ? s.items : [newItem()]),
     );
+    // Goods Category tersimpan tidak diganti berkas impor (jenis-hs.js)
+    draftItems.forEach((it) => (it._jenisManual = "simpan"));
     /* Tarif BM per barang (tarif-hs.js): tarif jadwal lama (kolom
        `tarif`, sebelum tarifnya per barang) turun ke barang yang belum
        bertarif. Sidik tetap dari data TERSIMPAN (s.items), jadi barang
@@ -715,6 +734,8 @@ function renderFormPage(id) {
       "fVessel",
       "fVoyage",
       "fContainer",
+      "fSeal",
+      "fContainerType",
       "fVehicleNo",
       "fOrigin",
       "fDestination",
@@ -931,7 +952,7 @@ function tandaiCiplBeda() {
   const beda = bedaInvoicePackingList();
   ket.hidden = !beda.length;
   ket.textContent = beda.length
-    ? `${kalimatBedaCipl(beda)}. ${tt("Seharusnya nomor & tanggal Invoice dan Packing List sama — periksa dokumennya.", "Invoice and Packing List number & date should match — check the documents.")}`
+    ? `${kalimatBedaCipl(beda)}. ${tt("Nomor dan tanggal Invoice dengan Packing List seharusnya sama. Periksa dokumennya.", "The Invoice and Packing List should have the same number and date. Check the documents.")}`
     : "";
   ["fPackingList", "fPackingListDate"].forEach((id, i) => {
     const el = $("#" + id);
@@ -1102,7 +1123,7 @@ function gugurkanRevisiForm(field) {
   if (!gugur.length) return "";
   const teks = gugur.map((k) => `${LABEL_TANGGAL_REVISI[k]} ${fmtDate(sumber[k])}`).join(" & ");
   kosongkanRevisiForm(gugur);
-  return tt(`${teks} dihapus — ${field.toUpperCase()} yang baru yang berlaku.`, `${teks} removed — the new ${field.toUpperCase()} is now in force.`);
+  return tt(`${teks} dihapus. Yang berlaku sekarang ${field.toUpperCase()} yang baru.`, `${teks} removed. The new ${field.toUpperCase()} now applies.`);
 }
 
 /* EXPORT YANG BELUM BERANGKAT TIDAK BOLEH TETAP "DELIVERED".
@@ -1123,8 +1144,8 @@ function kembalikanStatusBelumBerangkat() {
   const el = $("#fStatus");
   el.value = "process";
   el.dispatchEvent(new Event("change", { bubbles: true }));
-  return tt(`ETD ${fmtDate(berlaku)} belum lewat — status dikembalikan ke ${statusLabel("process", "export")}.`,
-    `ETD ${fmtDate(berlaku)} has not passed — status set back to ${statusLabel("process", "export")}.`);
+  return tt(`ETD ${fmtDate(berlaku)} belum lewat, jadi statusnya kembali ke ${statusLabel("process", "export")}.`,
+    `ETD ${fmtDate(berlaku)} has not passed, so the status is back to ${statusLabel("process", "export")}.`);
 }
 
 /* Satu toast untuk satu perubahan: kalimat-kalimatnya digabung, bukan
@@ -1157,7 +1178,7 @@ $("#fEtdUpdate").addEventListener("change", (e) => {
 $("#btnHapusRevisi").addEventListener("click", () => {
   kosongkanRevisiForm(["etdUpdate", "etaUpdate"].filter((k) => $(KOTAK_REVISI[k]).value));
   kabarkanForm(
-    tt("Tanggal revisi dikosongkan — ETD & ETA di atas yang berlaku.", "Revised dates cleared — ETD & ETA above are now in force."),
+    tt("Tanggal revisi dikosongkan. Yang berlaku ETD dan ETA di atas.", "Revised dates cleared. The ETD and ETA above apply."),
     kembalikanStatusBelumBerangkat(),
   );
 });
@@ -1197,8 +1218,8 @@ function selaraskanTibaDariStatus() {
     delete tgl.dataset.sebelum;
     delete tgl.dataset.sebelumJam;
     syncStatusTibaHint();
-    return tt(`In Factory diisi ${fmtDate(tgl.value)} — ubah kalau barangnya masuk pabrik di tanggal lain.`,
-      `In Factory set to ${fmtDate(tgl.value)} — change it if the goods entered the factory on another date.`);
+    return tt(`In Factory diisi ${fmtDate(tgl.value)}. Ubah kalau barangnya masuk pabrik di tanggal lain.`,
+      `In Factory is set to ${fmtDate(tgl.value)}. Change it if the goods reached the factory on another date.`);
   }
   if (!tgl.value) return "";
   const lama = tgl.value;
@@ -1207,7 +1228,7 @@ function selaraskanTibaDariStatus() {
   tgl.value = "";
   jam.value = "";
   syncStatusTibaHint();
-  return tt(`In Factory ${fmtDate(lama)} dikosongkan — barangnya belum masuk pabrik.`, `In Factory ${fmtDate(lama)} cleared — the goods have not entered the factory.`);
+  return tt(`In Factory ${fmtDate(lama)} dikosongkan, karena barangnya belum masuk pabrik.`, `In Factory ${fmtDate(lama)} was cleared, because the goods have not reached the factory.`);
 }
 
 function selaraskanStatusDariTiba() {
@@ -1298,8 +1319,10 @@ function susunPayloadForm(cleanItems, routeType) {
     forwarderPic: $("#fForwarderPic").value.trim(),
     vessel: $("#fVessel").value.trim(),
     voyage: $("#fVoyage").value.trim(),
-    // Peti kemas & jenis muatan hanya kiriman laut (muatanKiriman / kontainerKiriman)
+    // Peti kemas, segel, tipe & jenis muatan hanya kiriman laut (muatanKiriman / kontainerKiriman, helpers.js)
     container: kontainerKiriman({ transport: $("#fTransport").value, container: $("#fContainer").value.trim() }),
+    seal: segelKiriman({ transport: $("#fTransport").value, seal: $("#fSeal").value.trim() }),
+    containerType: tipeKontainerKiriman({ transport: $("#fTransport").value, containerType: $("#fContainerType").value }),
     // No. Kendaraan bebas format: disimpan persis seperti diketik (tepi spasi saja yang dibuang)
     vehicleNo: $("#fVehicleNo").value.trim(),
     muatan: muatanKiriman({ transport: $("#fTransport").value, muatan: $("#fMuatan").value }),
@@ -1384,7 +1407,7 @@ $("#btnSaveShipment").addEventListener("click", async () => {
   const rumusSalah = typeof terapkanRumusBarangSemua === "function" ? terapkanRumusBarangSemua() : null;
   if (rumusSalah) {
     showToast(
-      tt("Rumus di Daftar Barang belum benar — perbaiki kotak yang bergaris merah. Contoh: =1250*4", "A formula in the Item List is invalid — fix the box outlined in red. Example: =1250*4"),
+      tt("Ada rumus yang salah di Daftar Barang. Perbaiki kotak yang bergaris merah. Contoh: =1250*4", "The Item List has an invalid formula. Fix the box outlined in red. Example: =1250*4"),
       "danger",
       { judul: tt("Rumus tidak valid", "Invalid formula") },
     );
@@ -1415,7 +1438,7 @@ $("#btnSaveShipment").addEventListener("click", async () => {
       : [];
   if (routeType === "transit" && cleanStops.length === 0) {
     showToast(
-      tt('Mohon tambahkan minimal 1 Terminal Transit, atau ganti Tipe Rute ke "Direct".', 'Please add at least 1 Transit Terminal, or change the Route Type to "Direct".'),
+      tt("Tambahkan minimal 1 Terminal Transit, atau ganti Tipe Rute ke \"Direct\".", "Add at least 1 Transit Terminal, or change the Route Type to \"Direct\"."),
       "danger",
       { judul: tt("Belum lengkap", "Incomplete") },
     );
@@ -1428,13 +1451,25 @@ $("#btnSaveShipment").addEventListener("click", async () => {
   const id = $("#fId").value;
   const { payload, barangSimpan } = susunPayloadForm(cleanItems, routeType);
 
-  /* NOMOR GANDA (cek-duplikat.js): hanya House B/L-AWB yang sudah
-     dipakai jadwal lain yang ditanyakan dulu -- jadwal yang sama tidak
-     terbuat dua kali. Tetap bisa disimpan. No. Aju, No. SPPB/PEB,
-     invoice & Master B/L-AWB boleh sama ("CONSIGNEE NOTE", konsolidasi). */
-  const ganda = periksaNomorGandaForm();
-  if (ganda.length) {
-    showConfirm(pesanNomorGanda(ganda), () => simpanJadwalForm(id, payload, barangSimpan, cleanStops), {
+  /* NOMOR GANDA (cek-duplikat.js) -- jadwal yang sama tidak terbuat dua
+     kali. No. Invoice yang sudah dipakai supplier / customer yang sama:
+     DITOLAK. B/L-AWB yang sudah dipakai jadwal lain: ditanyakan, tetap
+     bisa disimpan. Tombolnya mati selama database dibaca -- klik kedua
+     tidak boleh menyimpan dua kali. */
+  const btnSimpan = $("#btnSaveShipment");
+  btnSimpan.disabled = true;
+  let nomor;
+  try {
+    nomor = await periksaNomorSimpan();
+  } finally {
+    btnSimpan.disabled = false;
+  }
+  if (nomor.tolak.length) {
+    tahanInvoiceDobel(nomor.tolak);
+    return;
+  }
+  if (nomor.tanya.length) {
+    showConfirm(pesanNomorGanda(nomor.tanya), () => simpanJadwalForm(id, payload, barangSimpan, cleanStops), {
       title: tt("Nomor Sudah Dipakai Jadwal Lain", "Number Already Used by Another Schedule"),
       confirmText: tt("Tetap Simpan", "Save Anyway"),
       cancelText: tt("Periksa Lagi", "Review"),
@@ -1452,17 +1487,17 @@ $("#btnSaveShipment").addEventListener("click", async () => {
 function pesanGagalSimpanJadwal(err) {
   const kode = err && err.code;
   if (kode === "P0002" || /JADWAL_TIDAK_ADA/.test((err && err.message) || "")) {
-    return tt("Jadwal ini tidak bisa disimpan: sudah dihapus pengguna lain, atau peran Anda tidak boleh mengubahnya. Tidak ada yang berubah.",
-      "This schedule could not be saved: another user deleted it, or your role may not change it. Nothing was changed.");
+    return tt("Jadwal ini tidak bisa disimpan. Mungkin sudah dihapus pengguna lain, atau peran Anda tidak boleh mengubahnya.",
+      "This schedule can't be saved. Another user may have deleted it, or your role may not change it.");
   }
   if (kode === "42501") {
-    return tt("Database menolak simpanan ini (hak akses). Tidak ada yang berubah — minta admin memeriksa peran akun Anda.",
-      "The database rejected this save (permissions). Nothing was changed — ask an admin to check your account role.");
+    return tt("Jadwal tidak tersimpan karena akun Anda tidak punya izin. Minta admin memeriksa peran akun Anda.",
+      "The schedule was not saved because your account has no permission. Ask the admin to check your role.");
   }
   if (kode === "BENTROK" || kode === "TERPOTONG") return err.message;
   if (typeof rpcSimpanJadwalAda !== "undefined" && rpcSimpanJadwalAda === true) {
-    return tt("Gagal menyimpan jadwal ke database. Tidak ada yang berubah — isian masih di form, coba Simpan lagi.",
-      "Could not save the schedule to the database. Nothing was changed — your entries are still in the form, try Save again.");
+    return tt("Jadwal gagal disimpan. Isian Anda masih ada di form, jadi coba Simpan lagi.",
+      "The schedule could not be saved. Your entries are still in the form, so try Save again.");
   }
   return t("m.gagal.menyimpan.jadwal.ke.database");
 }
@@ -1479,7 +1514,7 @@ async function simpanJadwalForm(id, payload, cleanItems, cleanStops) {
   const originalLabel = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML =
-    '<span class="spinner-border spinner-border-sm" role="status"></span> ' + tt("Menyimpan...", "Saving...");
+    '<span class="spinner-border spinner-border-sm" role="status"></span> ' + tt("Menyimpan…", "Saving…");
   try {
     if (adaLampiranTertundaForm()) {
       try {
@@ -1512,7 +1547,7 @@ async function simpanJadwalForm(id, payload, cleanItems, cleanStops) {
       const ikut = laporan.ikutMereka.map((k) => labelKolomJadwal(k, laporan.mode));
       showToast(
         ikut.length
-          ? tt(`Jadwal tersimpan. Perubahan ${laporan.nama} di ${ikut.join(", ")} ikut dipertahankan.`,
+          ? tt(`Jadwal tersimpan. Perubahan ${laporan.nama} di ${ikut.join(", ")} tetap dipertahankan.`,
               `Schedule saved. ${laporan.nama}'s changes to ${ikut.join(", ")} were kept.`)
           : t("m.jadwal.berhasil.disimpan"),
         "success",

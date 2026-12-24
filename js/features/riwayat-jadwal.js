@@ -46,10 +46,10 @@ async function isiRiwayatJadwal(el) {
     isi.innerHTML = `<div class="form-text-note">${escapeHtml(
       riwayatTabelBelumAda(error)
         ? typeof canEdit === "function" && canEdit()
-          ? tt(`Riwayat belum aktif: jalankan ${BERKAS_MIGRASI_RIWAYAT} di Supabase (SQL Editor) sekali. Perubahan sesudahnya tercatat di sini.`,
-              `History is not enabled yet: run ${BERKAS_MIGRASI_RIWAYAT} in Supabase (SQL Editor) once. Changes after that are listed here.`)
+          ? tt(`Riwayat belum aktif. Jalankan ${BERKAS_MIGRASI_RIWAYAT} di Supabase sekali saja; perubahan sesudahnya tercatat di sini.`,
+              `History is not on yet. Run ${BERKAS_MIGRASI_RIWAYAT} in Supabase just once; later changes are recorded here.`)
           : tt("Riwayat perubahan belum diaktifkan.", "Change history is not enabled yet.")
-        : tt("Riwayat tidak bisa dimuat (koneksi terputus?).", "The history could not be loaded (connection lost?)."),
+        : tt("Riwayatnya tidak bisa dimuat, mungkin koneksinya terputus.", "The history could not be loaded, perhaps the connection dropped."),
     )}</div>`;
     return;
   }
@@ -83,7 +83,7 @@ function riwayatDaftarUbahHtml(judul, lama, baru) {
     isi = `<span class="rw-ket">${escapeHtml(tt("urutan / isian lain diubah", "order / other fields changed"))}</span>`;
   } else {
     isi = potong(buang, "−", "rw-lama") + potong(tambah, "+", "rw-baru");
-    if (lama && baru) isi += `<span class="rw-ket">${escapeHtml(tt(`${lama.length} → ${baru.length} baris`, `${lama.length} → ${baru.length} rows`))}</span>`;
+    if (lama && baru) isi += `<span class="rw-ket">${escapeHtml(tt(`${lama.length} → ${baru.length} baris`, `${lama.length} → ${baru.length} row(s)`))}</span>`;
   }
   return `<li><span class="rw-label">${escapeHtml(judul)}</span> <span class="rw-daftar">${isi}</span></li>`;
 }
@@ -112,7 +112,7 @@ function riwayatUbahanHtml(ubahan, mode) {
 
 function riwayatDaftarHtml(rows, mode) {
   if (!rows.length) {
-    return `<div class="form-text-note">${escapeHtml(tt("Belum ada perubahan yang tercatat sejak riwayat diaktifkan.", "No changes recorded since the history was enabled."))}</div>`;
+    return `<div class="form-text-note">${escapeHtml(tt("Belum ada perubahan yang tercatat.", "No changes recorded yet."))}</div>`;
   }
   const AKSI = { tambah: tt("Membuat jadwal", "Created the schedule"), ubah: tt("Mengubah", "Changed"), hapus: tt("Menghapus jadwal", "Deleted the schedule") };
   const item = rows

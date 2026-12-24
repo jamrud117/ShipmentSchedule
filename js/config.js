@@ -10,8 +10,39 @@ const SUPABASE_ANON_KEY = "sb_publishable_ZMgHTAl6ELfm4UeR-Gqn6w_by8JbSFd";
 const supabaseClient = window.supabase.createClient(
   SUPABASE_URL,
   SUPABASE_ANON_KEY,
-  { realtime: { worker: typeof Worker === "function" } },
+  { realtime: { worker: typeof Worker === "function" }, global: { fetch: ambilLewatAwal } },
 );
+
+/* PERMINTAAN SAAT APLIKASI DIBUKA (profil & jadwal) dikirim lebih dulu oleh
+   js/auth/login-awal.js, sebelum skrip aplikasi terbaca. Di sini jawabannya
+   dijemput -- hanya untuk permintaan yang SAMA PERSIS (alamat, kepala,
+   sesi) dan berhasil; selain itu diminta seperti biasa.
+
+   Resep kunjungan berikutnya (alamat & kepala, TANPA sesi) dicatat dari
+   permintaan yang dikirim sebelum initAuth() selesai. Kolom atau versi
+   pustaka yang berganti karena itu membetulkan dirinya sendiri: sekali
+   buka tanpa percepatan, sesudahnya resepnya sudah yang baru. */
+const RESEP_AWAL = "exim.permintaan-awal";
+const resepAwal = [];
+function ambilLewatAwal(alamat, opsi) {
+  const minta = () => fetch(alamat, opsi);
+  const saatBuka = typeof authState !== "undefined" && !authState.siap;
+  if (!saatBuka || typeof alamat !== "string" || !alamat.startsWith(SUPABASE_URL + "/rest/v1/") || (opsi && opsi.method && opsi.method !== "GET")) return minta();
+  const kepala = Object.fromEntries(new Headers((opsi || {}).headers));
+  const { authorization, ...tanpaSesi } = kepala;
+  resepAwal.push({ alamat, kepala: tanpaSesi });
+  try {
+    localStorage.setItem(RESEP_AWAL, JSON.stringify(resepAwal));
+  } catch (e) {
+    /* Penyimpanan ditolak: kunjungan berikutnya tanpa percepatan. */
+  }
+  const peta = window.__permintaanAwal;
+  const awal = peta && peta.get(alamat);
+  if (!awal) return minta();
+  peta.delete(alamat); // satu jawaban hanya bisa dibaca sekali
+  const sama = Object.keys({ ...kepala, ...awal.kepala }).every((k) => kepala[k] === awal.kepala[k]);
+  return sama ? awal.janji.then((r) => (r.ok ? r : minta()), minta) : minta();
+}
 
 /* CONSTANTS */
 // Label di sini cuma default
@@ -37,12 +68,13 @@ function emailFromUsername(username) {
   return String(username || "").trim().toLowerCase() + "@" + INTERNAL_MAIL_DOMAIN;
 }
 
-/* Dibangun ULANG tiap dipanggil, bukan objek tetap.
+/* Dibangun sekali per BAHASA, bukan sekali saat berkas dimuat.
 
    Isinya lewat t(), dan t() membaca bahasa yang sedang aktif. Objek
    yang dinilai sekali saat berkas dimuat akan MEMBEKU pada bahasa saat
    itu — mengganti bahasa tidak akan mengubah satu label pun sampai
-   halaman dimuat ulang.
+   halaman dimuat ulang. Dibangun ulang tiap dibaca pun mahal: papan
+   membacanya puluhan kali per baris.
 
    Namanya dipertahankan (MODE_LABELS) lewat getter di bawah supaya
    pemanggil yang sudah ada tidak perlu diubah. */
@@ -95,12 +127,14 @@ function buildModeLabels() {
 
 /* Getter: MODE_LABELS.import tetap bisa dibaca seperti objek biasa,
    tapi nilainya selalu dari bahasa yang sedang aktif. */
+const labelPerBahasa = {};
+const labelModeKini = () => labelPerBahasa[activeLang] || (labelPerBahasa[activeLang] = buildModeLabels());
 const MODE_LABELS = {
   get import() {
-    return buildModeLabels().import;
+    return labelModeKini().import;
   },
   get export() {
-    return buildModeLabels().export;
+    return labelModeKini().export;
   },
 };
 
@@ -126,9 +160,9 @@ function portNoun(which, transport, mode) {
    ditulis rapi oleh tangan pada akhirnya selalu berantakan, dan yang
    berantakan bikin orang ragu apakah urutannya punya arti.
 
-   localeCompare, bukan sort() polos: sort() polos membandingkan kode
-   karakter, jadi huruf beraksen atau angka di awal nama akan mendarat
-   di tempat yang tidak diduga. */
+   sort() polos cukup: semuanya huruf besar A–Z & spasi. localeCompare()
+   membuat peramban menyiapkan aturan urut bahasa -- ±8 ms di komputer
+   cepat -- di tengah pembacaan skrip, sebelum papan tampil. */
 const JENIS_OPTIONS = urutkanJenis([
   "BARANG MODAL",
   "BARANG JADI",
@@ -138,7 +172,7 @@ const JENIS_OPTIONS = urutkanJenis([
 ]);
 
 function urutkanJenis(daftar) {
-  return daftar.slice().sort((a, b) => a.localeCompare(b, "id"));
+  return daftar.slice().sort();
 }
 
 /* Nilai lama tersimpan dalam Huruf Kapital Di Awal ("Bahan Baku"),
@@ -184,7 +218,7 @@ function jenisOptionsUntuk(nilai) {
 }
 
 /* Jenis fasilitas yang sudah dikenal aplikasi -- NILAI TERSIMPAN.
-   "E-COO" ditampilkan sebagai "COO" (skbJenisLabel, item-table.js);
+   "E-COO" ditampilkan sebagai "COO" (skbJenisLabel, skb-bawaan.js);
    nilainya sendiri dibiarkan supaya data lama & hasil impor tetap
    terbaca. */
 const SKB_TYPE_OPTIONS = ["BM", "PPN", "PPH", "Masterlist", "E-COO", "Lainnya"];

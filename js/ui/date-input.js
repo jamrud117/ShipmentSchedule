@@ -117,7 +117,7 @@ function ktSegarkanJudul(el) {
       ? tanggalLokal(dt, activeLang === "en" ? "en-GB" : "id-ID", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })
       : "";
   } else {
-    judul = el.readOnly || el.disabled ? "" : tt("Ketik tanggal dalam format apa saja, mis. 5/11/26 atau 5 nov 2026", "Type a date in any format, e.g. 5/11/26 or 5 Nov 2026");
+    judul = el.readOnly || el.disabled ? "" : tt("Tanggal bisa diketik bebas, mis. 5/11/26 atau 5 nov 2026", "Type the date any way you like, e.g. 5/11/26 or 5 Nov 2026");
   }
   if (judul && ktPunyaIkon(el)) judul += tt(" · Kalender: F4 / Alt+↓", " · Calendar: F4 / Alt+↓");
   el.title = judul;

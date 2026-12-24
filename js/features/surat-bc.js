@@ -185,12 +185,6 @@ function suratTglDok(iso) {
 // "No / Tgl" -- bagian yang kosong dilewati
 const suratNoTgl = (no, tgl) => [String(no || "").trim(), suratTglDok(tgl)].filter(Boolean).join(" / ");
 
-// Teks bebas jadwal: "-" / "—" = kosong
-const suratBersih = (v) => {
-  const s = String(v == null ? "" : v).replace(/\s+/g, " ").trim();
-  return s === "-" || s === "—" ? "" : s;
-};
-
 /* Kode negara ISO -> nama negara dalam bahasa Indonesia, kapital */
 function suratNamaNegara(kode) {
   const k = String(kode || "").toUpperCase();
@@ -293,7 +287,7 @@ function suratInvoiceJadwal(s) {
       ? dokInvoiceDariKolomLama(s && s.invoice, s && s.invoiceDate, "", "")
       : [{ nomor: s && s.invoice, tanggal: s && s.invoiceDate }];
   return dok
-    .map((d) => ({ nomor: suratBersih(d && d.nomor), tanggal: String((d && d.tanggal) || "").slice(0, 10) }))
+    .map((d) => ({ nomor: teksIsi(d && d.nomor), tanggal: String((d && d.tanggal) || "").slice(0, 10) }))
     .filter((d) => d.nomor || d.tanggal);
 }
 
@@ -342,18 +336,18 @@ function suratDataDariJadwal(s) {
   const tiba = effectiveEta(s);
   const ppjk = pihak.ppjk || {};
   return {
-    noAju: suratBersih(s.noAju),
+    noAju: teksIsi(s.noAju),
     invoiceList,
     invoiceRef: invoiceList.map((d) => suratNoTgl(d.nomor, d.tanggal)).join("; "),
     // Nama Penerbit Invoice = penjual di Data PIB, atau shipper jadwal
-    shipper: suratBersih((pihak.penjual || {}).nama) || suratBersih(s.party),
-    consignee: suratBersih((pihak.importir || {}).nama) || SURAT_BC_PERUSAHAAN.nama,
-    awb: [s.masterBL, s.houseBL].map(suratBersih).filter(Boolean).join(" / "),
-    mawbNo: suratBersih(s.masterBL),
+    shipper: teksIsi((pihak.penjual || {}).nama) || teksIsi(s.party),
+    consignee: teksIsi((pihak.importir || {}).nama) || SURAT_BC_PERUSAHAAN.nama,
+    awb: [s.masterBL, s.houseBL].map(teksIsi).filter(Boolean).join(" / "),
+    mawbNo: teksIsi(s.masterBL),
     mawbTgl: String(s.masterBLDate || "").slice(0, 10),
-    hawbNo: suratBersih(s.houseBL),
+    hawbNo: teksIsi(s.houseBL),
     hawbTgl: String(s.houseBLDate || "").slice(0, 10),
-    koliBerat: [suratBersih(s.package), bruto ? `${suratAngka(bruto)} KGS` : ""].filter(Boolean).join(" / "),
+    koliBerat: [teksIsi(s.package), bruto ? `${suratAngka(bruto)} KGS` : ""].filter(Boolean).join(" / "),
     namaBarang: barang.map((b) => b.nama).join(", "),
     negaraAsal: suratNegaraAsalJadwal(s),
     // Surat Tanpa Bukti Bayar: pengangkut & tanggal TIBA yang berlaku (revisi delay bila ada)
@@ -371,8 +365,8 @@ function suratDataDariJadwal(s) {
     recipient: suratKantorBc(s),
     moda,
     barang,
-    ppjk: { nama: suratBersih(ppjk.nama), npwp: suratBersih(ppjk.npwp), alamat: suratBersih(ppjk.alamat) },
-    forwarder: suratBersih(s.forwarder),
+    ppjk: { nama: teksIsi(ppjk.nama), npwp: teksIsi(ppjk.npwp), alamat: teksIsi(ppjk.alamat) },
+    forwarder: teksIsi(s.forwarder),
   };
 }
 
@@ -417,19 +411,19 @@ function suratDataDariJadwalEkspor(s) {
     .map((it) => ({
       nama: itemDisplayName(it),
       sn: "",
-      jumlah: [Number(it.qty) ? suratAngka(Number(it.qty)) : "", suratBersih(it.satuan).toUpperCase()].filter(Boolean).join(" "),
+      jumlah: [Number(it.qty) ? suratAngka(Number(it.qty)) : "", teksIsi(it.satuan).toUpperCase()].filter(Boolean).join(" "),
     }))
     .filter((b) => b.nama);
   return {
     invoiceList: suratInvoiceJadwal(s),
     nilaiBarang: nilai ? `${valuta} ${suratAngka(nilai)}` : "",
-    teKoli: suratBersih(s && s.package),
+    teKoli: teksIsi(s && s.package),
     teBerat: bruto ? `${suratAngka(bruto)} KG` : "",
     teTujuan: negara ? suratKataJudul(suratNamaNegara(negara)) : "",
     recipient: suratKantorEkspor(s),
     barangTemp: barang,
-    ppjk: { nama: suratBersih(ppjk.nama), npwp: suratBersih(ppjk.npwp), alamat: suratBersih(ppjk.alamat) },
-    forwarder: suratBersih(s && s.forwarder),
+    ppjk: { nama: teksIsi(ppjk.nama), npwp: teksIsi(ppjk.npwp), alamat: teksIsi(ppjk.alamat) },
+    forwarder: teksIsi(s && s.forwarder),
   };
 }
 
@@ -531,7 +525,7 @@ function suratPpjkGambar() {
   const kotak = suratPpjkKotak();
   if (!kotak || typeof pilihanGambar !== "function") return;
   pilihanGambar(kotak, suratPpjkDaftar().map((p) => p.nama), {
-    kosong: tt("— pilih PPJK —", "— choose a PPJK —"),
+    kosong: tt("Pilih PPJK…", "Select a PPJK…"),
     tambah: tt("+ Tambah PPJK baru…", "+ Add a new PPJK…"),
     sentinel: SURAT_PPJK_BARU,
   });
@@ -604,8 +598,8 @@ async function suratPpjkSimpan(entri, opsi) {
     if (!(opsi && opsi.diam)) {
       showToast(
         tt(
-          "Data PPJK belum tersimpan ke daftar — pastikan migration-report-settings.sql sudah dijalankan.",
-          "The PPJK data was not saved to the list — make sure migration-report-settings.sql has been run.",
+          "Data PPJK belum masuk daftar. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
+          "The PPJK was not added to the list. Make sure migration-report-settings.sql has been run in Supabase.",
         ),
         "warning",
       );
@@ -626,7 +620,7 @@ async function suratPpjkHapus(nama) {
     showToast(tt(`${nama} dibuang dari daftar PPJK.`, `${nama} was removed from the PPJK list.`), "success");
   } catch (e) {
     console.error(e);
-    showToast(tt("Daftar PPJK gagal disimpan. Periksa sambungan lalu coba lagi.", "The PPJK list could not be saved. Check the connection and try again."), "danger");
+    showToast(tt("Daftar PPJK gagal disimpan. Periksa koneksi internet, lalu coba lagi.", "The PPJK list could not be saved. Check your internet connection, then try again."), "danger");
   }
 }
 
@@ -657,8 +651,8 @@ function suratPpjkTambah(kotak) {
     title: tt("Tambah PPJK baru", "Add a new PPJK"),
     icon: "bi-building-add",
     desc: tt(
-      "PPJK langsung terpilih dan tersimpan di daftar untuk semua pengguna. Data yang diubah di form ikut tersimpan saat nomor surat diterbitkan.",
-      "The PPJK is selected right away and saved to the list for everyone. Data changed on the form is saved too when the letter number is issued.",
+      "PPJK ini langsung terpilih dan masuk daftar untuk semua pengguna. Datanya bisa Anda lengkapi di form.",
+      "This PPJK is selected right away and added to everyone's list. You can complete its details in the form.",
     ),
     okText: tt("Tambah", "Add"),
     fields: [
@@ -821,7 +815,7 @@ function suratFotoInfoTeks(f) {
   if (!f) return tt("Belum ada foto", "No photo yet");
   const ukuran = typeof ukuranBerkasTeks === "function" && f.ukuran ? ukuranBerkasTeks(f.ukuran) : "";
   if (f.path) return [tt("Tersimpan", "Saved"), ukuran].filter(Boolean).join(" · ");
-  if (f.lama) return tt("Foto lama · dipindah ke penyimpanan berkas saat disimpan", "Old photo · moved to file storage on save");
+  if (f.lama) return tt("Foto lama · dipindahkan ke penyimpanan saat disimpan", "Old photo · moved to file storage when you save");
   return [tt("Baru", "New"), ukuran, tt("diunggah saat terbit / simpan", "uploaded on issue / save")].filter(Boolean).join(" · ");
 }
 
@@ -860,7 +854,7 @@ function renderSuratLampiran() {
           </div>`;
         })
         .join("")
-    : `<div class="sl-kosong">${escapeHtml(tt("Belum ada foto. Tambahkan foto barang — atau seret ke sini.", "No photos yet. Add photos of the goods — or drag them here."))}</div>`;
+    : `<div class="sl-kosong">${escapeHtml(tt("Belum ada foto. Tambahkan foto barang, atau seret ke sini.", "No photos yet. Add photos of the goods, or drag them here."))}</div>`;
   if (typeof suratIsiGambarKecil === "function") suratIsiGambarKecil(box);
 }
 
@@ -1013,9 +1007,9 @@ function suratSegarkanAsuransi(panel, opsi) {
   if (!ket) return;
   const isi = asr.value.trim();
   ket.textContent = hitung
-    ? `${tt("0,5%", "0.5%")} × ${cfr.value.trim()} = ${hitung}` +
-      (isi && isi !== hitung ? tt(" — Nilai Asuransi diketik sendiri.", " — Insurance Value typed manually.") : "")
-    : tt("Dihitung 0,5% dari Nilai CFR.", "Calculated as 0.5% of the CFR Value.");
+    ? `0.5% × ${cfr.value.trim()} = ${hitung}` +
+      (isi && isi !== hitung ? tt(". Nilai Asuransi diketik sendiri.", ". Insurance Value typed by hand.") : "")
+    : tt("Dihitung 0.5% dari Nilai CFR.", "Calculated as 0.5% of the CFR Value.");
 }
 
 /* Bagian Pernyataan Nilai Asuransi tampil untuk suratnya sendiri, dan
@@ -1160,7 +1154,7 @@ function suratPerbaruiLabelAngkut(panel) {
   // Label lama "Flight & Tanggal Tiba" (data-label-angkut)
   const lama = panel.querySelector("[data-label-angkut]");
   if (lama) lama.textContent = suratLabel("flightTiba", jenis, laut);
-  const grup = { bc: tt("Surat Bea Cukai — tercetak & Word", "Customs Letters — print & Word"), umum: tt("Surat Lain — nomor saja", "Other Letters — number only") };
+  const grup = { bc: tt("Surat Bea Cukai: Cetak dan Word", "Customs Letters: Print and Word"), umum: tt("Surat Lain: Hanya Nomor", "Other Letters: Number Only") };
   panel.querySelectorAll("optgroup[data-surat-grup]").forEach((g) => {
     if (grup[g.dataset.suratGrup]) g.label = grup[g.dataset.suratGrup];
   });
@@ -1252,8 +1246,8 @@ function suratValidasi(panel) {
     if (l.ket.trim() && !l.foto) {
       errors.push(
         tt(
-          `Lampiran ${i + 1} (${l.ket.trim()}) belum ada fotonya — pilih fotonya atau hapus lampirannya.`,
-          `Attachment ${i + 1} (${l.ket.trim()}) has no photo yet — choose the photo or remove the attachment.`,
+          `Lampiran ${i + 1} (${l.ket.trim()}) belum ada fotonya. Pilih fotonya, atau hapus lampiran itu.`,
+          `Attachment ${i + 1} (${l.ket.trim()}) has no photo yet. Choose its photo, or remove the attachment.`,
         ),
       );
     }
@@ -1497,15 +1491,16 @@ function suratPulihkanDraf(x) {
       const s = suratJadwalEksporTertaut();
       if (!s) return;
       showConfirm(
-        tt(
-          "Invoice, nilai, koli, berat, negara tujuan, barang & PPJK diisi ulang dari jadwal export yang ditautkan — termasuk yang sudah diubah. Nomor seri yang sudah diketik tetap menempel ke barang bernama sama.",
-          "The invoice, value, packages, weight, destination, goods & PPJK are refilled from the linked export schedule — including ones you changed. Typed serial numbers stay with goods of the same name.",
-        ),
+        {
+          teks: tt("Invoice, nilai, koli, berat, negara tujuan, barang, dan PPJK diisi ulang dari jadwal export yang ditautkan. Isian yang sudah Anda ubah ikut tertimpa.",
+            "The invoice, value, packages, weight, destination, goods and PPJK are refilled from the linked export schedule. Fields you changed are overwritten."),
+          catatan: tt("Nomor seri yang sudah diketik tetap ada di barang yang namanya sama.", "Serial numbers you typed stay on goods with the same name."),
+        },
         () => {
           suratIsiDariJadwalEkspor(s, { paksa: true });
           showToast(tt("Isian surat diisi ulang dari jadwal.", "The letter fields were refilled from the schedule."), "success");
         },
-        { title: tt("Ambil Ulang dari Jadwal?", "Refill From Schedule?"), confirmText: tt("Ambil Ulang", "Refill"), icon: "bi-arrow-repeat" },
+        { title: tt("Isi Ulang dari Jadwal?", "Refill from Schedule?"), confirmText: tt("Isi Ulang", "Refill"), tone: "warning", icon: "bi-arrow-repeat" },
       );
       return;
     }
@@ -1530,15 +1525,16 @@ function suratPulihkanDraf(x) {
       const s = suratJadwalTertaut();
       if (!s) return;
       showConfirm(
-        tt(
-          "Isian kiriman, invoice, barang & PPJK diisi ulang dari jadwal yang ditautkan — termasuk yang sudah diubah. Fungsi barang yang sudah diketik tetap menempel ke barang bernama sama.",
-          "The shipment, invoice, goods & PPJK fields are refilled from the linked schedule — including ones you changed. Typed functions stay with goods of the same name.",
-        ),
+        {
+          teks: tt("Data kiriman, invoice, barang, dan PPJK diisi ulang dari jadwal yang ditautkan. Isian yang sudah Anda ubah ikut tertimpa.",
+            "The shipment, invoice, goods and PPJK fields are refilled from the linked schedule. Fields you changed are overwritten."),
+          catatan: tt("Fungsi barang yang sudah diketik tetap ada di barang yang namanya sama.", "Functions you typed stay on goods with the same name."),
+        },
         () => {
           suratIsiDariJadwal(s, { paksa: true });
           showToast(tt("Isian surat diisi ulang dari jadwal.", "The letter fields were refilled from the schedule."), "success");
         },
-        { title: tt("Ambil Ulang dari Jadwal?", "Refill From Schedule?"), confirmText: tt("Ambil Ulang", "Refill"), icon: "bi-arrow-repeat" },
+        { title: tt("Isi Ulang dari Jadwal?", "Refill from Schedule?"), confirmText: tt("Isi Ulang", "Refill"), tone: "warning", icon: "bi-arrow-repeat" },
       );
       return;
     }
@@ -1547,9 +1543,13 @@ function suratPulihkanDraf(x) {
       const entri = kotak && suratPpjkCari(kotak.value);
       if (!entri) return;
       showConfirm(
-        tt(`${entri.nama} dibuang dari daftar PPJK tersimpan (untuk semua pengguna). Surat yang sudah terbit tidak berubah.`, `${entri.nama} is removed from the saved PPJK list (for everyone). Issued letters do not change.`),
+        {
+          teks: tt("PPJK ini dihapus dari daftar tersimpan untuk semua pengguna.", "This PPJK is removed from the saved list for everyone."),
+          rincian: [["PPJK", entri.nama]],
+          catatan: tt("Surat yang sudah terbit tidak berubah.", "Issued letters do not change."),
+        },
         () => suratPpjkHapus(entri.nama),
-        { title: tt("Buang PPJK dari Daftar?", "Remove PPJK From the List?"), confirmText: tt("Buang", "Remove"), icon: "bi-trash3" },
+        { title: tt("Hapus PPJK dari Daftar?", "Remove PPJK from the List?"), confirmText: tt("Hapus PPJK", "Remove PPJK"), icon: "bi-trash3" },
       );
       return;
     }
@@ -2312,7 +2312,7 @@ function suratBukaCetak(rows, opsi) {
     muat: async () => {
       const peta = typeof suratFotoSiapkan === "function" ? await suratFotoSiapkan(rows) : new Map();
       const gagal = typeof suratFotoGagal === "function" ? suratFotoGagal(peta) : 0;
-      if (gagal) showToast(tt(`${gagal} foto lampiran tidak bisa diambil — ditandai "Foto tidak ditemukan".`, `${gagal} attachment photo(s) could not be fetched — marked "Foto tidak ditemukan".`), "warning");
+      if (gagal) showToast(tt(`${gagal} foto lampiran gagal diambil dan ditandai "Foto tidak ditemukan".`, `${gagal} attachment photo(s) could not be loaded and are marked "Foto tidak ditemukan".`), "warning");
       return `<!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <title>${escapeHtml(o.judul || "Surat")}</title>

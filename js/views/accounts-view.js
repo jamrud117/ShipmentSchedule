@@ -37,8 +37,8 @@ async function loadAccounts(opsi) {
     box.innerHTML = `
       <div class="panel-empty">
         <i class="bi bi-exclamation-triangle"></i>
-        ${tt("Gagal memuat daftar akun. Pastikan <code>auth-roles-migration.sql</code> sudah dijalankan.",
-            "Failed to load accounts. Make sure <code>auth-roles-migration.sql</code> has been run.")}
+        ${tt("Daftar akun gagal dimuat. Pastikan <code>auth-roles-migration.sql</code> sudah dijalankan di Supabase.",
+            "The accounts could not be loaded. Make sure <code>auth-roles-migration.sql</code> has been run in Supabase.")}
       </div>`;
     return;
   }
@@ -115,9 +115,11 @@ function renderAccounts() {
                berdomain internal membuat akun baru terlihat "tidak
                punya email" sementara akun lama (yang domainnya belum
                ikut berubah) menampilkannya -- dua baris yang bentuknya
-               berbeda tanpa alasan yang bisa dilihat pengguna. -->
-          <span class="acct-email">@${escapeHtml(r.username || "—")}${
-            r.email ? " · " + escapeHtml(r.email) : ""
+               berbeda tanpa alasan yang bisa dilihat pengguna.
+               data-tanpa-judul: <wbr> memecah surelnya jadi dua potong,
+               potongan depannya terbaca kata biasa ("Yogi@...") -->
+          <span class="acct-email" data-tanpa-judul>@${escapeHtml(r.username || "—")}${
+            r.email ? " · " + escapeHtml(r.email).replace("@", "<wbr>@") : ""
           }</span>
         </div>
         <span class="acct-since">${r.created_at ? fmtDate(r.created_at.slice(0, 10)) : ""}</span>
@@ -253,7 +255,7 @@ async function editAccount(id) {
       const u = (v.user || "").trim().toLowerCase();
       if (!(v.nama || "").trim()) return tt("Nama lengkap harus diisi.", "Full name is required.");
       if (!/^[a-z0-9._-]{3,}$/.test(u))
-        return tt("Username minimal 3 karakter: huruf, angka, titik, garis.", "Username must be at least 3 characters: letters, digits, dots, dashes.");
+        return tt("Username minimal 3 karakter: huruf, angka, titik, atau garis.", "The username needs at least 3 characters: letters, digits, dots or dashes.");
       if (accountRows.some((x) => x.id !== id && (x.username || "").toLowerCase() === u))
         return t("s.username.itu.sudah.dipakai.akun.lain");
 
@@ -340,8 +342,15 @@ async function deleteAccount(id) {
   if (!baris) return;
 
   showConfirm(
-    tt(`Hapus akun "${baris.username || baris.email}" secara permanen? Pengguna ini langsung kehilangan akses.`,
-      `Permanently delete the account "${baris.username || baris.email}"? This user loses access immediately.`),
+    {
+      teks: tt("Pengguna ini langsung tidak bisa membuka aplikasi.", "This user can't open the app from now on."),
+      rincian: [
+        [tt("Nama", "Name"), baris.full_name],
+        ["Username", baris.username],
+        ["Email", baris.email],
+      ],
+      permanen: true,
+    },
     async () => {
       const { error } = await supabaseClient.rpc("admin_delete_user", {
         p_id: id,
@@ -479,8 +488,8 @@ async function registerAccount() {
     if (galatPeran) {
       console.error(galatPeran);
       info.className = "reg-info is-error";
-      info.textContent = tt(`Akun "${username}" dibuat, tetapi masih Nonaktif. Pilih perannya di daftar akun.`,
-        `Account "${username}" was created but is still Inactive. Choose its role in the account list.`);
+      info.textContent = tt(`Akun "${username}" dibuat, tetapi belum aktif. Pilih perannya di daftar akun.`,
+        `Account "${username}" was created, but is not active yet. Choose its role in the account list.`);
       ["#regName", "#regUsername", "#regPassword"].forEach((sel) => ($(sel).value = ""));
       await loadAccounts();
       return;
@@ -490,8 +499,8 @@ async function registerAccount() {
   info.className = "reg-info is-ok";
   info.textContent =
     data && data.user && !data.session
-      ? tt(`Akun "${username}" dibuat. Kalau login-nya masih ditolak, jalankan ulang auth-roles-migration.sql.`,
-          `Account "${username}" created. If its sign-in is still rejected, re-run auth-roles-migration.sql.`)
+      ? tt(`Akun "${username}" dibuat. Kalau belum bisa masuk, jalankan lagi auth-roles-migration.sql di Supabase.`,
+          `Account "${username}" was created. If it can't sign in, run auth-roles-migration.sql in Supabase again.`)
       : t("x.akun.dibuat.viewer", { nama: username });
 
   ["#regName", "#regUsername", "#regPassword"].forEach(
@@ -508,7 +517,6 @@ async function registerAccount() {
 function showAccountView() {
   showPage("accounts");
   window.scrollTo(0, 0);
-  paintTodayStamps();
   loadAccounts();
   // Panel Cadangan data: kapan terakhir dicadangkan (features/cadangan-data.js)
   if (typeof cadanganSegarkan === "function") cadanganSegarkan();

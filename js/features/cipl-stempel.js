@@ -8,7 +8,7 @@
    Indonesia tercetak di ruang tanda tangan Commercial Invoice & Packing
    List (di bawah "For and on behalf of / PT. DYNAMIC DESIGN INDONESIA",
    di atas garis "Authorized Signature") dan Shipping Instruction (di
-   atas "SIGN & STAMP") -- cetakan maupun unduhan Excel.
+   atas "Authorized Signature"-nya) -- cetakan maupun unduhan Excel.
 
    GAMBARNYA VEKTOR (HD di ukuran & printer mana pun), digambar ulang
    dari stempel yang diberikan pengguna:
@@ -25,6 +25,10 @@
    Hanya untuk PT. DYNAMIC DESIGN INDONESIA: nama PT tanda tangan lain
    (isian ciplTtdPt) -> CI & PL tanpa stempel (stempelPtDdi). Shipping
    Instruction selalu surat berkop PT DDI, jadi ikut sakelarnya saja.
+
+   Dipakai juga SURAT JALAN LOKAL (21 Des 2026): sakelar doStempel form
+   Delivery Order -> stempel di kotak "Delivered by," (SJL_STEMPEL_MM,
+   surat-jalan-lokal-print.js).
 ================================================================== */
 
 const STEMPEL_DDI_SVG =
@@ -213,10 +217,11 @@ const STEMPEL_DDI_PNG =
   "YLOLNz9Qanf+kCvn20b2Xn9PoLwVo0/MmuI5/AVjCA0AAAAAAAAAsBz/B94rcHYZ9fpvAAAAAElFTkSuQmCC";
 
 /* Tinggi stempel di kertas: CI / PL di ruang tanda tangan 50 mm (sisa
-   ruang kosongnya +-39 mm), SI di ruang 84 px (+-22 mm) antara "Regards,"
-   dan "SIGN & STAMP". */
+   ruang kosongnya +-39 mm). SI di ruang antara "Regards," dan "Authorized
+   Signature" (CIPL_SI_RUANG_TTD, cipl-print.js): 84-130 px menurut sisa
+   halamannya -- ruang yang lebih pendek mengecilkan stempelnya. */
 const STEMPEL_CIPL_MM = 30;
-const STEMPEL_SI_MM = 19;
+const STEMPEL_SI_MM = 30;
 
 // Nama PT penanda tangan = PT Dynamic Design Indonesia (ejaan / tanda baca bebas)
 function stempelPtDdi(nama) {
@@ -231,3 +236,20 @@ function stempelPtDdi(nama) {
 function stempelSpek(tinggiMm, letak) {
   return { src: STEMPEL_DDI_SRC, png: STEMPEL_DDI_PNG, hMm: tinggiMm, wMm: tinggiMm * STEMPEL_DDI_RASIO, letak: letak || "tengah" };
 }
+
+/* Contoh kecil stempel di samping sakelar-sakelarnya (Pengaturan Cetak
+   CIPL & form Surat Jalan Lokal) -- gambarnya dari sini, bukan disalin ke
+   index.html. Redupnya selama Off murni CSS (docnum.css). */
+function stempelPasangContoh(akar) {
+  const root = akar || (typeof document !== "undefined" ? document : null);
+  if (!root || !root.querySelectorAll) return 0;
+  let n = 0;
+  root.querySelectorAll("img.cipl-stempel-contoh").forEach((im) => {
+    if (im.getAttribute("src") !== STEMPEL_DDI_SRC) {
+      im.setAttribute("src", STEMPEL_DDI_SRC);
+      n++;
+    }
+  });
+  return n;
+}
+stempelPasangContoh();

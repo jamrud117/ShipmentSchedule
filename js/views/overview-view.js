@@ -126,7 +126,7 @@ function renderTaskQueue() {
 
   if (note) {
     note.textContent = tasks.length
-      ? tt(`${tasks.length} hal · buku ${activeMode === "import" ? "Import" : "Export"}`, `${tasks.length} items · ${activeMode === "import" ? "Import" : "Export"} book`)
+      ? tt(`${tasks.length} hal · buku ${activeMode === "import" ? "Import" : "Export"}`, `${tasks.length} item(s) · ${activeMode === "import" ? "Import" : "Export"} book`)
       : "";
   }
 
@@ -134,8 +134,8 @@ function renderTaskQueue() {
     box.innerHTML = `
       <div class="panel-empty">
         <i class="bi bi-check2-circle"></i>
-        ${tt("Tidak ada yang tertunda. Semua jadwal di buku ini masih sesuai rencana dan dokumennya lengkap.",
-            "Nothing pending. Every schedule in this book is on plan and its documents are complete.")}
+        ${tt("Tidak ada yang tertunda. Semua jadwal sesuai rencana dan dokumennya lengkap.",
+            "Nothing is pending. Every schedule is on plan and its documents are complete.")}
       </div>`;
     return;
   }
@@ -173,7 +173,7 @@ function renderTaskQueue() {
         <span class="task-main">
           <span class="task-goods">${escapeHtml(barang)}</span>
           <span class="task-party${semua.length ? "" : " is-sama"}">${escapeHtml(dispVal(tugas.s.party))}</span>
-          <span class="task-detail">${escapeHtml(tugas.detail)}${
+          <span class="task-detail">${escapeHtml(tugas.detail).replace(/\bE-COO\b/g, '<span class="text-nowrap">$&</span>')}${
             punyaHouse
               ? ` · ${labelHouse} <span class="mono">${escapeHtml(tugas.s.houseBL)}</span>`
               : ""
@@ -263,9 +263,9 @@ function rataDelayKapalHtml() {
       const rinci = x.telat
         ? tt(
             `${x.telat} dari ${x.n} kiriman telat · tepat jadwal ${x.tepat}% · paling lama ${x.maks} hari`,
-            `${x.telat} of ${x.n} shipments late · on schedule ${x.tepat}% · longest ${x.maks} days`,
+            `${x.telat} of ${x.n} shipment(s) late · on schedule ${x.tepat}% · longest ${x.maks} day(s)`,
           )
-        : tt(`${x.n} kiriman, semua tepat jadwal`, `${x.n} shipments, all on schedule`);
+        : tt(`${x.n} kiriman, semua tepat jadwal`, `${x.n} shipment(s), all on schedule`);
       return `<div class="stat-line">
           <span class="stat-line-label"><i class="bi ${ikon}"></i> ${escapeHtml(label)}
             <small class="acc-detail">${escapeHtml(rinci)}</small></span>
@@ -291,12 +291,12 @@ function rataDelayKapalHtml() {
       <div class="acc-note">${
         ekspor
           ? tt(
-              "Dibanding ETD rencana; kenyataan dari tahap Sailing/ATD atau ETD revisi. Jadwal lewat tanpa revisi dihitung tepat waktu.",
-              "Against the planned ETD; actuals from the Sailing/ATD step or the revised ETD. Past schedules without a revision count as on time.",
+              "Dibandingkan dengan ETD rencana. Tanggal sebenarnya diambil dari tahap Sailing/ATD atau ETD revisi. Tanpa revisi, dianggap tepat waktu.",
+              "Compared with the planned ETD. The actual date comes from the Sailing/ATD step or the revised ETD. Without a revision it counts as on time.",
             )
           : tt(
-              "Dibanding ETA rencana; kenyataan dari Berths/ATA (juga kiriman lain di kapal yang sama), Manifest, atau ETA revisi. Jadwal yang selesai tanpa revisi dihitung tepat waktu.",
-              "Against the planned ETA; actuals from Berths/ATA (including other shipments on the same vessel), the Manifest, or the revised ETA. Completed schedules without a revision count as on time.",
+              "Dibandingkan dengan ETA rencana. Tanggal sebenarnya diambil dari Berths/ATA, Manifest, atau ETA revisi. Tanpa revisi, dianggap tepat waktu.",
+              "Compared with the planned ETA. The actual date comes from Berths/ATA, the Manifest or the revised ETA. Without a revision it counts as on time.",
             )
       }</div>
     </div>`;
@@ -453,7 +453,7 @@ function renderOverview() {
     const buku = activeMode === "import" ? "Import" : "Export";
     sub.innerHTML = tt(
       `Buku <b>${buku}</b> · <b>${totalSemua}</b> pengiriman · <b>${jatuhHariIni}</b> jatuh hari ini · <b>${selesai}</b> selesai`,
-      `<b>${buku}</b> book · <b>${totalSemua}</b> shipments · <b>${jatuhHariIni}</b> due today · <b>${selesai}</b> done`,
+      `<b>${buku}</b> book · <b>${totalSemua}</b> shipment(s) · <b>${jatuhHariIni}</b> due today · <b>${selesai}</b> done`,
     );
   }
   const qa = $("#ovQaNewLabel");
@@ -516,7 +516,7 @@ function gambarAkurasi(box, hasil) {
       const rinci = r.n
         ? tt(
             `meleset rata-rata ${r.mae} hari · ${r.n} kiriman`,
-            `off by ${r.mae} days on average · ${r.n} shipments`,
+            `off by ${r.mae} day(s) on average · ${r.n} shipment(s)`,
           )
         : tt("belum ada kiriman selesai", "no completed shipments yet");
       return `<div class="stat-line">
@@ -530,8 +530,8 @@ function gambarAkurasi(box, hasil) {
     <div class="acc-head">${tt("Tepat ±1 hari", "Within ±1 day")}</div>
     ${isi}
     <div class="acc-note">${tt(
-      "Tiap kiriman yang sudah tiba diprediksi ulang hanya dari riwayat sebelum ETD-nya, lalu dibandingkan dengan kenyataannya.",
-      "Each arrived shipment is re-predicted using only the history before its ETD, then compared with what actually happened.",
+      "Tiap kiriman yang sudah tiba diprediksi ulang dengan data sebelum berangkat, lalu dibandingkan dengan tanggal sebenarnya.",
+      "Every arrived shipment is predicted again with the data known before departure, then compared with the actual date.",
     )}</div>`;
 }
 

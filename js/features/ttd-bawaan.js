@@ -77,8 +77,8 @@ function ttdBawaanSegarkan(jenis) {
   const ikon = tombol.querySelector(".bi");
   if (ikon) ikon.className = "bi " + (sama ? "bi-bookmark-check" : "bi-bookmark-plus");
   tombol.title = sama
-    ? tt("Nama & jabatan di bawah sudah menjadi bawaan setiap pengajuan baru", "The names & titles below are already the default for every new request")
-    : tt("Jadikan nama & jabatan di bawah bawaan setiap pengajuan baru", "Make the names & titles below the default for every new request");
+    ? tt("Nama dan jabatan di bawah sudah menjadi bawaan pengajuan baru", "The names and titles below are already the default for new requests")
+    : tt("Jadikan nama dan jabatan di bawah sebagai bawaan pengajuan baru", "Make the names and titles below the default for new requests");
 }
 
 function ttdBawaanMuatLokal(jenis) {
@@ -148,8 +148,8 @@ async function ttdBawaanSimpan(jenis) {
     console.error(galat);
     showToast(
       tt(
-        "Bawaan penanda tangan hanya tersimpan di peramban ini — database belum menerimanya. Pastikan migration-report-settings.sql sudah dijalankan.",
-        "The default signatories were saved in this browser only — the database did not accept them. Make sure migration-report-settings.sql has been run.",
+        "Penanda tangan baru tersimpan di browser ini, belum di database. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
+        "The signatories are only saved in this browser, not in the database. Make sure migration-report-settings.sql has been run in Supabase.",
       ),
       "warning",
       { judul: tt("Belum tersimpan untuk semua", "Not saved for everyone yet") },
@@ -157,7 +157,7 @@ async function ttdBawaanSimpan(jenis) {
     return false;
   }
   showToast(
-    tt("Nama & jabatan ini kini terisi otomatis di setiap pengajuan baru.", "These names & titles now fill in automatically on every new request."),
+    tt("Nama dan jabatan ini sekarang terisi sendiri di pengajuan baru.", "These names and titles now fill in by themselves on new requests."),
     "success",
     { judul: tt("Penanda tangan disimpan", "Signatories saved") },
   );

@@ -34,7 +34,6 @@
 ================================================================== */
 :root {
   --pl-navy: #0b1d33;
-  --pl-navy-2: #112a47;
   --pl-navy-3: #183a5f;
   --pl-kabut: #ebf0ee;
   --pl-kabut-2: #f5f8f7;
@@ -45,7 +44,6 @@
   --pl-garis-kontrol: #7f939d;
   --pl-garis-tombol: #c9d5d1;
   --pl-arus: #506773; /* teks kedua: 5,9 : 1 di atas putih */
-  --pl-air: #d8eaf1; /* isian dari dokumen, info */
   --pl-air-muda: #f1f7f9;
   --pl-pasir: #f3e6b8; /* perhatian, belum bayar, stabilo beda */
   --pl-kuningan: #c79a3e;
@@ -303,7 +301,8 @@ body::-webkit-scrollbar,
     z-index: 1030;
     display: grid;
     grid-auto-flow: column;
-    grid-auto-columns: minmax(0, 1fr);
+    /* Sama lebar, tetapi tidak lebih sempit dari tulisannya ("Cek Dokumen" di layar 320px) */
+    grid-auto-columns: minmax(max-content, 1fr);
     height: calc(64px + env(safe-area-inset-bottom, 0px));
     padding-bottom: env(safe-area-inset-bottom, 0px);
     background: var(--pl-permukaan);
@@ -412,21 +411,9 @@ html[data-halaman="form"] body .fab-top {
 .board-sub b {
   color: var(--pl-navy);
 }
-.bt-kartu,
-.board-today {
-  display: none !important;
-}
-/* Ringkasan: tanggal hari ini tetap, sebaris kecil di atas judul */
-#viewOverview .board-today {
-  display: flex !important;
-  margin: 0 0 6px;
-  color: var(--pl-arus);
-  font-weight: 600;
-}
-#viewOverview .board-today > .bi,
-#viewOverview .board-today-label,
-#viewOverview .board-today-date::before {
-  display: none;
+/* Jumlah akun per peran: satu baris selama layarnya muat */
+#viewAccounts .board-sub {
+  max-width: none;
 }
 #viewDocNum .board-sub,
 #viewChecker .board-sub {
@@ -434,8 +421,7 @@ html[data-halaman="form"] body .fab-top {
 }
 /* Ringkasan di ponsel: judul ("11 Hal Perlu Ditindak Hari Ini") SATU
    baris -- hurufnya mengecil mengikuti lebar layar & tidak dilebarkan;
-   sakelar Export | Import selebar layar, dua tombol sama lebar; tanggal
-   hari ini di pojok kanan atas. */
+   sakelar Export | Import selebar layar, dua tombol sama lebar. */
 @media (max-width: 767.98px) {
   #viewOverview .board-title {
     font-size: clamp(1rem, 5vw, 1.5rem);
@@ -456,11 +442,6 @@ html[data-halaman="form"] body .fab-top {
   #viewOverview .mode-tabs--board button {
     justify-content: center;
     min-height: 40px;
-  }
-  /* Tanggal hari ini di POJOK KANAN ATAS kepala (19 Des 2026), judul tetap di kiri */
-  #viewOverview .board-head .board-today {
-    justify-self: end;
-    text-align: right;
   }
 }
 
@@ -493,9 +474,12 @@ html[data-halaman="form"] body .fab-top {
   font-weight: 600;
 }
 
-/* Tombol utama: navy pekat, teks putih */
+/* Tombol utama: navy pekat, teks putih. ".btn.…": Bootstrap mengosongkan latar
+   .btn yang difokus papan ketik -- tanpa ini tombolnya jadi putih. */
 .btn-teal,
 .btn-primary-navy,
+.btn.btn-teal,
+.btn.btn-primary-navy,
 .btn-save-primary,
 .btn-note-send,
 .btn-add-skb,
@@ -519,6 +503,7 @@ html[data-halaman="form"] body .fab-top {
 .btn-quiet,
 .btn-more,
 .btn-form-cancel,
+.btn.btn-form-cancel,
 .btn-import-excel,
 .mst-tombol {
   background: var(--pl-permukaan);
@@ -567,7 +552,6 @@ a:hover {
 @media screen {
   :root[data-tema="gelap"] {
     --pl-navy: #eef2f6; /* "tinta" di mode gelap = teks terang */
-    --pl-navy-2: #112a47;
     --pl-navy-3: #1f4e80;
     --pl-kabut: #0b1d33;
     --pl-kabut-2: #112a47;
@@ -577,7 +561,6 @@ a:hover {
     --pl-garis-kontrol: #5f7d9c;
     --pl-garis-tombol: #2f5680;
     --pl-arus: #b4cde6;
-    --pl-air: #12384a;
     --pl-air-muda: #14304a;
     --pl-pasir: #3a3418;
     --pl-biru: #7faae3;
@@ -695,12 +678,9 @@ a:hover {
   :root[data-tema="gelap"] .notif-lencana {
     color: #0b1d33;
   }
-  /* Ikon keadaan kosong & teks merah Bootstrap (#dc3545 = 3,2 : 1) */
+  /* Ikon keadaan kosong */
   :root[data-tema="gelap"] .panel-empty i {
     color: var(--p-400);
-  }
-  :root[data-tema="gelap"] .text-danger {
-    color: var(--ts-danger) !important;
   }
   /* Laporan Biaya: aksen navy #1e3a5f (kepala, nomor bagian, kartu KPI
      yang disorot, garis kiri "In Short") sama gelapnya dengan permukaan
@@ -760,7 +740,6 @@ a:hover {
 ================================================================== */
 :root {
   --pl-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --pl-ease-keluar: cubic-bezier(0.4, 0, 1, 1);
 }
 
 /* ---- Kepala halaman ---- */
@@ -987,9 +966,10 @@ a:hover {
 
 /* ---- Kepala kolom & kisi baris ---- */
 .papan {
+  /* Kolom terakhir SEBARIS: kapsul status, menu aksi "..." & panah buka */
   --papan-kolom: minmax(190px, 1.45fr) minmax(170px, 1fr) 72px 92px 98px 128px
-    104px 72px;
-  --papan-area: "barang rute etd eta actual dok status aksi";
+    162px;
+  --papan-area: "barang rute etd eta actual dok status";
   --papan-celah: 14px;
   --papan-tepi: 18px;
 }
@@ -1001,6 +981,24 @@ a:hover {
   column-gap: var(--papan-celah);
   padding-left: var(--papan-tepi);
   padding-right: var(--papan-tepi);
+}
+/* Papan SANGAT LEBAR (layar 1.800px ke atas): Supplier & Barang berhenti di
+   460px -- isinya tidak pernah lebih panjang -- dan sisanya dibagi ke rute,
+   tanggal & dokumen. Dulu kolom pertama melebar sampai 960px kosong
+   sementara tanggal & dokumen berdesakan di ujung kanan (23 Des 2026). */
+@container papan (width > 1500px) {
+  .papan-kepala,
+  .papan-ringkas {
+    --papan-kolom: minmax(190px, 460px) minmax(170px, 1.5fr) minmax(72px, 0.4fr) minmax(92px, 0.42fr) minmax(98px, 0.44fr) minmax(128px, 0.55fr) 162px;
+    --papan-celah: 20px;
+  }
+}
+/* Penanda kapal di garis rute digeser lewat transform (selebar garisnya):
+   tanpa dipotong di tepi baris, kotaknya menonjol keluar layar ponsel --
+   bidang tata letak melebar sampai 671px, dan yang berposisi fixed (menu
+   aksi, toast) jatuh di luar layar. */
+.papan-ringkas {
+  overflow-x: clip;
 }
 .papan-kepala {
   padding-top: 8px;
@@ -1038,9 +1036,6 @@ a:hover {
 .papan-kepala > span:nth-child(7) {
   grid-area: status;
 }
-.papan-kepala > span:nth-child(8) {
-  grid-area: aksi;
-}
 /* SEMUA judul kolom rata tengah di atas kolomnya. Isinya: ETD, ETA,
    Est. Delivery / Stuffing & Status rata tengah (.pr-tgl, .pr-status);
    Dokumen -- balok progres + hitungannya di tengah, keterangan "Next: ..."
@@ -1075,9 +1070,6 @@ a:hover {
 }
 .pr-status {
   grid-area: status;
-}
-.pr-aksi {
-  grid-area: aksi;
 }
 
 /* ---- Baris ---- */
@@ -1132,15 +1124,13 @@ a:hover {
 /* BARIS DIBUKA: rute, ETD, ETA, Est. Delivery & Dokumen di baris ringkas
    disembunyikan -- semuanya ada di rincian tepat di bawahnya (jalur
    selebar baris, kotak tanggal, balok dokumen di kepala Progres
-   Dokumen). Tinggal pemasok & invoice, status, pensil & tutup -- dan
-   kisinya ikut berganti jadi tiga kolom: pemasok mengisi sisa baris
-   (namanya sebaris, tidak terlipat ke kolom Supplier yang sempit), pil
-   status RAPAT di samping pensil, bukan tertinggal di bawah kepala
-   kolom Status dengan celah kosong selebar kolom-kolom yang disembunyikan. */
+   Dokumen). Tinggal pemasok & invoice yang mengisi sisa baris (namanya
+   sebaris, tidak terlipat ke kolom Supplier yang sempit); kapsul status,
+   menu aksi & panahnya tetap di tempat yang sama seperti saat tertutup. */
 .papan-baris.is-buka > .papan-ringkas {
-  --papan-kolom: minmax(0, 1fr) auto auto;
-  --papan-area: "barang status aksi";
-  column-gap: 10px;
+  --papan-kolom: minmax(0, 1fr) auto;
+  --papan-area: "barang status";
+  grid-template-rows: auto;
 }
 .papan-baris.is-buka > .papan-ringkas > :is(.pr-rute, .pr-tgl, .pr-dok) {
   display: none;
@@ -1187,13 +1177,6 @@ a:hover {
   margin-top: 0;
 }
 .papan-baris.is-buka .pr-nama-wadah {
-  display: none;
-}
-/* Tanda pendek (Telat dari Kebutuhan, PI / LS Belum Ada) ikut sembunyi
-   selama baris dibuka: kalimat lengkapnya -- dengan sebab HS di
-   tooltip -- sudah ada di kepala rincian (cardAlertsHtml). Dulu badge
-   "PI Missing" tampil DUA KALI begitu baris dibuka. */
-.papan-baris.is-buka .pr-tandaan {
   display: none;
 }
 .pr-nama {
@@ -1259,6 +1242,14 @@ a:hover {
   font-weight: 650;
   line-height: 1.4;
 }
+/* Tanggal kebutuhannya: hanya selama baris dibuka, di sana lebarnya cukup */
+.pr-tanda-ket {
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.papan-baris:not(.is-buka) .pr-tanda-ket {
+  display: none;
+}
 .pr-tanda--merah {
   background: var(--pl-merah-muda);
   color: var(--pl-merah);
@@ -1271,23 +1262,27 @@ a:hover {
 /* Rute: garis 2px, terisi sejauh perjalanan, penanda bercincin putih.
    Biru = sesuai jadwal, merah = delay, hijau = tiba. Isi & penanda
    bergerak lewat transform (--maju-n, --maju): murah digambar ulang. */
+/* Nama pelabuhannya tidak terpotong: yang tidak muat berdampingan
+   ("INCHEON" & "SOEKARNO-HATTA" di kolom sempit), tujuannya turun ke
+   baris kedua, tetap rata kanan. */
 .pr-rute-ujung {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px;
+  gap: 0 6px;
   font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.02em;
   text-transform: uppercase;
   color: var(--pl-navy);
 }
 .pr-rute-ujung > span {
-  min-width: 0;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .pr-rute-ujung > span:last-child {
+  margin-left: auto;
   text-align: right;
 }
 .pr-rute-garis {
@@ -1487,9 +1482,19 @@ a:hover {
   }
 }
 
-/* Status: pil selebar isinya, di tengah kolomnya (kartu ponsel: kanan) */
+/* Kapsul status selebar isinya, lalu menu aksi "..." & panah buka -- SATU
+   baris, rata kanan: tombolnya segaris di semua baris berapa pun lebar
+   kapsulnya (kartu ponsel: kedua tombolnya di bawah kapsul). Tombolnya
+   tanpa bingkai: baris papan tidak penuh kotak, latarnya baru tampak saat
+   disorot / dipakai. */
 .pr-status {
-  justify-self: center;
+  justify-self: end;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.pr-status .status-select {
+  margin-right: 4px;
 }
 .pr-status .status-select {
   padding: 5px 26px 5px 12px;
@@ -1538,28 +1543,27 @@ body.is-viewer .status-select.status-arrived {
   background-color: var(--pl-hijau-muda);
 }
 
-/* Tombol baris: pensil & panah buka */
-.pr-aksi {
-  display: flex;
-  justify-content: flex-end;
-  gap: 6px;
-}
 .pr-tombol {
+  flex: 0 0 auto;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 30px;
+  height: 30px;
   padding: 0;
-  border: 1px solid var(--pl-garis-tombol);
+  border: 1px solid transparent;
   border-radius: 9px;
-  background: var(--pl-permukaan);
+  background: transparent;
   color: var(--pl-navy);
   transition:
     background-color 0.18s var(--pl-ease),
     border-color 0.18s var(--pl-ease),
     color 0.18s var(--pl-ease);
 }
-.pr-tombol:hover {
+.pr-tombol > .bi-three-dots {
+  font-size: 1.05rem;
+}
+.pr-tombol:hover,
+.pr-tombol.show {
   border-color: var(--pl-garis-kontrol);
   background: var(--pl-kabut-2);
 }
@@ -1621,6 +1625,12 @@ body.is-viewer .status-select.status-arrived {
   grid-template-rows: 1fr;
 }
 .papan-rincian-isi {
+  /* KOLOM RINCIAN: baris tanggal & fakta kiriman (Rute, Forwarder, kapal, ...)
+     memakai kolom yang sama, supaya ETD | ETA | Est. Delivery tepat di atas
+     Rute | Forwarder | kapal (css/card.css .date-strip, .info-grid) */
+  --kolom-fakta: repeat(4, minmax(0, 1fr));
+  --kolom-nama: clamp(220px, 25%, 380px);
+  --jarak-fakta: 24px;
   min-height: 0;
   overflow: hidden;
   padding: 0 var(--papan-tepi);
@@ -1648,18 +1658,12 @@ body.is-viewer .status-select.status-arrived {
 .papan-rincian .ship-dokumen > .tag-row {
   margin: 0 0 14px;
 }
-/* Jadwal selesai: garis bawah baris tanggal hanya-baca (kartu lama)
-   tidak dipakai -- garis atas rincian di bawahnya sudah memisahkan */
-.papan-rincian .collapsed-dates {
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: 0;
-}
 /* Kolom NAMA BARANG di kanan rincian (namaBarangInfoHtml): bergaris
    kiri -- daftar barang adalah isi kiriman, bukan rincian kelima. Satu
    nama per baris, tanpa garis di antaranya. */
 .info-names {
-  flex: 0 0 clamp(220px, 25%, 380px);
+  flex: 0 0 var(--kolom-nama);
+  align-self: stretch;
   min-width: 0;
   padding-left: 20px;
   border-left: 1px solid var(--pl-garis);
@@ -1667,6 +1671,9 @@ body.is-viewer .status-select.status-arrived {
 .info-value--list > div {
   padding: 2px 0;
   overflow-wrap: anywhere;
+}
+.info-value--list > div:first-child {
+  padding-top: 0;
 }
 /* "+2 Lainnya": membuka Lihat Detail, tempat daftar barang lengkap */
 .info-names-lagi {
@@ -1728,13 +1735,16 @@ body.is-viewer .status-select.status-arrived {
    buka/tutup. Aksi lebih dulu di DOM (urutan Tab), row-reverse
    menaruhnya di kanan; tidak muat sebaris -> aksi sebaris sendiri di
    atas. */
+/* Jarak ke garis perjalanan di bawahnya = jarak garis ke judul
+   perjalanan (14px, .papan-rincian .ship-journey): lencana peringatan
+   ("Mundur 3 Hari dari ETA") tidak menempel di garis -- dulu 2px. */
 .pr-rincian-kepala {
   display: flex;
   flex-direction: row-reverse;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 10px 24px;
-  margin-bottom: 2px;
+  margin-bottom: 14px;
 }
 .pr-rincian-ref {
   flex: 1 1 300px;
@@ -1757,48 +1767,6 @@ body.is-viewer .status-select.status-arrived {
   flex-basis: 100%;
   margin: 6px 0 0;
 }
-.pr-aksi-bilah {
-  flex: 0 1 auto;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 8px;
-}
-.pr-tombol-teks {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 34px;
-  padding: 0 13px;
-  border: 1px solid var(--pl-garis-tombol);
-  border-radius: 9px;
-  background: var(--pl-permukaan);
-  color: var(--pl-navy);
-  font: inherit;
-  font-size: 13px;
-  font-weight: 600;
-  white-space: nowrap;
-  transition:
-    background-color 0.18s var(--pl-ease),
-    border-color 0.18s var(--pl-ease);
-}
-.pr-tombol-teks:hover {
-  border-color: var(--pl-garis-kontrol);
-  background: var(--pl-kabut-2);
-}
-.pr-caret {
-  font-size: 10px;
-  margin-left: -2px;
-}
-.pr-tombol-teks--hapus {
-  color: var(--pl-merah);
-}
-.pr-tombol-teks--hapus:hover {
-  border-color: var(--pl-merah);
-  background: var(--pl-merah-muda);
-}
-
 /* Jalur di panel Perjalanan: warna yang sama dengan garis rute baris
    (biru tepat jadwal, merah delay, hijau tiba) -- bukan oranye lama */
 .papan-baris .lane-track.is-process .lane-fill {
@@ -1817,10 +1785,33 @@ body.is-viewer .status-select.status-arrived {
 /* ---- Bawah papan ---- */
 .papan .list-head {
   margin: 0;
-  padding: 0 var(--papan-tepi);
+  padding: 12px var(--papan-tepi) 3px;
 }
 .papan .list-head:has(.filter-note.d-none) {
   display: none;
+}
+/* Jadwal ber-No. Invoice dobel (cek-duplikat.js): baris merah tipis di atas daftar */
+.papan .list-head:has(.dobel-note:not(.d-none)) {
+  display: flex;
+}
+.dobel-note {
+  font-size: var(--t-sm);
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--ts-danger);
+}
+.dobel-note i {
+  margin-right: 4px;
+}
+.dobel-note button {
+  min-height: 28px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .papan #paginationBar:not(:empty) {
   padding: 12px var(--papan-tepi);
@@ -1837,34 +1828,31 @@ body.is-viewer .status-select.status-arrived {
 @container papan (max-width: 1060px) {
   .papan-kepala,
   .papan-ringkas {
-    --papan-kolom: minmax(160px, 1.4fr) minmax(130px, 1fr) 66px 86px 90px 96px
-      68px;
+    --papan-kolom: minmax(130px, 1.4fr) minmax(116px, 1fr) 66px 86px 90px 158px;
     --papan-celah: 12px;
   }
   .papan-kepala {
-    --papan-area: "barang rute etd eta actual status aksi";
+    --papan-area: "barang rute etd eta actual status";
   }
+  /* Dokumen di bawah nama barang; sel lain di tengah tinggi baris */
   .papan-ringkas {
-    --papan-area: "barang rute etd eta actual status aksi"
-      "dok rute etd eta actual status aksi";
+    --papan-area: "barang rute etd eta actual status"
+      "dok rute etd eta actual status";
+    grid-template-rows: 1fr auto;
     align-items: start;
   }
   .papan-ringkas > .pr-tgl,
-  .papan-ringkas > .pr-status,
-  .papan-ringkas > .pr-aksi,
-  .papan-ringkas > .pr-rute {
+  .papan-ringkas > .pr-rute,
+  .papan-ringkas > .pr-status {
     align-self: center;
   }
   .papan-kepala > .papan-kepala-dok {
     display: none;
   }
   .pr-dok {
-    flex-direction: row;
+    flex-flow: row wrap;
     align-items: center;
-    gap: 8px;
-  }
-  .pr-dok .pr-ket {
-    flex: 1 1 auto;
+    gap: 2px 8px;
   }
   .pr-blok {
     flex: 0 0 auto;
@@ -1875,9 +1863,14 @@ body.is-viewer .status-select.status-arrived {
     flex-direction: column;
     gap: 14px;
   }
+  .papan-rincian-isi {
+    --kolom-fakta: repeat(3, minmax(0, 1fr));
+  }
   .papan-rincian .info-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
     width: 100%;
+  }
+  .papan-rincian :is(.date-strip, .delay-strip-fields, .collapsed-dates) {
+    grid-template-columns: var(--kolom-fakta);
   }
   .papan-rincian .info-names {
     flex: 1 1 auto;
@@ -1885,6 +1878,17 @@ body.is-viewer .status-select.status-arrived {
     padding: 14px 0 0;
     border-left: 0;
     border-top: 1px solid var(--pl-garis);
+  }
+}
+
+/* Ponsel: dua kolom -- ETD | ETA di atas Rute | Forwarder, Est. Delivery di baris sendiri */
+@container papan (max-width: 600px) {
+  .papan-rincian-isi {
+    --kolom-fakta: repeat(2, minmax(0, 1fr));
+    --jarak-fakta: 12px;
+  }
+  .papan-rincian .date-strip > .date-field:nth-child(3) {
+    grid-column: 1 / -1;
   }
 }
 
@@ -1900,29 +1904,48 @@ body.is-viewer .status-select.status-arrived {
   .papan-kepala {
     display: none;
   }
+  /* Kapsul status di kanan ATAS (sejajar nama pemasok), menu aksi & panah
+     buka TEPAT di bawahnya. Ketiga tanggal berbagi rata selebar kartu --
+     tidak menyempit karena lajur statusnya. Dokumen selebar kartu. */
   .papan-ringkas {
-    --papan-kolom: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1fr) auto;
-    --papan-area: "barang barang barang status" "rute rute rute rute"
-      "etd eta actual actual" "dok dok dok aksi";
+    --papan-kolom: repeat(6, minmax(0, 1fr));
+    --papan-area: "barang barang barang barang status status"
+      "rute rute rute rute rute rute" "etd etd eta eta actual actual"
+      "dok dok dok dok dok dok";
+    grid-template-rows: none;
     row-gap: 10px;
     column-gap: 10px;
     padding-top: 14px;
     padding-bottom: 14px;
     align-items: start;
   }
+  .papan-ringkas > .pr-status {
+    align-self: start;
+    justify-self: end;
+    margin-top: -2px;
+  }
   /* Dibuka: pemasok & invoice di kiri, status di atas tombolnya di kanan.
      Layar sesempit ini: nama pemasok yang panjang boleh dua baris lagi
      (terpotong "..." tanpa cara membaca sisanya di layar sentuh). */
-  .papan-baris.is-buka > .papan-ringkas {
-    --papan-kolom: minmax(0, 1fr) auto;
-    --papan-area: "barang status" "barang aksi";
-  }
   .papan-baris.is-buka .pr-pihak-nama {
     display: -webkit-box;
     white-space: normal;
   }
+  /* Dua tombol selebar kapsul di atasnya */
   .pr-status {
-    justify-self: end;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .pr-status .status-select {
+    grid-column: 1 / -1;
+    margin-right: 0;
+  }
+  .pr-tombol {
+    width: 100%;
+    min-width: 36px;
+    height: 34px;
+    border-color: var(--pl-garis-tombol);
   }
   /* Kartu berlabel: label, tanggal & keterangannya rata kiri */
   .pr-tgl {
@@ -1953,12 +1976,6 @@ body.is-viewer .status-select.status-arrived {
   .pr-blok {
     width: 96px;
     flex: 0 0 auto;
-  }
-  .pr-aksi {
-    align-self: end;
-  }
-  .papan-rincian .info-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .papan .controlbar-row--bottom {
     padding: 10px 12px;
@@ -2013,11 +2030,6 @@ body.is-viewer .status-select.status-arrived {
      selebar baris (aturan lama dashboard.css untuk tombol Tambah). */
   .papan .controlbar-tail {
     width: auto;
-  }
-  /* Sempit: aksi sebaris sendiri di atas nomor dokumen, rata kiri */
-  .pr-aksi-bilah {
-    flex-basis: 100%;
-    justify-content: flex-start;
   }
 }
 
@@ -2207,9 +2219,6 @@ body.is-viewer .status-select.status-arrived {
   }
   .docnum-tab {
     padding: 7px 13px;
-  }
-  .docnum-tab:last-child:nth-child(odd) {
-    grid-column: auto;
   }
 }
 
@@ -2906,7 +2915,7 @@ body.is-viewer .status-select.status-arrived {
 .cek-grup.has-beda {
   border-color: color-mix(in srgb, var(--pl-merah) 40%, var(--pl-garis));
 }
-.cek-tabel tr.is-beda td {
+.cek-tabel tr.is-beda {
   background: color-mix(in srgb, var(--pl-merah-muda) 55%, transparent);
 }
 .cek-tanda {
@@ -3029,6 +3038,7 @@ body.is-viewer .status-select.status-arrived {
 #viewOverview .board-head,
 #viewHsCode .board-head,
 #viewMasterlist .board-head,
+#viewBanding .board-head,
 #viewAccounts .board-head,
 #viewNamePlate .board-head {
   align-items: center;
@@ -3073,6 +3083,7 @@ table.item-table thead th,
   #viewChecker,
   #viewHsCode,
   #viewMasterlist,
+  #viewBanding,
   #viewNamePlate,
   #viewAccounts,
   #viewForm {
@@ -3162,7 +3173,6 @@ table.item-table thead th,
   .btn-quiet,
   .btn-more,
   .pr-tombol,
-  .pr-tombol-teks,
   .status-tab button,
   .mode-tabs button,
   .site-nav-link,
@@ -3178,7 +3188,6 @@ table.item-table thead th,
   .btn-quiet:active:not(:disabled),
   .btn-more:active:not(:disabled),
   .pr-tombol:active,
-  .pr-tombol-teks:active,
   .status-tab button:active,
   .mode-tabs button:active,
   .site-nav-link:active,

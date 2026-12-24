@@ -203,13 +203,51 @@ document.addEventListener("visibilitychange", () => {
 
 let confirmCallback = null;
 let confirmBatalCallback = null;
-/* opsi: { confirmText, tone: "danger" | "primary", icon } — kotak ini
-   dipakai untuk menghapus DAN untuk hal biasa seperti keluar, jadi
+
+/* Teks -> HTML yang tanggal, nomor & kata ulangnya ("23-12-2026",
+   "DD-IM260036", "sama-sama") tidak dipenggal di tanda hubungnya (.utuh) */
+const teksUtuhHtml = (x) =>
+  escapeHtml(String(x == null ? "" : x)).replace(/[^\s<>]*[^\s<>-]-[^\s<>]+/g, (kata) => (kata.length > 34 ? kata : `<span class="utuh">${kata}</span>`));
+
+/* ISI KOTAK KONFIRMASI (23 Des 2026: mudah dipindai, bukan satu paragraf
+   panjang). `isi` = kalimat biasa, atau susunan:
+     teks      apa yang terjadi, satu-dua kalimat pendek
+     rincian   [[label, nilai], ...] data yang kena (nilai kosong dibuang;
+               [nomor, keterangan] = keterangannya di bawah nomornya)
+     tabel     { kepala: [...], baris: [[...], ...] }
+     pilihan   [[nama tombol, uraian], ...] dua jawaban yang sama-sama sah
+     catatan   yang tidak ikut berubah / perlu diketahui
+     permanen  true = "Tidak bisa dikembalikan." (merah)
+   Judulnya pertanyaan yang menyebut tindakannya, tombolnya kata kerja +
+   bendanya ("Hapus Jadwal") -- bukan "Ya". Dibaca sebagai kalimat:
+   .dialog-text tidak dijadikan Title Case (judul-kata.js), labelnya ditulis
+   Title Case di sumbernya. */
+function isiKonfirmasiHtml(isi) {
+  const o = isi && typeof isi === "object" ? isi : { teks: isi };
+  const teks = teksUtuhHtml;
+  const nilai = (x) => (Array.isArray(x) ? `${teks(x[0])} <small>${teks(x[1])}</small>` : teks(x));
+  const rincian = (o.rincian || []).filter((r) => r && String(r[1] == null ? "" : r[1]).trim());
+  const catatan = (x, kelas, ikon) => (x ? `<p class="dk-catatan${kelas}"><i class="bi ${ikon}" aria-hidden="true"></i><span>${teks(x)}</span></p>` : "");
+  return [
+    o.teks ? `<p class="dk-teks">${teks(o.teks)}</p>` : "",
+    rincian.length ? `<dl class="dk-rincian">${rincian.map(([l, n]) => `<dt>${teks(l)}</dt> <dd>${nilai(n)}</dd>`).join(" ")}</dl>` : "",
+    o.tabel
+      ? `<div class="dk-tabel-wadah"><table class="dk-tabel"><thead><tr>${o.tabel.kepala.map((x) => `<th>${teks(x)}</th>`).join(" ")}</tr></thead>
+        <tbody>${o.tabel.baris.map((b) => `<tr>${b.map((x, i) => (i ? `<td>${teks(x)}</td>` : `<th scope="row">${teks(x)}</th>`)).join(" ")}</tr>`).join(" ")}</tbody></table></div>`
+      : "",
+    o.pilihan ? `<dl class="dk-pilihan">${o.pilihan.map(([n, u]) => `<dt>${teks(n)}</dt> <dd>${teks(u)}</dd>`).join(" ")}</dl>` : "",
+    catatan(o.catatan, "", "bi-info-circle"),
+    catatan(o.permanen ? tt("Tidak bisa dikembalikan.", "This cannot be undone.") : "", " dk-catatan--bahaya", "bi-exclamation-circle"),
+  ].filter(Boolean).join(" ");
+}
+
+/* opsi: { title, confirmText, tone: "danger" | "primary" | "warning", icon } —
+   kotak ini dipakai untuk menghapus DAN untuk hal biasa seperti keluar, jadi
    tombolnya tidak boleh selalu bertuliskan "Ya, Hapus" dengan segitiga
    merah. */
-function showConfirm(message, onConfirm, opsi) {
+function showConfirm(isi, onConfirm, opsi) {
   const o = opsi || {};
-  $("#confirmMessage").textContent = message;
+  $("#confirmMessage").innerHTML = isiKonfirmasiHtml(isi);
 
   const btn = $("#confirmActionBtn");
   btn.textContent = o.confirmText || t("u.ya.hapus");
@@ -286,6 +324,11 @@ if ($("#confirmCancelBtn")) {
    sebagian peramban bisa diblokir pengguna tanpa pemberitahuan.
 
    fields: [{ key, label, type, value, placeholder, hint, lebar, min, max }]
+   (type "select": placeholder tampil selama value belum satu pun pilihannya
+   -- tidak ikut di daftar pilihannya; type "judul": judul bagian tanpa
+   nilai, penjelasannya di tanda tanya: ck = isi caraKerjaHtml; type "teks":
+   kalimat keterangan (value) tanpa isian; aksi: { label, icon, onClick } ->
+   tombol kecil di kanan label isiannya)
    onSubmit(nilai) -> kembalikan string pesan galat untuk menahan, atau
    apa pun yang bukan string untuk menutup. Boleh juga JANJI (mis.
    mengunggah lampiran dulu): selama ditunggu tombolnya terkunci &
@@ -316,6 +359,15 @@ if ($("#confirmCancelBtn")) {
    aksiKiri: { label, icon, onClick } -> tombol ketiga di kiri bawah
    (mis. "Batalkan tahap" di kotak tahap dokumen). Menekannya menutup
    kotak ini lalu memanggil onClick.
+
+   tabs: [{ id, label, kelas }] -> isiannya terbagi ke tab di bawah judul;
+   field.tab = id tab-nya (tanpa itu: tab pertama), tabAwal = tab yang
+   terbuka lebih dulu. Simpan membaca isian SEMUA tab, bukan hanya yang
+   sedang terlihat. Kotaknya rata atas: tab-nya tidak berpindah tempat
+   walau tinggi isinya berbeda. Dipakai kotak HS Code (Detail | Tarif COO).
+
+   Galat boleh juga { galat, isian }: isian = key kotak yang salah -- tab-nya
+   dibuka, kotaknya ditandai merah & difokus.
 ------------------------------------------------------------------ */
 /* PILIH SEMUA (showPrompt type "checks" + pilihSemua). Kotak "Pilih
    Semua" tercentang bila SEMUA dicentang, setengah (indeterminate) bila
@@ -347,6 +399,19 @@ const promptModalEl = $("#promptModal");
 const promptModal = promptModalEl ? new bootstrap.Modal(promptModalEl) : null;
 let promptSubmit = null;
 
+// Tab kotak isian (showPrompt `tabs`): panel yang tidak dipilih tersembunyi, isiannya tetap ikut tersimpan
+function bukaTabPrompt(id, fokus) {
+  $("#promptTabs").querySelectorAll('[role="tab"]').forEach((tombol) => {
+    const aktif = tombol.dataset.promptTab === id;
+    tombol.classList.toggle("active", aktif);
+    tombol.setAttribute("aria-selected", String(aktif));
+    tombol.tabIndex = aktif ? 0 : -1;
+    $("#promptPane-" + tombol.dataset.promptTab).hidden = !aktif;
+    if (aktif && fokus) tombol.focus();
+  });
+  promptModalEl.querySelector(".modal-body").scrollTop = 0;
+}
+
 function showPrompt(opsi) {
   const o = opsi || {};
   $("#promptDesc").textContent = o.desc || "";
@@ -363,13 +428,17 @@ function showPrompt(opsi) {
      perlu dilepas saat ditutup. */
   const LEBAR_ISIAN = { setengah: " prompt-field--half", sepertiga: " prompt-field--third" };
   const duaKolom = fields.some((f) => LEBAR_ISIAN[f.lebar]);
+  // Tanggal di baris berkolom: selebar tanggalnya, rapat dengan isian di sampingnya (auth.css)
+  const kelasLebar = (f) => (LEBAR_ISIAN[f.lebar] ? LEBAR_ISIAN[f.lebar] + (f.type === "date" ? " prompt-field--tanggal" : "") : "");
+  const tabs = o.tabs || [];
   promptModalEl.querySelector(".modal-dialog").classList.toggle("prompt-dialog--lebar", duaKolom);
+  promptModalEl.querySelector(".modal-dialog").classList.toggle("prompt-dialog--tab", tabs.length > 0);
   // Isian berkelompok (centang, lampiran) dilabeli lewat aria-labelledby, bukan <label for>
   const berkelompok = (f) => f.type === "checks" || f.type === "berkas";
-  $("#promptFields").innerHTML = fields
-    .map(
-      (f) => `
-      <div class="prompt-field${LEBAR_ISIAN[f.lebar] || ""}">
+  const isianHtml = (f) => f.type === "teks" ? `
+      <p class="prompt-field prompt-teks" id="prompt_${f.key}">${escapeHtml(f.value || "")}</p>` : f.type === "judul" ? `
+      <div class="prompt-field prompt-judul" id="prompt_${f.key}"><span class="prompt-label">${escapeHtml(f.label)}${f.ck ? caraKerjaHtml(f.ck) : ""}</span></div>` : `
+      <div class="prompt-field${kelasLebar(f)}">
       ${
         f.type === "checks" && f.pilihSemua
           ? `<div class="prompt-checks-kepala"><span class="prompt-label" id="prompt_${f.key}_label">${escapeHtml(f.label)}</span>
@@ -377,6 +446,9 @@ function showPrompt(opsi) {
               <span>${escapeHtml(tt("Pilih semua", "Select all"))}</span><small class="prompt-semua-jumlah" id="prompt_${f.key}_jumlah"></small></label></div>`
           : berkelompok(f)
           ? `<span class="prompt-label" id="prompt_${f.key}_label">${escapeHtml(f.label)}</span>`
+          : f.aksi
+          ? `<div class="prompt-checks-kepala"><label class="prompt-label" for="prompt_${f.key}">${escapeHtml(f.label)}</label>
+              <button type="button" class="prompt-aksi-isian" id="prompt_${f.key}_aksi"><i class="bi ${f.aksi.icon}" aria-hidden="true"></i> ${escapeHtml(f.aksi.label)}</button></div>`
           : `<label class="prompt-label" for="prompt_${f.key}">${escapeHtml(f.label)}</label>`
       }
       ${
@@ -390,7 +462,7 @@ function showPrompt(opsi) {
           : f.type === "berkas"
           ? isianBerkasHtml("prompt_" + f.key, f.tombol).replace('class="prompt-berkas"', `class="prompt-berkas" role="group" aria-labelledby="prompt_${f.key}_label"`)
           : f.type === "select"
-          ? `<select class="login-input" id="prompt_${f.key}">${(f.options || [])
+          ? `<select class="login-input" id="prompt_${f.key}">${f.placeholder && !(f.options || []).some((o) => o.value === f.value) ? `<option value="" selected disabled hidden>${escapeHtml(f.placeholder)}</option>` : ""}${(f.options || [])
               .map(
                 (o) =>
                   `<option value="${escapeAttr(o.value)}"${o.value === f.value ? " selected" : ""}>${escapeHtml(o.label)}</option>`,
@@ -411,13 +483,25 @@ function showPrompt(opsi) {
                ${f.min != null ? `min="${escapeAttr(f.min)}"` : ""} ${f.max != null ? `max="${escapeAttr(f.max)}"` : ""} />`
       }
       ${f.hint ? `<div class="prompt-hint">${escapeHtml(f.hint)}</div>` : ""}
-      </div>`,
-    )
+      </div>`;
+  $("#promptTabs").hidden = !tabs.length;
+  $("#promptTabs").innerHTML = tabs
+    .map((x) => `<button type="button" class="prompt-tab" role="tab" id="promptTab-${x.id}" data-prompt-tab="${x.id}" aria-controls="promptPane-${x.id}">${escapeHtml(x.label)}</button>`)
     .join("");
+  $("#promptFields").innerHTML = tabs.length
+    ? tabs
+        .map((x, i) => `<div class="prompt-isi prompt-pane${x.kelas ? " " + x.kelas : ""}" id="promptPane-${x.id}" role="tabpanel" aria-labelledby="promptTab-${x.id}">${
+          fields.filter((f) => (f.tab ? f.tab === x.id : !i)).map(isianHtml).join("")}</div>`)
+        .join("")
+    : fields.map(isianHtml).join("");
+  if (tabs.length) bukaTabPrompt(o.tabAwal || tabs[0].id);
 
   // Lampiran: pengelolanya memasang daftar & pemilih berkasnya sendiri
   fields.forEach((f) => {
     if (f.type === "berkas" && f.pengelola) f.pengelola.pasang($("#prompt_" + f.key));
+  });
+  fields.forEach((f) => {
+    if (f.aksi) $(`#prompt_${f.key}_aksi`).addEventListener("click", f.aksi.onClick);
   });
   // "Pilih Semua" kotak centang berkelompok
   fields.forEach((f) => {
@@ -432,9 +516,11 @@ function showPrompt(opsi) {
   }
 
   /* Tombol Enter papan ketik ponsel: "Berikutnya" sampai isian
-     terakhir, "Selesai" di isian terakhir (lihat Enter di bawah). */
-  const isianTeks = [...$("#promptFields").querySelectorAll('input:not([type="checkbox"]):not([type="file"]), select')];
-  isianTeks.forEach((el, i) => el.setAttribute("enterkeyhint", i < isianTeks.length - 1 ? "next" : "done"));
+     terakhir (tab itu), "Selesai" di isian terakhir (lihat Enter di bawah). */
+  (tabs.length ? [...$("#promptFields").children] : [$("#promptFields")]).forEach((wadah) => {
+    const isianTeks = [...wadah.querySelectorAll('input:not([type="checkbox"]):not([type="file"]), select')];
+    isianTeks.forEach((el, i) => el.setAttribute("enterkeyhint", i < isianTeks.length - 1 ? "next" : "done"));
+  });
 
   /* PENYARING KETIKAN.
 
@@ -460,16 +546,21 @@ function showPrompt(opsi) {
   });
 
   const bacaIsian = (f) => {
+    if (f.type === "judul" || f.type === "teks") return undefined;
     const el = $("#prompt_" + f.key);
     if (f.type === "checks") return el ? [...el.querySelectorAll("input:checked:not([data-pilih-semua])")].map((c) => c.value) : [];
     if (f.type === "berkas") return f.pengelola ? f.pengelola.nilai() : { lama: [], baru: [], dilepas: [] };
     return el ? el.value : "";
   };
   const selesai = (galat) => {
-    if (typeof galat === "string" && galat) {
+    const pesan = typeof galat === "string" ? galat : galat && galat.galat;
+    if (pesan) {
       const box = $("#promptError");
-      box.textContent = galat;
+      box.textContent = pesan;
       box.classList.remove("d-none");
+      const salah = galat.isian ? $("#prompt_" + galat.isian) : null;
+      if (salah && tabs.length) bukaTabPrompt(salah.closest(".prompt-pane").id.replace("promptPane-", ""));
+      tandaiIsianKurang(salah);
       return;
     }
     promptModal.hide();
@@ -530,7 +621,16 @@ function aturPromptSibuk(sibuk, teks) {
     ok.textContent = ok.dataset.teks;
     delete ok.dataset.teks;
   }
-  promptModalEl.querySelectorAll("button, input, select, textarea").forEach((el) => (el.disabled = sibuk));
+  // Yang memang sudah terkunci sebelumnya tidak ikut terbuka lagi sesudahnya
+  promptModalEl.querySelectorAll("button, input, select, textarea").forEach((el) => {
+    if (sibuk && !el.disabled) {
+      el.disabled = true;
+      el.dataset.promptSibuk = "";
+    } else if (!sibuk && "promptSibuk" in el.dataset) {
+      el.disabled = false;
+      delete el.dataset.promptSibuk;
+    }
+  });
 }
 
 if (promptModalEl) {
@@ -539,6 +639,19 @@ if (promptModalEl) {
     if (promptSibuk) e.preventDefault();
   });
   $("#promptOk").addEventListener("click", () => promptSubmit && promptSubmit());
+  // Tab: klik, atau panah kiri / kanan, Home & End (pola tablist)
+  $("#promptTabs").addEventListener("click", (e) => {
+    const tombol = e.target.closest("[data-prompt-tab]");
+    if (tombol) bukaTabPrompt(tombol.dataset.promptTab);
+  });
+  $("#promptTabs").addEventListener("keydown", (e) => {
+    const urut = [...$("#promptTabs").children];
+    const i = urut.indexOf(e.target);
+    const ke = { ArrowRight: (i + 1) % urut.length, ArrowLeft: (i - 1 + urut.length) % urut.length, Home: 0, End: urut.length - 1 }[e.key];
+    if (i < 0 || ke == null) return;
+    e.preventDefault();
+    bukaTabPrompt(urut[ke].dataset.promptTab, true);
+  });
   const tombolKiri = $("#promptAksiKiri");
   if (tombolKiri) {
     tombolKiri.addEventListener("click", () => {

@@ -8,17 +8,6 @@ function isPebPdfText(text) {
   return PEB_TITLE_RE.test(text || "");
 }
 
-// Tanggal gaya dokumen bea cukai (DD-MM-YYYY) -> ISO
-function pebDateToISO(dmy) {
-  const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec((dmy || "").trim());
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
-}
-function pebNum(s) {
-  if (s == null) return null;
-  const n = Number(String(s).replace(/,/g, ""));
-  return isFinite(n) ? n : null;
-}
-
 /* tabel "LEMBAR LANJUTAN DOKUMEN PELENGKAP PABEAN" */
 function parsePebDocTable(text) {
   /* Nama dokumen yang dikenal CEISA (pdfcDokumenPeb, pdf-ceisa.js): nomor
@@ -149,13 +138,13 @@ function extractPebItems(pagesItems) {
       satuanLines.forEach((teks) => {
         let m = /^-?\s*([\d,]+\.?\d*)\s+([A-Z]{1,12})\s*(?:\(([A-Z]{1,12})\))?\s*$/i.exec(teks);
         if (m && qty == null) {
-          qty = pebNum(m[1]);
+          qty = pabeanAngka(m[1]);
           satuan = (m[3] || m[2]).toUpperCase();
           return;
         }
         m = /^-?\s*([\d,]+\.?\d*)\s*Kgs?\b/i.exec(teks);
         if (m && netto == null) {
-          netto = pebNum(m[1]);
+          netto = pabeanAngka(m[1]);
           return;
         }
         m = /Kemasan\s*:\s*(.+)$/i.exec(teks);
@@ -164,7 +153,7 @@ function extractPebItems(pagesItems) {
 
       const nilaiBaris = kolomBaris("nilai");
       const nilaiHit = nilaiBaris.find((teks) => /^[\d,]+\.?\d*$/.test(teks));
-      const nilai = nilaiHit ? pebNum(nilaiHit) : null;
+      const nilai = nilaiHit ? pabeanAngka(nilaiHit) : null;
 
       /* Negara asal barang (kolom 52) -> kode negara; tidak terbaca = tidak
          dibawa (lengkapiKodeBarang). Daerah asal (53) tercetak di bawahnya. */
@@ -208,7 +197,7 @@ function parsePebPdfText(text, pagesItems) {
   if (pendIdx !== -1) {
     const win = text.slice(pendIdx, pendIdx + 260);
     const dm = /Tanggal\s*:\s*(\d{2}-\d{2}-\d{4})/i.exec(win);
-    if (dm) docDate = pebDateToISO(dm[1]);
+    if (dm) docDate = pabeanTglISO(dm[1]);
   }
 
   /* pihak-pihak */
@@ -246,7 +235,7 @@ function parsePebPdfText(text, pagesItems) {
       }
     }
   }
-  const etd = pebDateToISO(
+  const etd = pabeanTglISO(
     grab(/24\.\s*Tanggal Perkiraan Ekspor\s*:\s*(\d{2}-\d{2}-\d{4})/i),
   );
 
@@ -289,7 +278,7 @@ function parsePebPdfText(text, pagesItems) {
         .map((l) => l.text.replace(/^43\.[^:]*/i, "").replace(/^\s*:\s*/, ""))
         .join(" ");
       out.container = pdfTeksKontainer(blob);
-      const mu = blob.match(/\b(FCL|LCL)\b/i);
+      const mu = blob.match(/\b(FCL|LCL|EMPTY)\b/i);
       if (mu) out.muatan = mu[1].toUpperCase();
     }
     return out;
@@ -315,22 +304,22 @@ function parsePebPdfText(text, pagesItems) {
   // Di PEB, B/L biasanya cuma SATU baris (dokumen ekspor jarang punya Master & House sekaligus)
   let masterBL = masterRow ? masterRow.nomor : "";
   let houseBL = houseRow ? houseRow.nomor : "";
-  let masterBLDate = masterRow ? pebDateToISO(masterRow.tanggalDMY) : "";
-  let houseBLDate = houseRow ? pebDateToISO(houseRow.tanggalDMY) : "";
+  let masterBLDate = masterRow ? pabeanTglISO(masterRow.tanggalDMY) : "";
+  let houseBLDate = houseRow ? pabeanTglISO(houseRow.tanggalDMY) : "";
   if (!masterBL && houseBL) {
     masterBL = houseBL;
     houseBL = "";
     masterBLDate = houseBLDate;
     houseBLDate = "";
   }
-  const invoiceDate = invoiceRow ? pebDateToISO(invoiceRow.tanggalDMY) : "";
+  const invoiceDate = invoiceRow ? pabeanTglISO(invoiceRow.tanggalDMY) : "";
   /* Semua invoice & Packing List di daftar dokumen PEB -> baris Invoice &
      Packing List form (pasangkanInvoicePl, helpers.js). Tanpa baris invoice
      di daftarnya: invoice dari field 30 saja. */
-  const barisInvoice = docRows.filter((r) => /^INVOICE$/i.test(r.label)).map((r) => ({ nomor: r.nomor, tanggal: pebDateToISO(r.tanggalDMY) }));
+  const barisInvoice = docRows.filter((r) => /^INVOICE$/i.test(r.label)).map((r) => ({ nomor: r.nomor, tanggal: pabeanTglISO(r.tanggalDMY) }));
   const dokInvoice = pasangkanInvoicePl(
     barisInvoice.length ? barisInvoice : [{ nomor: invoice, tanggal: invoiceDate }],
-    docRows.filter((r) => /PACKING\s*LIST/i.test(r.label)).map((r) => ({ nomor: r.nomor, tanggal: pebDateToISO(r.tanggalDMY) })),
+    docRows.filter((r) => /PACKING\s*LIST/i.test(r.label)).map((r) => ({ nomor: r.nomor, tanggal: pabeanTglISO(r.tanggalDMY) })),
   );
 
   const skbList = skbRows.map((r) => {
@@ -338,26 +327,26 @@ function parsePebPdfText(text, pagesItems) {
     const raw = (tm && tm[1] ? tm[1] : "").toUpperCase();
     const known = SKB_TYPE_OPTIONS.includes(raw) && raw !== "LAINNYA" ? raw : null;
     return known
-      ? { jenis: known, jenisLainnya: "", nomor: r.nomor, tanggal: pebDateToISO(r.tanggalDMY) }
-      : { jenis: "Lainnya", jenisLainnya: raw || "SKB", nomor: r.nomor, tanggal: pebDateToISO(r.tanggalDMY) };
+      ? { jenis: known, jenisLainnya: "", nomor: r.nomor, tanggal: pabeanTglISO(r.tanggalDMY) }
+      : { jenis: "Lainnya", jenisLainnya: raw || "SKB", nomor: r.nomor, tanggal: pabeanTglISO(r.tanggalDMY) };
   });
   if (ecoRow) {
     skbList.push({
       jenis: "E-COO",
       jenisLainnya: "",
       nomor: ecoRow.nomor,
-      tanggal: pebDateToISO(ecoRow.tanggalDMY),
+      tanggal: pabeanTglISO(ecoRow.tanggalDMY),
     });
   }
 
   /* ---- kepabeanan & biaya ---- */
   const incoterm = grab(/35\.\s*Cara Penyerahan Barang\s*:\s*([A-Z]{3})\b/i).toUpperCase();
-  const freight = pebNum(grab(/39\.\s*Biaya Pengangkutan\s*:\s*([\d,.]+)/i));
-  const insurance = pebNum(grab(/40\.\s*Asuransi[^:\n]*:\s*([\d,.]+)/i));
-  const ndpbm = pebNum(grab(/55\.\s*Nilai Tukar Mata Uang\s*:\s*Rp\.?\s*([\d,.]+)/i));
-  const nilaiEkspor = pebNum(grab(/38\.\s*Jumlah Nilai Ekspor\s*:\s*([\d,.]+)/i));
-  const bruto = pebNum(grab(/45\.\s*Berat Kotor\s*\(kg\)\s*:\s*([\d,.]+)/i));
-  const netto = pebNum(grab(/46\.\s*Berat Bersih\s*\(kg\)\s*:\s*([\d,.]+)/i));
+  const freight = pabeanAngka(grab(/39\.\s*Biaya Pengangkutan\s*:\s*([\d,.]+)/i));
+  const insurance = pabeanAngka(grab(/40\.\s*Asuransi[^:\n]*:\s*([\d,.]+)/i));
+  const ndpbm = pabeanAngka(grab(/55\.\s*Nilai Tukar Mata Uang\s*:\s*Rp\.?\s*([\d,.]+)/i));
+  const nilaiEkspor = pabeanAngka(grab(/38\.\s*Jumlah Nilai Ekspor\s*:\s*([\d,.]+)/i));
+  const bruto = pabeanAngka(grab(/45\.\s*Berat Kotor\s*\(kg\)\s*:\s*([\d,.]+)/i));
+  const netto = pabeanAngka(grab(/46\.\s*Berat Bersih\s*\(kg\)\s*:\s*([\d,.]+)/i));
 
   /* ---- barang ---- */
   const rawItems = extractPebItems(pagesItems);
@@ -382,8 +371,8 @@ function parsePebPdfText(text, pagesItems) {
       /* Kemasan per barang ("Kemasan: 1 BX", kolom 51) -> kolom Kemasan
          (jumlah + jenis), sama dengan PIB & Excel CEISA. */
       const kemas = /^\s*(\d+(?:[.,]\d+)?)\s*([A-Za-z][A-Za-z\s]*)?$/.exec(it.package || "");
-      if (kemas && pebNum(kemas[1]) > 0) {
-        base.packing = String(pebNum(kemas[1]));
+      if (kemas && pabeanAngka(kemas[1]) > 0) {
+        base.packing = String(pabeanAngka(kemas[1]));
         base.packingUnit = (kemas[2] || "").trim().toUpperCase();
       }
       if (Object.keys(it.dataPabean || {}).length) base.dataPabean = it.dataPabean;
@@ -414,8 +403,8 @@ function parsePebPdfText(text, pagesItems) {
     );
   notes.push(
     tt(
-      "Hasil baca PDF PEB ini best-effort — mohon cek ulang Vessel, Freight/Asuransi, dan berat per barang sebelum simpan.",
-      "This PEB PDF was read on a best-effort basis — please double-check the Vessel, Freight/Insurance and per-item weights before saving.",
+      "PEB terbaca dari PDF. Periksa lagi Vessel, Freight, Asuransi, dan berat tiap barang sebelum disimpan.",
+      "PEB read from the PDF. Check the Vessel, Freight, Insurance and each item's weight before saving.",
     ),
   );
 

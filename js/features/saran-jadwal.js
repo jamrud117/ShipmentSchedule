@@ -9,11 +9,13 @@
    cara kerja & gayanya sama dengan saran BL/AWB di Pengajuan Dana
    (fund-saran-awb.js):
    - kotak DIFOKUS (klik, Tab, Enter dari isian sebelumnya) -> 5 jadwal
-     Export TERBARU, yang paling baru paling atas;
+     Export TERBARU, yang paling baru paling atas; jadwal yang sedang
+     tertaut (berapa pun umurnya) paling atas dengan centang;
    - MENGETIK -> 5 jadwal terbaru yang cocok: setiap kata ketikan ada di
      No. Invoice ATAU nama Buyer (spasi, strip, titik & besar-kecil huruf
      tidak dihitung -- "082 kumho" cocok dengan "DDI - CRBM - XII - 082"
-     milik KUMHO TIRE ...); bagian yang cocok ditebalkan;
+     milik KUMHO TIRE ...); bagian yang cocok ditebalkan; jadwal yang
+     nomornya PERSIS ketikannya paling atas;
    - baris atas No. Invoice, baris bawah "Sea Export · ETD 10-12-2026 ·
      Buyer"; jadwal yang sedang tertaut bertanda centang.
    TERBARU = ETD berlaku (revisi delay bila ada) paling akhir; yang
@@ -22,11 +24,12 @@
 
    Dipilih dengan klik, atau panah lalu Enter; Esc / Tab menutup. Yang
    dipilih menulis label unik jadwalnya (dnPetaJadwal, docnum-view.js) ke
-   kotak lalu memicu input + change, persis seperti diketik -- id jadwal
-   di kotak tersembunyi terisi lewat pendengar yang sudah ada
-   (dnPasangPemilihJadwal), begitu pula isian otomatis dari jadwal.
-   Yang diketik TIDAK PERNAH diganti sendiri; ketikan yang tidak cocok
-   dengan satu jadwal pun ditandai merah saat kotaknya ditinggalkan.
+   kotak lalu memicu input + change -- id jadwal di kotak tersembunyi
+   terisi lewat pendengar yang sudah ada (dnPasangPemilihJadwal), begitu
+   pula isian otomatis dari jadwal. Selagi diketik TIDAK ADA yang
+   ditautkan, walau nomornya sudah lengkap: jadwalnya tampil di daftar
+   untuk dipilih. Kotak yang ditinggalkan dengan nomor milik tepat satu
+   jadwal ikut menautkannya (saranJadwalId); selain itu ditandai merah.
 
    JADWAL IMPOR (Des 2026): kotak "Jadwal Impor" di form Surat bea cukai
    (surat-bc.js) memakai saran yang sama untuk jadwal IMPORT (mode
@@ -57,27 +60,19 @@ function saranJadwalDaftar(mode) {
   const impor = mode === "import";
   const awbMode = saranModeAwb(mode);
   const daftar = (typeof data !== "undefined" && data && (impor ? data.import : data.export)) || [];
-  const labelPerId = impor
-    ? typeof dnLabelPerIdImpor !== "undefined" && dnLabelPerIdImpor ? dnLabelPerIdImpor : new Map()
-    : mode === "export-awb"
-      ? typeof dnLabelPerIdEksporAwb !== "undefined" && dnLabelPerIdEksporAwb ? dnLabelPerIdEksporAwb : new Map()
-      : typeof dnLabelPerId !== "undefined" && dnLabelPerId ? dnLabelPerId : new Map();
-  const bersih = (v) => {
-    const isi = String(v == null ? "" : v).replace(/\s+/g, " ").trim();
-    return isi === "-" || isi === "—" ? "" : isi;
-  };
+  const labelPerId = dnLabelUntuk(mode);
   return daftar
     .map((s, urut) => {
       if (!s) return null;
       // Form Surat: nomornya AWB / B/L (House, lalu Master), bukan No. Invoice
-      const awb = awbMode ? (typeof dnAwbJadwal === "function" ? dnAwbJadwal(s) : bersih(s.houseBL) || bersih(s.masterBL)) : "";
-      const master = bersih(s.masterBL);
+      const awb = awbMode ? (typeof dnAwbJadwal === "function" ? dnAwbJadwal(s) : teksIsi(s.houseBL) || teksIsi(s.masterBL)) : "";
+      const master = teksIsi(s.masterBL);
       return {
         id: s.id,
         urut,
         label: labelPerId.get(String(s.id)) || "",
-        invoice: awbMode ? awb : bersih(s.invoice),
-        party: bersih(s.party),
+        invoice: awbMode ? awb : teksIsi(s.invoice),
+        party: teksIsi(s.party),
         // Import: Master di keterangan bila nomornya House
         tambahan: awbMode && master && kunciAlnum(master) !== kunciAlnum(awb) ? `${s.transport === "udara" ? "MAWB" : "MBL"} ${master}` : "",
         // Import: tanggal TIBA (yang dipegang saat mengurus PIB); Export: berangkat
@@ -85,7 +80,11 @@ function saranJadwalDaftar(mode) {
         labelTgl: impor ? "ETA" : "ETD",
         jenis: `${s.transport === "udara" ? "Air" : "Sea"} ${impor ? "Import" : "Export"}`,
         // Form Surat: ketikan juga dicocokkan dengan Master / House AWB-BL & nomor aju; export juga invoice
-        lain: awbMode ? [s.masterBL, s.houseBL, s.noAju, impor ? "" : s.invoice].map(bersih).filter(Boolean).map(kunciAlnum) : [],
+        lain: awbMode ? [s.masterBL, s.houseBL, s.noAju, impor ? "" : s.invoice].map(teksIsi).filter(Boolean).map(kunciAlnum) : [],
+        // Nomor-nomornya satu per satu (kotak B/L & invoice boleh memuat beberapa): dicocokkan UTUH
+        nomor: (awbMode ? [s.houseBL, s.masterBL].flatMap((x) => fundDaftarAwb(teksIsi(x)).map((a) => a.kunci)).concat(kunciAlnum(teksIsi(s.noAju))) : [])
+          .concat(impor ? [] : [kunciAlnum(teksIsi(s.invoice)), ...dokInvoiceJadwal(s).map((d) => kunciAlnum(d.nomor))])
+          .filter(Boolean),
       };
     })
     .filter((n) => n && n.label)
@@ -95,9 +94,21 @@ function saranJadwalDaftar(mode) {
 // Kata-kata ketikan -> kunci huruf & angka ("DDI - CRBM 082" -> ["DDI", "CRBM", "082"])
 const saranJadwalKata = (teks) => String(teks == null ? "" : teks).split(/[\s·,;|]+/).map(kunciAlnum).filter(Boolean);
 
+/* Id jadwal untuk isi kotak yang SELESAI diketik: label persis (ditulis
+   pilihan daftar), atau nomor milik tepat satu jadwal -- "sre454819",
+   Master AWB-nya, atau nomor ajunya. Nomor milik beberapa jadwal tidak
+   ditebak (""): dipilih dari daftarnya. */
+function saranJadwalId(mode, teks) {
+  const id = dnPetaUntuk(mode).get(teks);
+  if (id) return id;
+  const k = kunciAlnum(teks);
+  const cocok = k ? saranJadwalDaftar(mode).filter((n) => n.nomor.includes(k)) : [];
+  return cocok.length === 1 ? cocok[0].id : "";
+}
+
 /* Saran untuk isi kotak `teks`. `idTertaut` = id jadwal di kotak
    tersembunyinya. Kotak kosong, atau masih berisi label jadwal yang
-   tertaut, = TANPA saringan: 5 jadwal terbaru.
+   tertaut, = TANPA saringan: jadwal yang tertaut, lalu yang terbaru.
      { kata, semua, saran: [...] } */
 function saranJadwal(teks, daftar, idTertaut) {
   const isi = String(teks == null ? "" : teks).trim();
@@ -109,7 +120,11 @@ function saranJadwal(teks, daftar, idTertaut) {
     const kp = kunciAlnum(n.party);
     return kata.every((k) => ki.includes(k) || kp.includes(k) || (n.lain || []).some((x) => x.includes(k)));
   };
-  return { kata, semua, saran: (kata.length ? daftar.filter(cocok) : daftar).slice(0, SARAN_JADWAL_MAKS) };
+  // Paling atas: jadwal yang tertaut, atau yang nomornya persis ketikannya; selebihnya tetap terbaru dulu
+  const utuh = kunciAlnum(isi);
+  const atas = (n) => (semua ? n === tertaut : n.nomor.includes(utuh));
+  const hasil = kata.length ? daftar.filter(cocok) : daftar;
+  return { kata, semua, saran: hasil.filter(atas).concat(hasil.filter((n) => !atas(n))).slice(0, SARAN_JADWAL_MAKS) };
 }
 
 /* Teks dengan bagian yang cocok dengan kata-kata ketikan ditebalkan.

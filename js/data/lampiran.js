@@ -118,8 +118,8 @@ function ukuranBerkasTeks(byte) {
 function periksaBerkasLampiran(file) {
   if (!file || !file.size) return tt(`${(file && file.name) || "Berkas"} kosong.`, `${(file && file.name) || "File"} is empty.`);
   if (!Object.prototype.hasOwnProperty.call(LAMPIRAN_JENIS, ekstensiLampiran(file.name)))
-    return tt(`${file.name}: jenis berkas ini tidak diterima. Gunakan PDF, gambar, Excel, Word, ZIP, email, atau teks.`,
-      `${file.name}: this file type is not accepted. Use PDF, images, Excel, Word, ZIP, email, or text.`);
+    return tt(`${file.name} tidak bisa diunggah. Jenis yang diterima: PDF, gambar, Excel, Word, ZIP, email, atau teks.`,
+      `${file.name} can't be uploaded. Accepted types: PDF, images, Excel, Word, ZIP, email or text.`);
   if (file.size > LAMPIRAN_MAKS_BYTE)
     return tt(`${file.name} lebih dari ${LAMPIRAN_MAKS_MB} MB.`, `${file.name} is larger than ${LAMPIRAN_MAKS_MB} MB.`);
   return "";
@@ -130,13 +130,13 @@ function pesanGalatLampiran(error) {
   if (error && error.pesanPengguna) return error.pesanPengguna;
   const pesan = String((error && (error.message || error.error)) || error || "");
   if (/bucket not found|not found/i.test(pesan))
-    return tt(`Tempat lampiran belum disiapkan. Jalankan ${BERKAS_MIGRASI_LAMPIRAN} di Supabase.`,
-      `The attachment storage is not set up yet. Run ${BERKAS_MIGRASI_LAMPIRAN} in Supabase.`);
+    return tt(`Penyimpanan lampiran belum siap. Jalankan ${BERKAS_MIGRASI_LAMPIRAN} di Supabase.`,
+      `Attachment storage is not ready yet. Run ${BERKAS_MIGRASI_LAMPIRAN} in Supabase.`);
   if (/row-level security|policy|unauthori[sz]ed|403/i.test(pesan))
     return tt("Hanya akun Exim yang boleh mengunggah atau menghapus lampiran.", "Only Exim accounts can upload or delete attachments.");
   if (/payload too large|exceeded|413|maximum allowed size/i.test(pesan))
     return tt(`Berkas lebih dari ${LAMPIRAN_MAKS_MB} MB.`, `The file is larger than ${LAMPIRAN_MAKS_MB} MB.`);
-  return tt("Lampiran gagal diunggah. Periksa sambungan lalu coba lagi.", "The attachment failed to upload. Check the connection and try again.");
+  return tt("Lampiran gagal diunggah. Periksa koneksi internet, lalu coba lagi.", "The attachment failed to upload. Check your internet connection, then try again.");
 }
 
 function storageLampiran() {

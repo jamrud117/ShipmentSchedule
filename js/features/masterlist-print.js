@@ -290,25 +290,20 @@ function mstCetakUkurHtml(data) {
 /* Tinggi tiap potongan (px), termasuk margin vertikalnya. */
 function mstCetakUkur(doc, data) {
   const win = doc.defaultView;
-  const tinggi = (el) => {
-    if (!el) return 0;
-    const cs = win.getComputedStyle(el);
-    return el.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
-  };
   const q = (k) => doc.querySelector(`[data-so-ukur="${k}"]`);
   const tabel = q("tabel");
   const tepiTabel = tabel ? parseFloat(win.getComputedStyle(tabel).borderBottomWidth) || 0 : 0;
-  const unit = mstCetakUnit(data).map((x, i) => ({ grup: x.grup, tinggi: tinggi(doc.querySelector(`[data-so-unit="${i}"]`)) }));
+  const unit = mstCetakUnit(data).map((x, i) => ({ grup: x.grup, tinggi: cetakTinggi(doc.querySelector(`[data-so-unit="${i}"]`)) }));
   return {
     unit,
     ukuran: {
-      ruang: tinggi(q("ruang")),
-      kopPertama: tinggi(q("kop-pertama")),
-      kop: tinggi(q("kop")),
-      kepala: tinggi(q("kepala")) + tepiTabel,
-      kaki: tinggi(q("kaki")),
-      ekor: tinggi(q("tfoot")) + tinggi(q("ekor")),
-      lanjutan: tinggi(q("lanjutan")),
+      ruang: cetakTinggi(q("ruang")),
+      kopPertama: cetakTinggi(q("kop-pertama")),
+      kop: cetakTinggi(q("kop")),
+      kepala: cetakTinggi(q("kepala")) + tepiTabel,
+      kaki: cetakTinggi(q("kaki")),
+      ekor: cetakTinggi(q("tfoot")) + cetakTinggi(q("ekor")),
+      lanjutan: cetakTinggi(q("lanjutan")),
       adaGrup: data.adaGrup,
       cadangan: SO_CADANGAN_MM * SO_MM,
     },
@@ -448,7 +443,7 @@ function cetakMasterlist() {
   const data = mstCetakData();
   if (!data.baris.length) {
     showToast(
-      tt("Tidak ada baris untuk dicetak — longgarkan saringannya dulu.", "There are no lines to print — loosen the filters first."),
+      tt("Tidak ada baris untuk dicetak. Kurangi saringannya dulu.", "There are no lines to print. Remove some filters first."),
       "warning",
     );
     return;

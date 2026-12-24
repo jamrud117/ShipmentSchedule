@@ -6,7 +6,9 @@
    Tombol "COO dari PDF" membaca PDF COO -- e-COO INSW ("Electronic
    Certificate Of Origin (e-COO)") maupun Form D/AK/E bertabel -- lewat
    pembaca dokumen pengiriman (dkBacaEcoo, import/dok-angkut.js) dan
-   hanya mengambil NOMOR & TANGGAL COO serta barangnya. Pengguna lalu
+   hanya mengambil NOMOR & TANGGAL COO serta barangnya. COO yang ikut
+   dilepas ke form / dipilih di Isi otomatis sampai ke sini juga, sesudah
+   dokumen lainnya terpasang (import/dispatch.js). Pengguna lalu
    memilih barang jadwal mana yang memakai COO itu: barang yang namanya
    cocok dengan barang di COO sudah tercentang (pasangkanNamaMirip,
    core/helpers.js -- tahan uraian e-COO yang terpotong di tengah kata,
@@ -20,8 +22,10 @@
 
    JENIS COO (buku Import): skema tarif preferensinya -- dari isian FTA
    e-COO ("AKFTA"), nama Form ("FORM D"), atau nama perjanjiannya
-   (skemaCooDari, lartas.js; RCEP menurut negara penerbitnya) -- bisa
-   dibetulkan di kotaknya. Bersama HS Code barangnya ia menentukan tarif
+   (skemaCooDari, lartas.js; RCEP menurut negara penerbitnya). Tidak
+   terbaca: menurut negara penerbitnya, atau negara asal barangnya --
+   Korea AKFTA, China ACFTA (skemaCooBawaan). Bisa dibetulkan di
+   kotaknya. Bersama HS Code barangnya ia menentukan tarif
    BM barang itu (tarif preferensi, tarif-hs.js).
 ================================================================== */
 
@@ -63,6 +67,7 @@ function cooPasangKeBarang(nomor, tanggal, indeks, skema) {
       const lama = it.skb[j];
       if (lama.nomor !== nomor || lama.tanggal !== tanggal || (jenis && lama.skema !== jenis)) ganti++;
       const gabung = Object.assign({}, lama, entri);
+      if (jenis) delete gabung._skemaOtomatis; // jenis dari COO-nya: tidak lagi ikut negara asal (item-table.js)
       if (jenis && lama.skema !== jenis) {
         delete gabung.tarif;
         delete it._tarifPrefOtomatis;
@@ -100,16 +105,22 @@ const cooQtyBarang = (it) => {
 function cooPilihBarang(coo, namaBerkas) {
   return new Promise((selesai) => {
     const terpilih = cooBarangCocok(coo.barang, draftItems);
+    const adaCocok = terpilih.size > 0;
+    if (draftItems.length === 1) terpilih.add(0); // jadwal satu barang: pasti untuk barang itu
     const opsi = draftItems.map((it, i) => {
       const lama = (it.skb || []).find((sk) => sk && sk.jenis === "E-COO" && sk.nomor);
       const hs = String(it.hsCode || "").trim();
-      const hint = [cooQtyBarang(it), hs ? `HS ${hs}` : "", lama && lama.nomor !== coo.nomor ? tt(`COO sekarang ${lama.nomor} — akan diganti`, `Current COO ${lama.nomor} — will be replaced`) : ""].filter(Boolean).join(" · ");
+      const hint = [cooQtyBarang(it), hs ? `HS ${hs}` : "", lama && lama.nomor !== coo.nomor ? tt(`COO sekarang ${lama.nomor}, akan diganti`, `Current COO ${lama.nomor}, will be replaced`) : ""].filter(Boolean).join(" · ");
       return { value: String(i), label: cooLabelBarang(it, i), hint };
     });
     const ringkas = [coo.fta, coo.barang.length ? tt(`${coo.barang.length} barang di COO`, `${coo.barang.length} item(s) on the COO`) : ""].filter(Boolean).join(" · ");
     // Jenis COO (buku Import): dari FTA / Form / perjanjiannya, RCEP menurut negara penerbit
     const pakaiSkema = activeMode !== "export" && typeof SKEMA_COO !== "undefined";
-    const skemaAwal = pakaiSkema ? skemaCooDari(coo.fta, coo.negara) || skemaCooDari(coo.form, coo.negara) : "";
+    // Negara penerbitnya; tidak tercantum: negara asal barang yang cocok (atau semua barang), bila hanya satu
+    const asal = [...new Set((terpilih.size ? [...terpilih].map((i) => draftItems[i]) : draftItems).map((it) => kodeNegara(it.negaraAsal)).filter(Boolean))];
+    const negara = kodeNegara(coo.negara) || (asal.length === 1 ? asal[0] : "");
+    const terbaca = pakaiSkema ? skemaCooDari(coo.fta, negara || coo.negara) || skemaCooDari(coo.form, negara || coo.negara) : "";
+    const skemaAwal = terbaca || (pakaiSkema ? skemaCooBawaan(negara) : "");
     let dipasang = false;
     showPrompt({
       title: tt("COO dari PDF", "COO from PDF"),
@@ -126,17 +137,19 @@ function cooPilihBarang(coo, namaBerkas) {
                 label: tt("Jenis COO", "COO Type"),
                 type: "select",
                 value: skemaAwal,
-                options: [{ value: "", label: tt("— Pilih jenis COO —", "— Select COO type —") }].concat(SKEMA_COO.map((s) => ({ value: s.kode, label: labelSkemaCoo(s.kode, true) }))),
-                hint: skemaAwal
-                  ? tt("Terbaca dari COO-nya. Menentukan tarif preferensi BM barangnya bersama HS Code.", "Read from the COO. Sets the items' preferential duty rate together with their HS Code.")
-                  : tt("Tidak terbaca dari COO-nya — pilih supaya tarif preferensi BM barangnya dicari.", "Not readable from the COO — pick one so the items' preferential duty rate can be looked up."),
+                options: [{ value: "", label: tt("Pilih jenis COO…", "Select COO type…") }].concat(SKEMA_COO.map((s) => ({ value: s.kode, label: labelSkemaCoo(s.kode, true) }))),
+                hint: terbaca
+                  ? tt("Terbaca dari COO-nya. Jenis ini menentukan tarif bea masuk barangnya.", "Read from the COO. This type sets the import duty rate of its items.")
+                  : skemaAwal
+                    ? tt("Tidak terbaca dari COO-nya, jadi mengikuti negara asalnya. Periksa dulu sebelum dipasang.", "It could not be read from the COO, so it follows the country of origin. Check it before applying.")
+                    : tt("Tidak terbaca dari COO-nya. Pilih jenisnya supaya tarif bea masuknya bisa dicari.", "It could not be read from the COO. Choose the type so the duty rate can be looked up."),
               },
             ]
           : []),
         {
           key: "barang",
           type: "checks",
-          label: terpilih.size ? tt("Dipasang ke barang (yang cocok sudah dicentang)", "Apply to items (matching ones are ticked)") : tt("Dipasang ke barang", "Apply to items"),
+          label: adaCocok ? tt("Pilih barangnya (yang cocok sudah dicentang)", "Choose the items (matching ones are ticked)") : tt("Dipasang ke barang", "Apply to items"),
           options: opsi,
           value: [...terpilih].map(String),
           // "Pilih Semua" (tiga keadaan) & dua kolom bila barangnya banyak (feedback.js)
@@ -183,7 +196,7 @@ async function cooDariPdf(files) {
       console.warn("COO dari PDF:", e);
     }
     if (!coo || !coo.nomor) {
-      showToast(tt(`${f.name}: nomor COO tidak terbaca (bukan e-COO / Form COO berteks).`, `${f.name}: no COO number could be read (not an e-COO / text COO form).`), "warning");
+      showToast(tt(`${f.name}: nomor COO tidak terbaca. Pakai PDF e-COO asli, bukan hasil scan.`, `${f.name}: the COO number could not be read. Use the original e-COO PDF, not a scan.`), "warning");
       continue;
     }
     await cooPilihBarang(coo, f.name);

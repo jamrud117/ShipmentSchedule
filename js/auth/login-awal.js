@@ -18,8 +18,9 @@
    termuat, penangan di berkas ini diam -- penangan session.js yang
    bekerja.
 
-   Ada sesi tersimpan (mungkin kedaluwarsa)? Berkas ini tidak berbuat
-   apa-apa: initAuth() yang memutuskan, seperti biasa.
+   Ada sesi tersimpan (mungkin kedaluwarsa)? Tidak ada yang ditampilkan:
+   initAuth() yang memutuskan, seperti biasa. Yang dilakukan di sini hanya
+   MEMINTA datanya lebih dulu (mintaDataAwal di bawah).
 
    Berkas ini tidak memakai kamus (i18n.js belum dimuat): teks layar
    masuk ditulis lewat data-en, dengan cara yang sama persis seperti
@@ -42,7 +43,10 @@
     /* Penyimpanan ditolak (mode privat ketat): biarkan initAuth() memutuskan. */
     return;
   }
-  if (adaSesi) return;
+  if (adaSesi) {
+    if (ingat) mintaDataAwal();
+    return;
+  }
 
   if (bahasa === "en") {
     [["en", null], ["enPh", "placeholder"], ["enTitle", "title"], ["enAria", "aria-label"]].forEach(([kunci, atribut]) => {
@@ -56,6 +60,38 @@
     document.documentElement.lang = "en";
   }
   login.querySelectorAll("[data-lang-pick]").forEach((b) => b.classList.toggle("active", b.dataset.langPick === bahasa));
+
+  /* PROFIL & JADWAL DIMINTA SEKARANG, tidak menunggu ±130 skrip aplikasi.
+
+     Aplikasi baru bisa memintanya sesudah semua skripnya terbaca, lalu
+     papan menunggu jawabannya satu perjalanan bolak-balik ke server lagi.
+     Dikirim dari sini, jawabannya sudah menunggu saat aplikasinya siap.
+
+     Alamat & kepala permintaannya TIDAK ditulis di sini: dicatat
+     ambilLewatAwal() (js/config.js) dari kunjungan sebelumnya, tanpa
+     sesinya. Permintaan aplikasi yang berbeda sedikit saja (kolom baru,
+     akun lain, sesi yang diperbarui) tidak memakai jawaban ini. Sesi hanya
+     dikirim ke proyek Supabase yang menerbitkannya. */
+  function mintaDataAwal() {
+    try {
+      const kunci = Object.keys(localStorage).find((k) => /^sb-.+-auth-token$/.test(k));
+      const sesi = JSON.parse(localStorage.getItem(kunci));
+      // Hampir habis: aplikasi memperbarui sesinya dulu
+      if (!sesi || !sesi.access_token || !(sesi.expires_at * 1000 > Date.now() + 120000)) return;
+      const asal = "https://" + kunci.slice(3, -"-auth-token".length) + ".supabase.co/rest/v1/";
+      const awal = new Map();
+      JSON.parse(localStorage.getItem("exim.permintaan-awal") || "[]").forEach((x) => {
+        if (!String(x.alamat).startsWith(asal)) return;
+        const kepala = Object.assign({}, x.kepala, { authorization: "Bearer " + sesi.access_token });
+        const janji = fetch(x.alamat, { headers: kepala });
+        janji.catch(() => {}); // aplikasi meminta sendiri
+        awal.set(x.alamat, { kepala, janji });
+      });
+      window.__permintaanAwal = awal;
+    } catch (e) {
+      /* Hanya mempercepat: tanpa ini aplikasi meminta datanya sendiri. */
+    }
+  }
 
   const nama = document.getElementById("loginUsername");
   const sandi = document.getElementById("loginPassword");

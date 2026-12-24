@@ -1,12 +1,14 @@
 "use strict";
 
 /* ==================================================================
-   SARAN HOUSE BL/AWB -- kotak BL/AWB form Pengajuan Dana
+   SARAN BL/AWB JADWAL -- kotak BL/AWB form Pengajuan Dana
 
    Mengetik beberapa huruf / angka di kotak BL/AWB memunculkan, tepat
-   di bawah kotak, paling banyak 4 nomor House B/L / House AWB dari
-   jadwal (Import & Export) yang mirip ketikannya. Dipilih dengan klik,
-   atau panah bawah lalu Enter -- sisanya tidak perlu diketik.
+   di bawah kotak, paling banyak 4 nomor B/L / AWB dari jadwal (Import &
+   Export) yang mirip ketikannya: House, lalu Master (berketerangan MBL /
+   MAWB) -- tagihan forwarder kerap hanya menyebut Master-nya. Dipilih
+   dengan klik, atau panah bawah lalu Enter -- sisanya tidak perlu
+   diketik.
 
    MIRIP = memuat ketikan; spasi, strip, titik, dan besar-kecil huruf
    tidak dihitung ("sre 4538" cocok dengan "SRE-453812"). Urutannya:
@@ -27,8 +29,9 @@
    daftar saran tidak muncul dan tidak ada yang menghalangi.
 
    Memilih saran memicu `input` + `change` di kotaknya, persis seperti
-   diketik: isian otomatis dari jadwal (Jenis Transaksi, vendor,
-   customer, Rincian -- fund-rincian.js) dan tabel rincian ikut jalan.
+   diketik lalu ditinggalkan: isian otomatis dari jadwal (Jenis Transaksi,
+   vendor, customer, Rincian -- fund-rincian.js) dan tabel rincian ikut
+   jalan. Selagi diketik belum ada yang terisi.
 ================================================================== */
 
 const FUND_SARAN_AWB_MAKS = 4; // baris saran paling banyak
@@ -37,25 +40,29 @@ const FUND_SARAN_AWB_PANJANG = 5; // nomor lebih pendek tak dianggap nomor (sama
 const FUND_SARAN_AWB_RUANG = 232; // px yang dibutuhkan daftar penuh (4 baris + bingkai + jarak 4px dari kotak), dengan sedikit longgar
 const FUND_AWB_PEMISAH = /[\/,;|\r\n]/; // sama dengan pemisah nomor di fundDaftarAwb (fund-lines.js)
 
-/* Semua House B/L / House AWB jadwal Import & Export -- satu per kunci
-   (huruf & angka saja); ejaan yang tampil adalah yang paling sering
-   dipakai. Keterangannya ("Air Import", nama Shipper / Buyer) dan tanggal
-   urutnya diambil dari jadwal TERBARU yang memuat nomor itu.
-     [{ kunci, nomor, jenis, pihak, tgl }] */
-function fundDaftarHouseAwb() {
+/* Semua nomor B/L / AWB jadwal Import & Export -- satu per kunci (huruf &
+   angka saja); ejaan yang tampil adalah yang paling sering dipakai.
+   Keterangannya ("Air Import", nama Shipper / Buyer) dan tanggal urutnya
+   diambil dari jadwal TERBARU yang memuat nomor itu. `induk`: "MBL" /
+   "MAWB" bila nomornya hanya pernah jadi Master, "" bila House.
+     [{ kunci, nomor, jenis, pihak, tgl, induk }] */
+function fundDaftarAwbJadwal() {
   if (typeof data === "undefined" || !data) return [];
   const perKunci = new Map();
   ["import", "export"].forEach((buku) => {
     (data[buku] || []).forEach((s) => {
       if (!s) return;
       const tgl = String((buku === "export" ? effectiveEtd(s) || effectiveEta(s) : effectiveEta(s) || effectiveEtd(s)) || "");
-      fundDaftarAwb(s.houseBL).forEach((a) => {
-        if (a.kunci.length < FUND_SARAN_AWB_PANJANG) return;
-        if (!perKunci.has(a.kunci)) perKunci.set(a.kunci, { ejaan: new Map(), jadwal: [] });
-        const isi = perKunci.get(a.kunci);
-        isi.ejaan.set(a.teks, (isi.ejaan.get(a.teks) || 0) + 1);
-        isi.jadwal.push({ s, buku, tgl });
-      });
+      ["houseBL", "masterBL"].forEach((kolom) =>
+        fundDaftarAwb(s[kolom]).forEach((a) => {
+          if (a.kunci.length < FUND_SARAN_AWB_PANJANG) return;
+          if (!perKunci.has(a.kunci)) perKunci.set(a.kunci, { ejaan: new Map(), jadwal: [], induk: true });
+          const isi = perKunci.get(a.kunci);
+          if (kolom === "houseBL") isi.induk = false;
+          isi.ejaan.set(a.teks, (isi.ejaan.get(a.teks) || 0) + 1);
+          isi.jadwal.push({ s, buku, tgl });
+        }),
+      );
     });
   });
   return [...perKunci].map(([kunci, isi]) => {
@@ -67,6 +74,7 @@ function fundDaftarHouseAwb() {
       jenis: `${baru.s.transport === "udara" ? "Air" : "Sea"} ${baru.buku === "export" ? "Export" : "Import"}`,
       pihak: pihak === "-" ? "" : pihak,
       tgl: baru.tgl,
+      induk: isi.induk ? (baru.s.transport === "udara" ? "MAWB" : "MBL") : "",
     };
   });
 }
@@ -85,10 +93,11 @@ function fundPecahAwb(teks, kursor) {
 }
 
 /* Saran untuk isi kotak `teks` dengan kursor di `kursor`. `daftar` =
-   fundDaftarHouseAwb() (diberikan pemanggil supaya satu sesi mengetik
+   fundDaftarAwbJadwal() (diberikan pemanggil supaya satu sesi mengetik
    tidak menyusunnya berkali-kali).
-     { awal, ketik, akhir, kunci, saran: [{ kunci, nomor, jenis, pihak, tgl, peringkat }] }
-   peringkat: 0 sama persis, 1 berawalan, 2 berakhiran, 3 memuat. */
+     { awal, ketik, akhir, kunci, saran: [{ kunci, nomor, jenis, pihak, tgl, induk, peringkat }] }
+   peringkat: 0 sama persis, 1 berawalan, 2 berakhiran, 3 memuat; yang
+   setara House dulu, lalu jadwal terbaru. */
 function fundSaranAwb(teks, kursor, daftar) {
   const bagian = fundPecahAwb(teks, kursor);
   const kunci = kunciAlnum(bagian.ketik);
@@ -96,10 +105,10 @@ function fundSaranAwb(teks, kursor, daftar) {
   if (kunci.length < FUND_SARAN_AWB_MIN) return hasil;
   // Nomor lain yang sudah ada di isian tidak disarankan lagi
   const sudah = new Set(fundDaftarAwb(bagian.awal + "/" + bagian.akhir).map((a) => a.kunci));
-  hasil.saran = (daftar || fundDaftarHouseAwb())
+  hasil.saran = (daftar || fundDaftarAwbJadwal())
     .filter((n) => n.kunci.includes(kunci) && !sudah.has(n.kunci))
     .map((n) => Object.assign({ peringkat: n.kunci === kunci ? 0 : n.kunci.startsWith(kunci) ? 1 : n.kunci.endsWith(kunci) ? 2 : 3 }, n))
-    .sort((a, b) => a.peringkat - b.peringkat || (a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : 0) || a.nomor.localeCompare(b.nomor))
+    .sort((a, b) => a.peringkat - b.peringkat || !!a.induk - !!b.induk || (a.tgl < b.tgl ? 1 : a.tgl > b.tgl ? -1 : 0) || a.nomor.localeCompare(b.nomor))
     .slice(0, FUND_SARAN_AWB_MAKS);
   return hasil;
 }
@@ -138,7 +147,7 @@ const SELEKTOR_AWB_ISIAN = '[data-dn="blAwb"]';
 const SELEKTOR_AWB = `[data-docnum-panel="fund"] ${SELEKTOR_AWB_ISIAN}`;
 
 const saranAwb = {
-  daftar: null, // semua House BL/AWB jadwal (disusun sekali per giliran mengetik)
+  daftar: null, // semua nomor BL/AWB jadwal (disusun sekali per giliran mengetik)
   hasil: null, // hasil fundSaranAwb terakhir
   aktif: -1, // saran yang disorot (-1 = tidak ada: Enter tidak memilih apa pun)
   memilih: false, // pilihSaranAwb sedang mengabarkan isian barunya
@@ -211,7 +220,7 @@ function sorotSaranAwb(el, i) {
 function segarkanSaranAwb(el) {
   const dl = daftarSaranAwb(el);
   if (!dl) return;
-  if (!saranAwb.daftar) saranAwb.daftar = fundDaftarHouseAwb();
+  if (!saranAwb.daftar) saranAwb.daftar = fundDaftarAwbJadwal();
   const hasil = fundSaranAwb(el.value, el.selectionStart, saranAwb.daftar);
   if (!hasil.saran.length) {
     tutupSaranAwb(el);
@@ -222,7 +231,7 @@ function segarkanSaranAwb(el) {
   const sama = (n) => n.kunci === hasil.kunci;
   dl.innerHTML = hasil.saran
     .map((n, i) => {
-      const keterangan = [n.jenis, n.pihak].filter(Boolean).join(" · ");
+      const keterangan = [n.induk, n.jenis, n.pihak].filter(Boolean).join(" · ");
       // Spasi di antara nomor dan keterangan: dibaca/disalin sebagai "NOMOR Sea Import · PT X", bukan "NOMORSea Import…"
       return `<div class="saran-awb-opsi" id="saranAwbOpsi${i}" role="option" data-i="${i}" aria-selected="${sama(n)}"><span class="saran-awb-isi"><span class="saran-awb-nomor">${fundSorotAwb(n.nomor, hasil.kunci)}</span> <span class="saran-awb-ket">${escapeHtml(keterangan)}</span></span>${sama(n) ? '<i class="bi bi-check2" aria-hidden="true"></i>' : ""}</div>`;
     })

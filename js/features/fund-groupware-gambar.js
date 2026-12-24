@@ -88,11 +88,7 @@ function fexGbBungkus(teks, lebar, ukur) {
      { lebar, tinggi, sel: [{ x, y, w, h, teks: [baris] | null, uang, rata,
        huruf, warna, latar }], garis: [[x1, y1, x2, y2]] } -- satuan px CSS. */
 function fexGbTata(baris, ukur) {
-  const isi = (baris || []).map((b) => {
-    const p = (b.asli && b.asli.payload) || {};
-    const dok = fexGwDokumen(p);
-    return { b, dok: dok.length ? dok : [{ nomor: "", nilai: 0, ppn: 0, pph: 0 }], syarat: fexGwSyarat(p) };
-  });
+  const isi = fexGwIsi(baris);
   const px = FEX_GW_KOLOM.map((k) => fexGbPxKolom(fexGwLebar(k, isi)));
   const s = FEX_GB_LEBAR / px.reduce((a, b) => a + b, 0);
   const ptPx = (pt) => pt * FEX_GB_PX_PT * s;
@@ -150,7 +146,7 @@ function fexGbTata(baris, ukur) {
   });
 
   // TOTAL: "TOTAL" di A:I rata kanan, jumlah di J; Abadi 11 tebal -- satu per mata uang bila campuran
-  const mataUang = fexUrutMataUang([...totalPer.keys()]);
+  const mataUang = urutMataUang([...totalPer.keys()]);
   mataUang.forEach((m) => {
     const h = ptPx(FEX_GB_PT.total);
     tambah({ x: 0, y, w: kolom[n - 1].x, h, teks: [mataUang.length > 1 ? `TOTAL ${m}` : "TOTAL"], rata: "right", huruf: hurufTotal });

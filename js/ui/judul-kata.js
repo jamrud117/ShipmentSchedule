@@ -14,8 +14,9 @@
    halaman, plus atribut title (tooltip) & placeholder.
    Yang TIDAK disentuh (JK_LEWATI): isian yang sedang diketik (input,
    textarea), kode & nomor monospace, kronologi tulisan pengguna, nomor
-   dokumen yang baru terbit, ikon, dan isi panel "Cara kerja" (kalimat
-   penjelasan; 13 Des 2026 -- paragraf ber-Title Case sulit dibaca). Label PILIHAN dropdown ikut ("Semua
+   dokumen yang baru terbit, ikon, serta isi panel "Cara kerja" & kalimat
+   di kotak dialog / konfirmasi (paragraf ber-Title Case sulit dibaca;
+   13 & 23 Des 2026). Label PILIHAN dropdown ikut ("Semua
    baris" -> "Semua Baris"); <option> tanpa atribut value dikunci dulu
    nilainya (jkJagaNilaiOpsi) supaya nilai yang tersimpan tidak berubah.
 
@@ -25,25 +26,29 @@
    "Database perlu diperbarui"), dan format tanggal (dd-mm-yyyy). Kata tugas yang
    SUDAH berhuruf besar tidak dikecilkan (bisa jadi nama).
 
-   Ringan: satu lintasan saat halaman dimuat, lalu hanya simpul yang
-   BARU ditambahkan / diubah (MutationObserver). Teks yang sudah Title
+   Ringan: hanya yang TAMPIL yang diproses seketika. Halaman & kotak
+   dialog yang tersembunyi dikerjakan sedikit-sedikit saat peramban
+   senggang, atau sekaligus tepat sebelum tergambar bila keburu dibuka
+   (JK_TUNDA, jkPasang). Sesudah itu hanya simpul yang BARU ditambahkan /
+   diubah (MutationObserver). Teks yang sudah Title
    Case tidak ditulis ulang, dan perubahan yang ditulis modul ini sendiri
    dibuang dari antrean pengamatnya (takeRecords) -- tidak diproses dua
    kali. Hasil judulKata() diingat per teks (JK_INGAT): label yang sama di
    tiap kartu / baris ("Ubah", "Hapus", tooltip tombol) cukup dihitung
    sekali. jkLanjutan() -- menelusuri saudara & induk -- hanya dipanggil
    bila kata pertamanya memang kata tugas (satu-satunya yang terpengaruh).
-   Di jsdom (tes otomatis) tidak dipasang: teks sumber diuji apa adanya;
-   judulKata() sendiri diuji terpisah.
+   Di jsdom (tes otomatis) tidak dipasang sendiri: teks sumber diuji apa
+   adanya; judulKata() & jkPasang() diuji terpisah.
    ================================================================== */
 
 const JK_TUGAS = new Set([
   // Indonesia (PUEBI: kata tugas yang tidak di posisi awal)
   "di", "ke", "dari", "dan", "yang", "untuk", "atau", "pada", "dengan", "oleh", "bagi",
   "dalam", "tentang", "kepada", "terhadap", "sebagai", "daripada", "serta", "per",
+  "karena", "supaya", "agar", "tetapi",
   // Inggris
   "a", "an", "the", "and", "or", "nor", "of", "to", "in", "on", "at", "for", "by",
-  "with", "from", "as", "vs", "via", "into", "than",
+  "with", "from", "as", "vs", "via", "into", "than", "but",
 ]);
 
 /* Akhiran yang ditulis dengan tanda hubung sesudah kata asing / singkatan
@@ -58,12 +63,12 @@ const JK_ANGKA = /^[(\[]?[\p{N}][\p{N}.,]*$/u;
 /* Potongan (dipisah spasi) yang dibiarkan utuh: surel, tautan, nama
    berkas, format tanggal / jam. */
 const JK_POTONGAN_UTUH =
-  /@|:\/\/|^www\.|\.(?:xlsx?|xlsm|pdf|csv|docx?|png|jpe?g|json|txt|zip|sql|md|js)\b|^\(?(?:dd|mm|yyyy|yy|hh)(?:[-\/.:](?:dd|mm|yyyy|yy|hh|ss))+\)?[.,;:]?$/i;
+  /@|:\/\/|^www\.|^\(?(?:e\.g|i\.e)\.[,:]?$|^\(mis\.$|\.(?:xlsx?|xlsm|pdf|csv|docx?|png|jpe?g|json|txt|zip|sql|md|js)\b|^\(?(?:dd|mm|yyyy|yy|hh)(?:[-\/.:](?:dd|mm|yyyy|yy|hh|ss))+\)?[.,;:]?$/i;
 // Sesudah tanda ini ruas baru dimulai: kata tugas pertamanya ikut berhuruf besar
 const JK_AKHIR_RUAS = /[.!?:·•—–|]$/;
 const JK_BUKA_RUAS = /[(\[“"‘']/;
-// Singkatan bertitik ("No.", "Tgl.", "PT.", "dll.") bukan akhir ruas
-const JK_SINGKATAN = /^(?:no|tgl|jl|pt|cv|kg|dll|dsb|dst|mis|vs|etc|inc|ltd|co|mr|mrs|ms|dr|ir|hlm|[a-z])\.$/i;
+// Singkatan bertitik ("No.", "Tgl.", "PT.", "dll.", "e.g.") bukan akhir ruas
+const JK_SINGKATAN = /^\(?(?:e\.g|i\.e|no|tgl|jl|pt|cv|kg|dll|dsb|dst|mis|vs|etc|inc|ltd|co|mr|mrs|ms|dr|ir|hlm|[a-z])\.$/i;
 const jkAkhirRuas = (potong) => JK_AKHIR_RUAS.test(potong) && !JK_SINGKATAN.test(potong);
 
 /* `lanjutan` = teksnya menyambung kalimat sebelumnya (simpul teks sesudah
@@ -109,7 +114,7 @@ function jkJudulKata(teks, lanjutan) {
       if (kata.length > 1 && kata === kata.toUpperCase()) return kata; // singkatan
       if (/\p{Lu}/u.test(kata.slice(1))) return kata; // eCOO, iPhone
       if (kata === "x") return kata; // 2 x 40HC
-      if (!pertama && kata === kata.toLowerCase() && JK_TUGAS.has(kata)) return kata;
+      if (!pertama && kata === kata.toLowerCase() && (JK_TUGAS.has(kata) || (kata === "mis" && sesudah === "."))) return kata;
       return kata.charAt(0).toUpperCase() + kata.slice(1);
     });
     mulai = jkAkhirRuas(potong);
@@ -143,9 +148,9 @@ const JK_LEWATI = [
   "input", "textarea", "script", "style", "noscript", "code", "kbd", "samp",
   "pre", "svg", "iframe", "[contenteditable]", ".mono", ".font-monospace", ".card-note-text",
   ".docnum-result-number", ".dn-tiket-nomor", ".tanpa-judul", "[data-tanpa-judul]", ".notranslate",
-  // Panel "Cara kerja": kalimat penjelasan dibaca sebagai kalimat (subjudulnya sudah Title Case di sumbernya);
-  // begitu juga uraian langkah di pop-up Cara kerja name plate (judul langkahnya, <b>, tetap Title Case)
-  ".ck-isi", ".ck-panel-isi", ".np-langkah > li > span",
+  // Panel "Cara kerja" & kalimat di kotak dialog: dibaca sebagai kalimat (subjudulnya sudah Title Case di
+  // sumbernya); begitu juga uraian langkah di pop-up Cara kerja name plate (judul langkahnya, <b>, tetap Title Case)
+  ".ck-isi", ".ck-panel-isi", ".dialog-text", ".np-langkah > li > span",
 ].join(",");
 
 /* <option> tanpa atribut value: nilainya = teksnya. Dikunci ke nilai
@@ -155,11 +160,19 @@ function jkJagaNilaiOpsi(el) {
   if (el && el.tagName === "OPTION" && !el.hasAttribute("value")) el.setAttribute("value", el.value);
 }
 
+/* Yang tidak boleh terpisah ganti baris: angka & satuannya ("12 Hari", "3
+   Barang", "5.72 Bn"), mata uang & angkanya ("USD 1,500"), dan tanda "·"
+   dengan kata di depannya (baris tidak diawali "·"). */
+const JK_RAPAT = /(\d) (?=(?:kg|cbm|m|bn|mm|cm|usd|idr|hari|kali|jam|menit|detik|barang|baris|berkas|box|unit|kiriman|pengiriman|jadwal|pengajuan|invoice|dokumen|vendor|lembar|kemasan|kontainer|surat|catatan|orang|days?|hours?|minutes?|seconds?|items?|rows?|lines?|files?|units?|shipments?|schedules?|requests?|invoices?|documents?|vendors?|sheets?|packages?|containers?|letters?|records?)\b)|\b(idr|usd|krw|eur|jpy|rp\.?) (?=[-\d])| (?=· )/gi;
+const jkRapatkan = (teks) => (/\d | · | [-\d]/.test(teks) ? teks.replace(JK_RAPAT, (_, angka, uang) => (angka || uang || "") + "\u00a0") : teks);
+// Teks yang tampil untuk sebuah simpul: Title Case, lalu dirapatkan
+const jkTeksBaru = (simpul) => jkRapatkan(judulKata(simpul.data, () => jkLanjutan(simpul)));
+
 function jkUbahTeks(simpul) {
   const induk = simpul.parentElement;
   const lama = simpul.data;
   if (!induk || !/[a-z\u00e0-\u00ff]/.test(lama) || induk.closest(JK_LEWATI)) return;
-  const baru = judulKata(lama, () => jkLanjutan(simpul));
+  const baru = jkTeksBaru(simpul);
   if (baru === lama) return;
   jkJagaNilaiOpsi(induk);
   simpul.data = baru;
@@ -175,19 +188,39 @@ function jkUbahAtribut(el, nama, periksa) {
   if (baru !== lama) el.setAttribute(nama, baru);
 }
 
+function jkAtribut(el, periksa) {
+  if (el.hasAttribute("title")) jkUbahAtribut(el, "title", periksa);
+  if (el.hasAttribute("placeholder")) jkUbahAtribut(el, "placeholder", periksa);
+}
+// Elemen yang isinya dilewati (JK_LEWATI): tooltip & placeholder-nya tetap Title Case
+function jkAtributSaja(el) {
+  if (el.matches(JK_TANPA_JUDUL)) return;
+  jkAtribut(el, false);
+  if (el.firstElementChild) el.querySelectorAll("[title],[placeholder]").forEach((x) => jkAtribut(x));
+}
+
+// Yang ditunda sampai tampil / senggang: halaman tersembunyi & kotak dialog tertutup
+const JK_TUNDA = '[id^="view"].d-none, .modal:not(.show)';
+// (wadah, simpulBaru): dipasang jkPasang(); sebelum itu tidak ada yang ditunda
+let jkTunda = null;
+
 /* Seluruh teks & atribut di bawah `akar`. Elemen yang dilewati (JK_LEWATI)
-   dikumpulkan sekali dengan querySelectorAll, lalu isinya dilompati di
-   penelusuran -- tanpa penyaring JS yang dipanggil untuk tiap simpul (dulu
-   bagian terberat modul ini saat papan / daftar besar digambar). */
+   dan yang ditunda dikumpulkan sekali dengan querySelectorAll, lalu isinya
+   dilompati di penelusuran -- tanpa penyaring JS yang dipanggil untuk tiap
+   simpul (dulu bagian terberat modul ini saat papan / daftar besar digambar). */
 function jkProsesElemen(akar) {
   if (!akar || akar.nodeType !== 1 || akar.closest(JK_LEWATI)) return;
-  const lewati = akar.querySelectorAll(JK_LEWATI);
-  const dilewati = lewati.length ? new Set(lewati) : null;
+  const lewati = new Set(akar.querySelectorAll(JK_LEWATI));
+  const tunda = new Set(jkTunda ? akar.querySelectorAll(JK_TUNDA) : []);
+  tunda.forEach((w) => jkTunda(w));
+  jkAtribut(akar, false);
   const jalan = document.createTreeWalker(akar, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT);
   let n = jalan.nextNode();
   while (n) {
     if (n.nodeType === 1) {
-      if (dilewati && dilewati.has(n)) {
+      const dilewati = lewati.has(n);
+      if (dilewati || tunda.has(n)) {
+        if (dilewati) jkAtributSaja(n);
         // lompat ke simpul sesudah seluruh isi elemen ini
         n = null;
         while (!n) {
@@ -198,11 +231,11 @@ function jkProsesElemen(akar) {
         }
         continue;
       }
+      jkAtribut(n, false);
     } else {
       const lama = n.data;
       if (/[a-z\u00e0-\u00ff]/.test(lama)) {
-        const simpul = n;
-        const baru = judulKata(lama, () => jkLanjutan(simpul));
+        const baru = jkTeksBaru(n);
         if (baru !== lama) {
           jkJagaNilaiOpsi(n.parentElement);
           n.data = baru;
@@ -211,50 +244,105 @@ function jkProsesElemen(akar) {
     }
     n = jalan.nextNode();
   }
-  /* Atribut: tanpa .tanpa-judul di dalam akar (yang biasa), closest() per
-     elemen tidak perlu. */
-  const periksa = !!akar.querySelector(JK_TANPA_JUDUL);
-  if (!periksa && akar.closest(JK_TANPA_JUDUL)) return;
-  const atribut = (el) => {
-    if (el.hasAttribute("title")) jkUbahAtribut(el, "title", periksa);
-    if (el.hasAttribute("placeholder")) jkUbahAtribut(el, "placeholder", periksa);
-  };
-  if (akar.matches("[title],[placeholder]")) atribut(akar);
-  const daftar = akar.querySelectorAll("[title],[placeholder]");
-  for (let i = 0; i < daftar.length; i++) atribut(daftar[i]);
+}
+function jkProsesSimpul(n) {
+  if (!n.isConnected) return;
+  if (n.nodeType === 1) jkProsesElemen(n);
+  else if (n.nodeType === 3) jkUbahTeks(n);
 }
 
-(function pasangJudulKata() {
-  if (typeof document === "undefined" || typeof MutationObserver !== "function") return;
-  if (/jsdom/i.test((typeof navigator !== "undefined" && navigator.userAgent) || "")) return;
-  const mulaiAmati = () => {
-    jkProsesElemen(document.body);
-    const pengamat = new MutationObserver((daftar) => {
-      /* Simpul yang ditambahkan lalu langsung dilepas lagi (digambar ulang
-         dalam satu tugas) tidak perlu diproses; yang sama tidak dua kali. */
-      const sudah = new Set();
-      for (const m of daftar) {
-        if (m.type === "childList") {
-          m.addedNodes.forEach((n) => {
-            if (sudah.has(n) || !n.isConnected) return;
-            sudah.add(n);
-            if (n.nodeType === 1) jkProsesElemen(n);
-            else if (n.nodeType === 3) jkUbahTeks(n);
-          });
-        } else if (m.type === "characterData") jkUbahTeks(m.target);
-        else if (m.type === "attributes") jkUbahAtribut(m.target, m.attributeName);
+/* Isi wadah besar dibagi jadi potongan <= JK_POTONGAN elemen, supaya
+   pengerjaan saat senggang tidak pernah menahan layar lama. */
+const JK_POTONGAN = 200;
+function jkPecah(akar, hasil) {
+  akar.childNodes.forEach((n) => {
+    if (n.nodeType === 3) return void hasil.add(n);
+    if (n.nodeType !== 1) return;
+    if (n.matches(JK_LEWATI)) return jkAtributSaja(n);
+    if (n.matches(JK_TUNDA)) return jkTunda(n);
+    if (n.getElementsByTagName("*").length <= JK_POTONGAN) return void hasil.add(n);
+    jkAtribut(n, false);
+    jkPecah(n, hasil);
+  });
+  return hasil;
+}
+
+/* Memproses yang sudah ada di `badan`, lalu mengamati perubahannya. */
+function jkPasang(badan) {
+  // Wadah yang ditunda -> simpul yang belum diproses di dalamnya (Set), atau null = seluruh isinya
+  const menunggu = new Map();
+  const senggang = typeof requestIdleCallback === "function" ? (fn) => requestIdleCallback(fn, { timeout: 3000 }) : (fn) => setTimeout(() => fn({ timeRemaining: () => 5 }), 200);
+  let terjadwal = false;
+
+  const pengamat = new MutationObserver((daftar) => {
+    /* Simpul yang ditambahkan lalu langsung dilepas lagi (digambar ulang
+       dalam satu tugas) tidak perlu diproses; yang sama tidak dua kali. */
+    const sudah = new Set();
+    for (const m of daftar) {
+      if (m.type === "childList") {
+        m.addedNodes.forEach((n) => {
+          if (sudah.has(n) || !n.isConnected) return;
+          sudah.add(n);
+          const wadah = n.nodeType === 1 && n.parentElement && n.parentElement.closest(JK_TUNDA);
+          if (wadah) jkTunda(wadah, n);
+          else jkProsesSimpul(n);
+        });
+      } else if (m.type === "characterData") jkUbahTeks(m.target);
+      else if (m.type === "attributes") jkUbahAtribut(m.target, m.attributeName);
+    }
+    // Yang baru saja ditulis modul ini sendiri tidak diantrekan lagi
+    pengamat.takeRecords();
+  });
+  // Kelas wadahnya berubah (d-none dilepas, .show dipasang) -> isinya diproses sebelum layar digambar
+  const tampil = new MutationObserver((daftar) => {
+    daftar.forEach(({ target: wadah }) => {
+      if (!menunggu.has(wadah) || wadah.matches(JK_TUNDA)) return;
+      const isi = menunggu.get(wadah);
+      menunggu.delete(wadah);
+      if (isi) isi.forEach(jkProsesSimpul);
+      else jkProsesElemen(wadah);
+    });
+    pengamat.takeRecords();
+  });
+  const kerjakan = (tenggat) => {
+    terjadwal = false;
+    selesai: for (let [wadah, isi] of menunggu) {
+      if (!isi) menunggu.set(wadah, (isi = jkPecah(wadah, new Set())));
+      for (const n of isi) {
+        isi.delete(n);
+        jkProsesSimpul(n);
+        if (tenggat.timeRemaining() < 2) break selesai;
       }
-      // Yang baru saja ditulis modul ini sendiri tidak diantrekan lagi
-      pengamat.takeRecords();
-    });
-    pengamat.observe(document.body, {
-      subtree: true,
-      childList: true,
-      characterData: true,
-      attributes: true,
-      attributeFilter: ["title", "placeholder"],
-    });
+      menunggu.delete(wadah);
+    }
+    pengamat.takeRecords();
+    jadwalkan();
   };
-  if (document.body) mulaiAmati();
-  else document.addEventListener("DOMContentLoaded", mulaiAmati);
-})();
+  const jadwalkan = () => {
+    if (terjadwal || !menunggu.size) return;
+    terjadwal = true;
+    senggang(kerjakan);
+  };
+  jkTunda = (wadah, simpul) => {
+    if (!menunggu.has(wadah)) {
+      menunggu.set(wadah, simpul ? new Set([simpul]) : null);
+      tampil.observe(wadah, { attributes: true, attributeFilter: ["class"] });
+    } else if (!simpul) menunggu.set(wadah, null);
+    else if (menunggu.get(wadah)) menunggu.get(wadah).add(simpul);
+    jadwalkan();
+  };
+
+  jkProsesElemen(badan);
+  pengamat.observe(badan, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["title", "placeholder"],
+  });
+}
+
+if (typeof document !== "undefined" && typeof MutationObserver === "function" && !/jsdom/i.test((typeof navigator !== "undefined" && navigator.userAgent) || "")) {
+  if (document.body) jkPasang(document.body);
+  else document.addEventListener("DOMContentLoaded", () => jkPasang(document.body));
+}

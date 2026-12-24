@@ -179,7 +179,8 @@ const FSUM_KELOMPOK = {
   },
 };
 
-const fsumUrutMataUang = (daftar) =>
+// Mata uang tanpa kembar: rupiah dulu, lainnya abjad
+const urutMataUang = (daftar) =>
   [...new Set(daftar)].sort((a, b) => (a === "IDR" ? -1 : b === "IDR" ? 1 : a.localeCompare(b)));
 
 /* Total per kelompok. Urutan: bulan menurut waktu (terbaru dulu), yang
@@ -209,7 +210,7 @@ function fsumPivot(kolom, kelompok) {
   );
   return {
     grup,
-    mataUang: fsumUrutMataUang(kolom.map((k) => k.mataUang)),
+    mataUang: urutMataUang(kolom.map((k) => k.mataUang)),
     totalSemua,
     jumlah: kolom.length,
   };
@@ -268,7 +269,7 @@ function fsumRekapBulanan(kolom, tahun, dasar) {
     mataUang.push(k.mataUang);
   });
   // Paling tidak kolom rupiah -- tahun tanpa data tetap punya tabel.
-  const kolomUang = mataUang.length ? fsumUrutMataUang(mataUang) : ["IDR"];
+  const kolomUang = mataUang.length ? urutMataUang(mataUang) : ["IDR"];
   return { bulan, totalTahun, jumlahTahun, mataUang: kolomUang };
 }
 
@@ -286,10 +287,10 @@ function fsumRekapHtml(semua, saringan) {
     .map(([v, teks]) => `<option value="${v}" ${v === dasarTgl ? "selected" : ""}>${escapeHtml(teks)}</option>`)
     .join("");
   const catatan = dasarTgl === "bayar"
-    ? tt("Jumlah invoice & total cost per bulan menurut Tanggal Bayar — hanya pengajuan yang sudah lunas. Penyaring di atas berlaku, kecuali rentang tanggal.",
-         "Invoice count & total cost per month by Paid Date — paid requests only. The filters above apply, except the date range.")
-    : tt("Jumlah invoice & total cost per bulan menurut Tanggal Invoice. Penyaring di atas berlaku, kecuali rentang tanggal.",
-         "Invoice count & total cost per month by Invoice Date. The filters above apply, except the date range.");
+    ? tt("Jumlah invoice dan total biaya per bulan menurut Tanggal Bayar. Hanya yang sudah lunas. Rentang tanggal di atas tidak berlaku di sini.",
+         "Invoices and total cost per month by Payment Date. Paid ones only. The date range above does not apply here.")
+    : tt("Jumlah invoice dan total biaya per bulan menurut Tanggal Invoice. Rentang tanggal di atas tidak berlaku di sini.",
+         "Invoices and total cost per month by Invoice Date. The date range above does not apply here.");
   const baris = r.bulan.map((b) => `
     <tr class="${b.jumlah ? "" : "fsum-rekap-kosong"}">
       <td>${escapeHtml(bulanPanjang(b.bulan))}</td>
@@ -461,7 +462,7 @@ function fsumRinciHtml(kolom, totalSemua, mataUang) {
     k.adaTglInvoice
       ? escapeHtml(fmtDate(k.tanggal))
       : k.tanggal
-        ? `<span class="fsum-redup" title="${escapeAttr(tt("Tanggal surat — Tanggal Invoice belum diisi", "Letter date — Invoice Date not filled"))}">${escapeHtml(fmtDate(k.tanggal))}</span>`
+        ? `<span class="fsum-redup" title="${escapeAttr(tt("Tanggal surat (Tanggal Invoice belum diisi)", "Letter date (Invoice Date not filled in)"))}">${escapeHtml(fmtDate(k.tanggal))}</span>`
         : "—";
   const baris = urut.map((k, i) => `
     <tr>
@@ -516,7 +517,7 @@ function fsumGambarHasil() {
       tt("Tidak ada pengajuan dana yang cocok dengan penyaring ini.", "No fund requests match these filters."),
     )}</div>`;
   } else {
-    const mataUang = fsumUrutMataUang(tersaring.map((k) => k.mataUang));
+    const mataUang = urutMataUang(tersaring.map((k) => k.mataUang));
     const totalSemua = {};
     tersaring.forEach((k) => { totalSemua[k.mataUang] = (totalSemua[k.mataUang] || 0) + k.nilai; });
     html =
@@ -548,10 +549,16 @@ function fsumLupakan() {
   fsumBaris = null;
   fsumWaktu = 0;
   fsumVersi++;
+  fsumJanji = null; // bacaan yang dikirim sebelum penulisan ini tidak dipakai bersama lagi
 }
 // Seluruh pengajuan dana; bacaan yang sedang berjalan dipakai bersama (prefetch, Summary, Report)
 function fsumAmbilBersama() {
-  if (!fsumJanji) fsumJanji = fsumAmbilSemua().finally(() => (fsumJanji = null));
+  if (!fsumJanji) {
+    const janji = fsumAmbilSemua().finally(() => {
+      if (fsumJanji === janji) fsumJanji = null;
+    });
+    fsumJanji = janji;
+  }
   return fsumJanji;
 }
 const fsumTampil = () =>
@@ -590,7 +597,7 @@ async function renderRingkasanDana(box, bar) {
     baru = await fsumAmbilBersama();
   } catch (e) {
     console.error(e);
-    if (!ada && fsumTampil()) box.innerHTML = `<div class="docnum-empty">${escapeHtml(tt("Ringkasan gagal dimuat. Coba lagi.", "The summary failed to load. Please try again."))}</div>`;
+    if (!ada && fsumTampil()) box.innerHTML = `<div class="docnum-empty">${escapeHtml(tt("Ringkasan gagal dimuat. Coba lagi.", "The summary could not be loaded. Try again."))}</div>`;
     return;
   }
   // Ada penulisan selama menunggu: bacaan ini sudah basi -- dibaca sekali lagi

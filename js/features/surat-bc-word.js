@@ -23,82 +23,9 @@
    dibungkus ZIP tanpa kompresi -- tanpa pustaka tambahan.
 ================================================================== */
 
-/* ---------- ZIP tanpa kompresi (metode "store"), nama berkas UTF-8 ---------- */
-const WORD_CRC = (() => {
-  const tabel = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    tabel[n] = c >>> 0;
-  }
-  return tabel;
-})();
-function wordCrc32(data) {
-  let c = 0xffffffff;
-  for (let i = 0; i < data.length; i++) c = WORD_CRC[(c ^ data[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
-/* UTF-8 dari teks: TextEncoder; cadangan tulisan tangan untuk lingkungan
-   yang tidak menyediakannya (jsdom uji, peramban sangat lama). */
-function wordUtf8(teks) {
-  if (typeof TextEncoder !== "undefined") return new TextEncoder().encode(teks);
-  const out = [];
-  for (const ch of String(teks)) {
-    const c = ch.codePointAt(0);
-    if (c < 0x80) out.push(c);
-    else if (c < 0x800) out.push(0xc0 | (c >> 6), 0x80 | (c & 63));
-    else if (c < 0x10000) out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
-    else out.push(0xf0 | (c >> 18), 0x80 | ((c >> 12) & 63), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63));
-  }
-  return Uint8Array.from(out);
-}
+/* berkas: [{ nama, data: Uint8Array | teks }] -> satu Uint8Array .zip (zip.js) */
 function wordZip(berkas) {
-  const enc = { encode: wordUtf8 };
-  const bagian = [];
-  const pusat = [];
-  let posisi = 0;
-  const d = new Date();
-  const waktuDos = (d.getHours() << 11) | (d.getMinutes() << 5) | Math.floor(d.getSeconds() / 2);
-  const tanggalDos = (Math.max(0, d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
-  berkas.forEach(({ nama, data }) => {
-    const n = enc.encode(nama);
-    const isi = typeof data === "string" ? enc.encode(data) : data;
-    const crc = wordCrc32(isi);
-    const lokal = new DataView(new ArrayBuffer(30));
-    lokal.setUint32(0, 0x04034b50, true);
-    lokal.setUint16(4, 20, true);
-    lokal.setUint16(6, 0x0800, true); // nama UTF-8
-    lokal.setUint16(8, 0, true);
-    lokal.setUint16(10, waktuDos, true);
-    lokal.setUint16(12, tanggalDos, true);
-    lokal.setUint32(14, crc, true);
-    lokal.setUint32(18, isi.length, true);
-    lokal.setUint32(22, isi.length, true);
-    lokal.setUint16(26, n.length, true);
-    bagian.push(new Uint8Array(lokal.buffer), n, isi);
-    const c = new DataView(new ArrayBuffer(46));
-    c.setUint32(0, 0x02014b50, true);
-    c.setUint16(4, 20, true);
-    c.setUint16(6, 20, true);
-    c.setUint16(8, 0x0800, true);
-    c.setUint16(12, waktuDos, true);
-    c.setUint16(14, tanggalDos, true);
-    c.setUint32(16, crc, true);
-    c.setUint32(20, isi.length, true);
-    c.setUint32(24, isi.length, true);
-    c.setUint16(28, n.length, true);
-    c.setUint32(42, posisi, true);
-    pusat.push(new Uint8Array(c.buffer), n);
-    posisi += 30 + n.length + isi.length;
-  });
-  const besarPusat = pusat.reduce((x, b) => x + b.length, 0);
-  const akhir = new DataView(new ArrayBuffer(22));
-  akhir.setUint32(0, 0x06054b50, true);
-  akhir.setUint16(8, berkas.length, true);
-  akhir.setUint16(10, berkas.length, true);
-  akhir.setUint32(12, besarPusat, true);
-  akhir.setUint32(16, posisi, true);
-  const semua = bagian.concat(pusat, [new Uint8Array(akhir.buffer)]);
+  const semua = zipPotongan(berkas.map(({ nama, data }) => ({ nama, isi: data })));
   const out = new Uint8Array(semua.reduce((x, b) => x + b.length, 0));
   let i = 0;
   semua.forEach((b) => {
@@ -544,7 +471,7 @@ async function unduhSuratWord(rowId, rowLangsung) {
     const blob = new Blob([suratBcDocx(row, peta)], { type: WORD_MIME });
     suratUnduhBlob(blob, `${suratNamaBerkas(row) || "Surat"}.docx`);
     const gagal = suratFotoGagal(peta);
-    if (gagal) showToast(tt(`${gagal} foto lampiran tidak bisa diambil — ditandai "[Foto tidak ditemukan]" di Word.`, `${gagal} attachment photo(s) could not be fetched — marked "[Foto tidak ditemukan]" in Word.`), "warning");
+    if (gagal) showToast(tt(`${gagal} foto lampiran gagal diambil dan ditandai "[Foto tidak ditemukan]" di Word.`, `${gagal} attachment photo(s) could not be loaded and are marked "[Foto tidak ditemukan]" in Word.`), "warning");
     else if (berfoto) hideToast();
   } catch (e) {
     console.error(e);

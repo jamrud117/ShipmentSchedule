@@ -91,7 +91,8 @@ function predictionShipmentType(src) {
   if (src.transport === "udara") return "AIR";
   const muatan = String(src.muatan || "").trim().toUpperCase();
   if (muatan === "LCL") return "SEA_LCL";
-  if (muatan === "FCL") return "SEA_FCL";
+  // Peti kemas kosong (Empty) dikapalkan utuh per kontainer, sama seperti FCL
+  if (muatan === "FCL" || muatan === "EMPTY") return "SEA_FCL";
   return PREDICTION_CONFIG.defaultSeaType;
 }
 function predictionShipmentTypeLabel(key) {
@@ -103,7 +104,7 @@ function predictionShipmentTypeLabel(key) {
 function predictionTypeIsAssumed(src) {
   if (!src || src.transport === "udara") return false;
   const muatan = String(src.muatan || "").trim().toUpperCase();
-  return muatan !== "FCL" && muatan !== "LCL";
+  return muatan !== "FCL" && muatan !== "LCL" && muatan !== "EMPTY";
 }
 /* ------------------------------------------------------------------
    KONTEKS
@@ -176,23 +177,26 @@ function predictionContext(src) {
    tidak" — dan lapis ini menjawabnya tanpa perlu membaca satu pun
    angka hari.
 
-   `gaps` mendaftar apa yang belum diketahui. Bukan galat: pengiriman
-   bisa saja belum tahu pelabuhan bongkarnya. Tapi tiap kekosongan
-   menurunkan keyakinan, dan pengguna berhak tahu yang mana.
+   `kosong` mendaftar nama isian yang belum diisi, `gaps` isian yang
+   tidak dikenali. Bukan galat: pengiriman bisa saja belum tahu pelabuhan
+   bongkarnya. Tapi tiap kekosongan menurunkan keyakinan, dan pengguna
+   berhak tahu yang mana.
 ================================================================== */
 
 function resolveRouteLayer(src) {
   const ctx = predictionContext(src);
+  const udara = ctx.transport === "udara";
   const gaps = [];
+  const kosong = [];
 
-  if (!ctx.origin) gaps.push(t("s.pelabuhan.bandara.asal.belum.diisi"));
-  else if (!ctx.fromPort) gaps.push(t("x.asal.tidak.dikenali", { x: ctx.origin }));
+  const ujung = [!ctx.origin && tt("asal", "origin"), !ctx.destination && tt("tujuan", "destination")].filter(Boolean).join(" & ");
+  if (ujung) kosong.push(udara ? tt(`bandara ${ujung}`, `${ujung} airport`) : tt(`pelabuhan ${ujung}`, `${ujung} port`));
+  if (ctx.origin && !ctx.fromPort) gaps.push(t("x.asal.tidak.dikenali", { x: ctx.origin }));
+  if (ctx.destination && !ctx.toPort) gaps.push(t("x.tujuan.tidak.dikenali", { x: ctx.destination }));
 
-  if (!ctx.destination) gaps.push(t("s.pelabuhan.bandara.tujuan.belum.diisi"));
-  else if (!ctx.toPort) gaps.push(t("x.tujuan.tidak.dikenali", { x: ctx.destination }));
-
-  if (predictionTypeIsAssumed(src)) gaps.push(t("s.jenis.muatan.belum.diisi"));
-  if (!ctx.etd) gaps.push(t("s.etd.belum.diisi"));
+  if (predictionTypeIsAssumed(src)) kosong.push(tt("jenis muatan", "load type"));
+  if (!ctx.etd) kosong.push("ETD");
+  if (!ctx.vessel && !(udara && ctx.voyage)) kosong.push(udara ? tt("no. penerbangan", "flight number") : tt("nama kapal", "vessel name"));
 
   return {
     ...ctx,
@@ -202,6 +206,7 @@ function resolveRouteLayer(src) {
     typeAssumed: predictionTypeIsAssumed(src),
     routeResolved: !!(ctx.fromPort && ctx.toPort),
     gaps,
+    kosong,
   };
 }
 function portDisplayName(kode) {

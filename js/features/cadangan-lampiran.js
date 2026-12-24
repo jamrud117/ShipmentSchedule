@@ -35,22 +35,7 @@ const CL_FOLDER = BUCKET_LAMPIRAN + "/";
 const CL_MAKS_BYTE = 3.9 * 1024 * 1024 * 1024;
 const CL_MAKS_BERKAS = 65000;
 
-/* ---------------- ZIP kecil: tulis (tanpa kompresi) & baca ---------------- */
-
-const CL_CRC_TABEL = (() => {
-  const tabel = new Uint32Array(256);
-  for (let n = 0; n < 256; n++) {
-    let c = n;
-    for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1;
-    tabel[n] = c >>> 0;
-  }
-  return tabel;
-})();
-function clCrc32(bytes) {
-  let c = 0xffffffff;
-  for (let i = 0; i < bytes.length; i++) c = CL_CRC_TABEL[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
-  return (c ^ 0xffffffff) >>> 0;
-}
+/* ---------------- ZIP: tulis (zip.js) & baca ---------------- */
 
 async function clSha256(bytes) {
   const subtle = typeof crypto !== "undefined" && crypto && crypto.subtle;
@@ -59,68 +44,15 @@ async function clSha256(bytes) {
   return [...h].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-// Waktu DOS (format ZIP), waktu setempat
-function clWaktuDos(d) {
-  const x = d instanceof Date && !isNaN(d) ? d : new Date();
-  const waktu = (x.getHours() << 11) | (x.getMinutes() << 5) | Math.floor(x.getSeconds() / 2);
-  const tanggal = (Math.max(0, x.getFullYear() - 1980) << 9) | ((x.getMonth() + 1) << 5) | x.getDate();
-  return { waktu, tanggal };
-}
-
-/* entri: [{ nama, isi: Uint8Array }] -> Blob .zip (metode STORE, nama UTF-8) */
+/* entri: [{ nama, isi: Uint8Array }] -> Blob .zip (zip.js) */
 function clZipTulis(entri, kapan) {
-  const enc = new TextEncoder();
-  const { waktu, tanggal } = clWaktuDos(kapan);
-  const bagian = [];
-  const pusat = [];
-  let letak = 0;
-  entri.forEach((e) => {
-    const nama = enc.encode(e.nama);
-    const isi = e.isi;
-    const crc = clCrc32(isi);
-    const lokal = new DataView(new ArrayBuffer(30));
-    lokal.setUint32(0, 0x04034b50, true);
-    lokal.setUint16(4, 20, true);
-    lokal.setUint16(6, 0x0800, true); // nama UTF-8
-    lokal.setUint16(8, 0, true); // STORE
-    lokal.setUint16(10, waktu, true);
-    lokal.setUint16(12, tanggal, true);
-    lokal.setUint32(14, crc, true);
-    lokal.setUint32(18, isi.length, true);
-    lokal.setUint32(22, isi.length, true);
-    lokal.setUint16(26, nama.length, true);
-    lokal.setUint16(28, 0, true);
-    bagian.push(lokal.buffer, nama, isi);
-    const p = new DataView(new ArrayBuffer(46));
-    p.setUint32(0, 0x02014b50, true);
-    p.setUint16(4, 20, true);
-    p.setUint16(6, 20, true);
-    p.setUint16(8, 0x0800, true);
-    p.setUint16(10, 0, true);
-    p.setUint16(12, waktu, true);
-    p.setUint16(14, tanggal, true);
-    p.setUint32(16, crc, true);
-    p.setUint32(20, isi.length, true);
-    p.setUint32(24, isi.length, true);
-    p.setUint16(28, nama.length, true);
-    p.setUint32(42, letak, true);
-    pusat.push(p.buffer, nama);
-    letak += 30 + nama.length + isi.length;
-  });
-  const ukuranPusat = pusat.reduce((n, b) => n + b.byteLength, 0);
-  const akhir = new DataView(new ArrayBuffer(22));
-  akhir.setUint32(0, 0x06054b50, true);
-  akhir.setUint16(8, entri.length, true);
-  akhir.setUint16(10, entri.length, true);
-  akhir.setUint32(12, ukuranPusat, true);
-  akhir.setUint32(16, letak, true);
-  return new Blob(bagian.concat(pusat, [akhir.buffer]), { type: "application/zip" });
+  return new Blob(zipPotongan(entri, kapan), { type: "application/zip" });
 }
 
 async function clInflasi(bytes) {
   if (typeof DecompressionStream === "undefined") {
-    throw new Error(tt("ZIP ini terkompresi dan peramban ini tidak bisa membukanya. Pakai berkas .zip asli hasil Unduh Lampiran.",
-      "This ZIP is compressed and this browser cannot open it. Use the original .zip from Download Attachments."));
+    throw new Error(tt("Berkas ZIP ini tidak bisa dibuka. Pakai berkas asli hasil Unduh Lampiran.",
+      "This ZIP can't be opened. Use the original file from Download Attachments."));
   }
   const aliran = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
   return new Uint8Array(await new Response(aliran).arrayBuffer());
@@ -158,7 +90,7 @@ function clZipBaca(buf) {
     isi.set(nama, async () => {
       if (metode === 0) return mentah;
       if (metode === 8) return clInflasi(mentah);
-      throw new Error(tt(`Metode kompresi ZIP ${metode} tidak didukung.`, `ZIP compression method ${metode} is not supported.`));
+      throw new Error(tt(`Jenis ZIP ini tidak bisa dibaca (${metode}).`, `This type of ZIP can't be read (${metode}).`));
     });
   }
   return isi;
@@ -242,20 +174,21 @@ async function cadanganLampiranUnduh() {
     const [jadwal, nomor] = await Promise.all([cadanganAmbilTabel("shipments"), cadanganAmbilTabel("document_numbers")]);
     const daftar = clKumpulkanRujukan(jadwal || [], nomor || []);
     if (!daftar.length) {
-      showToast(tt("Belum ada lampiran yang dirujuk data — tidak ada yang perlu dicadangkan.", "No attachments are referenced by the data yet — nothing to back up."), "info");
+      showToast(tt("Belum ada lampiran di data, jadi tidak ada yang perlu dicadangkan.", "The data has no attachments yet, so there is nothing to back up."), "info");
       return;
     }
     const total = daftar.reduce((n, b) => n + (Number(b.ukuran) || 0), 0);
     if (daftar.length > CL_MAKS_BERKAS || total > CL_MAKS_BYTE) {
-      throw new Error(tt("Lampiran terlalu banyak / besar untuk satu ZIP.", "Too many / too large attachments for one ZIP."));
+      throw new Error(tt("Lampirannya terlalu banyak untuk satu ZIP.", "There are too many attachments for one ZIP."));
     }
     cadanganAturTombol(ID, false);
     const lanjut = await clTanya(
-      tt(
-        `${cadanganAngka(daftar.length)} lampiran (±${clMegabyte(total)}) akan diunduh dari Supabase Storage dan dikemas jadi satu berkas .zip.\n\nUnduhan ini terhitung kuota egress paket Supabase Anda — cukup dilakukan berkala (mis. sebulan sekali), simpan .zip-nya bersama cadangan Excel.`,
-        `${cadanganAngka(daftar.length)} attachments (±${clMegabyte(total)}) will be downloaded from Supabase Storage and packed into one .zip file.\n\nThis download counts toward your Supabase plan's egress quota — doing it periodically (e.g. monthly) is enough; keep the .zip with the Excel backup.`,
-      ),
-      { title: tt("Unduh Lampiran", "Download Attachments"), confirmText: tt("Unduh", "Download"), cancelText: tt("Batal", "Cancel"), icon: "bi-file-earmark-zip" },
+      {
+        teks: tt("Semua lampiran dikemas jadi satu berkas ZIP. Simpan bersama cadangan Excel-nya.", "All attachments go into one ZIP file. Keep it together with the Excel backup."),
+        rincian: [[tt("Lampiran", "Attachments"), tt(`${cadanganAngka(daftar.length)} berkas`, `${cadanganAngka(daftar.length)} file(s)`)], [tt("Ukuran", "Size"), `± ${clMegabyte(total)}`]],
+        catatan: tt("Unduhan ini besar dan memakai kuota Supabase, jadi cukup sebulan sekali.", "This download is large and uses your Supabase quota, so once a month is enough."),
+      },
+      { title: tt("Unduh Semua Lampiran?", "Download All Attachments?"), confirmText: tt("Unduh", "Download"), icon: "bi-file-earmark-zip" },
     );
     if (!lanjut) return;
     const entri = [];
@@ -297,8 +230,8 @@ async function cadanganLampiranUnduh() {
     const hilang = manifest.hilang.length;
     showToast(
       tt(
-        `Lampiran diunduh: ${cadanganAngka(manifest.jumlah)} berkas (${clMegabyte(manifest.ukuran)}).${hilang ? ` ${cadanganAngka(hilang)} lampiran dirujuk data tetapi tidak ada di Storage — tercatat di manifest.json.` : ""}`,
-        `Attachments downloaded: ${cadanganAngka(manifest.jumlah)} files (${clMegabyte(manifest.ukuran)}).${hilang ? ` ${cadanganAngka(hilang)} attachments are referenced by the data but missing from Storage — listed in manifest.json.` : ""}`,
+        `Lampiran diunduh: ${cadanganAngka(manifest.jumlah)} berkas (${clMegabyte(manifest.ukuran)}).${hilang ? ` ${cadanganAngka(hilang)} lampiran tidak ditemukan di penyimpanan; daftarnya ada di manifest.json di dalam ZIP.` : ""}`,
+        `Attachments downloaded: ${cadanganAngka(manifest.jumlah)} file(s) (${clMegabyte(manifest.ukuran)}).${hilang ? ` ${cadanganAngka(hilang)} attachment(s) were not found in storage; they are listed in manifest.json inside the ZIP.` : ""}`,
       ),
       hilang ? "warning" : "success",
     );
@@ -317,15 +250,15 @@ async function cadanganLampiranUnduh() {
 async function cadanganLampiranPulihkanBuf(buf, kemajuan) {
   const zip = clZipBaca(buf);
   const ambilManifest = zip.get("manifest.json");
-  if (!ambilManifest) throw new Error(tt("manifest.json tidak ada — ini bukan berkas Unduh Lampiran.", "manifest.json is missing — this is not a Download Attachments file."));
+  if (!ambilManifest) throw new Error(tt("Berkas ini bukan hasil Unduh Lampiran.", "This file was not made with Download Attachments."));
   let manifest;
   try {
     manifest = JSON.parse(new TextDecoder().decode(await ambilManifest()));
   } catch (e) {
-    throw new Error(tt("manifest.json rusak.", "manifest.json is damaged."));
+    throw new Error(tt("Berkas ini rusak, jadi tidak bisa dibaca.", "This file is damaged and can't be read."));
   }
   if (!manifest || manifest.jenis !== CL_JENIS || !Array.isArray(manifest.berkas)) {
-    throw new Error(tt("manifest.json bukan dari Unduh Lampiran aplikasi ini.", "manifest.json is not from this app's Download Attachments."));
+    throw new Error(tt("Berkas ini bukan dari Unduh Lampiran aplikasi ini.", "This file was not made with this app's Download Attachments."));
   }
   const hasil = { dipulihkan: 0, sudahAda: 0, rusak: [], gagal: [], hilang: (manifest.hilang || []).length, jumlah: manifest.berkas.length };
   for (let i = 0; i < manifest.berkas.length; i++) {
@@ -371,11 +304,11 @@ async function cadanganLampiranPulihkan(berkas) {
       cadanganAturTombol(ID, true, tt(`Memulihkan ${ke}/${dari}…`, `Restoring ${ke}/${dari}…`)),
     );
     const bagian = [
-      tt(`${cadanganAngka(h.dipulihkan)} lampiran dikembalikan`, `${cadanganAngka(h.dipulihkan)} attachments put back`),
+      tt(`${cadanganAngka(h.dipulihkan)} lampiran dikembalikan`, `${cadanganAngka(h.dipulihkan)} attachment(s) put back`),
       tt(`${cadanganAngka(h.sudahAda)} sudah ada (tidak ditimpa)`, `${cadanganAngka(h.sudahAda)} already there (not overwritten)`),
     ];
-    if (h.rusak.length) bagian.push(tt(`${cadanganAngka(h.rusak.length)} rusak / tidak cocok dengan manifest (dilewati)`, `${cadanganAngka(h.rusak.length)} damaged / not matching the manifest (skipped)`));
-    if (h.gagal.length) bagian.push(tt(`${cadanganAngka(h.gagal.length)} ditolak Storage: ${h.gagal[0].pesan}`, `${cadanganAngka(h.gagal.length)} rejected by Storage: ${h.gagal[0].pesan}`));
+    if (h.rusak.length) bagian.push(tt(`${cadanganAngka(h.rusak.length)} rusak, jadi dilewati`, `${cadanganAngka(h.rusak.length)} damaged, so skipped`));
+    if (h.gagal.length) bagian.push(tt(`${cadanganAngka(h.gagal.length)} ditolak penyimpanan: ${h.gagal[0].pesan}`, `${cadanganAngka(h.gagal.length)} rejected by the storage: ${h.gagal[0].pesan}`));
     showToast(bagian.join(" · ") + ".", h.rusak.length || h.gagal.length ? "warning" : "success", { tetap: !!(h.rusak.length || h.gagal.length) });
   } catch (e) {
     console.error(e);

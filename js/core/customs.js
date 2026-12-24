@@ -183,8 +183,10 @@ function barangPakaiCoo(it) {
 }
 
 /* Angka tarif (persen) atau null: kosong / bukan angka / di luar 0-100.
-   Ketat -- huruf salah ketik tidak menjadi 0% (sama dengan angkaTarifBm,
-   tarif-hs.js; yang ini milik inti hitung). */
+   Pembaca KETAT, bukan parseLooseNumber: penebak itu membaca "abc" sebagai
+   0 -- huruf yang salah ketik diam-diam menjadi tarif 0%. Tarif tidak
+   pernah butuh pemisah ribuan, jadi satu koma / titik = desimal
+   ("2,5" = "2.5"). */
 function angkaTarifPersen(v) {
   if (v === "" || v == null) return null;
   let n;

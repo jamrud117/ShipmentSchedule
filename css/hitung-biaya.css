@@ -1,0 +1,381 @@
+/* ==================================================================
+   TAB HITUNG BIAYA (js/views/hitung-biaya-view.js), di samping Banding
+   Quotation -- rel tabnya .cek-tabs (checker.css), kartu ringkasan &
+   catatannya .bq-* (banding.css).
+
+   Isiannya grid enam lajur, jadi tepi kotaknya lurus dari baris ke baris.
+   Tabel biayanya jadi kartu per biaya di layar sempit.
+================================================================== */
+#bqPane-biaya {
+  container: hb / inline-size;
+}
+.hb-isian {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px 16px;
+}
+.hb-isian > [hidden] {
+  display: none;
+}
+.hb-lebar {
+  grid-column: span 2;
+}
+/* Banyaknya kotak kurs mengikuti mata uang yang dipakai */
+.hb-kurs {
+  display: contents;
+}
+.hb-kaki {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+}
+/* Dua isian yang satu makna: mata uang + nilai, jumlah + satuannya */
+.hb-gabung {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.hb-gabung > .form-control {
+  flex: 1 1 0;
+  min-width: 0;
+}
+#viewBanding .hb-gabung > .form-select {
+  flex: 0 0 auto;
+  width: auto;
+}
+.hb-akhir {
+  flex: 0 0 auto;
+  font-size: var(--t-sm);
+  color: var(--n-600);
+}
+
+.hb-kemasan {
+  grid-column: 1 / -1;
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--n-50);
+}
+.hb-kemasan-tabel {
+  width: min(760px, 100%);
+}
+.hb-kemasan-tabel :is(th, td) {
+  padding: 2px 6px 4px 0;
+  vertical-align: bottom;
+}
+.hb-kemasan-tabel th {
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--n-600);
+}
+.hb-kemasan-tabel :is(th, td):last-child {
+  width: 66px;
+  padding-right: 0;
+}
+
+/* ---------------- tabel biaya ---------------- */
+.hb-tabel-wadah {
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: hidden;
+}
+.hb-tabel {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+}
+.hb-tabel > * > tr > :is(th, td) {
+  padding: 7px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+.hb-tabel > thead > tr > th {
+  padding-block: 10px;
+  background: var(--n-50);
+  color: var(--n-600);
+  font-size: 12px;
+  font-weight: 650;
+}
+.hb-tabel > * > tr > .hb-ikut {
+  width: 42px;
+  padding-left: 14px;
+}
+.hb-tabel .form-check-input {
+  display: block;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  cursor: pointer;
+}
+.hb-tabel .form-check-input:checked {
+  border-color: var(--p-600);
+  background-color: var(--p-600);
+}
+.hb-tabel > * > tr > .hb-nama {
+  font-weight: 600;
+  color: var(--ink);
+}
+.hb-nama label {
+  cursor: pointer;
+}
+.hb-tabel small {
+  display: block;
+  font-size: var(--t-xs);
+  font-weight: 500;
+  color: var(--n-500);
+}
+.hb-tabel small:empty {
+  display: none;
+}
+.hb-tabel small.is-awas {
+  color: var(--s-warn-ink);
+}
+#viewBanding .hb-tabel :is(.form-control, .form-select) {
+  height: 34px;
+  padding-block: 4px;
+}
+.hb-tabel td:nth-child(3) {
+  width: 172px;
+}
+.hb-tabel td:nth-child(4) {
+  width: 208px;
+}
+.hb-tabel td:nth-child(5) {
+  width: 176px;
+}
+.hb-tabel :is([data-hb-f="tarif"], [data-hb-f="minimum"]) {
+  text-align: right;
+}
+.hb-tabel > * > tr > .hb-dasar {
+  padding-left: 20px;
+  color: var(--n-600);
+}
+.hb-tabel > * > tr > .hb-jumlah {
+  width: 228px;
+  text-align: right;
+}
+.hb-jumlah b {
+  font-weight: 600;
+  color: var(--ink);
+}
+.hb-tabel > * > tr > .hb-aksi {
+  width: 40px;
+  padding-left: 0;
+}
+/* Yang tidak dicentang: tetap terbaca, jelas tidak ikut dijumlahkan */
+.hb-pos.is-mati > .hb-nama,
+.hb-pos.is-mati > .hb-jumlah b {
+  color: var(--n-500);
+}
+.hb-pos.is-mati > .hb-jumlah b {
+  font-weight: 500;
+  text-decoration: line-through;
+}
+.hb-tahap > :is(th, td) {
+  background: var(--n-50);
+}
+.hb-tabel > tbody > .hb-tahap > th {
+  padding-left: 14px;
+  color: var(--tp-700);
+  font-weight: 700;
+}
+.hb-tahap > .hb-jumlah b,
+.hb-total b {
+  font-weight: 700;
+}
+/* Yang dibayar pihak lain, dan tombol biaya tambahan */
+.hb-lain-isi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: var(--n-600);
+}
+.hb-lain-isi > span {
+  margin-right: 4px;
+}
+.hb-cip {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 10px 1px 5px;
+  border: 1px dashed var(--border-control);
+  border-radius: var(--r-pill);
+  background: none;
+  color: var(--n-600);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  line-height: 1.7;
+}
+.hb-cip.is-baru {
+  border-style: solid;
+  color: var(--tp-700);
+}
+.hb-cip:hover {
+  border-color: var(--p-500);
+  background: var(--p-50);
+  color: var(--ink);
+}
+.hb-cip:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+.hb-tabel > tfoot > .hb-total > :is(th, td) {
+  padding-block: 12px;
+  border-bottom: 0;
+  background: var(--p-50);
+  font-size: var(--t-md);
+}
+:is(#hbCatatan, #hbTagih, #hbAsalKurs):empty {
+  display: none;
+}
+
+#hbKartu {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@container hb (max-width: 1000px) {
+  .hb-isian {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* Tabel jadi kartu: centang & nama | jumlahnya, lalu satuan | tarif |
+   minimum. Biaya yang tidak dicentang tinggal sebaris namanya. */
+@container hb (max-width: 940px) {
+  #hbKartu {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .hb-tabel,
+  .hb-tabel > :is(tbody, tfoot) {
+    display: block;
+  }
+  .hb-tabel > thead {
+    display: none;
+  }
+  .hb-tabel > * > tr {
+    display: grid;
+    grid-template-columns: 30px minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 8px 10px;
+    align-items: start;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .hb-tabel > tfoot > tr {
+    border-bottom: 0;
+  }
+  .hb-tabel > * > tr > :is(th, td, .hb-ikut, .hb-jumlah, .hb-aksi) {
+    width: auto;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+  .hb-tabel > tbody > .hb-tahap > th {
+    padding: 0;
+    background: none;
+  }
+  .hb-tabel > * > :is(.hb-tahap, .hb-pabean, .hb-total, .hb-lain) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .hb-tabel > tbody > .hb-tahap {
+    background: var(--n-50);
+  }
+  .hb-tabel > tfoot > .hb-total {
+    background: var(--p-50);
+  }
+  .hb-tabel > tfoot > .hb-total > :is(th, td) {
+    padding: 0;
+    background: none;
+  }
+  .hb-lain > td:last-child {
+    grid-column: 1 / -1;
+  }
+  .hb-tabel > * > :is(.hb-total, .hb-lain, .hb-pabean) > td:first-child,
+  .hb-tabel > tbody > .hb-pos > :is(.is-kosong, .hb-dasar),
+  .hb-tabel > tbody > .hb-pos.is-mati > td:not(.hb-ikut, .hb-aksi),
+  .hb-tabel > * > tr > .hb-aksi:empty {
+    display: none;
+  }
+  .hb-pos > .hb-nama {
+    grid-column: 2 / 4;
+  }
+  .hb-pos.is-mati > .hb-nama {
+    grid-column: 2 / -1;
+  }
+  .hb-pos > .hb-jumlah {
+    grid-row: 1;
+    grid-column: 4;
+  }
+  .hb-pos > td:nth-child(3),
+  .hb-pos > .hb-dasar + td {
+    grid-column: 2;
+  }
+  .hb-pos > .hb-aksi {
+    grid-column: 4;
+    justify-self: end;
+  }
+  .hb-pos > td:is(:nth-child(3), :nth-child(4), :nth-child(5))::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 3px;
+    font-size: var(--t-xs);
+    color: var(--n-500);
+  }
+}
+@container hb (max-width: 620px) {
+  .hb-isian {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  #hbKartu .bq-kartu {
+    padding: 10px 12px;
+  }
+  #hbKartu .bq-kartu-isi {
+    font-size: 1rem;
+  }
+  /* Satuan | minimum, tarif selebar kartu, lalu jumlahnya */
+  .hb-tabel > * > tr {
+    grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr);
+    padding-inline: 12px;
+  }
+  .hb-pos > .hb-nama {
+    grid-column: 2 / -1;
+  }
+  .hb-pos > .hb-jumlah {
+    grid-row: 4;
+    grid-column: 2 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 2px 12px;
+  }
+  .hb-pos > td:is(:nth-child(3), :nth-child(5)) {
+    grid-row: 2;
+  }
+  .hb-pos > td:nth-child(5) {
+    grid-column: 3;
+  }
+  .hb-pos:has(> .is-kosong) > td:nth-child(3) {
+    grid-column: 2 / -1;
+  }
+  .hb-pos > td:nth-child(4),
+  .hb-pos > .hb-dasar + td {
+    grid-row: 3;
+    grid-column: 2 / -1;
+  }
+  .hb-pos > .hb-aksi {
+    grid-row: 5;
+    grid-column: 3;
+  }
+  .hb-kemasan {
+    padding: 10px;
+  }
+}

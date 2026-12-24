@@ -664,10 +664,20 @@ function unlocodeDatalistHtml(mode) {
     .join("");
 }
 
-/* Dipanggil ulang tiap moda berganti. */
-function refreshUnlocodeDatalist() {
-  const dl = document.getElementById("unlocodeList");
-  if (!dl) return;
-  const moda = (document.getElementById("fTransport") || {}).value || "";
+/* Ratusan <option> per daftar: diisi saat kotaknya difokuskan, sekali per
+   moda -- bukan saat aplikasi / form dibuka. #unlocodeList (Asal & Tujuan)
+   mengikuti moda di form, dua lainnya milik terminal transit. */
+const DATALIST_PELABUHAN = { unlocodeList: "", unlocodeListLaut: "laut", unlocodeListUdara: "udara" };
+const kotakPelabuhan = (el) => !!(el && el.list && el.list.id in DATALIST_PELABUHAN);
+const modaDatalist = (dl) => DATALIST_PELABUHAN[dl.id] || (document.getElementById("fTransport") || {}).value || "";
+function isiDatalistPelabuhan(dl) {
+  const moda = modaDatalist(dl);
+  if (dl.dataset.moda === moda) return;
+  dl.dataset.moda = moda;
   dl.innerHTML = unlocodeDatalistHtml(moda);
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => {
+    if (kotakPelabuhan(e.target)) isiDatalistPelabuhan(e.target.list);
+  });
 }

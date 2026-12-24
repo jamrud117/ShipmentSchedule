@@ -110,13 +110,13 @@ function skemaPesanPerlu() {
   const berkas = skemaDb.migrasi.join(" & ");
   const akibat = [];
   if (!skemaDb.atomik) {
-    akibat.push(tt("simpan jadwal belum dalam satu transaksi dan belum mencegah simpanan yang saling timpa",
-      "schedule saves are not in one transaction yet and do not prevent overwriting each other"));
+    akibat.push(tt("simpanan dua pengguna di waktu yang sama masih bisa saling menimpa",
+      "two users saving at the same time can still overwrite each other"));
   }
   const nama = [...new Set(skemaDb.hilang.map((h) => h.nama))];
   if (nama.length) akibat.push(tt(`isian ${nama.join(", ")} belum ikut tersimpan`, `${nama.join(", ")} ${nama.length === 1 ? "is" : "are"} not saved yet`));
-  return tt(`Jalankan ${berkas} di Supabase (SQL Editor, aman diulang). Sampai itu, ${akibat.join("; ")}.`,
-    `Run ${berkas} in Supabase (SQL Editor, safe to re-run). Until then, ${akibat.join("; ")}.`);
+  return tt(`Jalankan ${berkas} di Supabase. Sebelum itu, ${akibat.join("; ")}.`,
+    `Run ${berkas} in Supabase. Until then, ${akibat.join("; ")}.`);
 }
 
 /* Toast SEKALI per masuk -- otomatis berjudul "Database perlu diperbarui"
@@ -136,9 +136,9 @@ function skemaGambarStatus() {
   baris.hidden = !boleh || skemaDb.keadaan === "belum";
   const TEKS = {
     memeriksa: ["menyambung", tt("Memeriksa…", "Checking…"), tt("Kolom database sedang diperiksa.", "Checking the database columns.")],
-    lengkap: ["aktif", tt("Terbaru", "Up to date"), tt("Semua migrasi jadwal sudah dijalankan: simpan atomik & cek bentrok aktif.", "All schedule migrations have run: atomic saves & conflict checks are on.")],
+    lengkap: ["aktif", tt("Terbaru", "Up to date"), tt("Semua migrasi jadwal sudah dijalankan. Simpanan dua pengguna tidak saling menimpa.", "All schedule migrations have been run. Two users' saves can't overwrite each other.")],
     perlu: ["sebagian", tt("Perlu Diperbarui", "Needs Update"), () => skemaPesanPerlu()],
-    galat: ["mati", tt("Tidak Terbaca", "Unreadable"), tt("Kolom database tidak bisa diperiksa (sambungan?). Dicoba lagi saat masuk berikutnya.", "The database columns could not be checked (connection?). Tried again at the next sign-in.")],
+    galat: ["mati", tt("Tidak Terbaca", "Unreadable"), tt("Kolom database tidak bisa diperiksa, mungkin koneksinya terputus. Akan dicoba lagi saat Anda masuk berikutnya.", "The database columns could not be checked, perhaps the connection dropped. It is tried again at your next sign-in.")],
     belum: ["mati", "—", ""],
   };
   const [rt, teks, ket] = TEKS[skemaDb.keadaan] || TEKS.belum;

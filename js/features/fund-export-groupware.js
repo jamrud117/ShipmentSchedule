@@ -683,14 +683,10 @@ const FEX_GW_GAYA = `<style>
 function fexGwLaporanHtml(baris, opsi) {
   const o = opsi || {};
   const e = (v) => escapeHtml(String(v == null ? "" : v));
-  const daftar = (baris || []).map((b) => {
-    const p = (b.asli && b.asli.payload) || {};
-    const dok = fexGwDokumen(p);
-    return { b, dok: dok.length ? dok : [{ nomor: "", nilai: 0, ppn: 0, pph: 0 }], syarat: fexGwSyarat(p) };
-  });
+  const daftar = fexGwIsi(baris);
   const penyedia = fexGwPenyedia(baris || []);
   const jumlahDok = daftar.reduce((x, d) => x + d.dok.length, 0);
-  const mataUang = fexUrutMataUang(daftar.map((d) => d.b.mataUang));
+  const mataUang = urutMataUang(daftar.map((d) => d.b.mataUang));
   const campur = mataUang.length > 1;
   const jumlah = new Map(mataUang.map((m) => [m, { nilai: 0, ppn: 0, pph: 0, total: 0 }]));
   daftar.forEach(({ b, dok }) => {
@@ -890,7 +886,7 @@ function fexGwIsiDariBawaan(vendor) {
 }
 
 function fexGwLabelSumber() {
-  if (fexGwBank.ubah) return [tt("Diubah — Belum Disimpan", "Edited — Not Saved"), "ubah"];
+  if (fexGwBank.ubah) return [tt("Diubah, Belum Disimpan", "Edited, Not Saved"), "ubah"];
   if (fexGwBank.sumber === "tersimpan") return [tt("Bawaan Tersimpan", "Saved Default"), "simpan"];
   if (fexGwBank.sumber === "bawaan") return [tt("Bawaan Aplikasi", "Built-In Default"), "simpan"];
   return [tt("Belum Ada Bawaan", "No Default Yet"), "kosong"];
@@ -933,22 +929,19 @@ function fexGwGambarPanel() {
     ? caraKerjaHtml([
         ckJudul(tt("Rekening", "Accounts")),
         ckDaftar([
-          tt("Terisi otomatis dari <b>bawaan vendor</b> laporan ini — vendor yang dipilih di saringan, atau satu-satunya vendor pengajuan yang tercentang.",
-            "Filled in from the <b>vendor default</b> of this report — the vendor chosen in the filter, or the only vendor of the ticked requests."),
-          tt("Yang dicentang tampil di bagian <b>Payment Method</b>; yang mata uangnya sama dengan invoice tercentang otomatis.",
-            "Ticked accounts appear under <b>Payment Method</b>; those in the same currency as the invoices are ticked automatically."),
-          tt("Ubahan di sini hanya untuk salinan ini. <b>Simpan Sebagai Bawaan</b> (EXIM) memakainya untuk semua pengguna; menyimpan tanpa rekening menghapus bawaan tersimpannya.",
-            "Changes here only apply to this copy. <b>Save As Default</b> (EXIM) uses them for every user; saving with no account removes the saved default."),
+          tt("Terisi sendiri dari rekening bawaan vendornya.", "Filled in from the vendor's default accounts."),
+          tt("Yang dicentang tercetak di bagian <b>Payment Method</b>.", "Ticked accounts are printed under <b>Payment Method</b>."),
+          tt("Perubahan di sini hanya untuk salinan ini. Pakai <b>Simpan Sebagai Bawaan</b> (EXIM) supaya berlaku untuk semua pengguna.",
+            "Changes here only apply to this copy. Use <b>Save As Default</b> (EXIM) to apply them for everyone."),
         ]),
         ckJudul(tt("Menyalin ke Groupware", "Copying to Groupware")),
         ckLangkah([
-          tt("Klik <b>Salin Groupware</b> — kode HTML Invoice Payment Report selebar Groupware (900 px): Price Details berupa gambar tabel seperti Excel-nya, lalu rekening & total.",
-            "Click <b>Copy Groupware</b> — the HTML code of the Invoice Payment Report at Groupware width (900 px): Price Details as an image of the table like its Excel, then accounts & total."),
-          tt("Tempel di mode HTML editor Groupware.", "Paste it in the Groupware editor's HTML mode."),
+          tt("Klik <b>Salin Groupware</b>.", "Click <b>Copy Groupware</b>."),
+          tt("Di Groupware, buka editornya dalam mode HTML, lalu tempel.", "In Groupware, switch the editor to HTML mode and paste."),
           tt("Lampirkan Excel Groupware-nya.", "Attach the Groupware Excel."),
         ]),
-        ckCatatan(tt("Gambarnya hilang setelah ditempel? Tombol <b>gambar</b> di sebelahnya menyalin gambar tabel Price Details saja — tempel langsung di Groupware.",
-          "Image gone after pasting? The <b>image</b> button next to it copies only the Price Details table image — paste it straight into Groupware.")),
+        ckCatatan(tt("Gambar tabelnya tidak muncul? Klik tombol <b>gambar</b> di sebelahnya, lalu tempel langsung di Groupware.",
+          "Table image missing? Click the <b>image</b> button next to it, then paste it straight into Groupware.")),
       ])
     : "";
   const kepala = (ket) => `
@@ -962,8 +955,8 @@ function fexGwGambarPanel() {
   if (!fexGwBank.kunci) {
     el.innerHTML = `${kepala()}
     <p class="fex-gw-pesan">${escapeHtml(tt(
-      "Pilih satu vendor di saringan Vendor — rekening pembayarannya terisi otomatis. Laporan beberapa vendor tanpa rekening.",
-      "Choose one vendor in the Vendor filter — its payment accounts fill in automatically. A report for several vendors has no accounts."))}</p>`;
+      "Pilih satu vendor di saringan Vendor supaya rekeningnya terisi. Laporan beberapa vendor tidak memuat rekening.",
+      "Choose one vendor in the Vendor filter to fill in its accounts. A report for several vendors has no accounts."))}</p>`;
     return;
   }
   const [label, jenis] = fexGwLabelSumber();
@@ -975,7 +968,7 @@ function fexGwGambarPanel() {
     <label class="fex-gw-an">
       <span class="fex-gw-an-label">${escapeHtml(tt("Atas Nama", "Account Name"))}</span>
       <input type="text" class="login-input" data-gw-an value="${escapeAttr(fexGwBank.atasNama)}" maxlength="${FEX_BANK_PANJANG.atasNama}"
-        placeholder="${escapeAttr(tt("Opsional — Pemilik Rekening", "Optional — Account Holder"))}" autocomplete="off" spellcheck="false">
+        placeholder="${escapeAttr(tt("Pemilik Rekening (boleh kosong)", "Account holder (may stay empty)"))}" autocomplete="off" spellcheck="false">
     </label>
     <div class="fex-gw-aksi">
       <button type="button" class="btn-quiet" data-gw-tambah${penuh ? " disabled" : ""}><i class="bi bi-plus-lg" aria-hidden="true"></i> ${escapeHtml(tt("Tambah Rekening", "Add Account"))}</button>
@@ -1108,12 +1101,12 @@ async function fexGwSalin() {
   if (!ok) showToast(tt("Gagal menyalin. Coba lagi.", "Could not copy. Try again."), "danger");
   else if (!rekening.length)
     showToast(tt(
-      `Kode HTML Groupware ${n} pengajuan disalin — tanpa rekening pembayaran. Tempel di mode HTML editor Groupware.`,
-      `Groupware HTML code for ${n} request${n === 1 ? "" : "s"} copied — without payment accounts. Paste it into the Groupware editor's HTML mode.`), "warning");
+      `Kode ${n} pengajuan disalin, tanpa rekening pembayaran. Tempel di editor Groupware dalam mode HTML.`,
+      `Code for ${n} request(s) copied, without payment accounts. Paste it into the Groupware editor in HTML mode.`), "warning");
   else
     showToast(tt(
-      `Kode HTML Groupware ${n} pengajuan disalin. Tempel di mode HTML editor Groupware, lalu lampirkan Excel-nya.`,
-      `Groupware HTML code for ${n} request${n === 1 ? "" : "s"} copied. Paste it into the Groupware editor's HTML mode, then attach the Excel.`), "success");
+      `Kode ${n} pengajuan disalin. Tempel di editor Groupware dalam mode HTML, lalu lampirkan Excel-nya.`,
+      `Code for ${n} request(s) copied. Paste it into the Groupware editor in HTML mode, then attach the Excel.`), "success");
   return ok;
 }
 
@@ -1126,7 +1119,7 @@ async function fexGwSalinGambar() {
   if (!hasil.length) return false;
   const gambar = typeof fexGbGambar === "function" ? fexGbGambar(hasil) : null;
   if (!gambar) {
-    showToast(tt("Peramban ini tidak bisa membuat gambar tabel.", "This browser cannot draw the table image."), "danger");
+    showToast(tt("Browser ini tidak bisa membuat gambar tabelnya.", "This browser can't create the table image."), "danger");
     return false;
   }
   const blob = new Promise((ok, gagal) => gambar.kanvas.toBlob((b) => (b ? ok(b) : gagal(new Error("toBlob"))), "image/png"));
@@ -1135,8 +1128,8 @@ async function fexGwSalinGambar() {
     try {
       await papan.write([new ClipboardItem({ "image/png": blob })]);
       showToast(tt(
-        "Gambar tabel Price Details disalin. Tempel (Ctrl+V) di Groupware.",
-        "Price Details table image copied. Paste it (Ctrl+V) into Groupware."), "success");
+        "Gambar tabelnya disalin. Tempel (Ctrl+V) di Groupware.",
+        "Table image copied. Paste it (Ctrl+V) into Groupware."), "success");
       return true;
     } catch (e) {
       console.warn("Gambar tidak bisa disalin, diunduh:", e);
@@ -1146,8 +1139,8 @@ async function fexGwSalinGambar() {
     const vendor = fexGwNamaVendor(fexDaftarVendor(hasil).length === 1 ? fexDaftarVendor(hasil)[0].nama : "");
     fexSimpanBerkas(await blob, `Price Details${vendor ? ` ${vendor}` : ""}.png`);
     showToast(tt(
-      "Gambar tabel Price Details diunduh (peramban ini tidak bisa menyalin gambar).",
-      "Price Details table image downloaded (this browser cannot copy images)."), "dark");
+      "Gambar tabelnya diunduh, karena browser ini tidak bisa menyalin gambar.",
+      "The table image was downloaded, because this browser can't copy images."), "dark");
     return true;
   } catch (e) {
     console.error(e);
@@ -1166,14 +1159,14 @@ async function fexGwSimpanBawaan() {
   const label = fexGwNamaVendor(nama) || nama;
   if (!ok) {
     showToast(tt(
-      "Rekening bawaan gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan.",
-      "The default accounts could not be saved. Make sure migration-report-settings.sql has been run."), "danger");
+      "Rekening bawaan gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
+      "The default accounts could not be saved. Make sure migration-report-settings.sql has been run in Supabase."), "danger");
     if (tombol && tombol.isConnected) tombol.disabled = false;
     return;
   }
   showToast(kosong
     ? tt(`Bawaan tersimpan ${label} dihapus.`, `The saved default for ${label} was removed.`)
-    : tt(`Rekening ${label} disimpan sebagai bawaan — untuk semua pengguna.`, `${label}'s accounts saved as the default — for every user.`), "dark");
+    : tt(`Rekening ${label} disimpan sebagai bawaan untuk semua pengguna.`, `${label}'s accounts were saved as the default for everyone.`), "dark");
   if (fexGwBank.kunci === fexKunciVendor(nama)) {
     const pakai = fexGwBank.rekening.map((r) => r.pakai);
     const manual = fexGwBank.pakaiManual;

@@ -35,7 +35,7 @@ function kursSyncSegarkan() {
   tombol.disabled = kursSyncKeadaan.sibuk;
   tombol.classList.toggle("is-sibuk", kursSyncKeadaan.sibuk);
   tombol.setAttribute("aria-busy", kursSyncKeadaan.sibuk ? "true" : "false");
-  const ajakan = tt("Tekan Sync untuk menyalin kurs USD terbaru ke kotak NDPBM.", "Press Sync to copy the latest USD rate into the NDPBM field.");
+  const ajakan = tt("Tekan Sync untuk mengisi NDPBM dengan kurs USD terbaru.", "Press Sync to fill in NDPBM with the latest USD rate.");
   let status;
   let teks;
   if (kursSyncKeadaan.sibuk && !usd) {
@@ -51,17 +51,17 @@ function kursSyncSegarkan() {
     if (isi && Math.abs(beda) <= 0.01) {
       status = "baru";
       teks = kursSyncKeadaan.sebelum != null
-        ? tt(`Diperbarui ke kurs terbaru (${kursFormat(usd)}, ${umur}). Simpan jadwal untuk menerapkannya.`, `Updated to the latest rate (${kursFormat(usd)}, ${umur}). Save the schedule to apply it.`)
+        ? tt(`Kurs diperbarui (${kursFormat(usd)}, ${umur}). Simpan jadwal supaya berlaku.`, `The rate was updated (${kursFormat(usd)}, ${umur}). Save the schedule to apply it.`)
         : tt(`Sudah kurs terbaru (${kursFormat(usd)}, ${umur}).`, `Already the latest rate (${kursFormat(usd)}, ${umur}).`);
     } else if (!isi) {
       status = "kosong";
       teks = tt(`NDPBM belum diisi. Kurs terbaru ${kursFormat(usd)} (${umur}).`, `The NDPBM is empty. Latest rate ${kursFormat(usd)} (${umur}).`) + " " + ajakan;
     } else {
       status = "lama";
-      teks = tt(`Masih kurs lama: isian ${kursFormat(isi)}, kurs terbaru ${kursFormat(usd)} (${umur}) — isian ${beda > 0 ? "lebih tinggi" : "lebih rendah"} ${kursFormat(Math.abs(beda))}.`,
-        `Still an old rate: the field is ${kursFormat(isi)}, the latest rate is ${kursFormat(usd)} (${umur}) — ${kursFormat(Math.abs(beda))} ${beda > 0 ? "higher" : "lower"}.`) + " " + ajakan;
+      teks = tt(`Masih kurs lama (${kursFormat(isi)}). Kurs terbaru ${kursFormat(usd)} (${umur}), jadi isian ini ${beda > 0 ? "lebih tinggi" : "lebih rendah"} ${kursFormat(Math.abs(beda))}.`,
+        `Still an old rate (${kursFormat(isi)}). The latest is ${kursFormat(usd)} (${umur}), so this field is ${kursFormat(Math.abs(beda))} ${beda > 0 ? "higher" : "lower"}.`) + " " + ajakan;
     }
-    if (salinan) teks += " " + tt("(Sheet tidak terbaca; ini salinan tersimpan.)", "(The sheet could not be read; this is a saved copy.)");
+    if (salinan) teks += " " + tt("(Kurs terbaru tidak terbaca. Ini salinan yang tersimpan.)", "(The latest rate could not be read. This is a saved copy.)");
   }
   wadah.dataset.status = status;
   tombol.title = teks;
@@ -118,12 +118,12 @@ async function kursSyncTekan() {
   const usd = kursUsd();
   if (!hasil.ok || !usd) {
     kursSyncSegarkan();
-    showToast(tt("Kurs belum bisa dibaca dari sheet. Periksa koneksi lalu coba lagi. NDPBM di jadwal tidak diubah.", "The rate could not be read from the sheet. Check the connection and try again. The schedule NDPBM is unchanged."), "danger", { judul: tt("Sync kurs gagal", "Rate sync failed") });
+    showToast(tt("Kurs belum bisa dibaca. Periksa koneksi internet, lalu coba lagi. NDPBM di jadwal tidak berubah.", "The rate could not be read. Check your internet connection, then try again. The schedule's NDPBM did not change."), "danger", { judul: tt("Sync kurs gagal", "Rate sync failed") });
     return;
   }
   if (hasil.dariCache) {
     kursSyncSegarkan();
-    showToast(tt(`Sheet tidak terbaca, yang ada hanya salinan ${kursUmurTeks()}. NDPBM di jadwal tidak diubah.`, `The sheet could not be read; only a copy from ${kursUmurTeks()} is available. The schedule NDPBM is unchanged.`), "warning", { judul: tt("Kurs belum terbaru", "Rate is not current") });
+    showToast(tt(`Kurs terbaru tidak terbaca; yang ada hanya salinan ${kursUmurTeks()}. NDPBM di jadwal tidak berubah.`, `The latest rate could not be read; only a copy from ${kursUmurTeks()} is available. The schedule's NDPBM did not change.`), "warning", { judul: tt("Kurs belum terbaru", "Rate is not current") });
     return;
   }
   const sebelum = kotak.value;
@@ -138,7 +138,7 @@ async function kursSyncTekan() {
   kotak.dispatchEvent(new Event("input", { bubbles: true }));
   kursSyncSegarkan();
   showToast(
-    tt(`NDPBM diubah ${sebelum ? `dari ${sebelum} ` : ""}ke ${kursFormat(usd)}. Bea & pajak ikut dihitung ulang. Simpan jadwal untuk menerapkannya.`, `NDPBM changed ${sebelum ? `from ${sebelum} ` : ""}to ${kursFormat(usd)}. Duties and taxes were recalculated. Save the schedule to apply it.`),
+    tt(`NDPBM diubah ${sebelum ? `dari ${sebelum} ` : ""}ke ${kursFormat(usd)}, dan bea serta pajaknya dihitung ulang. Simpan jadwal supaya berlaku.`, `NDPBM changed ${sebelum ? `from ${sebelum} ` : ""}to ${kursFormat(usd)}, and the duties and taxes were recalculated. Save the schedule to apply it.`),
     "success",
     { judul: tt("Kurs diperbarui", "Rate updated") },
   );

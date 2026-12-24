@@ -208,20 +208,16 @@ function cariSaranDunia(teks, moda, maks) {
 /* ------------------------------------------------------------------
    SARAN DI FORM -- kotak Asal, Tujuan & terminal transit
 
-   Daftar kurasi tetap di <datalist>; yang cocok dari data dunia
+   Daftar kurasi tetap di <datalist> (isiDatalistPelabuhan, unlocode.js); yang cocok dari data dunia
    disisipkan di bawahnya SELAGI MENGETIK. 23 ribu pilihan sekaligus
    akan memberatkan kotak saran peramban. Datanya mulai diambil begitu
    kotaknya disentuh, jadi biasanya sudah siap sebelum huruf kedua.
 ------------------------------------------------------------------ */
-const DATALIST_PELABUHAN = { unlocodeList: "", unlocodeListLaut: "laut", unlocodeListUdara: "udara" };
-const kotakPelabuhan = (el) => !!(el && el.list && el.list.id in DATALIST_PELABUHAN);
-
 function isiSaranDunia(kotak) {
   if (!kotakPelabuhan(kotak)) return;
   const dl = kotak.list;
   dl.querySelectorAll("option[data-dunia]").forEach((o) => o.remove());
-  const moda = DATALIST_PELABUHAN[dl.id] || (document.getElementById("fTransport") || {}).value || "";
-  const html = cariSaranDunia(kotak.value, moda)
+  const html = cariSaranDunia(kotak.value, modaDatalist(dl))
     .map((e) => {
       const negara = namaNegara(e.country) || e.country;
       const kode = e.unlocode !== e.code ? `${e.unlocode} — ` : "";

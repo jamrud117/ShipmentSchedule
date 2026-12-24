@@ -86,7 +86,7 @@ function cekLabelSeksi(k) {
     TRANSPORT: tt("Pengangkutan", "Transport"),
     VALUE: tt("Nilai", "Value"),
     WEIGHT: tt("Berat", "Weight"),
-    PACKING: tt("Kemasan & peti kemas", "Packaging & containers"),
+    PACKING: tt("Kemasan & kontainer", "Packaging & containers"),
     FACILITY: tt("Fasilitas & izin", "Facilities & permits"),
     CIPL: tt("Kualitas data CIPL", "CIPL data quality"),
     ORDER: tt("Urutan Seri Barang", "Seri Barang order"),
@@ -209,16 +209,16 @@ async function cekTerimaBerkas(daftar, kotak) {
   /* Beberapa CIPL = beberapa invoice untuk satu PIB/PEB: dikelompokkan per
      invoice lalu digabung (cekBacaCipl). Batasnya hanya penjaga. */
   if (cipl.length > CEK_CIPL_MAKS) {
-    showToast(tt(`CIPL paling banyak ${CEK_CIPL_MAKS} berkas. Dipakai ${CEK_CIPL_MAKS} yang pertama.`, `At most ${CEK_CIPL_MAKS} CIPL files. The first ${CEK_CIPL_MAKS} are used.`), "warning");
+    showToast(tt(`CIPL paling banyak ${CEK_CIPL_MAKS} berkas. Yang dipakai ${CEK_CIPL_MAKS} berkas pertama.`, `At most ${CEK_CIPL_MAKS} CIPL files. The first ${CEK_CIPL_MAKS} are used.`), "warning");
   }
   if (draft.length > 1) {
     showToast(tt(`Satu draft saja yang dibandingkan: ${draft[draft.length - 1].name}.`, `Only one draft is compared: ${draft[draft.length - 1].name}.`), "warning");
   }
   if (kotak === "cipl" && !cipl.length && draft.length) {
-    showToast(tt("Berkas itu draft CEISA, jadi dipasang sebagai draft PIB/PEB.", "That file is a CEISA draft, so it was set as the PIB/PEB draft."), "info");
+    showToast(tt("Berkas ini draft CEISA, jadi dimasukkan sebagai draft PIB/PEB.", "This file is a CEISA draft, so it was used as the PIB/PEB draft."), "info");
   }
   if (kotak === "draft" && !draft.length && cipl.length) {
-    showToast(tt("Berkas itu bukan draft PIB/PEB (Excel CEISA atau PDF PIB/PEB), jadi dipasang sebagai CIPL.", "That file is not a PIB/PEB draft (CEISA Excel or PIB/PEB PDF), so it was set as the CIPL."), "info");
+    showToast(tt("Berkas ini bukan draft PIB/PEB (Excel CEISA atau PDF), jadi dianggap CIPL.", "This file is not a PIB/PEB draft (CEISA Excel or PDF), so it is treated as the CIPL."), "info");
   }
   if (cipl.length) cekKeadaan.berkasCipl = cipl.slice(0, CEK_CIPL_MAKS);
   if (draft.length) {
@@ -320,8 +320,8 @@ function cekGantiBarisDokumenCipl(checks, cipl, decl) {
     const ke = tt(`Invoice ${i + 1} dari ${grup.length}.`, `Invoice ${i + 1} of ${grup.length}.`);
     const inv = cari("380", g.invoice_no);
     const pl = cari("217", g.packing_no);
-    const ket = (d, kode, label) => (d ? `CEISA kode dokumen ${kode}.` : tt(`Dokumen kode ${kode} (${label}) bernomor ini tidak ada di sheet DOKUMEN draft.`, `No document code ${kode} (${label}) with this number in the draft's DOKUMEN sheet.`));
-    const plCadangan = g.packing_source === "INVOICE_FALLBACK" ? tt("Sheet PL tidak mencantumkan nomor dan tanggal sendiri; dipakai nomor dan tanggal invoice dari CI.", "The PL sheet states no number and date of its own; the CI's invoice number and date are used.") : "";
+    const ket = (d, kode, label) => (d ? `CEISA kode dokumen ${kode}.` : tt(`Dokumen kode ${kode} (${label}) dengan nomor ini tidak ada di draft.`, `The draft has no document code ${kode} (${label}) with this number.`));
+    const plCadangan = g.packing_source === "INVOICE_FALLBACK" ? tt("Lembar PL tidak punya nomor dan tanggal sendiri, jadi dipakai nomor dan tanggal invoice.", "The PL sheet has no number and date of its own, so the invoice's are used.") : "";
     rows.push(
       baris("Invoice Number", g.invoice_no, inv && inv.number, [ke, ket(inv, "380", "Invoice")].join(" ")),
       baris("Invoice Date", g.invoice_date, inv ? E.normalizeDate(inv.date || "") : "", [ke, ket(inv, "380", "Invoice")].join(" ")),
@@ -358,14 +358,14 @@ async function cekBacaDraft(file) {
   let catatan = [];
   const pdf = cekPdf(file);
   if (pdf) {
-    if (typeof bacaDraftPdfCeisa !== "function") throw new Error(tt("Pembaca PDF PIB/PEB belum termuat. Muat ulang halaman.", "The PIB/PEB PDF reader has not loaded. Reload the page."));
+    if (typeof bacaDraftPdfCeisa !== "function") throw new Error(tt("Pembaca PDF PIB/PEB gagal dimuat. Muat ulang halaman ini.", "The PIB/PEB PDF reader failed to load. Reload this page."));
     const r = await bacaDraftPdfCeisa(file);
     wb = r.wb;
     catatan = r.catatan || [];
   } else wb = XLSX.read(await file.arrayBuffer(), EximEngine.XLSX_DECL_READ_OPTS);
-  if (!wb.Sheets.HEADER) throw new Error(tt("Sheet HEADER tidak ada. Pilih ekspor Excel draft PIB/PEB dari CEISA, atau PDF PIB/PEB.", "There is no HEADER sheet. Choose the Excel export of a PIB/PEB draft from CEISA, or a PIB/PEB PDF."));
+  if (!wb.Sheets.HEADER) throw new Error(tt("Berkas ini tidak punya lembar HEADER. Pilih Excel draft PIB/PEB dari CEISA, atau PDF-nya.", "This file has no HEADER sheet. Choose the PIB/PEB draft Excel from CEISA, or its PDF."));
   const decl = EximEngine.extractDeclaration(wb);
-  if (decl.type !== "PIB" && decl.type !== "PEB") throw new Error(tt("Jenis dokumen tidak dikenali sebagai PIB atau PEB.", "The document type was not recognised as PIB or PEB."));
+  if (decl.type !== "PIB" && decl.type !== "PEB") throw new Error(tt("Berkas ini tidak dikenali sebagai PIB atau PEB.", "This file was not recognised as a PIB or PEB."));
   // Barang draft urut menurut SERI BARANG (baris sheet BARANG tidak selalu berurutan) -- sama dengan impor ke form
   const urutDiBerkas = (decl.items || []).map((d) => String(d.no));
   decl.items = urutMenurutSeri(decl.items || [], (d) => d.no);
@@ -411,7 +411,7 @@ async function cekProses() {
         cipl = await cekBacaCipl(k.berkasCipl);
       } catch (e) {
         console.error(e);
-        galatCipl = (e && e.message) || tt("CIPL tidak terbaca.", "The CIPL could not be read.");
+        galatCipl = mesinCatatan(e && e.message) || tt("CIPL tidak terbaca.", "The CIPL could not be read.");
       }
     }
   }
@@ -428,7 +428,7 @@ async function cekProses() {
         if (catatan && catatan.length) showToast(catatan.join(" "), "warning", { judul: tt("PDF PIB/PEB tidak terbaca lengkap", "The PIB/PEB PDF was not read completely") });
       } catch (e) {
         console.error(e);
-        galatDraft = (e && e.message) || tt("Draft tidak terbaca.", "The draft could not be read.");
+        galatDraft = mesinCatatan(e && e.message) || tt("Draft tidak terbaca.", "The draft could not be read.");
       }
     }
   }
@@ -1059,15 +1059,15 @@ function cekBarisUrutanBarang(ciri, decl, bc, acuan) {
     }
     const catatan = [];
     if (ketemu[n - 1] != null) catatan.push(tt(`Barang ${n} ${asal} ada di Seri ${ketemu[n - 1]} draft.`, `Item ${n} of the ${asalEn} is at Seri ${ketemu[n - 1]} of the draft.`));
-    else catatan.push(tt(`Barang ${n} ${asal} tidak ditemukan di draft menurut namanya.`, `Item ${n} of the ${asalEn} was not found in the draft by name.`));
+    else catatan.push(tt(`Barang ${n} di ${asal} tidak ditemukan di draft menurut namanya.`, `Item ${n} of the ${asalEn} was not found in the draft by name.`));
     if (d && isiSeri != null) catatan.push(tt(`Seri ${n} draft berisi barang ${isiSeri + 1} ${asal}.`, `Seri ${n} of the draft holds item ${isiSeri + 1} of the ${asalEn}.`));
-    if (!d) catatan.push(tt(`Draft tidak punya Seri ${n}: Seri Barang harus berurutan mulai 1.`, `The draft has no Seri ${n}: Seri Barang must run in order from 1.`));
+    if (!d) catatan.push(tt(`Draft tidak punya Seri ${n}. Seri Barang harus urut mulai dari 1.`, `The draft has no Seri ${n}. Seri Barang must run in order from 1.`));
     tambah(field, "MISMATCH", kiri, kanan, catatan.join(" "), null, d ? null : tt("Tidak ada di draft", "Not in the draft"));
   }
   // Seri Barang yang bukan nomor urut (kosong / huruf)
   draft.filter((d) => !nomorUrut(d)).forEach((d) =>
     tambah(`Seri Barang ${d.no == null || d.no === "" ? "—" : d.no}`, "MISMATCH", "", cekRapiNama(cekNamaDraft(d, kolomDraft)),
-      tt("Seri Barang draft harus nomor urut mulai 1.", "The draft's Seri Barang must be a sequence number from 1."), tt(`Tidak ada di ${asal}`, `Not on the ${asalEn}`)),
+      tt("Seri Barang di draft harus urut mulai dari 1.", "The draft's Seri Barang must run in order from 1."), tt(`Tidak ada di ${asal}`, `Not on the ${asalEn}`)),
   );
   return rows;
 }
@@ -1100,7 +1100,7 @@ function cekBarisKolomBarang(no, it, kd, sumber) {
   if (!barangBerkolomCeisa(it)) {
     const nama = itemDisplayName(it);
     const r = cekBandingNama(nama, draft);
-    const lama = tt("Barang lama: seluruh namanya di Uraian, jadi dibandingkan per kata dengan gabungan kolom barang draft.", "Older item: its whole name is in the Description, so it is compared word by word with the draft's item columns combined.");
+    const lama = tt("Jadwal lama: nama lengkapnya ada di Uraian, jadi dibandingkan per kata dengan kolom barang di draft.", "Older schedule: the full name is in the Description, so it is compared word by word with the draft's item columns.");
     return [Object.assign(baris("Uraian", r.status, nama, r.pib, [lama, r.expected_note].filter(Boolean).join(" ")), { kolomBarang: "namaBarang" })];
   }
   // kolomBarang: kolom Daftar Barang tempat mengisinya (letak isian, cekLetakIsian)
@@ -1114,7 +1114,7 @@ function cekSelKolomBarang(k, kolom, it, draft, baris, teks) {
   const dKosong = !rapiBagianNama(d);
   const sama = j.toUpperCase() === d.toUpperCase();
   // Tanda kosong yang ditulis berbeda di kedua sisi ("-" vs "TANPA MEREK") disebut; isian yang memang kosong tidak
-  if (jKosong && dKosong) return baris(kolom, "MATCH", j, d, sama || !j || !d ? "" : tt("Sama-sama kosong; tanda kosongnya ditulis berbeda.", "Both empty; the empty marker is written differently."));
+  if (jKosong && dKosong) return baris(kolom, "MATCH", j, d, sama || !j || !d ? "" : tt("Sama-sama kosong, hanya cara menulisnya berbeda.", "Both empty, just written differently."));
   if (sama) return baris(kolom, "MATCH", j, d);
   return baris(kolom, "MISMATCH", j, d, jKosong ? tt("Kosong di jadwal.", "Empty on the schedule.") : dKosong ? tt("Kosong di draft.", "Empty in the draft.") : "");
 }
@@ -1138,9 +1138,9 @@ function cekBandingNama(nama, kd) {
   const status = sama ? "MATCH" : uraian.length && uraian.every((k) => j.has(k)) ? "INFO" : "MISMATCH";
   const catatan =
     status === "INFO"
-      ? tt("URAIAN draft termuat di nama barang jadwal; merek / tipe / ukurannya berbeda atau tidak tertulis.", "The draft's URAIAN is in the schedule's item name; its brand / type / size differs or is not written.")
+      ? tt("Uraian di draft ada di nama barang jadwal, tetapi merek, tipe, atau ukurannya berbeda atau tidak ditulis.", "The draft's description is in the schedule's item name, but its brand, type or size differs or is missing.")
       : sama && cekKunci(nama) !== cekKunci(draft)
-        ? tt("Kata-katanya sama dengan gabungan kolom barang draft; urutan & tanda baca diabaikan.", "Same words as the draft's item columns combined; order & punctuation are ignored.")
+        ? tt("Kata-katanya sama dengan gabungan kolom barang di draft. Urutan dan tanda baca diabaikan.", "The words match the draft's item columns combined. Order and punctuation are ignored.")
         : "";
   return { status, severity: status === "MISMATCH" ? "ERROR" : status === "INFO" ? "INFO" : "OK", pib: draft, pib_display: draft, expected_note: catatan };
 }
@@ -1243,16 +1243,16 @@ function cekBarisFasilitasBarang(no, it, bc, sumber) {
   const draftKosong = dok.filter((d) => !kunciAlnum(d.nomor));
   if (draftKosong.length) {
     const rinci = draftKosong.map((d) => `${skbEntryLabel(d)} (No. Urut ${d.noUrut})`).join(", ");
-    catatan.push(tt(`Nomor ${rinci} belum diisi di draft CEISA — isi nomornya di CEISA sebelum PIB dikirim.`, `The ${rinci} number is not filled in in the CEISA draft — fill it in in CEISA before the PIB is sent.`));
+    catatan.push(tt(`Nomor ${rinci} belum diisi di draft CEISA. Isi dulu di CEISA sebelum PIB dikirim.`, `The ${rinci} number is missing in the CEISA draft. Fill it in on CEISA before sending the PIB.`));
   }
   if (tanpaNomor.length) {
     const rinci = tanpaNomor.map(label).join("; ");
-    catatan.push(tt(`Nomor belum diisi di jadwal — di draft: ${rinci}.`, `Number not filled in on the schedule — in the draft: ${rinci}.`));
+    catatan.push(tt(`Nomornya belum diisi di jadwal. Di draft: ${rinci}.`, `The number is missing in the schedule. In the draft: ${rinci}.`));
   }
   if (kurang.length) {
     const rinci = kurang.map((sk) => {
       const ada = semua.find((d) => (kunciAlnum(sk.nomor) ? cocok(sk, d) : samaJenis(sk, d)));
-      return ada ? tt(`${label(sk)} (ada di sheet DOKUMEN, No. Urut ${ada.noUrut}, tetapi tidak ditautkan ke barang ini)`, `${label(sk)} (in the DOKUMEN sheet, Seq. No. ${ada.noUrut}, but not linked to this item)`) : label(sk);
+      return ada ? tt(`${label(sk)} (ada di lembar DOKUMEN, No. Urut ${ada.noUrut}, tetapi tidak ditautkan ke barang ini)`, `${label(sk)} (in the DOKUMEN sheet, No. ${ada.noUrut}, but not linked to this item)`) : label(sk);
     });
     catatan.push(tt(`Tidak ditautkan ke barang ini di draft: ${rinci.join("; ")}.`, `Not linked to this item in the draft: ${rinci.join("; ")}.`));
   }
@@ -1298,11 +1298,11 @@ function cekBarisKemasanBarang(no, it, bc, sumber) {
   if (!jumlahJ && !jumlahD) return [];
   const tulis = (n, j) => [n ? cekAngka(n) : "", j].filter(Boolean).join(" ");
   const baris = (status, catatan) => cekBarisBaru("ITEM", sumber)(`Item ${no} Kemasan`, status, jumlahJ ? tulis(jumlahJ, jenisJ) : "", jumlahD ? tulis(jumlahD, jenisD) : "", catatan, { kolomBarang: "packing" });
-  if (!jumlahJ) return [baris("INFO", tt("Belum diisi di jadwal (kolom Kemasan barang).", "Not filled in on the schedule (the item's Packages column)."))];
+  if (!jumlahJ) return [baris("INFO", tt("Belum diisi di jadwal (kolom Kemasan).", "Not filled in on the schedule (Packages column)."))];
   if (!jumlahD) return [baris("INFO", tt("Draft tidak mencantumkan kemasan barang ini.", "The draft states no packages for this item."))];
-  if (Math.abs(jumlahJ - jumlahD) > 0.001) return [baris("MISMATCH", tt(`Jumlah kemasan berbeda: ${cekAngka(jumlahJ)} di jadwal, ${cekAngka(jumlahD)} di draft.`, `Different package count: ${cekAngka(jumlahJ)} on the schedule, ${cekAngka(jumlahD)} in the draft.`))];
-  if (!jenisJ || !jenisD) return [baris("INFO", !jenisJ ? tt("Jumlahnya sama; jenis kemasan belum diisi di jadwal.", "Same count; the package type is not filled in on the schedule.") : tt("Jumlahnya sama; draft tidak mencantumkan KODE KEMASAN.", "Same count; the draft states no KODE KEMASAN."))];
-  if (cekKodeKemasan(jenisJ) !== cekKodeKemasan(jenisD)) return [baris("MISMATCH", tt(`Jenis kemasan berbeda: ${jenisJ} di jadwal, ${jenisD} di draft.`, `Different package type: ${jenisJ} on the schedule, ${jenisD} in the draft.`))];
+  if (Math.abs(jumlahJ - jumlahD) > 0.001) return [baris("MISMATCH", tt(`Jumlah kemasannya berbeda: ${cekAngka(jumlahJ)} di jadwal, ${cekAngka(jumlahD)} di draft.`, `The package count differs: ${cekAngka(jumlahJ)} on the schedule, ${cekAngka(jumlahD)} in the draft.`))];
+  if (!jenisJ || !jenisD) return [baris("INFO", !jenisJ ? tt("Jumlahnya sama, tetapi jenis kemasannya belum diisi di jadwal.", "The count matches, but the package type is missing in the schedule.") : tt("Jumlahnya sama, tetapi KODE KEMASAN di draft kosong.", "The count matches, but the draft's KODE KEMASAN is empty."))];
+  if (cekKodeKemasan(jenisJ) !== cekKodeKemasan(jenisD)) return [baris("MISMATCH", tt(`Jenis kemasannya berbeda: ${jenisJ} di jadwal, ${jenisD} di draft.`, `The package type differs: ${jenisJ} on the schedule, ${jenisD} in the draft.`))];
   return [baris("MATCH", jenisJ === jenisD ? "" : tt(`Jenis kemasan sama (${jenisJ} = ${jenisD}).`, `Same package type (${jenisJ} = ${jenisD}).`))];
 }
 
@@ -1447,11 +1447,11 @@ function cekBarisDaftarPackingList(s, decl, pembuat) {
   };
   const fieldNomor = tt("No. Packing List", "Packing List No.");
   const catatanDugaan = pl.some((x) => x.dugaan)
-    ? tt("Invoice tanpa Packing List sendiri di jadwal dibandingkan dengan nomor & tanggal invoicenya.", "Invoices without their own Packing List on the schedule are compared with the invoice number & date.")
+    ? tt("Invoice tanpa Packing List sendiri di jadwal dibandingkan memakai nomor dan tanggal invoicenya.", "Invoices without their own Packing List in the schedule are compared by invoice number and date.")
     : "";
   if (pl.length || draft.length) {
     if (!pl.length) baris(fieldNomor, "INFO", "", teksDraft, tt("Belum diisi di jadwal.", "Not filled in on the schedule."));
-    else if (!draft.length) baris(fieldNomor, "INFO", teksJadwal, "", tt("Draft tidak mencantumkan packing list (kode dokumen 217).", "The draft does not state the packing list (document code 217)."));
+    else if (!draft.length) baris(fieldNomor, "INFO", teksJadwal, "", tt("Packing list (kode dokumen 217) tidak ada di draft.", "The packing list (document code 217) is not in the draft."));
     else {
       const ada = (x) => draft.some((y) => y.kunci === kunciAlnum(x.nomor));
       const kurang = tegas.filter((x) => !ada(x));
@@ -1463,8 +1463,8 @@ function cekBarisDaftarPackingList(s, decl, pembuat) {
       if (dugaanKurang.length)
         catatan.push(
           tt(
-            `${dugaanKurang.map((x) => x.nomor).join(", ")} tidak dicatat sebagai Packing List di jadwal dan tidak ada di draft — tidak dihitung beda.`,
-            `${dugaanKurang.map((x) => x.nomor).join(", ")} is not recorded as a Packing List on the schedule and is not in the draft — not counted as a difference.`,
+            `${dugaanKurang.map((x) => x.nomor).join(", ")} tidak tercatat sebagai Packing List di jadwal dan tidak ada di draft, jadi tidak dianggap beda.`,
+            `${dugaanKurang.map((x) => x.nomor).join(", ")} is not a Packing List in the schedule and not in the draft, so it does not count as a difference.`,
           ),
         );
       if (catatanDugaan) catatan.push(catatanDugaan);
@@ -1513,7 +1513,7 @@ function cekBarisDataPabean(s, bc, isPeb, decl) {
     // Hanya dugaan: Packing List yang tercetak di CIPL tetap didahulukan (cekRujukJadwal)
     if (pl && rows[n]) Object.assign(rows[n], {
       dariJadwal: false,
-      expected_note: [rows[n].expected_note, tt("Packing List tidak dicatat sendiri di jadwal: dibandingkan dengan invoice jadwal.", "The schedule records no Packing List of its own: compared with the schedule's invoice.")].filter(Boolean).join(" "),
+      expected_note: [rows[n].expected_note, tt("Jadwal tidak mencatat Packing List sendiri, jadi dibandingkan dengan invoicenya.", "The schedule has no Packing List of its own, so its invoice is compared.")].filter(Boolean).join(" "),
     });
   }));
   if (daftarPl) rows.push(...daftarPl);
@@ -1532,7 +1532,7 @@ function cekBarisDataPabean(s, bc, isPeb, decl) {
     });
   });
   if (pihakKetiga) {
-    const catatan = tt("Third Party Invoice: Pemilik Barang tidak dibandingkan dengan data bawaan perusahaan, hanya dengan isian Pemilik Barang di Data PEB jadwal.", "Third Party Invoice: the Goods Owner is not compared with the company's default data, only with the Goods Owner entered in the schedule's PEB Data.");
+    const catatan = tt("Third Party Invoice: Pemilik Barang hanya dibandingkan dengan isian Pemilik Barang di Data PEB jadwal.", "Third Party Invoice: the Goods Owner is only compared with the Goods Owner in the schedule's PEB Data.");
     rows.filter((r) => /^dp:pihak\.pemilik\./.test(r.kunci) && !cekAda(r.cipl)).forEach((r) => {
       r.expected_note = [r.expected_note, catatan].filter(Boolean).join(" ");
     });
@@ -1599,22 +1599,22 @@ function cekBarisDataPabeanBarang(no, it, bc, sumber, isPib) {
         const n = `${cekAngka(cooBerlaku.tarif)}%`;
         const teks =
           cooBerlaku.asal === "coo-kosong"
-            ? tt(`Barang ini memakai ${nama} di jadwal tanpa tarif preferensi yang diketahui, jadi BM 0%. Isi tarif preferensinya di kolom Tarif Daftar Barang bila tarif draft yang benar.`,
-                `This item uses a ${nama} on the schedule without a known preferential rate, so its BM is 0%. Fill in the preferential rate in the Item List's Tariff column if the draft's rate is right.`)
+            ? tt(`Barang ini memakai ${nama}, tetapi tarif preferensinya belum diisi, jadi BM dihitung 0%. Kalau tarif di draft yang benar, isikan di kolom Tarif pada Daftar Barang.`,
+                `This item uses a ${nama}, but its preferential rate is not filled in, so BM counts as 0%. If the draft's rate is right, enter it in the Item List's Tariff column.`)
             : cooBerlaku.asal === "coo-mfn"
-              ? tt(`Barang ini memakai ${nama} di jadwal, tetapi tarif umumnya (MFN) ${n} lebih rendah dari tarif preferensinya, jadi BM ${n}.`, `This item uses a ${nama} on the schedule, but its general (MFN) rate of ${n} is lower than the preferential rate, so its BM is ${n}.`)
-              : tt(`Barang ini memakai ${nama} di jadwal: tarif preferensi ${n}.`, `This item uses a ${nama} on the schedule: preferential rate ${n}.`);
+              ? tt(`Barang ini memakai ${nama}, tetapi tarif umumnya (MFN) ${n} lebih rendah dari tarif preferensinya, jadi BM-nya ${n}.`, `This item uses a ${nama}, but its general (MFN) rate of ${n} is lower than the preferential rate, so its BM is ${n}.`)
+              : tt(`Barang ini memakai ${nama}, dengan tarif preferensi ${n}.`, `This item uses a ${nama}, with a preferential rate of ${n}.`);
         r.expected_note = [r.expected_note, teks].filter(Boolean).join(" ");
       }
       // Jadwal memakai nilai bawaan barang yang berbeda dengan draft: sebut asalnya & cara mengubahnya
       if (r && r.status === "MISMATCH" && !dpAda(tersimpan[f.k]) && dpAda(a[f.k]))
-        r.expected_note = [r.expected_note, tt("Jadwal memakai nilai bawaan (belum diisi). Ubah di tombol pena barang ini bila nilai draft yang benar.",
-          "The schedule uses the default value (not filled in). Change it with this item's pencil button if the draft's value is right.")].filter(Boolean).join(" ");
+        r.expected_note = [r.expected_note, tt("Jadwal masih memakai nilai bawaan. Kalau nilai di draft yang benar, ubah lewat tombol pena barang ini.",
+          "The schedule still uses the default value. If the draft's value is right, change it with this item's pencil button.")].filter(Boolean).join(" ");
       return;
     }
     const sama = cekSamaDp(berlaku, b[f.k], "angka");
-    const catatan = [tt(`Belum diisi di jadwal; hitungan jadwal memakai ${cekAngka(berlaku)}% (bawaan).`, `Not filled in on the schedule; the schedule calculates with ${cekAngka(berlaku)}% (default).`)];
-    if (!sama) catatan.push(preferensi(berlaku), tt(`Isi Tarif ${f.k === "tarifBm" ? "BM" : "PPh"} barang ini di jadwal bila tarif draft yang benar.`, `Fill in this item's ${f.k === "tarifBm" ? "BM" : "PPh"} rate on the schedule if the draft's rate is right.`));
+    const catatan = [tt(`Belum diisi di jadwal, jadi jadwal memakai tarif bawaan ${cekAngka(berlaku)}%.`, `Not filled in on the schedule, so it uses the default rate of ${cekAngka(berlaku)}%.`)];
+    if (!sama) catatan.push(preferensi(berlaku), tt(`Kalau tarif di draft yang benar, isikan sebagai Tarif ${f.k === "tarifBm" ? "BM" : "PPh"} barang ini di jadwal.`, `If the draft's rate is right, enter it as this item's ${f.k === "tarifBm" ? "BM" : "PPh"} rate in the schedule.`));
     rows.push(pembuat(sama ? "MATCH" : "INFO", tt(`${cekAngka(berlaku)} (bawaan)`, `${cekAngka(berlaku)} (default)`), cekTampilDp(b[f.k], f.jenis, f.pilihan), catatan.filter(Boolean).join(" ")));
   });
   return rows;
@@ -1875,7 +1875,7 @@ function cekBarisNdpbm(s, decl, tambah, kosong, tanpaDraft) {
   if (b && b.ada) {
     if (!draft) {
       if (kode === "IDR") return;
-      return tambah("VALUE", "ndpbm", field, "INFO", b.harapan, "", tt(`Draft tidak mencantumkan NDPBM. Kurs ${kode} terbaru di sheet KURS: ${kursFormat(b.harapan)}.`, `The draft does not state the NDPBM. Latest ${kode} rate in the KURS sheet: ${kursFormat(b.harapan)}.`), { numeric: true, left_source: sumberOto });
+      return tambah("VALUE", "ndpbm", field, "INFO", b.harapan, "", tt(`NDPBM di draft kosong. Kurs ${kode} terbaru: ${kursFormat(b.harapan)}.`, `The draft's NDPBM is empty. The latest ${kode} rate: ${kursFormat(b.harapan)}.`), { numeric: true, left_source: sumberOto });
     }
     const dasar = kode === "IDR"
       ? tt("Valuta IDR: NDPBM 1.", "Currency IDR: NDPBM is 1.")
@@ -1883,24 +1883,24 @@ function cekBarisNdpbm(s, decl, tambah, kosong, tanpaDraft) {
     const catatan = [];
     if (!b.sama) {
       const r = b.kurs;
-      if (b.skalaMentah) catatan.push(tt(`Angka draft sama dengan kurs per ${b.satuan} ${kode}; NDPBM harus per 1 ${kode} (${kursFormat(b.harapan)}).`, `The draft figure is the rate per ${b.satuan} ${kode}; the NDPBM must be per 1 ${kode} (${kursFormat(b.harapan)}).`));
+      if (b.skalaMentah) catatan.push(tt(`Angka di draft adalah kurs per ${b.satuan} ${kode}, padahal NDPBM harus per 1 ${kode} (${kursFormat(b.harapan)}).`, `The draft's figure is the rate per ${b.satuan} ${kode}, but NDPBM must be per 1 ${kode} (${kursFormat(b.harapan)}).`));
       else if (r && r.sebelumnya != null && Math.abs(draft - r.sebelumnya / r.satuan) <= 0.01 + 1e-9)
-        catatan.push(tt(`Draft memakai kurs sebelumnya (${kursFormat(r.sebelumnya / r.satuan)}). Kurs pajak berganti tiap pekan.`, `The draft uses the previous rate (${kursFormat(r.sebelumnya / r.satuan)}). The tax rate changes every week.`));
-      else catatan.push(tt("NDPBM draft berbeda dengan kurs terbaru. Kurs pajak berganti tiap pekan.", "The draft NDPBM differs from the latest rate. The tax rate changes every week."));
+        catatan.push(tt(`Draft memakai kurs sebelumnya (${kursFormat(r.sebelumnya / r.satuan)}). Kurs pajak berganti tiap minggu.`, `The draft uses the previous rate (${kursFormat(r.sebelumnya / r.satuan)}). The tax rate changes every week.`));
+      else catatan.push(tt("NDPBM di draft berbeda dengan kurs terbaru. Kurs pajak berganti tiap minggu.", "The draft's NDPBM differs from the latest rate. The tax rate changes every week."));
       // Dampaknya pada Nilai Pabean PIB, dari nilai draft sendiri (Cek PIB/PEB tidak memeriksa Nilai Pabean Rupiah, jadi dampak kurs disebut di sini)
       const nilaiValuta = (Number(decl.cif) || 0) + (Number(decl.freight) || 0) + (Number(decl.insurance) || 0);
       const dampak = Math.round(nilaiValuta * (b.harapan - draft));
       if (decl.type !== "PEB" && kode !== "IDR" && nilaiValuta > 0 && dampak)
-        catatan.push(tt(`Dengan kurs terbaru, Nilai Pabean sekitar ${fmtRp(Math.abs(dampak))} ${dampak > 0 ? "lebih tinggi" : "lebih rendah"} dari draft.`, `At the latest rate the customs value would be about ${fmtRp(Math.abs(dampak))} ${dampak > 0 ? "higher" : "lower"} than the draft.`));
+        catatan.push(tt(`Dengan kurs terbaru, Nilai Pabean sekitar ${fmtRp(Math.abs(dampak))} ${dampak > 0 ? "lebih tinggi" : "lebih rendah"} dari draft.`, `At the latest rate the customs value is about ${fmtRp(Math.abs(dampak))} ${dampak > 0 ? "higher" : "lower"} than the draft.`));
     }
     catatan.push(dasar);
     if (kode === "USD" && tersimpan > 0 && Math.abs(tersimpan - b.harapan) > 0.01)
-      catatan.push(tt(`NDPBM tersimpan di jadwal (${kursFormat(tersimpan)}) tidak ikut dibandingkan. Pakai "Sync kurs terbaru" di form jadwal bila ingin memperbaruinya.`, `The NDPBM saved on the schedule (${kursFormat(tersimpan)}) is not compared. Use "Sync latest rate" in the schedule form to update it.`));
+      catatan.push(tt(`NDPBM di jadwal (${kursFormat(tersimpan)}) tidak ikut dibandingkan. Untuk memperbaruinya, pakai "Sync kurs terbaru" di form jadwal.`, `The schedule's NDPBM (${kursFormat(tersimpan)}) is not compared. To update it, use "Sync latest rate" in the schedule form.`));
     return tambah("VALUE", "ndpbm", field, b.sama ? "MATCH" : "MISMATCH", b.harapan, draft, catatan.join(" "), { numeric: true, diff: Math.round((b.harapan - draft) * 10000) / 10000, left_source: sumberOto });
   }
 
   // Tanpa kurs otomatis
-  const alasan = b ? tt(`Valuta ${kode} tidak ada di sheet KURS.`, `Currency ${kode} is not in the KURS sheet.`) : tt("Kurs otomatis tidak terbaca (tanpa internet / sheet tidak bisa dibuka).", "The automatic rate could not be read (offline / the sheet cannot be opened).");
+  const alasan = b ? tt(`Valuta ${kode} tidak ada di sheet KURS.`, `Currency ${kode} is not in the KURS sheet.`) : tt("Kurs terbaru tidak terbaca. Periksa koneksi internet.", "The latest rate could not be read. Check your internet connection.");
   if (kode !== "USD") {
     // Tidak ada pembandingnya sama sekali: tetap INFO walau NDPBM isian wajib
     if (draft) tambah("VALUE", "ndpbm", field, "INFO", "", draft, `${alasan} ${tt("NDPBM tidak bisa diperiksa.", "The NDPBM cannot be checked.")}`, { left_source: sumberOto, tetapInfo: true });
@@ -1911,7 +1911,7 @@ function cekBarisNdpbm(s, decl, tambah, kosong, tanpaDraft) {
   if (!tersimpan) return kosong("VALUE", "ndpbm", field, cekAngka(draft));
   if (!draft) return tanpaDraft("VALUE", "ndpbm", field, cekAngka(tersimpan), field);
   const beda = Math.round((tersimpan - draft) * 1000) / 1000;
-  tambah("VALUE", "ndpbm", field, Math.abs(beda) <= 0.01 ? "MATCH" : "MISMATCH", tersimpan, draft, `${alasan} ${tt("Dibandingkan dengan NDPBM tersimpan di jadwal.", "Compared with the NDPBM saved on the schedule.")}`, { numeric: true, diff: beda });
+  tambah("VALUE", "ndpbm", field, Math.abs(beda) <= 0.01 ? "MATCH" : "MISMATCH", tersimpan, draft, `${alasan} ${tt("Dibandingkan dengan NDPBM di jadwal.", "Compared with the schedule's NDPBM.")}`, { numeric: true, diff: beda });
 }
 
 /* NILAI TRANSAKSI -- PIB 23 "Nilai" (NILAI INCOTERM header draft; tanpa
@@ -1949,9 +1949,9 @@ function cekBarisNilaiTotal(s, decl, bc, tambah, kosong, tanpaDraft) {
     ? bagi
       ? cekCatatanBagiRata(hitung.harga, hitung.fob, bagi, true)
       : hitung.fob !== hitung.harga
-      ? tt(`Nilai barang jadwal ${cekAngka(hitung.harga)} dikurangi biaya yang termasuk incoterm ${String(s.incoterm || "").toUpperCase()}.`, `The schedule's item value ${cekAngka(hitung.harga)} less the costs included in the ${String(s.incoterm || "").toUpperCase()} incoterm.`)
-      : tt("Jumlah nilai barang jadwal (jumlah × harga satuan).", "Total of the schedule's item values (quantity × unit price).")
-    : tt("Jumlah nilai barang jadwal (jumlah × harga satuan) vs NILAI INCOTERM draft.", "Total of the schedule's item values (quantity × unit price) vs the draft's NILAI INCOTERM.");
+      ? tt(`Nilai barang di jadwal (${cekAngka(hitung.harga)}) dikurangi biaya yang termasuk incoterm ${String(s.incoterm || "").toUpperCase()}.`, `The schedule's item value (${cekAngka(hitung.harga)}) less the costs included in incoterm ${String(s.incoterm || "").toUpperCase()}.`)
+      : tt("Jumlah nilai barang di jadwal (jumlah × harga satuan).", "The schedule's total item value (quantity × unit price).")
+    : tt("Jumlah nilai barang di jadwal (jumlah × harga satuan) dibandingkan dengan NILAI INCOTERM di draft.", "The schedule's total item value (quantity × unit price) is compared with the draft's NILAI INCOTERM.");
   tambah("VALUE", "nilai", field, Math.abs(jadwal - draft) <= toleransi ? "MATCH" : "MISMATCH", jadwal, draft, dasar, { numeric: true, diff: beda });
 }
 
@@ -2040,8 +2040,8 @@ function cekBarisJadwal(s, decl, bc, opsi) {
   const infoSaja = (kunci, field, kiri, kanan, sama) =>
     tambah("HEADER", kunci, field, "INFO", kiri, kanan,
       sama
-        ? tt("Sama dengan draft. Hanya informasi, tidak ikut penilaian.", "Same as the draft. Information only, not part of the verdict.")
-        : tt("Berbeda dengan draft. Hanya informasi, tidak ikut penilaian.", "Differs from the draft. Information only, not part of the verdict."),
+        ? tt("Sama dengan draft. Hanya informasi, tidak ikut dinilai.", "Same as the draft. For information only, it does not affect the result.")
+        : tt("Berbeda dengan draft. Hanya informasi, tidak ikut dinilai.", "Differs from the draft. For information only, it does not affect the result."),
       { aligned: true, infoSaja: true });
 
   // No. Aju
@@ -2136,7 +2136,7 @@ function cekBarisJadwal(s, decl, bc, opsi) {
   // Moda (KODE CARA ANGKUT)
   if (cekAda(f.transport) && cekAda(s.transport) && (s.transport === "laut" || s.transport === "udara")) {
     const label = (m) => (m === "udara" ? tt("Udara", "Air") : tt("Laut", "Sea"));
-    tambah("TRANSPORT", "moda", tt("Moda", "Mode"), s.transport === f.transport ? "MATCH" : "MISMATCH", label(s.transport), label(f.transport), tt("Draft: KODE CARA ANGKUT di sheet PENGANGKUT.", "Draft: KODE CARA ANGKUT in the PENGANGKUT sheet."));
+    tambah("TRANSPORT", "moda", tt("Moda", "Mode"), s.transport === f.transport ? "MATCH" : "MISMATCH", label(s.transport), label(f.transport), tt("Draft: KODE CARA ANGKUT di lembar PENGANGKUT.", "Draft: KODE CARA ANGKUT in the PENGANGKUT sheet."));
   }
 
   /* Sarana angkut: nama kapal + voyage, atau nomor penerbangan. PIB
@@ -2153,8 +2153,8 @@ function cekBarisJadwal(s, decl, bc, opsi) {
     // Kotak yang perlu diisi / diperiksa: kartu Transit itu, bukan Vessel / Voyage utama
     const ext = leg.ke ? { letakJadwal: ["umum", "rute", `#transit-${leg.ke - 1}-vessel`] } : undefined;
     const keteranganLeg = leg.ke
-      ? tt(`Rute transit: dibandingkan dengan leg kedua (kartu Transit ${leg.ke} — yang tiba di Indonesia), bukan Vessel / Voyage leg pertama.`,
-        `Transit route: compared with the second leg (Transit card ${leg.ke} — the one arriving in Indonesia), not the first leg's Vessel / Voyage.`)
+      ? tt(`Rute transit: dibandingkan dengan perjalanan kedua (kartu Transit ${leg.ke}) yang tiba di Indonesia, bukan yang pertama.`,
+        `Transit route: compared with the second trip (Transit card ${leg.ke}) that arrives in Indonesia, not the first one.`)
       : "";
     const gabung = (...x) => x.filter(Boolean).join(" ");
     if (kanan || kiri) {
@@ -2171,7 +2171,7 @@ function cekBarisJadwal(s, decl, bc, opsi) {
           // Nol di depan nomor penerbangan tidak dihitung: OZ0761 = OZ761 (kunciPenerbangan)
           const P = kunciPenerbangan;
           sama = (!!P(nomor) && P(leg.voyage) === P(nomor)) || P(kiri) === P(kanan) || P(leg.voyage) === P(kanan);
-          if (sama) catatan = tt("Nomor penerbangan dibandingkan tanpa spasi, tanda baca & angka 0 di depan nomornya (OZ0761 = OZ761).", "Flight numbers are compared without spaces, punctuation & leading zeros in the number (OZ0761 = OZ761).");
+          if (sama) catatan = tt("Spasi, tanda baca, dan angka 0 di depan nomor penerbangan diabaikan (OZ0761 = OZ761).", "Spaces, punctuation and leading zeros in the flight number are ignored (OZ0761 = OZ761).");
         } else {
           const kapalSama = !!kv && !!kn && (kv === kn || kv.includes(kn) || kn.includes(kv));
           sama = kapalSama && (voyageSama || (!kunciAlnum(leg.voyage) && !kunciAlnum(nomor)));
@@ -2188,7 +2188,7 @@ function cekBarisJadwal(s, decl, bc, opsi) {
     if (!cekAda(teks)) return kosong("HEADER", kunci, field, cekLabelPelabuhan(kode));
     if (!cekAda(kode)) return tanpaDraft("HEADER", kunci, field, cekLabelPelabuhan(teks), tt("kode pelabuhan", "port code"));
     const sama = cekSamaPelabuhan(teks, kode);
-    tambah("HEADER", kunci, field, sama ? "MATCH" : "MISMATCH", cekLabelPelabuhan(teks), cekLabelPelabuhan(kode), sama ? "" : tt("Pelabuhan di jadwal berbeda dengan kode di draft.", "The port on the schedule differs from the code in the draft."));
+    tambah("HEADER", kunci, field, sama ? "MATCH" : "MISMATCH", cekLabelPelabuhan(teks), cekLabelPelabuhan(kode), sama ? "" : tt("Pelabuhan di jadwal berbeda dengan kode pelabuhan di draft.", "The port on the schedule differs from the port code in the draft."));
   };
   pelabuhan("muat", tt("Pelabuhan muat", "Port of loading"), s.origin, decl.port_loading);
   pelabuhan("tujuan", tt("Pelabuhan tujuan", "Port of destination"), s.destination, decl.port_destination);
@@ -2201,7 +2201,7 @@ function cekBarisJadwal(s, decl, bc, opsi) {
     if (!cekAda(s.destination)) kosong("HEADER", "negaraTujuan", field, labelNegara(draft));
     else if (cekAda(kode)) {
       const sama = String(kode).toUpperCase() === draft;
-      tambah("HEADER", "negaraTujuan", field, sama ? "MATCH" : "MISMATCH", labelNegara(kode), labelNegara(draft), tt("Negara pelabuhan tujuan jadwal vs KODE NEGARA TUJUAN draft.", "Country of the schedule's port of destination vs KODE NEGARA TUJUAN in the draft."));
+      tambah("HEADER", "negaraTujuan", field, sama ? "MATCH" : "MISMATCH", labelNegara(kode), labelNegara(draft), tt("Negara pelabuhan tujuan di jadwal dibandingkan dengan KODE NEGARA TUJUAN di draft.", "The country of the schedule's destination port is compared with the draft's KODE NEGARA TUJUAN."));
     }
   }
 
@@ -2225,7 +2225,7 @@ function cekBarisJadwal(s, decl, bc, opsi) {
     if (!A) return kosong("VALUE", kunci, field, cekAngka(B));
     if (B == null) return tanpaDraft("VALUE", kunci, field, cekAngka(A), field);
     const beda = Math.round((A - B) * 1000) / 1000;
-    if (B === 0 && nolWajar) return tambah("VALUE", kunci, field, "INFO", A, B, tt(`Incoterm ${incoterm}: draft tidak memuat ${field.toLowerCase()} (0). Jadwal mencatat ${cekAngka(A)}.`, `Incoterm ${incoterm}: the draft carries no ${field.toLowerCase()} (0). The schedule records ${cekAngka(A)}.`), { numeric: true, diff: beda });
+    if (B === 0 && nolWajar) return tambah("VALUE", kunci, field, "INFO", A, B, tt(`Incoterm ${incoterm}: ${field.toLowerCase()} di draft berisi 0, sedangkan di jadwal ${cekAngka(A)}.`, `Incoterm ${incoterm}: ${field.toLowerCase()} is 0 in the draft, but ${cekAngka(A)} on the schedule.`), { numeric: true, diff: beda });
     tambah("VALUE", kunci, field, Math.abs(beda) <= 0.01 ? "MATCH" : "MISMATCH", A, B, "", { numeric: true, diff: beda });
   };
   uang("freight", "Freight", s.freight, decl.freight, /^(?:EXW|FCA|FAS|FOB)$/.test(incoterm));
@@ -2244,17 +2244,17 @@ function cekBarisJadwal(s, decl, bc, opsi) {
       else {
         const totA = pk.reduce((n, x) => n + x.jumlah, 0);
         const totB = dk.reduce((n, x) => n + (Number(x.count) || 0), 0);
-        if (Math.abs(totA - totB) > 0.001) tambah("PACKING", "kemasan", field, "MISMATCH", s.package, teksDraft, tt(`Jumlah kemasan berbeda: ${cekAngka(totA)} di jadwal, ${cekAngka(totB)} di draft.`, `Different package count: ${cekAngka(totA)} on the schedule, ${cekAngka(totB)} in the draft.`));
+        if (Math.abs(totA - totB) > 0.001) tambah("PACKING", "kemasan", field, "MISMATCH", s.package, teksDraft, tt(`Jumlah kemasannya berbeda: ${cekAngka(totA)} di jadwal, ${cekAngka(totB)} di draft.`, `The package count differs: ${cekAngka(totA)} on the schedule, ${cekAngka(totB)} in the draft.`));
         else {
           const kodeDraft = new Set(dk.map((x) => cekKodeKemasan(x.code)).filter(Boolean));
           const lain = pk.filter((x) => x.satuan && kodeDraft.size && !kodeDraft.has(cekKodeKemasan(x.satuan)));
-          tambah("PACKING", "kemasan", field, lain.length ? "INFO" : "MATCH", s.package, teksDraft, lain.length ? tt("Jumlahnya sama, jenis kemasannya ditulis berbeda.", "Same count, the package type is written differently.") : "");
+          tambah("PACKING", "kemasan", field, lain.length ? "INFO" : "MATCH", s.package, teksDraft, lain.length ? tt("Jumlahnya sama, hanya jenis kemasannya ditulis berbeda.", "The count matches, only the package type is written differently.") : "");
         }
       }
     }
   }
 
-  // Peti kemas: nomor, ukuran & tipe tiap kontainer vs Container/Seal Number jadwal
+  // Peti kemas: nomor, ukuran, muatan & tipe tiap kontainer vs No. Kontainer, Jenis Muatan & Tipe Kontainer jadwal
   cekBarisPetiKemas(s, decl, bc).forEach((r) => {
     r.kunci = "kontainer";
     r.dariJadwal = cekAda(r.cipl);
@@ -2272,8 +2272,8 @@ function cekBarisJadwal(s, decl, bc, opsi) {
       const mirip = persis || nama.find((n) => a.length >= 4 && (E.normName(n).includes(a) || a.includes(E.normName(n))));
       tambah("ENTITY", "pihak", field, mirip ? "MATCH" : "MISMATCH", s.party, mirip || nama.join(" / "),
         mirip
-          ? persis ? tt(`Entitas ${kode.join(" / ")}.`, `Entity ${kode.join(" / ")}.`) : tt(`Entitas ${kode.join(" / ")}; nama di jadwal ditulis lebih singkat.`, `Entity ${kode.join(" / ")}; the name on the schedule is shortened.`)
-          : tt(`Nama di jadwal berbeda dengan entitas ${kode.join(" / ")} di draft.`, `The name on the schedule differs from entity ${kode.join(" / ")} in the draft.`),
+          ? persis ? tt(`Entitas ${kode.join(" / ")}.`, `Entity ${kode.join(" / ")}.`) : tt(`Entitas ${kode.join(" / ")}. Nama di jadwal ditulis lebih singkat.`, `Entity ${kode.join(" / ")}. The schedule's name is shortened.`)
+          : tt(`Nama di jadwal berbeda dengan entitas ${kode.join(" / ")} di draft.`, `The schedule's name differs from entity ${kode.join(" / ")} in the draft.`),
       );
     }
   }
@@ -2290,14 +2290,14 @@ function cekBarisJadwal(s, decl, bc, opsi) {
     const items = s.items || [];
     if (items.length && (decl.items || []).length) {
       const sama = items.length === decl.items.length;
-      tambah("HEADER", "jumlahBarang", tt("Jumlah barang", "Number of items"), sama ? "MATCH" : "INFO", items.length, decl.items.length, sama ? "" : tt("Jumlah baris barang di jadwal berbeda dengan draft.", "The schedule has a different number of item lines."), { numeric: true, diff: items.length - decl.items.length });
+      tambah("HEADER", "jumlahBarang", tt("Jumlah barang", "Number of items"), sama ? "MATCH" : "INFO", items.length, decl.items.length, sama ? "" : tt("Jumlah baris barang di jadwal dan draft berbeda.", "The schedule and the draft have a different number of item lines."), { numeric: true, diff: items.length - decl.items.length });
     }
     const total = (k) => items.reduce((n, it) => n + (Number(it[k]) || 0), 0);
     [["netto", decl.net, tt("Total netto (kg)", "Total net weight (kg)")], ["bruto", decl.gross, tt("Total bruto (kg)", "Total gross weight (kg)")]].forEach(([k, d, field]) => {
       const A = Math.round(total(k) * 1000) / 1000;
       if (!(Number(d) > 0)) return;
       if (!(A > 0)) {
-        if (k === "bruto") tambah("WEIGHT", k, field, "MISMATCH", "", Number(d), tt("Belum diisi di jadwal. Bruto hanya diperiksa di total, jadi wajib diisi & sama dengan draft.", "Not filled in on the schedule. Gross weight is only checked as a total, so it must be filled in and equal the draft."), { numeric: true });
+        if (k === "bruto") tambah("WEIGHT", k, field, "MISMATCH", "", Number(d), tt("Belum diisi di jadwal. Berat kotor diperiksa dari totalnya saja, jadi wajib diisi dan sama dengan draft.", "Not filled in on the schedule. Gross weight is only checked as a total, so it must be filled in and equal the draft."), { numeric: true });
         else kosong("WEIGHT", k, field, Number(d));
         return;
       }
@@ -2406,7 +2406,7 @@ function cekBarisRupiah(s, bc, isPeb) {
   // Tanpa sheet PUNGUTAN tidak ada yang bisa dibandingkan: tetap INFO walau pungutan isian wajib
   const info = (catatan) => [Object.assign(baris("dp:pungutan", tt("Pungutan (BM, PPN, PPh)", "Duties & taxes (BM, PPN, PPh)"))("INFO", "", "", catatan), { tetapInfo: true })];
   const draft = cekPungutanDraft(bc && bc.lembar);
-  if (!draft) return info(tt("Draft tidak memuat sheet PUNGUTAN, jadi BM, PPN & PPh tidak dibandingkan.", "The draft has no PUNGUTAN sheet, so BM, PPN & PPh are not compared."));
+  if (!draft) return info(tt("Draft ini tidak punya lembar PUNGUTAN, jadi BM, PPN, dan PPh tidak dibandingkan.", "This draft has no PUNGUTAN sheet, so BM, PPN and PPh are not compared."));
 
   const bulat2 = (v) => Math.round(v * 100) / 100;
   const jenis = Object.keys(CEK_PUNGUTAN_JADWAL);
@@ -2414,12 +2414,12 @@ function cekBarisRupiah(s, bc, isPeb) {
   const diDraft = (j) => bulat2((draft[j] || [])[0] || 0);
   // Isian kosong tersimpan 0: ketiganya 0 = Bea & Pajak Impor jadwal belum diisi
   const belumDiisi = jenis.every((j) => !diJadwal(j));
-  const wajibDiisi = tt("Belum diisi di jadwal (Bea & Pajak Impor). BM, PPN & PPh wajib diisi dan dicek.", "Not filled in on the schedule (Import Duties & Taxes). BM, PPN & PPh must be filled in and checked.");
+  const wajibDiisi = tt("Belum diisi di jadwal (Bea & Pajak Impor). BM, PPN, dan PPh wajib diisi.", "Not filled in on the schedule (Import Duties & Taxes). BM, PPN and PPh are required.");
   // TOTAL draft = semua jenis pungutan draft (BMT, Cukai, PPnBM ikut), per kolom
   const totalDraft = (kol) => bulat2(Object.keys(draft).reduce((n, j) => n + (draft[j][kol] || 0), 0));
   const tabelJadwal = cekPungutanJadwal(s).tabel;
 
-  const dasar = tt("Dari isian jadwal (Bea & Pajak Impor), tidak dihitung ulang.", "Taken from the schedule's entries (Import Duties & Taxes), not recalculated.");
+  const dasar = tt("Diambil dari isian Bea & Pajak Impor di jadwal.", "Taken from Import Duties & Taxes on the schedule.");
   // Dua hal di jadwal yang paling sering menjelaskan BM yang berbeda: barang ber-COO (tarif preferensi) & tarif BM yang belum diisi (bawaan)
   const barang = s.items || [];
   const coo = barang.filter((it) => barangPakaiCoo(it)).length;
@@ -2428,8 +2428,8 @@ function cekBarisRupiah(s, bc, isPeb) {
   const bawaan = barang.filter((it) => !barangPakaiCoo(it) && tarifBmBarang(it) == null).length;
   const catatanBm = [
     coo ? tt(`${coo} barang memakai COO (tarif preferensi).`, `${coo} ${coo === 1 ? "item uses" : "items use"} a COO (preferential rate).`) : "",
-    cooKosong ? tt(`Tarif preferensi ${cooKosong} barang ber-COO belum diketahui di jadwal (dihitung 0%).`, `The preferential rate of ${cooKosong} COO ${cooKosong === 1 ? "item is" : "items are"} not known on the schedule (0% used).`) : "",
-    bawaan ? tt(`Tarif BM ${bawaan} barang belum diisi di jadwal (bawaan ${cekAngka(tarifBmBerlaku(null, s))}%).`, `The BM rate of ${bawaan} ${bawaan === 1 ? "item is" : "items are"} not filled in on the schedule (default ${cekAngka(tarifBmBerlaku(null, s))}%).`) : "",
+    cooKosong ? tt(`Tarif preferensi ${cooKosong} barang ber-COO belum diketahui di jadwal, jadi dihitung 0%.`, `The preferential rate of ${cooKosong} item(s) with a COO is not known in the schedule, so 0% is used.`) : "",
+    bawaan ? tt(`Tarif BM ${bawaan} barang belum diisi di jadwal, jadi dipakai ${cekAngka(tarifBmBerlaku(null, s))}%.`, `The BM rate of ${bawaan} item(s) is missing in the schedule, so ${cekAngka(tarifBmBerlaku(null, s))}% is used.`) : "",
   ].filter(Boolean).join(" ");
 
   // Satu baris: jadwal vs draft, selisih sampai Rp1 = sama
@@ -2448,18 +2448,18 @@ function cekBarisRupiah(s, bc, isPeb) {
   /* Dibebaskan: dari tab Pungutan Data PIB jadwal. Catatan bedanya
      menyebut berapa barang jadwal yang berfasilitas pembebasan itu. */
   const FASILITAS = { BM: "SKB BM / Masterlist", PPN: "SKB PPN", PPh: "SKB PPh" };
-  const dasarBebas = tt("Dari kolom Dibebaskan tab Pungutan Data PIB jadwal (barang yang berfasilitas).", "From the Exempted column of the schedule's PIB Data Duties tab (items with a facility).");
+  const dasarBebas = tt("Diambil dari kolom Dibebaskan di Data PIB jadwal, tab Pungutan.", "Taken from the Exempted column in the schedule's PIB Data, Duties tab.");
   const catatanBebas = (j) => {
     const n = barang.filter((it) => fasilitasPungutanBarang(it)[j]).length;
     return [dasarBebas, n
       ? tt(`${n} barang jadwal berfasilitas ${FASILITAS[j]}.`, `${n} schedule ${n === 1 ? "item has" : "items have"} the ${FASILITAS[j]} facility.`)
-      : tt(`Belum ada barang jadwal yang berfasilitas ${FASILITAS[j]}.`, `No schedule item has the ${FASILITAS[j]} facility yet.`)].join(" ");
+      : tt(`Belum ada barang di jadwal yang memakai fasilitas ${FASILITAS[j]}.`, `No item in the schedule uses the ${FASILITAS[j]} facility yet.`)].join(" ");
   };
   const dibebaskan = jenis.map((j) => banding(`${j}.${B}`, bulat2(tabelJadwal[j][B] || 0), bulat2((draft[j] || [])[B] || 0), catatanBebas(j), false));
 
   // TOTAL (44): jumlah BM + PPN + PPh jadwal vs jumlah semua jenis pungutan draft
   const lain = Object.keys(draft).filter((j) => !CEK_PUNGUTAN_JADWAL[j] && draft[j].some((v) => Math.abs(v) > 0));
-  const catatanTotal = [tt("Jadwal: BM + PPN + PPh. Draft: semua jenis pungutannya.", "Schedule: BM + PPN + PPh. Draft: all its duty types."),
+  const catatanTotal = [tt("Jadwal: BM + PPN + PPh. Draft: semua jenis pungutan.", "Schedule: BM + PPN + PPh. Draft: every type of charge."),
     lain.length ? tt(`Draft juga memungut ${lain.join(", ")}.`, `The draft also levies ${lain.join(", ")}.`) : ""].filter(Boolean).join(" ");
   const total = [
     banding(`TOTAL.${D}`, bulat2(jenis.reduce((n, j) => n + diJadwal(j), 0)), totalDraft(D), catatanTotal, belumDiisi),
@@ -2493,7 +2493,7 @@ function cekBarisDokumenLain(s, decl) {
     const nomorSama = i >= 0;
     if (i < 0) i = draft.findIndex((d, k) => !dipakai.has(k) && kodeDok(d) === j.kode);
     const kiri = ringkas(j.nomor, j.tanggal);
-    if (i < 0) return tambah(j.kode, "MISMATCH", kiri, "", tt("Ada di jadwal, tidak ada di sheet DOKUMEN draft.", "On the schedule, not in the draft's DOKUMEN sheet."));
+    if (i < 0) return tambah(j.kode, "MISMATCH", kiri, "", tt("Ada di jadwal, tetapi tidak ada di draft.", "On the schedule, but not in the draft."));
     dipakai.add(i);
     const d = draft[i];
     const tglDraft = EximEngine.normalizeDate(d.date || "");
@@ -2503,18 +2503,20 @@ function cekBarisDokumenLain(s, decl) {
     tambah(j.kode, noSama && tglSama ? "MATCH" : "MISMATCH", kiri, ringkas(d.number, tglDraft), !noSama ? tt("Nomor dokumen berbeda.", "The document number differs.") : !tglSama ? tt("Tanggal dokumen berbeda.", "The document date differs.") : "");
   });
   draft.forEach((d, k) => {
-    if (!dipakai.has(k)) tambah(kodeDok(d), "INFO", "", ringkas(d.number, EximEngine.normalizeDate(d.date || "")), tt("Draft memuat dokumen ini, belum ada di jadwal.", "The draft holds this document; it is not on the schedule yet."));
+    if (!dipakai.has(k)) tambah(kodeDok(d), "INFO", "", ringkas(d.number, EximEngine.normalizeDate(d.date || "")), tt("Ada di draft, tetapi belum ada di jadwal.", "In the draft, but not on the schedule yet."));
   });
   return rows;
 }
 
 /* PETI KEMAS -- "Nomor, Ukuran, dan Tipe Peti Kemas" draft (sheet
-   KONTAINER) vs isian Container/Seal Number jadwal, satu baris per
-   kontainer. Bentuk isian jadwal: "NOMOR / UKURAN / TIPE" per kontainer
+   KONTAINER) vs isian No. Kontainer jadwal, satu baris per kontainer.
+   Bentuk isian jadwal: "NOMOR / UKURAN / MUATAN" per kontainer
    (teksKontainer, helpers.js -- yang ditulis impor CEISA); yang diketik
-   bebas juga terbaca: ukuran 20 / 40 / 45 (40', 40HC, 1x40) dan tipe
-   FCL / LCL di dekat nomornya. Tipe yang tidak tertulis di situ diambil
-   dari isian Jenis Muatan jadwal. Nomor segel diabaikan. */
+   bebas juga terbaca: ukuran 20 / 40 / 45 (40', 40HC, 1x40) dan muatan
+   FCL / LCL / EMPTY di dekat nomornya. Muatan yang tidak tertulis di
+   situ diambil dari isian Jenis Muatan jadwal. KODE TIPE KONTAINER
+   draft (1 General/Dry Cargo ... 99) dibandingkan dengan isian Tipe
+   Kontainer jadwal. Nomor segel tidak ada di draft. */
 const CEK_UKURAN_KONTAINER = /^(?:\d+X)?(20|40|45|53)(?:'|’|FT|FEET|HC|HQ|GP|DC|DV|RF|RH|OT|FR|TK|PL)*$/;
 
 function cekUraiKontainer(teks) {
@@ -2524,7 +2526,7 @@ function cekUraiKontainer(teks) {
   const baca = (bagian) => {
     const token = bagian.replace(/(\d)\s*X\s*(?=\d)/g, "$1X").split(/[\s/,;()[\]:]+/).filter(Boolean);
     const ukuran = token.map((kata) => CEK_UKURAN_KONTAINER.exec(kata)).find(Boolean);
-    return { ukuran: ukuran ? ukuran[1] : "", tipe: token.find((kata) => kata === "FCL" || kata === "LCL") || "" };
+    return { ukuran: ukuran ? ukuran[1] : "", tipe: muatanDariKode(token.find((kata) => /^(?:FCL|LCL|EMPTY|MTY)$/.test(kata)) || "") };
   };
   // Ukuran / tipe ditulis SEBELUM nomornya ("40' FCL TGHU1234567") bila teks di depan kontainer pertama memuatnya
   const awal = baca(s.slice(0, temu[0].index));
@@ -2539,20 +2541,23 @@ function cekUraiKontainer(teks) {
 
 function cekBarisPetiKemas(s, decl, bc) {
   const baris = cekBarisBaru("PACKING", tt("Jadwal", "Schedule"));
-  const field = tt("Nomor, Ukuran & Tipe Peti Kemas", "Container No., Size & Type");
+  const field = tt("Nomor, Ukuran & Tipe Kontainer", "Container No., Size & Type");
   const draft = ((bc && bc.kontainer) || (decl.containers || []).map((k) => ({ nomor: k.number, ukuran: k.size, jenis: k.type })))
-    .map((k) => ({ nomor: kunciAlnum(k.nomor), ukuran: cekDigit(k.ukuran), jenis: String(k.jenis || "").trim().toUpperCase() }))
+    .map((k) => ({ nomor: kunciAlnum(k.nomor), ukuran: cekDigit(k.ukuran), jenis: String(k.jenis || "").trim().toUpperCase(), tipe: kodeTipeKontainer(k.tipe) }))
     .filter((k) => k.nomor);
   const jadwal = cekUraiKontainer(s.container);
-  const teksDraft = (k) => teksKontainer({ nomor: k.nomor, ukuran: k.ukuran, jenis: k.jenis });
+  // Tipe peti kemas (General/Dry Cargo, Reefer, ...) ditulis sesudah nomor / ukuran / muatannya
+  const denganTipe = (teks, tipe) => [teks, tipe ? labelTipeKontainer(tipe) : ""].filter(Boolean).join(" · ");
+  const tipeJadwalKode = kodeTipeKontainer(s.containerType);
+  const teksDraft = (k) => denganTipe(teksKontainer({ nomor: k.nomor, ukuran: k.ukuran, jenis: k.jenis }), k.tipe);
   const rows = [];
   if (!jadwal.length && !draft.length) return rows;
   if (!jadwal.length) {
-    rows.push(baris(field, "INFO", s.container, draft.map(teksDraft).join(", "), cekAda(s.container) ? tt("Nomor kontainer tidak terbaca di Container/Seal Number jadwal.", "No container number could be read from the schedule's Container/Seal Number.") : tt("Belum diisi di jadwal.", "Not filled in on the schedule.")));
+    rows.push(baris(field, "INFO", s.container, draft.map(teksDraft).join(", "), cekAda(s.container) ? tt("Nomor kontainer di jadwal tidak terbaca.", "The schedule's container number could not be read.") : tt("Belum diisi di jadwal.", "Not filled in on the schedule.")));
     return rows;
   }
   if (!draft.length) {
-    rows.push(baris(field, "INFO", s.container, "", tt("Draft tidak mencantumkan kontainer (sheet KONTAINER).", "The draft states no containers (KONTAINER sheet).")));
+    rows.push(baris(field, "INFO", s.container, "", tt("Draft tidak memuat kontainer.", "The draft has no containers.")));
     return rows;
   }
   const muatanJadwal = String(s.muatan || "").trim().toUpperCase();
@@ -2569,13 +2574,20 @@ function cekBarisPetiKemas(s, decl, bc) {
     const tipeDraft = muatanDariKode(d.jenis);
     const tipeJadwal = j.tipe || muatanJadwal;
     if (tipeDraft) {
-      if (!tipeJadwal) belum.push(tt("tipe (FCL/LCL)", "type (FCL/LCL)"));
-      else if (tipeJadwal !== tipeDraft) beda.push(tt(`tipe ${tipeJadwal} di jadwal, ${tipeDraft} di draft`, `type ${tipeJadwal} on the schedule, ${tipeDraft} in the draft`));
-      else if (!j.tipe) catatan.push(tt("Tipe dari isian Jenis Muatan jadwal.", "Type from the schedule's Load Type."));
-    } else if (d.jenis) catatan.push(tt(`KODE JENIS KONTAINER draft "${d.jenis}" tidak dibandingkan.`, `The draft's KODE JENIS KONTAINER "${d.jenis}" is not compared.`));
+      if (!tipeJadwal) belum.push(tt("jenis muatan (FCL/LCL/Empty)", "load type (FCL/LCL/Empty)"));
+      else if (tipeJadwal !== tipeDraft) beda.push(tt(`muatan ${tipeJadwal} di jadwal, ${tipeDraft} di draft`, `load ${tipeJadwal} on the schedule, ${tipeDraft} in the draft`));
+      else if (!j.tipe) catatan.push(tt("Muatan dari isian Jenis Muatan jadwal.", "Load from the schedule's Load Type."));
+    } else if (d.jenis) catatan.push(tt(`Jenis kontainer "${d.jenis}" di draft tidak ikut dibandingkan.`, `The draft's container type "${d.jenis}" is not compared.`));
+    // KODE TIPE KONTAINER draft vs isian Tipe Kontainer jadwal
+    let belumTipe = false;
+    if (d.tipe) {
+      if (!tipeJadwalKode) belumTipe = true;
+      else if (tipeJadwalKode !== d.tipe) beda.push(tt(`tipe kontainer ${teksTipeKontainer(tipeJadwalKode)} di jadwal, ${teksTipeKontainer(d.tipe)} di draft`, `container type ${teksTipeKontainer(tipeJadwalKode)} on the schedule, ${teksTipeKontainer(d.tipe)} in the draft`));
+    }
     if (beda.length) catatan.unshift(tt(`Berbeda: ${beda.join("; ")}.`, `Different: ${beda.join("; ")}.`));
-    else if (belum.length) catatan.unshift(tt(`Nomor sama; ${belum.join(" & ")} belum tertulis di Container/Seal Number jadwal (tulis NOMOR / UKURAN / TIPE).`, `Same number; the ${belum.join(" & ")} is not written in the schedule's Container/Seal Number (write NUMBER / SIZE / TYPE).`));
-    rows.push(baris(field, beda.length ? "MISMATCH" : belum.length ? "INFO" : "MATCH", j.teks, teksDraft(d), catatan.join(" ")));
+    else if (belum.length) catatan.unshift(tt(`Nomornya sama, tetapi ${belum.join(" & ")} belum ditulis di No. Kontainer jadwal. Tulis: NOMOR / UKURAN / MUATAN.`, `The number matches, but the ${belum.join(" & ")} is missing in the schedule's Container No. Write: NUMBER / SIZE / LOAD.`));
+    if (!beda.length && belumTipe) catatan.push(tt("Tipe Kontainer belum diisi di jadwal.", "The Container Type is not filled in on the schedule."));
+    rows.push(baris(field, beda.length ? "MISMATCH" : belum.length || belumTipe ? "INFO" : "MATCH", denganTipe(j.teks, tipeJadwalKode), teksDraft(d), catatan.join(" ")));
   });
   draft
     .filter((k) => !jadwal.some((j) => j.nomor === k.nomor))
@@ -2685,7 +2697,7 @@ function cekBarisTanggalDokumen(daftar, docs, kode) {
   const draftSemua = (sepadan.length ? sepadan : bertanggal.slice(0, 1)).map(tanggalDok).join(", ");
   if (!jadwal && !bertanggal.length) return null;
   if (!jadwal) return ["INFO", "", draftSemua, tt("Belum diisi di jadwal.", "Not filled in on the schedule.")];
-  if (!bertanggal.length) return ["INFO", jadwal, "", tt(`Draft tidak mencantumkan tanggal dokumen kode ${kode}.`, `The draft does not state the date of document code ${kode}.`)];
+  if (!bertanggal.length) return ["INFO", jadwal, "", tt(`Tanggal dokumen kode ${kode} tidak ada di draft.`, `The date of document code ${kode} is not in the draft.`)];
   const sama = pasangan.every((d, i) => d && tanggalDok(d) === String(milikJadwal[i].tanggal).slice(0, 10));
   const draft = pasangan.map((d) => tanggalDok(d) || "—").join(", ");
   return [sama ? "MATCH" : "MISMATCH", jadwal, draft, tt(`Kode dokumen ${kode}.`, `Document code ${kode}.`)];
@@ -2717,8 +2729,8 @@ function cekBarisFasilitas(s, decl) {
     const kiri = ringkasDokumen(daftar).nomor;
     const docs = cekDokumenKode(decl, kode);
     if (!jadwal.length && !docs.length) return;
-    if (!jadwal.length) rows.push(baris(field, "INFO", "", daftarNomor(docs), tt(`Belum diisi di jadwal; draft memuat dokumen kode ${kode}.`, `Not filled in on the schedule; the draft holds document code ${kode}.`)));
-    else if (!docs.length) rows.push(baris(field, "MISMATCH", kiri, "", tt(`Jadwal mencatat ${field}, tetapi dokumen kode ${kode} tidak ada di sheet DOKUMEN draft.`, `The schedule records the ${field}, but document code ${kode} is not in the draft's DOKUMEN sheet.`)));
+    if (!jadwal.length) rows.push(baris(field, "INFO", "", daftarNomor(docs), tt(`Belum diisi di jadwal, padahal draft memuat dokumen kode ${kode}.`, `Missing in the schedule, while the draft has document code ${kode}.`)));
+    else if (!docs.length) rows.push(baris(field, "MISMATCH", kiri, "", tt(`Jadwal mencatat ${field}, tetapi dokumen kode ${kode} tidak ada di lembar DOKUMEN draft.`, `The schedule records the ${field}, but document code ${kode} is not in the draft's DOKUMEN sheet.`)));
     else {
       const kurang = jadwal.filter((x) => !docs.some((d) => kunciAlnum(d.number) === x.kunci));
       rows.push(baris(field, kurang.length ? "MISMATCH" : "MATCH", kiri, daftarNomor(docs), kurang.length ? tt(`Tidak ada di draft: ${kurang.map((x) => x.teks).join(", ")}.`, `Not in the draft: ${kurang.map((x) => x.teks).join(", ")}.`) : tt(`Kode dokumen ${kode}.`, `Document code ${kode}.`)));
@@ -2740,8 +2752,8 @@ function cekBarisFasilitas(s, decl) {
     if (!milikJadwal.length && !docs.length) return;
     const draftKosong = docs.filter((d) => !kunciAlnum(d.number)).length;
     const catatanDraftKosong = draftKosong
-      ? tt(`Nomor ${fas.label} belum diisi di draft CEISA${docs.length > 1 ? ` (${draftKosong} dari ${docs.length} dokumen)` : ""} — isi nomornya di CEISA sebelum PIB dikirim.`,
-        `The ${fas.label} number is not filled in in the CEISA draft${docs.length > 1 ? ` (${draftKosong} of ${docs.length} documents)` : ""} — fill it in in CEISA before the PIB is sent.`)
+      ? tt(`Nomor ${fas.label} belum diisi di draft CEISA${docs.length > 1 ? ` (${draftKosong} dari ${docs.length} dokumen)` : ""}. Isi dulu di CEISA sebelum PIB dikirim.`,
+        `The ${fas.label} number is missing in the CEISA draft${docs.length > 1 ? ` (${draftKosong} of ${docs.length} documents)` : ""}. Fill it in on CEISA before sending the PIB.`)
       : "";
     const nomorJadwal = [...new Set(milikJadwal.map((sk) => String(sk.nomor || "").trim()).filter(Boolean))];
     // Barang yang ditandai berfasilitas ini tanpa nomor dokumennya
@@ -2751,10 +2763,10 @@ function cekBarisFasilitas(s, decl) {
       (milikJadwal.length ? tt("Ditandai (tanpa nomor)", "Marked (no number)") : "");
     const field = tt(`Fasilitas ${fas.label}`, `Facility ${fas.label}`);
     if (!milikJadwal.length) {
-      const belumDitandai = tt(`Draft memuat dokumen ${fas.label} (kode ${fas.kode.join("/")}), tetapi belum ada barang jadwal yang ditandai berfasilitas ini.`, `The draft holds a ${fas.label} document (code ${fas.kode.join("/")}), but no item on the schedule is marked with this facility.`);
+      const belumDitandai = tt(`Draft memuat dokumen ${fas.label} (kode ${fas.kode.join("/")}), tetapi belum ada barang di jadwal yang memakai fasilitas ini.`, `The draft has a ${fas.label} document (code ${fas.kode.join("/")}), but no item in the schedule uses this facility yet.`);
       return rows.push(baris(field, draftKosong ? "MISMATCH" : "INFO", "", nomorDraft(docs), [catatanDraftKosong, belumDitandai].filter(Boolean).join(" ")));
     }
-    if (!docs.length) return rows.push(baris(field, "MISMATCH", kiri, "", tt(`Barang jadwal berfasilitas ${fas.label}, tetapi dokumennya (kode ${fas.kode.join("/")}) tidak ada di draft. Fasilitasnya tidak akan berlaku.`, `Items on the schedule carry the ${fas.label} facility, but its document (code ${fas.kode.join("/")}) is not in the draft. The facility will not apply.`)));
+    if (!docs.length) return rows.push(baris(field, "MISMATCH", kiri, "", tt(`Barang ini berfasilitas ${fas.label} di jadwal, tetapi dokumennya (kode ${fas.kode.join("/")}) tidak ada di draft, jadi fasilitasnya tidak akan berlaku.`, `This item has the ${fas.label} facility in the schedule, but its document (code ${fas.kode.join("/")}) is not in the draft, so the facility will not apply.`)));
     const kurang = nomorJadwal.filter((n) => !docs.some((d) => kunciAlnum(d.number) === kunciAlnum(n)));
     /* Nomor kosong di jadwal TIDAK sama dengan dokumen bernomor di draft
        (Des 2026 -- dulu "Ditandai (tanpa nomor)" vs COO bernomor = sesuai).
@@ -2765,10 +2777,10 @@ function cekBarisFasilitas(s, decl) {
       catatanDraftKosong,
       kurang.length ? tt(`Nomor yang tidak ada di draft: ${kurang.join(", ")}.`, `Numbers not in the draft: ${kurang.join(", ")}.`) : "",
       kosongBeda
-        ? tt(`Nomor ${fas.label} belum diisi di jadwal untuk ${tanpaNomor} barang, sedangkan draft mencantumkan ${daftarNomor(docs)} — isi nomornya di jadwal.`,
-          `The ${fas.label} number is not filled in on the schedule for ${tanpaNomor} item${tanpaNomor === 1 ? "" : "s"}, while the draft states ${daftarNomor(docs)} — fill in the number on the schedule.`)
+        ? tt(`Nomor ${fas.label} belum diisi di jadwal untuk ${tanpaNomor} barang, padahal draft mencantumkan ${daftarNomor(docs)}. Isi nomornya di jadwal.`,
+          `The ${fas.label} number is not filled in for ${tanpaNomor} item(s) in the schedule, while the draft states ${daftarNomor(docs)}. Enter it in the schedule.`)
         : "",
-      tanpaNomor && !draftBernomor ? tt("Nomornya belum diisi di jadwal maupun di draft.", "The number is filled in neither on the schedule nor in the draft.") : "",
+      tanpaNomor && !draftBernomor ? tt("Nomornya belum diisi di jadwal maupun di draft.", "The number is missing in both the schedule and the draft.") : "",
     ].filter(Boolean);
     rows.push(
       baris(field, kurang.length || kosongBeda || draftKosong ? "MISMATCH" : "MATCH", kiri, nomorDraft(docs),
@@ -2804,29 +2816,29 @@ function cekCatatanNilai(kode, x) {
   switch (kode) {
     case "derived":
       return tt(
-        `Kolom CIF draft 0; CIF dihitung dari FOB ${n(x.fob)} + Freight/Asuransi ${n(x.extra)} (dibagi rata per barang).`,
-        `The draft's CIF column is 0; CIF is worked out as FOB ${n(x.fob)} + Freight/Insurance ${n(x.extra)} (shared equally over the items).`,
+        `Kolom CIF di draft berisi 0, jadi CIF dihitung dari FOB ${n(x.fob)} + Freight/Asuransi ${n(x.extra)} yang dibagi rata per barang.`,
+        `The draft's CIF column is 0, so CIF = FOB ${n(x.fob)} + Freight/Insurance ${n(x.extra)} split evenly over the items.`,
       );
     case "derivedDraft":
       return tt(
-        `Kolom CIF draft 0; CIF dihitung dari FOB ${n(x.fob)} + bagian Freight/Asuransi ${n(x.extra)} menurut pembagian draft (jumlah bagian semua barang = Freight + Asuransi ${n(x.total)}).`,
-        `The draft's CIF column is 0; CIF is worked out as FOB ${n(x.fob)} + this item's Freight/Insurance share ${n(x.extra)} as the draft splits it (the shares of all items add up to Freight + Insurance ${n(x.total)}).`,
+        `Kolom CIF di draft berisi 0, jadi CIF dihitung dari FOB ${n(x.fob)} + bagian Freight/Asuransi ${n(x.extra)} menurut pembagian draft (totalnya ${n(x.total)}).`,
+        `The draft's CIF column is 0, so CIF = FOB ${n(x.fob)} + this item's Freight/Insurance share ${n(x.extra)} as split in the draft (total ${n(x.total)}).`,
       );
     case "both":
       return tt(
-        `Kolom FOB (${n(x.fob)}) dan CIF (${n(x.cif)}) sama-sama terisi di draft; ${x.agree ? "cocok dengan" : "dibandingkan dengan"} kolom ${x.column}.`,
-        `Both the FOB (${n(x.fob)}) and CIF (${n(x.cif)}) columns are filled in the draft; ${x.agree ? "it agrees with" : "compared with"} the ${x.column} column.`,
+        `Kolom FOB (${n(x.fob)}) dan CIF (${n(x.cif)}) sama-sama terisi di draft. Yang ${x.agree ? "cocok" : "dibandingkan"} adalah kolom ${x.column}.`,
+        `Both FOB (${n(x.fob)}) and CIF (${n(x.cif)}) are filled in on the draft. The ${x.column} column ${x.agree ? "matches" : "is the one compared"}.`,
       );
     case "rounding":
       return tt(
-        `Harga satuan ${n(x.unitPrice)} sama dengan nilai draft ÷ jumlah (dibulatkan 4 desimal); selisih ${n(x.diff)} hanya karena pembulatan itu.`,
-        `The unit price ${n(x.unitPrice)} is the draft's value ÷ quantity (rounded to 4 decimals); the ${n(x.diff)} gap is only that rounding.`,
+        `Harga satuan ${n(x.unitPrice)} sama dengan nilai di draft ÷ jumlahnya. Selisih ${n(x.diff)} hanya karena pembulatan.`,
+        `Unit price ${n(x.unitPrice)} equals the draft's value ÷ quantity. The ${n(x.diff)} difference is only rounding.`,
       );
     case "none":
-      return tt("Kolom FOB dan CIF sheet BARANG draft sama-sama kosong atau 0 untuk barang ini.", "The FOB and CIF columns of the draft's BARANG sheet are both empty or 0 for this item.");
+      return tt("Kolom FOB dan CIF barang ini di draft kosong atau 0.", "This item's FOB and CIF columns in the draft are empty or 0.");
     case "noAmount":
       return x.reason === "qty"
-        ? tt("Jumlah belum diisi di jadwal, jadi nilai barangnya belum bisa dihitung.", "The quantity is not filled in on the schedule, so the item's value cannot be worked out.")
+        ? tt("Jumlahnya belum diisi di jadwal, jadi nilai barangnya tidak bisa dihitung.", "The quantity is missing in the schedule, so the item's value can't be worked out.")
         : x.reason === "price"
           ? tt("Harga satuan belum diisi di jadwal.", "The unit price is not filled in on the schedule.")
           : tt(`Nilai barang ini belum ada di ${x.side || "sumber pembanding"}.`, `This item's value is not in the ${x.side || "reference"} yet.`);
@@ -2911,17 +2923,17 @@ function cekCatatanBagiRata(nilai, hasil, p, total, bagianDraft) {
   const op = p.tanda < 0 ? "−" : "+";
   const asal = p.sumber === "jadwal" ? tt("jadwal", "schedule") : tt("header draft", "draft header");
   if (!total && Number.isFinite(bagianDraft))
-    return tt(`Nilai barang ${angka(nilai)} ${op} bagian Freight + Insurance ${angka(bagianDraft)} menurut pembagian draft = ${angka(hasil)} (jumlah bagian semua barang = Freight + Insurance ${angka(p.totalDraft != null ? p.totalDraft : p.total)}).`,
-      `Item value ${angka(nilai)} ${op} this item's Freight + Insurance share ${angka(bagianDraft)} as the draft splits it = ${angka(hasil)} (the shares of all items add up to Freight + Insurance ${angka(p.totalDraft != null ? p.totalDraft : p.total)}).`);
+    return tt(`Nilai barang ${angka(nilai)} ${op} bagian Freight + Insurance ${angka(bagianDraft)} = ${angka(hasil)}, menurut pembagian di draft (totalnya ${angka(p.totalDraft != null ? p.totalDraft : p.total)}).`,
+      `Item value ${angka(nilai)} ${op} its Freight + Insurance share ${angka(bagianDraft)} = ${angka(hasil)}, as split in the draft (total ${angka(p.totalDraft != null ? p.totalDraft : p.total)}).`);
   if (total)
-    return tt(`Jumlah nilai barang ${angka(nilai)} ${op} Freight ${angka(p.freight)} + Insurance ${angka(p.asuransi)} (${asal}) = ${angka(hasil)} — Freight + Insurance per barang diterapkan.`,
-      `Total item value ${angka(nilai)} ${op} Freight ${angka(p.freight)} + Insurance ${angka(p.asuransi)} (${asal}) = ${angka(hasil)} — Freight + Insurance per item applied.`);
+    return tt(`Jumlah nilai barang ${angka(nilai)} ${op} Freight ${angka(p.freight)} + Insurance ${angka(p.asuransi)} (${asal}) = ${angka(hasil)}, karena pembagian per barang diterapkan.`,
+      `Total item value ${angka(nilai)} ${op} Freight ${angka(p.freight)} + Insurance ${angka(p.asuransi)} (${asal}) = ${angka(hasil)}, because the split per item is applied.`);
   const bagian = angka(cekBagianBarang(p, nilai));
   return p.nilaiTotal > 0
-    ? tt(`Nilai barang ${angka(nilai)} ${op} (Freight + Insurance ${angka(p.total)}) × ${angka(nilai)} ÷ jumlah nilai barang ${angka(p.nilaiTotal)} (${bagian}) = ${angka(hasil)} — dibagi sebanding nilai barang, seperti CEISA.`,
-      `Item value ${angka(nilai)} ${op} (Freight + Insurance ${angka(p.total)}) × ${angka(nilai)} ÷ total item value ${angka(p.nilaiTotal)} (${bagian}) = ${angka(hasil)} — split in proportion to item value, as CEISA does.`)
-    : tt(`Nilai barang ${angka(nilai)} ${op} (Freight + Insurance ${angka(p.total)}) ÷ ${p.n} barang (${bagian}) = ${angka(hasil)} — jumlah nilai barang tidak diketahui, dibagi rata.`,
-      `Item value ${angka(nilai)} ${op} (Freight + Insurance ${angka(p.total)}) ÷ ${p.n} ${p.n === 1 ? "item" : "items"} (${bagian}) = ${angka(hasil)} — total item value unknown, split evenly.`);
+    ? tt(`Nilai barang ${angka(nilai)} ${op} (Freight + Insurance ${angka(p.total)}) × ${angka(nilai)} ÷ total nilai barang ${angka(p.nilaiTotal)} (${bagian}) = ${angka(hasil)}. Dibagi menurut nilai barang, seperti CEISA.`,
+      `Item value ${angka(nilai)} ${op} (Freight + Insurance ${angka(p.total)}) × ${angka(nilai)} ÷ total item value ${angka(p.nilaiTotal)} (${bagian}) = ${angka(hasil)}. Split by item value, as CEISA does.`)
+    : tt(`Nilai barang ${angka(nilai)} ${op} (Freight + Insurance ${angka(p.total)}) ÷ ${p.n} barang (${bagian}) = ${angka(hasil)}. Dibagi rata karena total nilai barangnya tidak diketahui.`,
+      `Item value ${angka(nilai)} ${op} (Freight + Insurance ${angka(p.total)}) ÷ ${p.n} item(s) (${bagian}) = ${angka(hasil)}. Split evenly because the total item value is unknown.`);
 }
 
 /* Harga satu barang dengan Freight + Insurance per barang: nilai barang
@@ -2972,7 +2984,7 @@ function cekBarisHargaBarang(no, it, d, hint, bagi, alokasi, totalFa) {
       pib: "",
       cipl_display: tt("Belum diisi", "Not filled in"),
       pib_display: "—",
-      expected_note: tt("Harga belum diisi di jadwal, dan kolom FOB/CIF sheet BARANG draft juga kosong atau 0.", "The price is not filled in on the schedule, and the FOB/CIF columns of the draft's BARANG sheet are empty or 0 too."),
+      expected_note: tt("Harganya belum diisi di jadwal, dan kolom FOB/CIF di draft juga kosong atau 0.", "The price is missing in the schedule, and the draft's FOB/CIF columns are empty or 0 too."),
     });
   }
   return baris;
@@ -3154,7 +3166,7 @@ function cekTerapkanWajib(checks, isPeb, adaJadwal) {
         status: "INFO",
         severity: "INFO",
         bukanWajib: true,
-        expected_note: [x.expected_note, tt(`Bukan isian wajib ${dok}, jadi hanya informasi.`, `Not a required ${dok} field, so information only.`)].filter(Boolean).join(" "),
+        expected_note: [x.expected_note, tt(`Tidak wajib untuk ${dok}, jadi hanya informasi.`, `Not required for ${dok}, so for information only.`)].filter(Boolean).join(" "),
       });
       return;
     }
@@ -3164,9 +3176,9 @@ function cekTerapkanWajib(checks, isPeb, adaJadwal) {
     if (x.status !== "INFO" || (x.hs_ref && kiri)) return;
     if ((!kiri && !kanan) || (!kiri && dariCipl(x))) return;
     const alasan = !kiri
-      ? tt(`Isian wajib ${dok}: isi di jadwal supaya draft bisa diperiksa.`, `Required ${dok} field: fill it in on the schedule so the draft can be checked.`)
+      ? tt(`Isian wajib ${dok}. Isi dulu di jadwal supaya draft bisa diperiksa.`, `Required for ${dok}. Fill it in on the schedule so the draft can be checked.`)
       : !kanan
-        ? tt(`Isian wajib ${dok}: draft harus mencantumkannya.`, `Required ${dok} field: the draft must state it.`)
+        ? tt(`Isian wajib ${dok}, jadi harus ada di draft.`, `Required for ${dok}, so it must be in the draft.`)
         : tt(`Isian wajib ${dok}: harus sama dengan jadwal.`, `Required ${dok} field: it must equal the schedule.`);
     // Catatan mesin "Tidak dibandingkan: ..." tidak berlaku lagi untuk isian wajib
     const catatan = String(x.expected_note || "").replace(/^Tidak dibandingkan:\s*(\S)/, (_, c) => c.toUpperCase());
@@ -3262,7 +3274,7 @@ async function cekJalankan() {
   } catch (e) {
     console.error(e);
     cekKeadaan.hasil = null;
-    cekKeadaan.galatCek = (e && e.message) || String(e);
+    cekKeadaan.galatCek = mesinCatatan(e && e.message) || String(e);
   }
   renderChecker();
 }
@@ -3314,7 +3326,7 @@ async function cekSimpanHs(i) {
   const aju = res.decl && res.decl.aju ? ` ${res.decl.aju}` : "";
   showPrompt({
     title: tt("Simpan ke Database HS Code", "Save to the HS Code database"),
-    desc: tt("Kode diambil dari draft. Nama barang boleh dirapikan dulu — nama inilah yang dicari pemeriksaan berikutnya.", "The code comes from the draft. Tidy up the item name first if needed — this is the name the next check looks for."),
+    desc: tt("HS Code-nya diambil dari draft. Rapikan nama barangnya bila perlu, karena nama ini yang dicari di pemeriksaan berikutnya.", "The HS Code comes from the draft. Tidy up the item name if needed, because later checks look for this name."),
     icon: "bi-upc-scan",
     okText: tt("Simpan", "Save"),
     fields: [
@@ -3326,11 +3338,10 @@ async function cekSimpanHs(i) {
       if (!(v.nama || "").trim()) return tt("Nama barang harus diisi.", "Item name is required.");
       const galat = periksaHsCode(v.kode);
       if (galat) return galat;
-      const sebelum = hsCodeRows.length;
-      simpanHsCodeBaru(v.nama.trim(), batasiHsCode(v.kode), (v.catatan || "").trim()).then(() => {
-        if (hsCodeRows.length > sebelum) cekJalankan();
+      return simpanHsCodeBaru(v.nama.trim(), batasiHsCode(v.kode), (v.catatan || "").trim()).then((hasil) => {
+        if (hasil === true) cekJalankan();
+        return hasil;
       });
-      return true;
     },
   });
 }
@@ -3376,15 +3387,26 @@ function cekBeda(a, b, rata) {
   return [tandai(A, akhirA), tandai(B, akhirB)];
 }
 
-function cekSelHtml(x) {
+/* Nilai kiri & kanan seperti yang ditampilkan: tanggal dd-mm-yyyy, kata
+   mesin EXIM dalam bahasa aplikasi (import/bahasa-mesin.js) */
+function cekNilaiTampil(x) {
   const l = x.cipl_display != null ? x.cipl_display : x.cipl;
   const r = x.pib_display != null ? x.pib_display : x.pib;
+  return [x.section === "CIPL" ? mesinCatatan(l) : mesinNilai(l), mesinNilai(r)];
+}
+/* Asal nilai kiri bila bukan kolomnya sendiri: "Dari jadwal", "CIPL",
+   "Diketik sendiri" -- yang terakhir hanya bila memang diisi */
+const cekAsalTampil = (x) => (x.left_source === "Input manual" && !cekAda(x.cipl) ? "" : mesinNilai(x.left_source || ""));
+function cekSelHtml(x) {
+  const [l, r] = cekNilaiTampil(x);
   const angka = (v) => (typeof v === "number" && Number.isFinite(v)) || (typeof v === "string" && /^-?[\d,]*\.?\d+$/.test(v.trim()));
   if (x.numeric) {
     const f = (v) => (angka(v) ? escapeHtml(cekAngka(EximEngine.num(v))) : cekKosongHtml(v));
     return [f(l), f(r)];
   }
-  const [a, b] = x.status === "MISMATCH" && cekAda(l) && cekAda(r) ? cekBeda(l, r, !!x.aligned) : [cekKosongHtml(l), cekKosongHtml(r)];
+  // Huruf yang berbeda disorot bila kedua sisinya memang berisi ("Belum diisi" bukan isi)
+  const berisi = (asli, tampil) => cekAda(tampil) && (asli == null || cekAda(asli));
+  const [a, b] = x.status === "MISMATCH" && berisi(x.cipl, l) && berisi(x.pib, r) ? cekBeda(l, r, !!x.aligned) : [cekKosongHtml(l), cekKosongHtml(r)];
   return [cekUtuhBilaTanggal(a, l), cekUtuhBilaTanggal(b, r)];
 }
 
@@ -3519,10 +3541,12 @@ function cekBarisHtml(x, kiriLabel, kananLabel) {
     x.status === "MISMATCH" && x.numeric && x.diff != null
       ? `<span class="cek-selisih">${escapeHtml(tt("Selisih", "Difference"))} ${escapeHtml((x.diff > 0 ? "+" : x.diff < 0 ? "−" : "") + cekAngka(Math.abs(x.diff)))}</span>`
       : "";
-  const sumber = x.left_source && x.left_source !== kiriLabel ? `<span class="cek-sumber">${escapeHtml(x.left_source)}</span>` : "";
+  const asal = cekAsalTampil(x);
+  const sumber = asal && x.left_source !== kiriLabel ? `<span class="cek-sumber">${escapeHtml(asal)}</span>` : "";
+  const catatan = mesinCatatan(x.expected_note);
   return `<tr class="${kelas}">
-      <td class="cek-kol-isian"><span class="cek-isian">${escapeHtml(x.field)}</span>${x.expected_note ? `<span class="cek-catatan">${escapeHtml(x.expected_note)}</span>` : ""}${cekLetakHtml(x)}</td>
-      <td class="cek-kol-nilai" data-label="${escapeAttr(x.left_source || kiriLabel)}">${a}${sumber}</td>
+      <td class="cek-kol-isian"><span class="cek-isian">${escapeHtml(mesinIsian(x.field))}</span>${catatan ? `<span class="cek-catatan">${teksUtuhHtml(catatan)}</span>` : ""}${cekLetakHtml(x)}</td>
+      <td class="cek-kol-nilai" data-label="${escapeAttr(asal || kiriLabel)}">${a}${sumber}</td>
       <td class="cek-kol-nilai" data-label="${escapeAttr(kananLabel)}">${b}</td>
       <td class="cek-kol-hasil">${cekStatusHtml(x.status)}${selisih}</td>
     </tr>`;
@@ -3606,15 +3630,15 @@ function cekGambarDaftar() {
     const list = perBarang.get(no);
     blok.push(cekGrupHtml(`ITEM-${no}`, no ? tt(`Barang ${no}`, `Item ${no}`) : tt("Barang", "Items"), no ? cekSubjudulBarang(res, no) : "", list, buka(`ITEM-${no}`, persempit || list.some((x) => x.status === "MISMATCH")), kiriBarang, kanan));
   });
-  const kosong = { MISMATCH: tt("Tidak ada mismatch. Semua isian yang diperiksa sesuai.", "No mismatches. Every field checked matches."), MATCH: tt("Belum ada isian yang sesuai.", "No matching fields yet."), INFO: tt("Tidak ada catatan informasi.", "No information notes.") }[f] || tt("Tidak ada hasil.", "No results.");
+  const kosong = { MISMATCH: tt("Semua data yang diperiksa sudah sesuai.", "All checked data matches."), MATCH: tt("Belum ada isian yang sesuai.", "No matching fields yet."), INFO: tt("Tidak ada catatan informasi.", "No information notes.") }[f] || tt("Tidak ada hasil.", "No results.");
   box.innerHTML = blok.length ? blok.join("") : `<div class="panel-empty"><i class="bi bi-check2-all"></i> ${escapeHtml(kosong)}</div>`;
   box.dataset.tanda = tanda;
 }
 
 function cekVonisTeks(res) {
   const s = res.summary;
-  if (res.overall === "PASS") return tt(`Seluruh isian yang diperiksa sesuai dengan draft ${res.type}.`, `Every field checked matches the ${res.type} draft.`);
-  return tt(`${s.mismatches} MISMATCH ditemukan. Perbaiki sebelum ${res.type} diajukan.`, `${s.mismatches} MISMATCH found. Fix ${s.mismatches === 1 ? "it" : "them"} before the ${res.type} is submitted.`);
+  if (res.overall === "PASS") return tt(`Semua data yang diperiksa sesuai dengan draft ${res.type}.`, `All checked data matches the ${res.type} draft.`);
+  return tt(`${s.mismatches} data tidak cocok. Perbaiki dulu sebelum ${res.type} diajukan.`, `${s.mismatches} mismatch(es) found. Fix ${s.mismatches === 1 ? "it" : "them"} before submitting the ${res.type}.`);
 }
 
 function cekGambarHasil() {
@@ -3765,12 +3789,12 @@ function cekGambarJadwal() {
         <span class="cek-jadwal-aksi">${cekSaringJadwalHtml()}${tombol("data-cek-jadwal-lihat", "bi-eye", tt("Lihat", "View"))}${tombol("data-cek-jadwal-ganti", "bi-arrow-left-right", tt("Ganti", "Change"))}${tombol("data-cek-jadwal-lepas", "bi-x-lg", tt("Lepas", "Unlink"))}</span></div>`;
   } else {
     const teks = !siap
-      ? tt("Jadwal terkait dicari otomatis begitu berkas dipilih (No. Aju, invoice, B/L-AWB, kontainer).", "The linked schedule is found automatically once files are chosen (aju no., invoice, B/L-AWB, container).")
+      ? tt("Jadwal terkait dicari sendiri setelah berkas dipilih, dari No. Aju, invoice, B/L-AWB, atau kontainernya.", "The linked schedule is found once files are chosen, by Aju No., invoice, B/L-AWB or container.")
       : k.kandidat.length
-        ? tt("Beberapa jadwal sama cocoknya — pilih satu.", "Several schedules match equally — pick one.")
+        ? tt("Ada beberapa jadwal yang cocok. Pilih satu.", "Several schedules match. Choose one.")
         : k.jadwalSaring === "semua"
           ? tt("Tidak ada jadwal yang cocok dengan berkas ini.", "No schedule matches these files.")
-          : tt("Tidak ada jadwal Dalam Proses yang cocok. Pilih saringan Semua untuk jadwal yang sudah selesai.", "No In Progress schedule matches. Choose the All filter for completed schedules.");
+          : tt("Tidak ada jadwal Dalam Proses yang cocok. Pilih Semua untuk mencari jadwal yang sudah selesai.", "No In Progress schedule matches. Choose All to search completed schedules too.");
     isi = `<div class="cek-jadwal-kartu is-kosong"><i class="bi bi-link-45deg cek-jadwal-ikon" aria-hidden="true"></i><span class="cek-jadwal-nama"><b>${escapeHtml(tt("Jadwal terkait", "Linked schedule"))}</b><small>${escapeHtml(teks)}</small></span>
         <span class="cek-jadwal-aksi">${cekSaringJadwalHtml()}${tombol("data-cek-jadwal-ganti", "bi-search", tt("Pilih jadwal", "Pick a schedule"))}</span></div>`;
   }
@@ -3794,7 +3818,7 @@ function cekDaftarPilihHtml(q) {
   else {
     daftar = cekDaftarJadwal()
       .filter((s) =>
-        [s.party, s.invoice, s.noAju, s.masterBL, s.houseBL, s.container, s.docNo, s.vessel, s.voyage]
+        [s.party, s.invoice, s.noAju, s.masterBL, s.houseBL, s.container, s.seal, s.docNo, s.vessel, s.voyage]
           .join(" ")
           .toLowerCase()
           .includes(kunci),
@@ -3805,8 +3829,8 @@ function cekDaftarPilihHtml(q) {
   if (!daftar.length) {
     return `<div class="cek-pilih-kosong">${escapeHtml(kunci ? tt("Tidak ada jadwal yang cocok.", "No matching schedule.") : tt("Ketik untuk mencari jadwal di buku ini.", "Type to search the schedules in this book."))}<small>${escapeHtml(
       k.jadwalSaring === "semua"
-        ? tt("Saringan Semua: seluruh jadwal Import & Export ikut dicari, termasuk yang sudah selesai.", "All filter: every Import & Export schedule is searched, completed ones included.")
-        : tt("Saringan Dalam Proses: hanya Import berstatus Process / Delay dan Export yang ETD-nya belum lewat.", "In Progress filter: only Import schedules in Process / Delay and Export schedules whose ETD has not passed."),
+        ? tt("Semua: mencari di seluruh jadwal Import dan Export, termasuk yang sudah selesai.", "All: searches every Import and Export schedule, including completed ones.")
+        : tt("Dalam Proses: hanya Import berstatus Process / Delay, dan Export yang ETD-nya belum lewat.", "In Progress: only Import in Process / Delay, and Export whose ETD has not passed."),
     )}</small></div>`;
   }
   return daftar
@@ -3832,17 +3856,17 @@ function cekGambarStatus() {
   else if (k.galatCek) {
     teks = tt(`Gagal memeriksa: ${k.galatCek}`, `The check failed: ${k.galatCek}`);
     kelas = "is-galat";
-  } else if (!k.berkasDraft) teks = k.berkasCipl.length ? tt("Pilih draft PIB/PEB pembandingnya.", "Choose the PIB/PEB draft to compare with.") : tt("Pilih CIPL dan draft PIB/PEB — boleh diseret sekaligus.", "Choose the CIPL and the PIB/PEB draft — drag them in together if you like.");
+  } else if (!k.berkasDraft) teks = k.berkasCipl.length ? tt("Pilih draft PIB/PEB pembandingnya.", "Choose the PIB/PEB draft to compare with.") : tt("Pilih CIPL dan draft PIB/PEB. Keduanya boleh diseret sekaligus.", "Choose the CIPL and the PIB/PEB draft. You can drag in both at once.");
   else if (!k.decl) {
     teks = tt("Draft belum terbaca.", "The draft has not been read.");
     kelas = "is-galat";
-  } else if (!k.cipl && !s) teks = tt("Tambahkan CIPL, atau tautkan jadwal untuk membandingkan draft dengan jadwal saja.", "Add the CIPL, or link a schedule to compare the draft with the schedule only.");
+  } else if (!k.cipl && !s) teks = tt("Tambahkan CIPL, atau pilih jadwal untuk membandingkan draft dengan jadwal saja.", "Add the CIPL, or choose a schedule to compare the draft with the schedule only.");
   else if (k.hasil) {
-    teks = !k.cipl ? tt("Tanpa CIPL: draft dibandingkan dengan jadwal terkait.", "Without a CIPL: the draft is compared with the linked schedule.") : tt("Pemeriksaan selesai. Hasilnya diperbarui sendiri saat isian di atas diubah.", "Check complete. The result updates itself when the fields above change.");
+    teks = !k.cipl ? tt("Tanpa CIPL, draft dibandingkan dengan jadwal terkait.", "Without a CIPL, the draft is compared with the linked schedule.") : tt("Pemeriksaan selesai. Hasilnya berubah sendiri kalau isian di atas diganti.", "Check complete. The result updates when the fields above change.");
     kelas = "is-siap";
   } else teks = tt("Siap diperiksa.", "Ready to check.");
   const db = [];
-  if (k.dbHs === "gagal") db.push(tt("Database HS Code tidak termuat", "the HS Code database did not load"));
+  if (k.dbHs === "gagal") db.push(tt("Database HS Code gagal dimuat", "the HS Code database failed to load"));
   el.className = "cek-status " + kelas;
   el.innerHTML = `<span class="cek-status-titik" aria-hidden="true"></span><span>${escapeHtml(teks)}${db.length ? ` <small>(${escapeHtml(db.join(", "))})</small>` : ""}</span>`;
 }
@@ -3884,11 +3908,11 @@ function cekGambarKurs() {
   const umur = kursUmurTeks();
   let ket;
   if (status === "memuat") ket = tt("Membaca kurs dari sheet KURS…", "Reading the rate from the KURS sheet…");
-  else if (status === "galat" && !kursAdaData()) ket = tt("Kurs belum terbaca dari sheet. Baris NDPBM sementara dibandingkan dengan NDPBM di jadwal; tekan Perbarui untuk mencoba lagi.", "The rate has not been read from the sheet. The NDPBM row is compared with the schedule NDPBM for now; press Refresh to try again.");
-  else if (status === "galat") ket = tt(`Kurs ini sudah lama (${umur}) dan sheet belum terbaca. Perbarui sebelum mempercayai hasil baris NDPBM.`, `This rate is old (${umur}) and the sheet could not be read. Refresh before trusting the NDPBM row.`);
-  else if (status === "salinan") ket = tt(`Sheet tidak terbaca; memakai salinan tersimpan (${umur}).`, `The sheet could not be read; using the saved copy (${umur}).`);
+  else if (status === "galat" && !kursAdaData()) ket = tt("Kurs terbaru belum terbaca. Sementara ini NDPBM dibandingkan dengan yang di jadwal. Tekan Perbarui untuk mencoba lagi.", "The latest rate could not be read. For now NDPBM is compared with the schedule's. Press Refresh to try again.");
+  else if (status === "galat") ket = tt(`Kurs ini sudah lama (${umur}) dan yang terbaru belum terbaca. Tekan Perbarui dulu sebelum memakai hasil baris NDPBM.`, `This rate is old (${umur}) and the latest one could not be read. Press Refresh before relying on the NDPBM row.`);
+  else if (status === "salinan") ket = tt(`Kurs terbaru tidak terbaca, jadi dipakai salinan yang tersimpan (${umur}).`, `The latest rate could not be read, so a saved copy is used (${umur}).`);
   else ket = tt(`Dari sheet KURS, diambil ${umur}.`, `From the KURS sheet, read ${umur}.`);
-  const catatan = tt("Hanya dipakai untuk memeriksa NDPBM draft. NDPBM di jadwal tidak berubah sendiri.", "Used only to check the draft NDPBM. The NDPBM saved in a schedule never changes by itself.");
+  const catatan = tt("Hanya dipakai untuk memeriksa draft. NDPBM di jadwal tidak ikut berubah.", "Only used to check the draft. The schedule's NDPBM does not change.");
   // "Semua kurs" yang sedang dibuka tetap terbuka saat kepingan digambar ulang (Perbarui, berkas baru)
   const semuaLama = el.querySelector(".cek-kurs-semua");
   const semua = k.data && k.data.daftar.length
@@ -3918,7 +3942,7 @@ function cekGambarKurs() {
 
 async function cekSegarkanKurs() {
   const hasil = await kursMuat({ paksa: true });
-  if (!hasil.ok || hasil.dariCache) showToast(tt("Sheet KURS belum bisa dibaca. Pemeriksaan memakai salinan terakhir yang tersimpan.", "The KURS sheet could not be read. The check uses the last saved copy."), "warning", { judul: tt("Kurs belum terbaru", "Rate is not current") });
+  if (!hasil.ok || hasil.dariCache) showToast(tt("Kurs terbaru belum terbaca. Pemeriksaan memakai kurs terakhir yang tersimpan.", "The latest rate could not be read. The check uses the last saved rate."), "warning", { judul: tt("Kurs belum terbaru", "Rate is not current") });
   if (cekKeadaan.hasil) cekJalankan();
 }
 
@@ -3927,12 +3951,12 @@ function renderChecker() {
   const k = cekKeadaan;
   cekGambarKotak("#cekDropCipl", k.berkasCipl, cekRingkasCipl(), k.galatCipl, {
     nama: tt("Commercial Invoice & Packing List", "Commercial Invoice & Packing List"),
-    ket: tt("Excel atau PDF — satu berkas, atau dua (CI dan PL).", "Excel or PDF — one file, or two (CI and PL)."),
+    ket: tt("Excel atau PDF. Boleh satu berkas, atau dua (CI dan PL).", "Excel or PDF. One file, or two (CI and PL)."),
     ikon: "bi-receipt",
   });
   cekGambarKotak("#cekDropDraft", k.berkasDraft ? [k.berkasDraft] : [], cekRingkasDraft(), k.galatDraft, {
     nama: tt("Excel CEISA atau PDF PIB/PEB", "CEISA Excel or PIB/PEB PDF"),
-    ket: tt("PIB atau PEB — jenisnya dikenali sendiri.", "PIB or PEB — the type is recognised automatically."),
+    ket: tt("PIB atau PEB. Jenisnya dikenali sendiri.", "PIB or PEB. The type is recognised automatically."),
     ikon: "bi-file-earmark-spreadsheet",
   });
   cekGambarKurs();
@@ -4004,7 +4028,7 @@ function cekTeksTemuan() {
   const res = cekKeadaan.hasil;
   if (!res) return "";
   const beda = res.checks.filter((x) => x.status === "MISMATCH");
-  const nilai = (v) => cekSebaris(v) || "—";
+  const nilai = (v, x) => (x.numeric && cekAda(v) && Number.isFinite(Number(v)) ? cekAngka(v) : cekSebaris(v) || "—");
   const kepala = [
     tt(`Cek ${res.type}${res.decl.aju ? " " + res.decl.aju : ""}: ${res.overall}`, `${res.type} check${res.decl.aju ? " " + res.decl.aju : ""}: ${res.overall}`),
     res.cipl && res.cipl.invoice_no ? `CIPL: ${res.cipl.invoice_no}` : "",
@@ -4014,7 +4038,11 @@ function cekTeksTemuan() {
   const kiri = res.cipl ? "CIPL" : tt("Jadwal", "Schedule");
   return kepala
     .concat("", tt(`${beda.length} mismatch:`, `${beda.length} ${beda.length === 1 ? "mismatch" : "mismatches"}:`))
-    .concat(beda.map((x) => `- ${x.field}: ${x.left_source || kiri} ${nilai(x.cipl_display != null ? x.cipl_display : x.cipl)} | Draft ${nilai(x.pib_display != null ? x.pib_display : x.pib)}${x.expected_note ? ` (${cekSebaris(x.expected_note)})` : ""}`))
+    .concat(beda.map((x) => {
+      const [l, r] = cekNilaiTampil(x);
+      const catatan = cekSebaris(mesinCatatan(x.expected_note));
+      return `- ${mesinIsian(x.field, true)}: ${cekAsalTampil(x) || kiri} ${nilai(l, x)} | Draft ${nilai(r, x)}${catatan ? ` (${catatan})` : ""}`;
+    }))
     .join("\n");
 }
 

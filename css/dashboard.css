@@ -1306,3 +1306,8 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   border-radius: var(--r-pill);
   font-size: var(--t-xs);
 }
+
+/* Ikon keterangan kotak Bulk Export */
+#bulkExportInfo .bi {
+  margin-right: 4px;
+}

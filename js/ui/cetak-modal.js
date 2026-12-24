@@ -66,6 +66,15 @@
    tidak ada yang bisa diblokir.
 ------------------------------------------------------------------ */
 
+/* Tinggi satu potongan lembar (px) beserta margin vertikalnya: lembar yang
+   memecah halamannya sendiri (Stock Opname Masterlist, HS Code) mengukur
+   potongannya di sini. */
+function cetakTinggi(el) {
+  if (!el) return 0;
+  const cs = el.ownerDocument.defaultView.getComputedStyle(el);
+  return el.getBoundingClientRect().height + (parseFloat(cs.marginTop) || 0) + (parseFloat(cs.marginBottom) || 0);
+}
+
 const CETAK_LEBAR_KERTAS = 794; // A4 210 mm pada 96 dpi (piksel CSS)
 const CETAK_TINGGI_KERTAS = 1123; // A4 297 mm
 // Ukuran bingkai per jenis kertas, piksel CSS: [lebar, tinggi minimum]
@@ -179,19 +188,36 @@ function cetakTungguGambar(dok) {
 /* Kotaknya benar-benar tampil (Bootstrap menampilkannya sesudah latar
    memudar masuk -- SESUDAH show() kembali). Sebelum itu bingkai belum
    punya tata letak: semua ukuran nol, dan surat yang menata dirinya
-   dengan mengukur (siapkan) salah hitung. Kelas "show" dipasang Bootstrap
-   begitu kotak ditampilkan; shown.bs.modal menyusul sesudah transisi. */
+   dengan mengukur (siapkan) salah hitung.
+   TANPA KEDIP UKURAN (23 Des 2026): dulu ditunggu shown.bs.modal --
+   SESUDAH kotaknya memudar masuk, jadi selama memudar pengguna melihat
+   kertas yang belum dikecilkan / belum ditata, lalu melompat ke ukuran
+   akhirnya. Kini yang ditunggu saat kotak MULAI tampil: Bootstrap
+   memasang display: block lalu kelas "show" dalam satu tugas, dan
+   MutationObserver (cetakAmatiTampil) melepas penantinya sebelum peramban
+   menggambar -- kertas diukur, ditata & dikecilkan di situ, jadi bingkai
+   pertama yang terlihat sudah rapi. shown.bs.modal tetap cadangan. */
+let cetakPenantiTampil = [];
 function cetakTungguTampil() {
   if (!cetakModalEl || cetakModalEl.classList.contains("show")) return Promise.resolve();
   return new Promise((selesai) => {
     const lepas = () => {
       clearTimeout(pewaktu);
       cetakModalEl.removeEventListener("shown.bs.modal", lepas);
+      cetakPenantiTampil = cetakPenantiTampil.filter((f) => f !== lepas);
       selesai();
     };
     const pewaktu = setTimeout(lepas, CETAK_BATAS_TAMPIL);
     cetakModalEl.addEventListener("shown.bs.modal", lepas);
+    cetakPenantiTampil.push(lepas);
   });
+}
+function cetakAmatiTampil() {
+  if (!cetakModalEl || typeof MutationObserver === "undefined") return;
+  new MutationObserver(() => {
+    if (!cetakPenantiTampil.length || !cetakModalEl.classList.contains("show")) return;
+    cetakPenantiTampil.slice().forEach((lepas) => lepas());
+  }).observe(cetakModalEl, { attributes: true, attributeFilter: ["class"] });
 }
 
 /* ---------- membuka & menyiapkan ---------- */
@@ -201,6 +227,7 @@ function cetakKeadaanMemuat(o) {
   cetakEl("cetakNomor").textContent = o.nomor || "—";
   cetakEl("cetakStatus").hidden = false;
   cetakEl("cetakUkur").hidden = true;
+  cetakEl("cetakMeja").classList.remove("is-menata");
   cetakEl("cetakTombol").disabled = true;
   cetakEl("cetakTutupOtomatis").checked = cetakTutupOtomatisAktif();
   cetakTampilUbah(false);
@@ -330,9 +357,15 @@ async function cetakSiapkanIsi(sesi, muat, tetapFokus) {
   const ke = ++sesi.muatKe;
   // Ditutup selagi menunggu, atau dokumen lain sudah dipilih sementara ini dimuat
   const usang = () => cetakSesi !== sesi || sesi.muatKe !== ke;
+  const meja = cetakEl("cetakMeja");
   try {
     const html = await muat();
     if (usang()) return false;
+    /* KERTAS DITATA TAK TERLIHAT (is-menata, components.css): ditulis,
+       diukur, ditata (siapkan) & dikecilkan dulu -- baru tampil, sekali,
+       di ukuran akhirnya. Tidak ada lagi kertas selebar aslinya yang
+       terpotong lalu menyusut (23 Des 2026). */
+    meja.classList.add("is-menata");
     const dok = cetakEl("cetakBingkai").contentDocument;
     dok.open();
     dok.write(html);
@@ -340,14 +373,15 @@ async function cetakSiapkanIsi(sesi, muat, tetapFokus) {
     cetakPasangPendengar(dok);
     await cetakTungguGambar(dok);
     if (usang()) return false;
-    cetakEl("cetakStatus").hidden = true;
     cetakEl("cetakUkur").hidden = false;
-    /* Surat yang menata dirinya dengan mengukur: bingkainya sudah tampil
-       selebar kertas, jadi ukurannya benar. Tombol Cetak baru menyala
-       sesudahnya -- yang dicetak selalu hasil akhirnya. */
+    /* Lebar meja (skala) & tata letak surat baru pasti begitu kotaknya
+       tampil -- ditunggu sampai saat itu, tetap sebelum digambar
+       (cetakTungguTampil). Surat yang menata dirinya dengan mengukur:
+       bingkainya selebar kertas, jadi ukurannya benar. Tombol Cetak baru
+       menyala sesudahnya -- yang dicetak selalu hasil akhirnya. */
+    await cetakTungguTampil();
+    if (usang()) return false;
     if (sesi.siapkan) {
-      await cetakTungguTampil();
-      if (usang()) return false;
       await sesi.siapkan(dok);
       if (usang()) return false;
     }
@@ -355,6 +389,8 @@ async function cetakSiapkanIsi(sesi, muat, tetapFokus) {
     // Salinan surat yang sudah jadi (sesudah siapkan): "Kembalikan" memulihkannya persis
     sesi.htmlAsli = "<!doctype html>\n" + dok.documentElement.outerHTML;
     cetakUkurKertas();
+    meja.classList.remove("is-menata");
+    cetakEl("cetakStatus").hidden = true;
     cetakEl("cetakUbah").disabled = false;
     const tombol = cetakEl("cetakTombol");
     tombol.disabled = false;
@@ -367,6 +403,7 @@ async function cetakSiapkanIsi(sesi, muat, tetapFokus) {
     return true;
   } catch (err) {
     console.error(err);
+    meja.classList.remove("is-menata");
     if (!usang()) {
       cetakTutup();
       showToast(tt("Surat tidak bisa disiapkan. Coba lagi.", "The document could not be prepared. Please try again."), "danger");
@@ -580,6 +617,7 @@ async function cetakKembalikanAsli() {
 /* ---------- pemasangan ---------- */
 
 if (cetakModalEl) {
+  cetakAmatiTampil();
   cetakEl("cetakTombol").addEventListener("click", cetakModalCetak);
   const varianEl = cetakEl("cetakVarian");
   if (varianEl) {

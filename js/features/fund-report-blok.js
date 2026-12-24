@@ -166,7 +166,7 @@ function lapSvgAir(judul, langkah, satuan) {
     const warna = b.total ? LAP_WARNA.ini : b.nilai >= 0 ? "#d97706" : "#0d9488";
     const teks = (b.total ? "" : b.nilai >= 0 ? "+" : "−") + lapLabelNilai(Math.abs(b.nilai));
     const garis = i < bar.length - 1 ? `<line x1="${(x + lb).toFixed(1)}" x2="${(x + lebarGrup).toFixed(1)}" y1="${y(b.ke).toFixed(1)}" y2="${y(b.ke).toFixed(1)}" stroke="#94a3b8" stroke-dasharray="4 3"/>` : "";
-    const nama = lapPecahLabel(b.nama, 18).map((baris, n) => `<text x="${(x + lb / 2).toFixed(1)}" y="${H - bawah + 24 + n * 17}" font-size="13" text-anchor="middle" fill="#334155">${escapeHtml(baris)}</text>`).join("");
+    const nama = lapPecahLabel(judulKata(b.nama), 18).map((baris, n) => `<text x="${(x + lb / 2).toFixed(1)}" y="${H - bawah + 24 + n * 17}" font-size="13" text-anchor="middle" fill="#334155">${escapeHtml(baris)}</text>`).join("");
     return `<rect x="${x.toFixed(1)}" y="${puncak.toFixed(1)}" width="${lb.toFixed(1)}" height="${tinggi.toFixed(1)}" rx="2" fill="${warna}"/>` +
       `<text x="${(x + lb / 2).toFixed(1)}" y="${(puncak - 7).toFixed(1)}" font-size="14" font-weight="600" text-anchor="middle" fill="#0f172a">${teks}</text>${garis}${nama}`;
   }).join("");
@@ -186,7 +186,7 @@ function lapSvgKategori(judul, nama, nilai, warna, satuan) {
     const x = kiri + i * lebarGrup + (lebarGrup - lb) / 2;
     const tinggi = Math.max(0, H - bawah - y(v));
     const label = v > 0 ? `<text x="${(x + lb / 2).toFixed(1)}" y="${(y(v) - 7).toFixed(1)}" font-size="14" font-weight="600" text-anchor="middle" fill="#0f172a">${lapLabelNilai(v)}</text>` : "";
-    const nm = lapPecahLabel(n, 16).map((baris, k) => `<text x="${(x + lb / 2).toFixed(1)}" y="${H - bawah + 24 + k * 17}" font-size="13" text-anchor="middle" fill="#334155">${escapeHtml(baris)}</text>`).join("");
+    const nm = lapPecahLabel(judulKata(n), 16).map((baris, k) => `<text x="${(x + lb / 2).toFixed(1)}" y="${H - bawah + 24 + k * 17}" font-size="13" text-anchor="middle" fill="#334155">${escapeHtml(baris)}</text>`).join("");
     return `<rect x="${x.toFixed(1)}" y="${y(v).toFixed(1)}" width="${lb.toFixed(1)}" height="${tinggi.toFixed(1)}" rx="2" fill="${(warna && warna[i]) || LAP_WARNA.ini}"/>${label}${nm}`;
   }).join("");
   return lapSvgKerangka(judul, lapSvgSumbu(maks, y, kiri, kanan, 0) + isi, "", satuan);
@@ -194,8 +194,8 @@ function lapSvgKategori(judul, nama, nilai, warna, satuan) {
 
 const lapAngkaSumbu = (v) => {
   const a = Math.abs(v);
-  if (a >= 1e9) return (v / 1e9).toFixed(1) + " bn";
-  if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e8 ? 0 : 1) + " m";
+  if (a >= 1e9) return (v / 1e9).toFixed(1) + " Bn";
+  if (a >= 1e6) return (v / 1e6).toFixed(a >= 1e8 ? 0 : 1) + " M";
   if (a >= 1e4) return (v / 1e3).toFixed(0) + "k";
   return a >= 100 ? Math.round(v).toLocaleString("en-US") : String(Math.round(v * 10) / 10);
 };
@@ -238,9 +238,9 @@ function lapSvgSebar(judul, c, namaX, namaY, satuan) {
   }).join("");
   const titik = c.titik.map((p) => `<circle cx="${px(p[0]).toFixed(1)}" cy="${py(p[1]).toFixed(1)}" r="6" fill="${LAP_WARNA.ini}" fill-opacity="0.65"/>`).join("");
   const garis = xa <= xb ? `<line x1="${px(xa).toFixed(1)}" y1="${py(ujung[0]).toFixed(1)}" x2="${px(xb).toFixed(1)}" y2="${py(ujung[1]).toFixed(1)}" stroke="${LAP_WARNA.ramal}" stroke-width="3"/>` : "";
-  const ket = `<text x="${kanan}" y="64" font-size="15" text-anchor="end" fill="#334155">r = ${c.r.toFixed(2)} · R² = ${lapPc(c.r2, 0)} · n = ${c.n}${c.signifikan ? "" : " · not reliable yet"}</text>`;
-  const label = `<text x="${(kiri + kanan) / 2}" y="${H - 10}" font-size="14" text-anchor="middle" fill="#334155">${escapeHtml(namaX)}</text>` +
-    `<text x="16" y="${(atas + H - bawah) / 2}" font-size="14" text-anchor="middle" fill="#334155" transform="rotate(-90 16 ${(atas + H - bawah) / 2})">${escapeHtml(namaY)}</text>`;
+  const ket = `<text x="${kanan}" y="64" font-size="15" text-anchor="end" fill="#334155">r = ${c.r.toFixed(2)} · R² = ${lapPc(c.r2, 0)} · n = ${c.n}${c.signifikan ? "" : " · Not Reliable Yet"}</text>`;
+  const label = `<text x="${(kiri + kanan) / 2}" y="${H - 10}" font-size="14" text-anchor="middle" fill="#334155">${lapTulis(namaX)}</text>` +
+    `<text x="16" y="${(atas + H - bawah) / 2}" font-size="14" text-anchor="middle" fill="#334155" transform="rotate(-90 16 ${(atas + H - bawah) / 2})">${lapTulis(namaY)}</text>`;
   return lapSvgKerangka(judul, sumbu + garis + titik + ket + label, "", satuan);
 }
 

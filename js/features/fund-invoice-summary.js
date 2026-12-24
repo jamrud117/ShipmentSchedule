@@ -151,8 +151,8 @@ async function salinInvoiceSummary(rowId) {
   showToast(
     ok
       ? tt(
-          `Baris ${r.doc_number} disalin. Di INVOICE SUMMARY, klik sel INVOICE DATE (kolom B) di baris kosong, lalu Ctrl+V.`,
-          `Row ${r.doc_number} copied. In INVOICE SUMMARY, click the INVOICE DATE cell (column B) on an empty row, then Ctrl+V.`,
+          `Baris ${r.doc_number} disalin. Di lembar INVOICE SUMMARY, klik kolom B (INVOICE DATE) di baris kosong, lalu tekan Ctrl+V.`,
+          `Row ${r.doc_number} copied. In the INVOICE SUMMARY sheet, click column B (INVOICE DATE) on an empty row, then press Ctrl+V.`,
         )
       : tt("Gagal menyalin. Coba lagi.", "Could not copy. Try again."),
     ok ? "success" : "danger",
@@ -845,8 +845,8 @@ async function salinGroupware(rowId) {
   showToast(
     ok
       ? tt(
-          `Kode HTML Groupware ${r.doc_number} disalin. Tempel di mode HTML editor Groupware.`,
-          `Groupware HTML code for ${r.doc_number} copied. Paste it into the Groupware editor's HTML mode.`,
+          `Kode ${r.doc_number} disalin. Tempel di editor Groupware dalam mode HTML.`,
+          `Code for ${r.doc_number} copied. Paste it into the Groupware editor in HTML mode.`,
         )
       : tt("Gagal menyalin. Coba lagi.", "Could not copy. Try again."),
     ok ? "success" : "danger",

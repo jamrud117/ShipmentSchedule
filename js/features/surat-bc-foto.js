@@ -117,8 +117,8 @@ async function suratPerkecilFoto(file) {
   } catch (e) {
     throw Object.assign(new Error("tidak terbaca"), {
       pesanPengguna: tt(
-        `${file.name || "Foto"} tidak bisa dibaca peramban ini — gunakan JPG atau PNG (foto HEIC iPhone: ubah dulu ke JPG).`,
-        `${file.name || "The photo"} cannot be read by this browser — use JPG or PNG (iPhone HEIC photos: convert to JPG first).`,
+        `${file.name || "Foto"} tidak bisa dibaca. Pakai JPG atau PNG; foto HEIC dari iPhone perlu diubah dulu ke JPG.`,
+        `${file.name || "The photo"} can't be read. Use JPG or PNG; convert iPhone HEIC photos to JPG first.`,
       ),
     });
   }
@@ -140,7 +140,7 @@ async function suratPerkecilFoto(file) {
 function suratDataUrlKeByte(dataUrl) {
   const m = /^data:([^;,]+)?(;base64)?,(.*)$/i.exec(String(dataUrl || ""));
   if (!m) return new Uint8Array(0);
-  if (!m[2]) return wordUtf8(decodeURIComponent(m[3]));
+  if (!m[2]) return zipUtf8(decodeURIComponent(m[3]));
   const bin = atob(m[3]);
   const b = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
@@ -204,7 +204,7 @@ async function suratUnggahFotoPayload(payload) {
   } catch (e) {
     await hapusLampiran(diunggah);
     const pesan = typeof pesanGalatLampiran === "function" ? pesanGalatLampiran(e) : String((e && e.message) || e);
-    throw Object.assign(new Error(tt(`foto lampiran gagal diunggah — ${pesan}`, `the attachment photo failed to upload — ${pesan}`)), { pesanPengguna: pesan });
+    throw Object.assign(new Error(tt(`foto lampiran gagal diunggah: ${pesan}`, `the attachment photo failed to upload: ${pesan}`)), { pesanPengguna: pesan });
   }
   return { diunggah };
 }

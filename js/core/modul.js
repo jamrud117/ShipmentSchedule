@@ -6,12 +6,12 @@
 
    Dulu SEMUA skrip (±3,5 MB, 135 berkas) diurai sebelum aplikasi bisa
    memulai apa pun -- termasuk mengambil jadwal dari Supabase. Sekarang
-   index.html hanya memuat INTI (papan jadwal, kartu, form, prediksi,
-   Ringkasan, HS Code, sesi); modul di bawah ini (±1,8 MB: Cek PIB/PEB +
-   mesin EXIM, Nomor Dokumen & Pengajuan Dana, cetak CIPL / surat,
-   Masterlist, Akun, pembaca dokumen impor) dimuat initApp() SEJAK AWAL
-   di latar, bersamaan dengan pengambilan jadwal -- penguraiannya
-   berjalan selama menunggu jawaban server, bukan sebelumnya.
+   index.html hanya memuat INTI (papan jadwal, detail, prediksi,
+   Ringkasan, HS Code, sesi); modul di bawah ini (form jadwal, Bulk
+   Export / Import, Cek PIB/PEB + mesin EXIM, Nomor Dokumen & Pengajuan
+   Dana, cetak CIPL / surat, Masterlist, Akun, pembaca dokumen impor)
+   dimuat di latar sesudah papan tergambar (muatModulTundaLatar,
+   js/app-init.js).
 
    URUTAN DI DAFTAR = urutan aslinya di index.html (async = false:
    dijalankan berurutan). Aturan yang dijaga tes:
@@ -19,11 +19,43 @@
        dan pemanggilan di dalam fungsi harus dijaga (typeof ... ===
        "function") atau menunggu muatModulTunda();
      - halaman yang memakainya (MODUL_TUNDA_HALAMAN) menunggu di router()
-       sampai modulnya siap.
+       sampai modulnya siap; tombol di halaman inti yang kerjanya milik
+       modul tunda diberi data-tunda (kliknya diulang begitu modul siap).
    Berkas js BARU: masukkan ke index.html (inti) ATAU ke daftar ini.
 ================================================================== */
 const MODUL_TUNDA = [
+  // ---- Form jadwal, Bulk Export / Import & kotak cetak bersama ----
+  "js/core/gabung-jadwal.js",
+  /* Kurs terbaru dari Google Sheet (sheet KURS): hanya untuk Cek PIB/PEB dan
+     tombol Sync kurs terbaru di form jadwal -- NDPBM yang tersimpan di
+     jadwal tidak pernah berubah sendiri. */
+  "js/core/kurs.js",
+  "js/ui/cetak-modal.js",
+  "js/ui/pilihan-tambah.js",
+  "js/ui/jarak-pilihan.js",
+  "js/features/modal-fields.js",
+  "js/features/pilih-pihak.js",
+  "js/features/item-table.js",
+  "js/features/barang-tampilan.js",
+  "js/features/item-samakan.js",
+  "js/features/dok-pelengkap.js",
+  "js/features/invoice-form.js",
+  "js/features/data-pabean-form.js",
+  "js/features/data-pabean-barang.js",
+  "js/features/route-stops.js",
+  "js/features/route-auto.js",
+  "js/features/bulk-excel.js",
+  "js/features/bulk-template.js",
+  // Pembaca Excel umum (excelStr / excelNum / tanggal Excel): dipakai Bulk Import & semua pembaca di bawah
+  "js/import/excel-bc.js",
+  // Nomor PO & nomor mobil tambahan (Nomor Dokumen)
+  "js/features/po-list.js",
+  "js/features/vehicle-list.js",
+  "js/features/kurs-sync.js",
+  "js/features/hscode-lookup.js",
+  // ---- Pembaca dokumen impor ----
   "js/import/exim-engine.js",
+  "js/import/bahasa-mesin.js",
   "js/import/pdf-coords.js",
   "js/import/cipl-common.js",
   "js/import/data-pabean-baca.js",
@@ -38,11 +70,15 @@ const MODUL_TUNDA = [
   // Markdown / teks hasil pengubah lain -> baris teks seperti PDF (impor invoice Pengajuan Dana)
   "js/import/markdown.js",
   "js/import/dispatch.js",
+  // Manifes BC 1.1 PDF -> Master B/L, kontainer, seal & muatan di form jadwal (tombol kartu Transportasi + kotak isi otomatis)
+  "js/features/manifes-form.js",
   // COO dari PDF di tab Daftar Barang (memakai pembaca dok-angkut.js di atas)
   "js/features/coo-pdf.js",
   // Form jadwal saja (halaman form menunggu modul tunda): tempel banyak baris Excel & moda otomatis
   "js/features/item-tempel.js",
   "js/features/moda-otomatis.js",
+  // Goods Category barang mengikuti Database HS Code
+  "js/features/jenis-hs.js",
   "js/features/surat-jalan-lokal-print.js",
   "js/features/surat-jalan-print.js",
   "js/features/fund-docno.js",
@@ -89,6 +125,7 @@ const MODUL_TUNDA = [
   "js/features/fund-groupware-gambar.js",
   "js/features/fund-export-groupware.js",
   // Surat Bea Cukai: foto lampiran di Storage, isi & form, Word, unduh banyak surat sekaligus
+  "js/features/zip.js",
   "js/features/surat-bc-foto.js",
   "js/features/surat-bc.js",
   "js/features/surat-bc-word.js",
@@ -98,6 +135,13 @@ const MODUL_TUNDA = [
   // Lampiran Storage ke satu .zip & pulihkan (audit F-07)
   "js/features/cadangan-lampiran.js",
   "js/views/masterlist-view.js",
+  // Banding Quotation: hitungan (memakai pembaca invoice, vendor & kurs Pengajuan Dana) lalu halamannya, dan tab Hitung Biaya-nya
+  "js/features/banding-quotation.js",
+  "js/views/banding-view.js",
+  "js/features/hitung-biaya.js",
+  "js/views/hitung-biaya-view.js",
+  // Tombol ⤓ salin baris ke bawah di semua daftar isian (sesudah modul pemilik daftarnya)
+  "js/features/salin-baris.js",
   "js/features/masterlist-print.js",
   "js/features/hscode-print.js",
   "js/views/checker-view.js",
@@ -109,7 +153,7 @@ const MODUL_TUNDA = [
   "js/features/cek-cetak.js",
 ];
 // Halaman yang baru boleh digambar sesudah modul tunda siap (router, form-router.js)
-const MODUL_TUNDA_HALAMAN = new Set(["form", "checker", "docnum", "nameplate", "masterlist", "accounts"]);
+const MODUL_TUNDA_HALAMAN = new Set(["form", "checker", "docnum", "nameplate", "masterlist", "banding", "accounts"]);
 
 let modulTundaJanji = null;
 /* Sudah termuat? Penanda: fungsi dari berkas TERAKHIR di daftar (dijalankan
@@ -131,7 +175,7 @@ function muatModulTunda() {
   if (modulTundaJanji) return modulTundaJanji;
   modulTundaJanji = new Promise((beres, gagal) => {
     let sisa = MODUL_TUNDA.length;
-    MODUL_TUNDA.forEach((src) => {
+    const pasang = (src) => {
       const el = document.createElement("script");
       el.src = src;
       el.async = false;
@@ -143,7 +187,37 @@ function muatModulTunda() {
          jalan. Janjinya ditolak; pemanggil meminta halaman dimuat ulang. */
       el.onerror = () => gagal(new Error(src));
       document.body.appendChild(el);
-    });
+    };
+    /* Sepuluh per giliran: hampir seratus <script> sekaligus menahan layar
+       (klik & ketikan pertama pengguna) sampai semuanya terpasang. Urutan
+       jalannya tetap urutan pemasangannya (async = false). */
+    const giliran = (dari) => {
+      MODUL_TUNDA.slice(dari, dari + 10).forEach(pasang);
+      if (dari + 10 < MODUL_TUNDA.length) setTimeout(giliran, 0, dari + 10);
+    };
+    giliran(0);
   });
   return modulTundaJanji;
+}
+
+/* TOMBOL [data-tunda] (Bulk Export / Import, Hapus Semua): ditekan sebelum
+   modulnya siap -- satu-dua detik pertama -- kliknya ditahan lalu diulang. */
+document.addEventListener(
+  "click",
+  (e) => {
+    const el = !modulTundaTermuat() && e.target.closest && e.target.closest("[data-tunda]");
+    if (!el) return;
+    e.preventDefault();
+    e.stopPropagation();
+    muatModulTunda().then(() => el.click(), modulTundaGagal);
+  },
+  true,
+);
+function modulTundaGagal() {
+  showToast(
+    tt("Bagian ini gagal dimuat, mungkin koneksinya terputus. Muat ulang halaman untuk mencoba lagi.",
+      "This part failed to load, perhaps the connection dropped. Reload the page to try again."),
+    "danger",
+    { tetap: true, aksi: aksiMuatUlangHalaman() },
+  );
 }

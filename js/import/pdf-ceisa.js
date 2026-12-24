@@ -62,10 +62,6 @@ const pdfcAngka = (s) => {
   const n = Number(String(s).replace(/,/g, "").replace(/^-\s*(?=\d)/, ""));
   return Number.isFinite(n) ? n : null;
 };
-const pdfcIso = (dmy) => {
-  const m = /(\d{2})-(\d{2})-(\d{4})/.exec(String(dmy || ""));
-  return m ? `${m[3]}-${m[2]}-${m[1]}` : "";
-};
 const pdfcBulat = (v, d) => {
   const f = Math.pow(10, d == null ? 2 : d);
   return Math.round((Number(v) || 0) * f + (v < 0 ? -1e-9 : 1e-9)) / f;
@@ -101,11 +97,14 @@ function pdfcKodeDokumen(nama) {
   if (alias) return alias[1];
   return pdfcKodeRef("dokumen", nama);
 }
+// Entri UN/LOCODE sebuah teks: menurut modanya dulu, lalu moda mana pun
+const pdfcEntriPelabuhan = (teks, moda) =>
+  (typeof resolvePortEntryMode === "function" ? resolvePortEntryMode(teks, moda) : null) || (typeof resolvePortEntry === "function" ? resolvePortEntry(teks) : null);
 // "QINGDAO CNTAO" / "TANJUNG PRIOK\nIDTPP" -> UN/LOCODE; tanpa kode tercetak: dari namanya
 function pdfcKodePelabuhan(teks, moda) {
   const s = pdfcTeks(teks).toUpperCase();
   if (!s) return "";
-  const cari = (x) => (typeof resolvePortEntryMode === "function" ? resolvePortEntryMode(x, moda) : null) || (typeof resolvePortEntry === "function" ? resolvePortEntry(x) : null);
+  const cari = (x) => pdfcEntriPelabuhan(x, moda);
   /* Kode tercetak di ujung ("QINGDAO CNTAO") dipakai bila memang kode
      yang dikenal. Kata terakhir nama pelabuhan bisa saja berbentuk kode
      ("TANJUNG PRIOK": PR + IOK) -- jadi nama lengkapnya dicoba dulu
@@ -144,12 +143,13 @@ function pdfcKemasanTotal(teks) {
 
 // "TCLU1234567 / 20 / FCL, ..." -> baris sheet KONTAINER
 function pdfcKontainer(teks) {
-  const re = /\b([A-Z]{4}\s?\d{6,7})\b(?:\s*\/?\s*(20|40|45|53)(?:\s*(?:FEET|FT|')|\b))?(?:\s*\/?\s*(FCL|LCL)\b)?/g;
+  const re = /\b([A-Z]{4}\s?\d{6,7})\b(?:\s*\/?\s*(20|40|45|53)(?:\s*(?:FEET|FT|')|\b))?(?:\s*\/?\s*(FCL|LCL|EMPTY)\b)?/g;
   return [...String(teks || "").toUpperCase().matchAll(re)].map((m, i) => ({
     SERI: i + 1,
     "NOMOR KONTAINER": m[1].replace(/\s+/g, ""),
     "KODE UKURAN KONTAINER": m[2] || "",
-    "KODE JENIS KONTAINER": m[3] === "FCL" ? "F" : m[3] === "LCL" ? "L" : "",
+    // Kode angka CEISA (muatanDariKode): 8 FCL, 7 LCL, 4 Empty
+    "KODE JENIS KONTAINER": m[3] === "FCL" ? "8" : m[3] === "LCL" ? "7" : m[3] === "EMPTY" ? "4" : "",
   }));
 }
 
@@ -206,7 +206,7 @@ function pdfcDokumenPib(text) {
   const baris = [];
   let m;
   while ((m = re.exec(text))) {
-    baris.push({ seri: String(Number(m[1])), kode: m[2], nama: pdfcTeks(m[3]), nomor: pdfcTeks(m[4]), tanggal: pdfcIso(m[5]) });
+    baris.push({ seri: String(Number(m[1])), kode: m[2], nama: pdfcTeks(m[3]), nomor: pdfcTeks(m[4]), tanggal: dpbTglDmy(m[5]) });
   }
   return baris;
 }
@@ -233,11 +233,11 @@ function pdfcDokumenPeb(text) {
     if (!no) return;
     const m = reNama.exec(no[2]);
     if (m) {
-      baris.push({ seri: String(Number(no[1])), kode: pdfcKodeDokumen(m[1]), nama: pdfcTeks(m[1]).toUpperCase(), nomor: pdfcTeks(m[2]), tanggal: pdfcIso(m[3]), kantor: pdfcTeks(m[4]) });
+      baris.push({ seri: String(Number(no[1])), kode: pdfcKodeDokumen(m[1]), nama: pdfcTeks(m[1]).toUpperCase(), nomor: pdfcTeks(m[2]), tanggal: dpbTglDmy(m[3]), kantor: pdfcTeks(m[4]) });
       return;
     }
     const lama = /^([A-Z][A-Z0-9()/.\-\s]*?)\s+(\S+)\s+(\d{2}-\d{2}-\d{4})/.exec(no[2]);
-    if (lama) baris.push({ seri: String(Number(no[1])), kode: pdfcKodeDokumen(lama[1]), nama: pdfcTeks(lama[1]).toUpperCase(), nomor: lama[2], tanggal: pdfcIso(lama[3]) });
+    if (lama) baris.push({ seri: String(Number(no[1])), kode: pdfcKodeDokumen(lama[1]), nama: pdfcTeks(lama[1]).toUpperCase(), nomor: lama[2], tanggal: dpbTglDmy(lama[3]) });
   });
   return baris;
 }
@@ -394,7 +394,7 @@ function pdfcLembarPib(text, pagesItems) {
   const kemasTeks = (/^[ \t]*(\d[\d,.]*[ \t]+[A-Z][^\n]*?)[ \t]*$/m.exec(jendela.replace(/^[^\n]*\n/, "")) || [])[1] || "";
   const kemasan = pdfcKemasanTotal(kemasTeks.replace(/(\s+[\d,]+\.\d+)+\s*$/, ""));
 
-  const tanggalAju = pdfcIso(pdfcCariGaris(text, /Tanggal Pengajuan\s*:\s*(\d{2}-\d{2}-\d{4})/i));
+  const tanggalAju = dpbTglDmy(pdfcCariGaris(text, /Tanggal Pengajuan\s*:\s*(\d{2}-\d{2}-\d{4})/i));
   const tps = String(dp.tempatTimbun || "").toUpperCase();
 
   const header = {
@@ -623,7 +623,7 @@ function pdfcLembarPeb(text, pagesItems) {
 
   let dokumen = pdfcDokumenPeb(text);
   // Tanpa lembar dokumen: invoice & packing list dari field 30 / 31
-  if (!dokumen.some((d) => d.kode === "380") && invoice30) dokumen.unshift({ seri: "", kode: "380", nomor: pdfcTeks(invoice30[1]), tanggal: pdfcIso(invoice30[2]) });
+  if (!dokumen.some((d) => d.kode === "380") && invoice30) dokumen.unshift({ seri: "", kode: "380", nomor: pdfcTeks(invoice30[1]), tanggal: dpbTglDmy(invoice30[2]) });
   if (!dokumen.some((d) => d.kode === "217") && dp.packingListNomor) dokumen.push({ seri: "", kode: "217", nomor: dp.packingListNomor, tanggal: dp.packingListTanggal || "" });
   dokumen = dokumen.map((d, i) => Object.assign({}, d, { seri: d.seri || String(i + 1) }));
   if (!dokumen.length) catatan.push(t("y.pdfc.peb.dokumen"));

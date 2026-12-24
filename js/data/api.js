@@ -77,8 +77,8 @@ async function ambilSemuaBaris(susun) {
     error: {
       code: "TERPOTONG",
       message: tt(
-        `Data lebih dari ${maks} baris${total != null ? ` (${total.toLocaleString("id-ID")})` : ""}: tidak dimuat supaya tidak tampil separuh. Saring datanya di database.`,
-        `More than ${maks} rows${total != null ? ` (${total.toLocaleString("id-ID")})` : ""}: not loaded so it does not show half the data. Filter the data in the database.`,
+        `Datanya lebih dari ${maks} baris${total != null ? ` (${total.toLocaleString("id-ID")})` : ""}, jadi tidak ditampilkan supaya tidak tampil separuh.`,
+        `There are more than ${maks} row(s)${total != null ? ` (${total.toLocaleString("id-ID")})` : ""}, so nothing is shown rather than half of the data.`,
       ),
       dimuat: semua.length,
       total,
@@ -149,13 +149,14 @@ async function loadShipments(opsi) {
   });
 
   selaraskanPrediksi();
+  const baruTiba = tandaiTiba();
 
   // PENTING: render() harus dipanggil di sini
   shipmentsLoaded = true;
   render();
   siapkanLartasLatar();
 
-  await syncArrivedStatuses();
+  await syncArrivedStatuses(baruTiba);
 }
 
 /* PREDIKSI DISELARASKAN DI MEMORI, SEBELUM DIGAMBAR.
@@ -172,8 +173,7 @@ function selaraskanPrediksi() {
      lama akan tetap dipakai untuk data baru, dan perkiraan basi lebih
      berbahaya daripada tidak belajar sama sekali — ia terlihat pasti. */
   if (typeof resetPredictionLearning === "function") resetPredictionLearning();
-  // Saran kapal/pesawat dari riwayat baru bisa disusun setelah datanya sampai (saat senggang, sesudah papan tergambar)
-  if (typeof jadwalkanDatalistCarrier === "function") jadwalkanDatalistCarrier();
+  if (typeof tandaiDatalistCarrierBasi === "function") tandaiDatalistCarrierBasi();
   if (typeof applyPredictionToAll === "function") {
     applyPredictionToAll(data.import);
   }
@@ -207,7 +207,7 @@ async function terapkanJadwalTersimpan(baris) {
     console.error(e);
     return loadShipments();
   }
-  await syncArrivedStatuses();
+  await syncArrivedStatuses(tandaiTiba());
 }
 
 /* Database HS Code disiapkan di LATAR sesudah papan tergambar: tanda
@@ -242,16 +242,17 @@ function gambarUlangSesudahLatar() {
 
    Dirapikan sekali tiap aplikasi dibuka. Hanya untuk peran exim: viewer
    tidak punya izin menulis, dan mencobanya hanya akan ditolak RLS.
------------------------------------------------------------------- */
-async function syncArrivedStatuses() {
-  if (typeof canEdit === "function" && !canEdit()) return;
 
-  const tertinggal = [];
-  ["import", "export"].forEach((mode) => {
-    shipmentsNeedingArrivalSync(data[mode]).forEach((s) =>
-      tertinggal.push({ mode, s }),
-    );
-  });
+   tandaiTiba() menandai di MEMORI sebelum papan digambar, jadi papannya
+   cukup digambar sekali; syncArrivedStatuses() menuliskannya ke database.
+------------------------------------------------------------------ */
+function tandaiTiba() {
+  if (typeof canEdit === "function" && !canEdit()) return [];
+  const tertinggal = ["import", "export"].flatMap((mode) => shipmentsNeedingArrivalSync(data[mode]).map((s) => ({ s, lama: s.status })));
+  tertinggal.forEach((x) => (x.s.status = "arrived"));
+  return tertinggal;
+}
+async function syncArrivedStatuses(tertinggal) {
   if (!tertinggal.length) return;
 
   const ids = tertinggal.map((x) => x.s.id);
@@ -265,11 +266,10 @@ async function syncArrivedStatuses() {
   if (error) {
     // Tampilan tetap benar; hanya penyelarasan database yang gagal.
     console.error("Gagal menyelaraskan status tiba:", error);
+    tertinggal.forEach((x) => (x.s.status = x.lama));
     return;
   }
 
-  tertinggal.forEach((x) => (x.s.status = "arrived"));
-  render();
   showToast(
     t("x.jadwal.ditandai.tiba", { n: ids.length }),
     "dark",
@@ -330,12 +330,8 @@ function showDbErrorState() {
       <div class="state-icon"><i class="bi bi-plug"></i></div>
       <div class="state-title">${tt("Data tidak bisa dimuat", "Data could not be loaded")}</div>
       <div class="state-desc">${tt(
-        `Sambungan ke database gagal. Periksa <code>SUPABASE_URL</code> dan
-        <code>SUPABASE_ANON_KEY</code> di <b>js/config.js</b>, lalu pastikan
-        <b>schema-migration.sql</b> sudah dijalankan di Supabase SQL Editor.`,
-        `The database connection failed. Check <code>SUPABASE_URL</code> and
-        <code>SUPABASE_ANON_KEY</code> in <b>js/config.js</b>, then make sure
-        <b>schema-migration.sql</b> has been run in the Supabase SQL Editor.`,
+        "Data gagal dimuat dari database. Periksa <code>SUPABASE_URL</code> dan <code>SUPABASE_ANON_KEY</code> di <b>js/config.js</b>, dan pastikan <b>schema-migration.sql</b> sudah dijalankan di Supabase.",
+        "The data could not be loaded from the database. Check <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> in <b>js/config.js</b>, and make sure <b>schema-migration.sql</b> has been run in Supabase.",
       )}</div>
       <button type="button" class="btn btn-teal" data-muat-ulang-jadwal>
         <i class="bi bi-arrow-clockwise"></i> ${tt("Coba muat ulang", "Try reloading")}
@@ -360,6 +356,8 @@ const kolomOpsional = (berkas, id, en) => ({
 });
 const KOLOM_OPSIONAL = {
   vehicle_no: kolomOpsional("migration-vehicle-no.sql", "No. Kendaraan", "Vehicle No."),
+  seal: kolomOpsional("migration-kontainer-seal.sql", "No. Seal", "Seal No."),
+  container_type: kolomOpsional("migration-kontainer-seal.sql", "Tipe Kontainer", "Container Type"),
   ls: kolomOpsional("migration-ls-tanggal-dokumen.sql", "LS", "LS"),
   invoice_date: kolomOpsional("migration-ls-tanggal-dokumen.sql", "Tanggal Invoice", "Invoice Date"),
   master_bl_date: kolomOpsional("migration-ls-tanggal-dokumen.sql", "Tanggal Master B/L-AWB", "Master B/L-AWB Date"),
@@ -471,17 +469,17 @@ function peringatkanKolomBarang(lebur, ditinggal) {
   showToast(
     lebur && kode
       ? tt(
-          `Jadwal tersimpan, tetapi database belum mengenal kolom barang CEISA: Kode Barang, Merek, Tipe, Ukuran & Spesifikasi Lain digabung ke Uraian, ${kode} belum tersimpan. Jalankan ${berkas} di Supabase (aman diulang).`,
-          `Schedule saved, but the database does not know the CEISA item columns yet: Item Code, Brand, Type, Size & Other Specification were merged into the Description, ${kode} was not saved. Run ${berkas} in Supabase (safe to re-run).`,
+          `Jadwal tersimpan, tetapi ${kode} belum. Kode Barang, Merek, Tipe, Ukuran, dan Spesifikasi Lain digabung dulu ke Uraian. Jalankan ${berkas} di Supabase, lalu simpan lagi.`,
+          `Schedule saved, but ${kode} was not. Item Code, Brand, Type, Size and Other Specification were merged into the Description for now. Run ${berkas} in Supabase, then save again.`,
         )
       : lebur
         ? tt(
-            `Jadwal tersimpan, tetapi kolom Kode Barang, Merek, Tipe, Ukuran & Spesifikasi Lain belum: database belum mengenal kolomnya, jadi isinya digabung ke Uraian. Jalankan ${berkas} di Supabase (aman diulang).`,
-            `Schedule saved, but Item Code, Brand, Type, Size & Other Specification were not: the database does not know the columns yet, so they were merged into the Description. Run ${berkas} in Supabase (safe to re-run).`,
+            `Jadwal tersimpan, tetapi Kode Barang, Merek, Tipe, Ukuran, dan Spesifikasi Lain digabung dulu ke Uraian. Supaya terpisah, jalankan ${berkas} di Supabase, lalu simpan lagi.`,
+            `Schedule saved, but Item Code, Brand, Type, Size and Other Specification were merged into the Description for now. To keep them separate, run ${berkas} in Supabase, then save again.`,
           )
         : tt(
-            `Jadwal tersimpan, tetapi ${kode} belum: database belum mengenal kolomnya. Jalankan ${berkas} di Supabase (aman diulang).`,
-            `Schedule saved, but ${kode} was not: the database does not know the column yet. Run ${berkas} in Supabase (safe to re-run).`,
+            `Jadwal tersimpan, tetapi ${kode} belum. Jalankan ${berkas} di Supabase, lalu simpan lagi.`,
+            `Schedule saved, but ${kode} was not. Run ${berkas} in Supabase, then save again.`,
           ),
     "warning",
   );
@@ -525,8 +523,8 @@ function peringatkanKolomJadwal(tertinggal) {
   if (!tertinggal.length || typeof showToast !== "function") return;
   const nama = tertinggal.map((k) => k.nama).join(", ");
   const berkas = [...new Set(tertinggal.map((k) => k.berkas))].join(" & ");
-  showToast(tt(`Jadwal tersimpan, tetapi ${nama} belum: database belum mengenal kolomnya. Jalankan ${berkas} di Supabase (aman diulang).`,
-    `Schedule saved, but ${nama} was not: the database does not know the column yet. Run ${berkas} in Supabase (safe to re-run).`), "warning");
+  showToast(tt(`Jadwal tersimpan, tetapi ${nama} belum. Jalankan ${berkas} di Supabase, lalu simpan lagi.`,
+    `Schedule saved, but ${nama} was not. Run ${berkas} in Supabase, then save again.`), "warning");
 }
 
 /* Satu kolom yang belum dikenal dibuang per percobaan -- beberapa kolom
@@ -722,7 +720,7 @@ async function updateShipmentRecord(id, payload, items, stops, asal, opsi) {
         return jadwal;
       }
       if (typeof o.saatBentrok !== "function") {
-        const e = new Error(tt("Jadwal ini sudah diubah pengguna lain sejak dibuka. Muat ulang versi terbarunya dulu.", "This schedule was changed by another user since it was opened. Reload its latest version first."));
+        const e = new Error(tt("Pengguna lain sudah mengubah jadwal ini sejak Anda membukanya. Muat ulang versi terbarunya dulu.", "Another user changed this schedule after you opened it. Reload the latest version first."));
         e.code = "BENTROK";
         throw e;
       }
@@ -739,7 +737,7 @@ async function updateShipmentRecord(id, payload, items, stops, asal, opsi) {
       if (typeof realtimeCatatTulis === "function") realtimeCatatTulis("shipments", id);
     }
     if (rpcSimpanJadwalAda) {
-      throw new Error(tt("Jadwal ini terus diubah pengguna lain. Coba simpan lagi sebentar lagi.", "This schedule keeps being changed by another user. Try saving again shortly."));
+      throw new Error(tt("Pengguna lain masih mengubah jadwal ini. Tunggu sebentar, lalu simpan lagi.", "Another user is still changing this schedule. Wait a moment, then save again."));
     }
   }
   const pilih = ["*"]
@@ -809,8 +807,8 @@ async function simpanTanggalPabrik(id, tanggal) {
   }
   throw new Error(
     tt(
-      `Mengatur Tanggal Dibutuhkan di Pabrik sebagai viewer butuh pembaruan database: minta admin menjalankan ${BERKAS_MIGRASI_TANGGAL_PABRIK} di Supabase.`,
-      `Setting the Needed at Factory date as a viewer needs a database update: ask an admin to run ${BERKAS_MIGRASI_TANGGAL_PABRIK} in Supabase.`,
+      `Sebagai Viewer, Anda belum bisa mengisi Dibutuhkan di Pabrik. Minta admin menjalankan ${BERKAS_MIGRASI_TANGGAL_PABRIK} di Supabase.`,
+      `As a Viewer you can't set Needed at Factory yet. Ask the admin to run ${BERKAS_MIGRASI_TANGGAL_PABRIK} in Supabase.`,
     ),
   );
 }

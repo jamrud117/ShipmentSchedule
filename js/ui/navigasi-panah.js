@@ -74,8 +74,8 @@ function setelModePanah(nyala) {
   document.body.classList.toggle("mode-panah", modePanah);
   showToast(
     modePanah
-      ? tt("Mode Navigasi Panah AKTIF — ← → ↑ ↓ pindah antarkotak isian. Tekan Ctrl+` lagi untuk mematikan.", "Arrow Navigation Mode ON — ← → ↑ ↓ move between fields. Press Ctrl+` again to turn it off.")
-      : tt("Mode Navigasi Panah NONAKTIF — tombol panah kembali menggeser kursor teks.", "Arrow Navigation Mode OFF — the arrow keys move the text cursor again."),
+      ? tt("Navigasi panah aktif: ← → ↑ ↓ pindah antarkotak isian. Tekan Ctrl+` lagi untuk mematikan.", "Arrow navigation is on: ← → ↑ ↓ move between fields. Press Ctrl+` again to turn it off.")
+      : tt("Navigasi panah mati: tombol panah kembali menggeser kursor teks.", "Arrow navigation is off: the arrow keys move the text cursor again."),
     modePanah ? "info" : "success",
     { judul: modePanah ? tt("Navigasi Panah Aktif", "Arrow Navigation On") : tt("Navigasi Panah Nonaktif", "Arrow Navigation Off") },
   );

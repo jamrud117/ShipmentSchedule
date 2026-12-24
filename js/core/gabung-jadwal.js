@@ -112,7 +112,9 @@ const LABEL_KOLOM_JADWAL = {
   forwarder_pic: ["PIC Forwarder", "Forwarder PIC"],
   vessel: ["Vessel / Flight", "Vessel / Flight"],
   voyage: ["No. Voyage / Flight", "Voyage / Flight No."],
-  container: ["No. Kontainer/Seal", "Container/Seal No."],
+  container: ["No. Kontainer", "Container No."],
+  seal: ["No. Seal", "Seal No."],
+  container_type: ["Tipe Kontainer", "Container Type"],
   vehicle_no: ["No. Kendaraan", "Vehicle No."],
   muatan: ["Jenis Muatan", "Load Type"],
   etd: ["ETD", "ETD"],
@@ -193,5 +195,7 @@ function nilaiKolomTampil(kolom, v) {
   const s = String(v);
   if (/^\d{4}-\d{2}-\d{2}(T|$)/.test(s) && typeof fmtDate === "function") return fmtDate(s.slice(0, 10));
   if (kolom === "transport") return s === "udara" ? tt("Udara", "Air") : s === "laut" ? tt("Laut", "Sea") : s;
+  // Tipe kontainer tersimpan sebagai kode CEISA: "5 - Reefer/Refrigerated"
+  if (kolom === "container_type" && typeof teksTipeKontainer === "function") return teksTipeKontainer(s);
   return s.length > 80 ? s.slice(0, 77) + "…" : s;
 }

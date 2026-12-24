@@ -48,7 +48,7 @@ function suratPilihKepalaHtml() {
 
 function suratPilihSelHtml(r) {
   if (!suratPilihBoleh(r)) {
-    const ket = escapeAttr(tt("Surat lain hanya nomor — tidak ada cetakan untuk dipilih", "Other letters are number-only — nothing to print"));
+    const ket = escapeAttr(tt("Surat jenis lain hanya punya nomor, jadi tidak ada cetakannya", "Other letters only have a number, so there is nothing to print"));
     return `<td class="dn-col-pilih" data-label=""><input type="checkbox" class="dn-centang" disabled aria-label="${ket}" title="${ket}"></td>`;
   }
   const label = escapeAttr(tt(`Pilih surat ${r.doc_number || ""}`, `Select letter ${r.doc_number || ""}`));
@@ -133,12 +133,12 @@ async function suratBuatUnduhan(rows, bentuk) {
     const gagal = suratFotoGagal(peta);
     showToast(
       gagal
-        ? tt(`${n} surat diunduh. ${gagal} foto lampiran tidak bisa diambil — ditandai "[Foto tidak ditemukan]".`, `${n} letters downloaded. ${gagal} attachment photo(s) could not be fetched — marked "[Foto tidak ditemukan]".`)
+        ? tt(`${n} surat diunduh. ${gagal} foto lampiran gagal diambil dan ditandai "[Foto tidak ditemukan]".`, `${n} letter(s) downloaded. ${gagal} attachment photo(s) could not be loaded and are marked "[Foto tidak ditemukan]".`)
         : n === 1
           ? tt("Surat diunduh.", "The letter was downloaded.")
           : bentuk === "gabung"
             ? tt(`${n} surat diunduh dalam satu berkas Word.`, `${n} letters downloaded in one Word file.`)
-            : tt(`${n} surat diunduh — satu berkas Word per surat, dalam satu ZIP.`, `${n} letters downloaded — one Word file per letter, in one ZIP.`),
+            : tt(`${n} surat diunduh dalam satu ZIP, satu berkas Word per surat.`, `${n} letter(s) downloaded in one ZIP, one Word file each.`),
       gagal ? "warning" : "success",
     );
   } catch (e) {
@@ -191,8 +191,8 @@ function suratUnduhPilihan() {
         type: "select",
         value: "zip",
         options: [
-          { value: "zip", label: tt("Satu berkas Word per surat — dalam satu ZIP", "One Word file per letter — in one ZIP") },
-          { value: "gabung", label: tt("Gabung jadi satu berkas Word — tiap surat halaman baru", "Combine into one Word file — each letter on a new page") },
+          { value: "zip", label: tt("Satu berkas Word per surat, dalam satu ZIP", "One Word file per letter, in one ZIP") },
+          { value: "gabung", label: tt("Gabung jadi satu berkas Word, tiap surat di halaman baru", "Combine into one Word file, each letter on a new page") },
         ],
       },
     ],

@@ -84,12 +84,12 @@ function fundInvoicePeriksa(teks) {
      tagihan ganda praktis mati untuk semuanya. */
   if (fundDocNoKata(rapi).every((k) => FUND_DOCNO_KATA_UMUM.indexOf(k) >= 0))
     return tt(
-      `"${rapi}" ada di hampir semua nama vendor — No. Invoice semua vendor akan boleh sama, tanpa penjagaan tagihan ganda. Tulis nama vendornya, mis. JNE.`,
-      `"${rapi}" appears in almost every vendor name — every vendor's Invoice No would be allowed to repeat, with no duplicate-invoice check. Enter the vendor's own name, e.g. JNE.`,
+      `"${rapi}" ada di hampir semua nama vendor, jadi tagihan ganda tidak akan ketahuan di vendor mana pun. Tulis nama vendornya, mis. JNE.`,
+      `"${rapi}" is in almost every vendor name, so duplicate bills would go unnoticed for every vendor. Write the vendor's name, e.g. JNE.`,
     );
   if (fundInvoiceSama.indexOf(rapi) >= 0) return tt(`${rapi} sudah ada di daftar.`, `${rapi} is already on the list.`);
   if (fundInvoiceSama.length >= FUND_INVOICE_MAKS)
-    return tt(`Daftar sudah penuh (${FUND_INVOICE_MAKS} vendor).`, `The list is full (${FUND_INVOICE_MAKS} vendors).`);
+    return tt(`Daftar sudah penuh (${FUND_INVOICE_MAKS} vendor).`, `The list is full (${FUND_INVOICE_MAKS} vendor(s)).`);
   return "";
 }
 
@@ -117,7 +117,7 @@ function fundInvoiceGambar() {
               aria-label="${escapeAttr(tt(`Hapus ${v} dari daftar`, `Remove ${v} from the list`))}"><i class="bi bi-x-lg" aria-hidden="true"></i></button></span>`,
         )
         .join("")
-    : `<span class="dn-aturan-kosong">${escapeHtml(tt("Daftar kosong — No. Invoice semua vendor diperiksa.", "The list is empty — every vendor's Invoice No is checked."))}</span>`;
+    : `<span class="dn-aturan-kosong">${escapeHtml(tt("Daftarnya kosong, jadi No. Invoice semua vendor diperiksa.", "The list is empty, so every vendor's Invoice No. is checked."))}</span>`;
   const kotak = $("#fundInvoiceBox");
   if (kotak) kotak.classList.toggle("is-sibuk", fundInvoiceSibuk);
 }
@@ -202,8 +202,8 @@ async function fundInvoiceSimpan(daftarBaru) {
     fundInvoiceTerapkan();
     showToast(
       tt(
-        "Aturan No. Invoice gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan.",
-        "The Invoice No rule could not be saved. Make sure migration-report-settings.sql has been run.",
+        "Aturan No. Invoice gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
+        "The Invoice No. rule could not be saved. Make sure migration-report-settings.sql has been run in Supabase.",
       ),
       "danger",
     );
@@ -231,8 +231,8 @@ async function fundInvoiceTambah() {
     const tampil = kena.slice(0, 4).join(", ") + (kena.length > 4 ? ` +${kena.length - 4}` : "");
     showToast(
       kena.length
-        ? tt(`${vendor} ditambahkan: No. Invoice boleh sama untuk ${tampil}.`, `${vendor} added: Invoice No may repeat for ${tampil}.`)
-        : tt(`${vendor} ditambahkan: No. Invoice boleh sama untuk vendor ini.`, `${vendor} added: Invoice No may repeat for this vendor.`),
+        ? tt(`${vendor} ditambahkan. No. Invoice boleh sama untuk ${tampil}.`, `${vendor} added. The Invoice No. may repeat for ${tampil}.`)
+        : tt(`${vendor} ditambahkan. No. Invoice vendor ini boleh sama.`, `${vendor} added. This vendor's Invoice No. may repeat.`),
       "dark",
     );
   }
@@ -243,7 +243,7 @@ async function fundInvoiceHapus(vendor) {
   if (!requireEdit()) return;
   if (await fundInvoiceSimpan(fundInvoiceSama.filter((v) => v !== vendor))) {
     showToast(
-      tt(`${vendor} dihapus dari daftar: No. Invoice vendor ini kembali diperiksa.`, `${vendor} removed: this vendor's Invoice No is checked again.`),
+      tt(`${vendor} dihapus dari daftar. No. Invoice vendor ini diperiksa lagi.`, `${vendor} removed. This vendor's Invoice No. is checked again.`),
       "dark",
     );
   }

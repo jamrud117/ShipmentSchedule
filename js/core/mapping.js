@@ -27,6 +27,13 @@ const FIELD_MAP = {
   vessel: "vessel",
   voyage: "voyage",
   container: "container",
+  /* Nomor segel & tipe peti kemas -- isian sendiri sejak 21 Des 2026
+     (dulu ikut di isian "Container/Seal Number"). containerType = KODE
+     TIPE KONTAINER CEISA ("1" General/Dry Cargo ... "99" Lain-lain,
+     TIPE_KONTAINER di helpers.js). Kolom baru,
+     migration-kontainer-seal.sql (KOLOM_OPSIONAL). */
+  seal: "seal",
+  containerType: "container_type",
   /* Nomor kendaraan / nomor polisi truk pengangkut (mis. "B 9123 KXT").
      Kolom baru -- migration-vehicle-no.sql. */
   vehicleNo: "vehicle_no",

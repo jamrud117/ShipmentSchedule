@@ -407,7 +407,7 @@ async function prDariBerkas(berkas) {
   if (!berkas) return;
   const pdf = /pdf$/i.test(berkas.type || "") || /\.pdf$/i.test(berkas.name || "");
   if (!pdf && !ocrAdalahGambar(berkas)) {
-    showToast(tt("Pilih PDF atau gambar (JPG / PNG) Formulir Pengajuan Pembelian.", "Choose a PDF or image (JPG / PNG) of the Purchase Request form."), "warning");
+    showToast(tt("Pilih PDF atau gambar (JPG / PNG) dari form PR.", "Choose a PDF or image (JPG / PNG) of the PR form."), "warning");
     return;
   }
   const tombol = document.getElementById("btnPoDariPr");
@@ -420,17 +420,17 @@ async function prDariBerkas(berkas) {
     const baca = await prBacaBerkas(berkas, lapor);
     const h = bacaPrDariHalaman(baca.halaman);
     if (!h || (!h.items.length && !h.prNo)) {
-      showToast(tt("Berkas ini tidak terbaca sebagai Formulir Pengajuan Pembelian (PR). Isi form secara manual, atau coba scan yang lebih jelas.",
-        "This file could not be read as a Purchase Request (PR) form. Fill in the form by hand, or try a clearer scan."), "warning", { judul: tt("PR tidak terbaca", "PR not readable") });
+      showToast(tt("Berkas ini tidak terbaca sebagai form PR. Coba scan yang lebih jelas, atau isi formnya sendiri.",
+        "This file could not be read as a PR form. Try a clearer scan, or fill in the form yourself."), "warning", { judul: tt("PR tidak terbaca", "PR not readable") });
       return;
     }
     const isi = () => {
       prIsiForm(h);
       const n = h.items.length;
-      const ragu = baca.ocr && baca.kepercayaan && baca.kepercayaan < 70 ? tt(" Hasil scan kurang jelas — periksa teliti.", " The scan is not very clear — check carefully.") : "";
+      const ragu = baca.ocr && baca.kepercayaan && baca.kepercayaan < 70 ? tt(" Hasil scan kurang jelas, jadi periksa dengan teliti.", " The scan is not very clear, so check it carefully.") : "";
       showToast(
-        tt(`PR ${h.prNo || ""} terbaca: ${n} barang. Cocokkan dengan PR aslinya sebelum mengajukan — PO-nya dibuat di tab PO lewat Linked PR.${ragu}`,
-          `PR ${h.prNo || ""} read: ${n} item${n === 1 ? "" : "s"}. Check it against the original PR before submitting — create its PO in the PO tab via Linked PR.${ragu}`).replace(/\s+/g, " "),
+        tt(`PR ${h.prNo || ""} terbaca: ${n} barang. Cocokkan dulu dengan PR aslinya sebelum diajukan. PO-nya dibuat di tab PO lewat Linked PR.${ragu}`,
+          `PR ${h.prNo || ""} read: ${n} item(s). Check it against the original PR before submitting. Create its PO on the PO tab with Linked PR.${ragu}`).replace(/\s+/g, " "),
         ragu ? "warning" : "success",
         { judul: tt("Isi dari PR", "Filled from PR") },
       );
@@ -440,9 +440,9 @@ async function prDariBerkas(berkas) {
     if (prAdaIsi()) {
       if (typeof hideToast === "function") hideToast();
       showConfirm(
-        tt("Form PR sudah berisi. Ganti isinya dengan PR dari berkas ini?", "The PR form already has data. Replace it with the PR from this file?"),
+        tt("Isi form PR sekarang diganti dengan PR dari berkas ini.", "The PR form's current contents are replaced with the PR from this file."),
         isi,
-        { title: tt("Ganti isi PR?", "Replace the PR?"), confirmText: tt("Ganti Isi PR", "Replace PR"), icon: "bi-arrow-repeat" },
+        { title: tt("Ganti Isi Form PR?", "Replace the PR Form?"), confirmText: tt("Ganti Isi Form", "Replace Form"), tone: "warning", icon: "bi-arrow-repeat" },
       );
     } else isi();
   } catch (err) {

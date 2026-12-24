@@ -198,12 +198,12 @@ function cardNotesHtml(s) {
   <div class="card-notes">
     <div class="card-notes-head">
       <span><i class="bi bi-chat-left-text"></i> ${tt("Kronologi &amp; Catatan", "Timeline &amp; Notes")}${log.length ? ` (${log.length})` : ""}</span>
-      ${sisa > 0 ? `<span class="card-notes-more">${tt(`+${sisa} lagi — buka Edit untuk lihat semua`, `+${sisa} more — open Edit to see all`)}</span>` : ""}
+      ${sisa > 0 ? `<span class="card-notes-more">${tt(`+${sisa} lagi. Buka Edit untuk melihat semua`, `+${sisa} more. Open Edit to see all`)}</span>` : ""}
     </div>
     <div class="card-notes-list">${list}</div>
     <div class="card-note-add">
       <input type="text" class="card-note-input" data-note-input="${s.id}" enterkeyhint="send"
-             aria-label="${tt("Tambah kronologi — tanggal &amp; jam dicatat otomatis", "Add a timeline note — date &amp; time are recorded automatically")}"
+             aria-label="${tt("Tambah catatan. Tanggal dan jamnya dicatat otomatis", "Add a note. Its date and time are recorded automatically")}"
              placeholder="${tt("Tulis kronologi, Enter untuk kirim", "Write a timeline note, Enter to send")}" />
       <button type="button" class="btn-note-send" data-action="addNote" data-id="${s.id}" data-pintasan="Enter"
               title="${tt("Kirim kronologi", "Send timeline note")}" aria-label="${tt("Kirim kronologi", "Send timeline note")}">

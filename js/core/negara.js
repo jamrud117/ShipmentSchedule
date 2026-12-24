@@ -289,6 +289,7 @@ const ALIAS_NEGARA = {
   "PR CHINA": "CN",
   "PEOPLES REPUBLIC OF CHINA": "CN",
   "PEOPLE S REPUBLIC OF CHINA": "CN",
+  "CHINA PEOPLE S REPUBLIC OF": "CN",
   "REPUBLIC OF CHINA": "TW",
   "TAIWAN ROC": "TW",
   "TAIWAN R O C": "TW",
@@ -308,6 +309,13 @@ const ALIAS_NEGARA = {
   UAE: "AE",
   "U A E": "AE",
   HONGKONG: "HK",
+  "REPUBLIC OF INDONESIA": "ID",
+  "SOCIALIST REPUBLIC OF VIET NAM": "VN",
+  "SOCIALIST REPUBLIC OF VIETNAM": "VN",
+  "KINGDOM OF THAILAND": "TH",
+  "REPUBLIC OF SINGAPORE": "SG",
+  "REPUBLIC OF THE PHILIPPINES": "PH",
+  "REPUBLIC OF INDIA": "IN",
 };
 
 let negaraPerNama = null;
@@ -327,7 +335,8 @@ function petaNamaNegara() {
 /* Teks apa pun -> kode negara, "" bila tidak dikenal. Dikenali: kodenya
    sendiri ("kr"), label saran ("KR — Korea Selatan · ..."), bentuk
    cetakan PIB ("KOREA, REPUBLIC OF (KR)"), dan nama -- Indonesia, ISO,
-   atau sebutan lazim ("Korea Selatan", "South Korea", "KOREA"). */
+   atau sebutan lazim ("Korea Selatan", "South Korea", "KOREA"; e-COO:
+   "THE REPUBLIC OF KOREA"). */
 function kodeNegara(teks) {
   const s = String(teks == null ? "" : teks).trim();
   if (!s) return "";
@@ -336,7 +345,8 @@ function kodeNegara(teks) {
   if (m && NEGARA_PER_KODE.has(m[1])) return m[1];
   m = /\(\s*([A-Z]{2})\s*\)\s*$/.exec(besar);
   if (m && NEGARA_PER_KODE.has(m[1])) return m[1];
-  return petaNamaNegara().get(kunciNamaNegara(s)) || "";
+  const kunci = kunciNamaNegara(s);
+  return petaNamaNegara().get(kunci) || petaNamaNegara().get(kunci.replace(/^THE /, "")) || "";
 }
 
 // Nama negara dalam bahasa aktif: Indonesia, atau nama Inggris yang lazim

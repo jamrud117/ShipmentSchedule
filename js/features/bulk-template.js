@@ -44,7 +44,7 @@ function templateRowsImport() {
   const b2 = kosong.slice();
   b2[IMPORT_IDX.ITEM] = "NAMA BARANG KEDUA";
   b2[IMPORT_IDX.HS] = "39269099";
-  b2[IMPORT_IDX.DESC] = "Barang kedua pada pengiriman yang SAMA";
+  b2[IMPORT_IDX.DESC] = tt("Barang kedua di pengiriman yang sama", "Second item of the same shipment");
   b2[IMPORT_IDX.QTY] = 4;
   b2[IMPORT_IDX.SAT] = "SET";
   b2[IMPORT_IDX.AMOUNT] = 800;
@@ -74,7 +74,7 @@ function templateRowsExport() {
 
   const b2 = kosong.slice();
   b2[EXPORT_IDX.HS] = "73269099";
-  b2[EXPORT_IDX.DESC] = "Barang kedua pada pengiriman yang SAMA";
+  b2[EXPORT_IDX.DESC] = tt("Barang kedua di pengiriman yang sama", "Second item of the same shipment");
   b2[EXPORT_IDX.QTY] = 1;
   b2[EXPORT_IDX.AMOUNT] = 5000;
 
@@ -86,28 +86,28 @@ function templateRowsExport() {
    jadwal saat berkasnya diunggah kembali. */
 function templateCatatanRows(mode) {
   const umum = [
-    ["Kolom", "Keterangan"],
-    ["NO", "Nomor urut pengiriman. Diisi HANYA pada baris pertama tiap pengiriman."],
+    [tt("Kolom", "Column"), tt("Keterangan", "Notes")],
+    ["NO", tt("Nomor urut pengiriman. Cukup diisi di baris pertama tiap pengiriman.", "Shipment number. Only fill it in on the first row of each shipment.")],
     [
-      "(baris barang)",
-      "Satu pengiriman boleh punya banyak barang: isi kolom barang saja, kosongkan kolom pengiriman.",
+      tt("Beberapa barang", "Several items"),
+      tt("Satu pengiriman boleh berisi banyak barang. Di baris berikutnya, isi kolom barangnya saja.", "A shipment can hold many items. On the next rows, fill in only the item columns."),
     ],
-    ["Tanggal", "Isi sebagai TANGGAL Excel, bukan teks. Format tampilan bebas."],
-    ["Angka", "Tanpa pemisah ribuan dan tanpa simbol mata uang."],
-    ["HS CODE", "8 digit. Titik dan tanda hubung boleh, akan dibersihkan otomatis."],
-    ["Baris kosong", "Diabaikan. Aman untuk memberi jarak antar pengiriman."],
-    ["Urutan kolom", "Jangan diubah, jangan ada kolom disisipkan atau dihapus."],
+    [tt("Tanggal", "Dates"), tt("Isi sebagai tanggal Excel, bukan teks. Bentuk tampilannya bebas.", "Enter them as Excel dates, not text. Any display format works.")],
+    [tt("Angka", "Numbers"), tt("Tanpa pemisah ribuan dan tanpa simbol mata uang.", "No thousands separators and no currency symbols.")],
+    ["HS CODE", tt("8 digit. Titik dan tanda hubung boleh ditulis.", "8 digits. Dots and hyphens are fine.")],
+    [tt("Baris kosong", "Empty rows"), tt("Tidak dibaca, jadi boleh dipakai untuk memisahkan pengiriman.", "Ignored, so you can use them to separate shipments.")],
+    [tt("Urutan kolom", "Column order"), tt("Jangan diubah. Jangan menambah atau menghapus kolom.", "Do not change it. Do not add or delete columns.")],
   ];
   const khusus =
     mode === "import"
       ? [
-          ["PACKAGE", 'Jumlah + jenis, mis. "5 BOX". Total koli dijumlah otomatis.'],
-          ["TARIF", "Persen bea masuk. Isi 5% atau 0,05 — keduanya terbaca."],
-          ["SAT", "Satuan barang, mis. PCS / SET / KG."],
+          ["PACKAGE", tt('Jumlah dan jenisnya, mis. "5 BOX". Totalnya dijumlahkan sendiri.', 'Count and type, e.g. "5 BOX". The total is added up for you.')],
+          ["TARIF", tt("Tarif bea masuk. Tulis 5% atau 0.05.", "Import duty rate. Write 5% or 0.05.")],
+          ["SAT", tt("Satuan barang, mis. PCS, SET, atau KG.", "Unit of the item, e.g. PCS, SET, or KG.")],
         ]
       : [
-          ["PACKAGE", 'Dimensi P*L*T dalam cm, mis. "82*82*75". CBM dihitung otomatis.'],
-          ["CONSIGNEE", "Nama pembeli di luar negeri."],
+          ["PACKAGE", tt('Ukuran P*L*T dalam cm, mis. "82*82*75". CBM-nya dihitung sendiri.', 'Dimensions L*W*H in cm, e.g. "82*82*75". The CBM is worked out for you.')],
+          ["CONSIGNEE", tt("Nama pembeli di luar negeri.", "Name of the buyer abroad.")],
         ];
   return umum.concat(khusus);
 }
@@ -157,7 +157,7 @@ async function susunTemplateBulk(mode) {
     kolomPersen: m === "import" ? IMPORT_IDX.TARIF : null,
   });
 
-  const wsCatatan = wb.addWorksheet("CARA MENGISI");
+  const wsCatatan = wb.addWorksheet(tt("CARA MENGISI", "HOW TO FILL IN"));
   const catatan = templateCatatanRows(m);
   isiSheet(wsCatatan, catatan[0], catatan.slice(1), {});
   wsCatatan.getColumn(1).width = 22;
@@ -177,8 +177,8 @@ async function susunTemplateBulk(mode) {
 
   showToast(
     tt(
-      `Template Bulk ${m === "import" ? "Import" : "Export"} diunduh. Isi lembar "${namaSheet}", jangan ubah urutan kolomnya.`,
-      `Bulk ${m === "import" ? "Import" : "Export"} template downloaded. Fill in the "${namaSheet}" sheet and keep the column order.`,
+      `Template Bulk ${m === "import" ? "Import" : "Export"} diunduh. Isi lembar "${namaSheet}" dan biarkan urutan kolomnya.`,
+      `Bulk ${m === "import" ? "Import" : "Export"} template downloaded. Fill in the "${namaSheet}" sheet and keep its column order.`,
     ),
     "success",
   );

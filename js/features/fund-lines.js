@@ -227,7 +227,7 @@ function terapkanRumusKotak(el, persen) {
   if (!isFinite(hasil)) {
     el.classList.add("fl-rumus-salah");
     el.title = tt(
-      "Rumus tidak valid. Contoh: =1,000+500, =2,200,000*10%, =(1,000+500)/2",
+      "Rumusnya salah. Contoh: =1,000+500, =2,200,000*10%, =(1,000+500)/2",
       "Invalid formula. Examples: =1,000+500, =2,200,000*10%, =(1,000+500)/2",
     );
     return false;
@@ -706,6 +706,80 @@ function fundTanpaPecahAwb(p) {
   return /inland|truck/i.test(jenis);
 }
 
+/* TIPE MOBIL TRUCKING. Ongkos truk dihitung per RIT menurut tipe mobilnya,
+   dan satu invoice kerap memuat beberapa mobil -- jadi tiap baris rincian
+   pengajuan Trucking menyebut tipenya (`mobil`) dan jumlah ritnya (`rit`,
+   kosong = 1). Kolomnya memakai lajur BL/AWB, yang tidak dipakai Trucking.
+   Tipe yang sudah tertulis di uraiannya ("Trucking CDD Long Cirebon-Gresik")
+   terpilih sendiri. Dibandingkan antar vendor di Banding Quotation.
+   Tipe lain yang pernah dipakai di pengajuan lama ikut jadi pilihan
+   (fundMobilRiwayat, diisi fundVendorMuat). */
+const FUND_TIPE_MOBIL = ["GRANDMAX", "CDE ENGKEL", "CDD", "CDD LONG", "FUSO", "TRONTON"];
+const FUND_MOBIL_LAIN = "__mobil-lain__";
+// Tulisan lain untuk tipe yang sama
+const FUND_MOBIL_SEBUTAN = { "GRAND MAX": "GRANDMAX", "GRAN MAX": "GRANDMAX", GRANMAX: "GRANDMAX", ENGKEL: "CDE ENGKEL", CDE: "CDE ENGKEL", CDDL: "CDD LONG", "COLT DIESEL DOUBLE LONG": "CDD LONG", "COLT DIESEL DOUBLE": "CDD", "COLT DIESEL ENGKEL": "CDE ENGKEL" };
+let fundMobilRiwayat = [];
+const fundMobilRapikan = (teks) => {
+  const nama = pilihanRapikan(teks).toUpperCase();
+  return FUND_MOBIL_SEBUTAN[nama] || nama;
+};
+const fundTipeMobil = () => FUND_TIPE_MOBIL.concat(fundMobilRiwayat);
+function fundMobilCatat(nama) {
+  const n = fundMobilRapikan(nama);
+  if (n && !fundTipeMobil().includes(n)) fundMobilRiwayat.push(n);
+  return n;
+}
+// Tipe mobil yang disebut sebuah uraian; yang paling panjang dulu (CDD LONG sebelum CDD)
+function fundMobilDariUraian(uraian) {
+  const teks = ` ${String(uraian || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ")} `;
+  const sebutan = fundTipeMobil().concat(Object.keys(FUND_MOBIL_SEBUTAN)).sort((a, b) => b.length - a.length).find((x) => teks.includes(` ${x} `));
+  return sebutan ? fundMobilRapikan(sebutan) : "";
+}
+// `mobil` belum pernah dipilih = menurut uraiannya; "" = bukan ongkos mobil (tol, bongkar, ...)
+const fundMobilBaris = (b) => (barisDiskon(b) ? "" : b.mobil == null ? fundMobilDariUraian(b.desc) : b.mobil);
+const fundRitBaris = (b) => parseLooseNumber(b && b.rit) || 1;
+function fundPilihanMobilHtml(kini) {
+  const daftar = fundTipeMobil().concat(kini && !fundTipeMobil().includes(kini) ? kini : []);
+  return `<option value="">—</option>${daftar.map((n) => `<option value="${escapeAttr(n)}"${n === kini ? " selected" : ""}>${escapeHtml(n)}</option>`).join("")}<option value="${FUND_MOBIL_LAIN}">${escapeHtml(tt("+ Tipe lain…", "+ Another type…"))}</option>`;
+}
+// "+ Tipe lain…": namanya ditanyakan, lalu pakai(nama)
+function fundMobilTambah(pakai) {
+  showPrompt({
+    title: tt("Tipe mobil lain", "Another truck type"),
+    icon: "bi-truck",
+    okText: tt("Pakai", "Use"),
+    fields: [{ key: "nama", label: tt("Tipe mobil", "Truck type"), placeholder: tt("Cth: WINGBOX, TRAILER 40", "e.g. WINGBOX, TRAILER 40") }],
+    onSubmit: (v) => {
+      const nama = fundMobilCatat(v.nama);
+      if (!nama) return tt("Tipe mobil harus diisi.", "The truck type is required.");
+      pakai(nama);
+      return true;
+    },
+  });
+}
+
+/* DESCRIPTION OTOMATIS (23 Des 2026, permintaan pengguna). Jenis Pengeluaran
+   Freight + Jenis Transaksi Trucking: uraian ongkos mobil terisi
+   "Transportation Cost (GrandMax)" dan ikut berganti bersama tipe mobil
+   barisnya. Uraian yang diketik sendiri atau terbaca dari invoice tidak
+   pernah ditimpa; jenisnya diganti ke yang lain = yang terisi di sini
+   dikosongkan lagi. Baris yang baru berisi uraian ini tanpa nilai masih
+   dihitung baris kosong (fundBarisBerisi). */
+const FUND_RE_ONGKOS_MOBIL = /^Transportation Cost(?: \([^()]+\))?$/i;
+const fundUraianMobil = (mobil) => "Transportation Cost" + (mobil ? ` (${mobil === "GRANDMAX" ? "GrandMax" : fundKataJudul(mobil)})` : "");
+const fundUraianOtomatis = (b) => !barisDiskon(b) && FUND_RE_ONGKOS_MOBIL.test(String(b.desc || "").trim());
+const fundBarisBerisi = (b) => String(b.amount || "").trim() !== "" || (String(b.desc || "").trim() !== "" && !fundUraianOtomatis(b));
+let fundUraianTerisi = false; // form ini sedang memakai uraian otomatis
+function fundIsiUraianMobil() {
+  const pengeluaran = document.querySelector('[data-docnum-panel="fund"] [data-dn="expenseType"]');
+  const pakai = !!pengeluaran && pengeluaran.value === "Freight" && fundTanpaPecahAwb({ transactionType: fundTransaksiForm() });
+  fundLines.forEach((b) => {
+    if (pakai && !barisDiskon(b) && (!String(b.desc || "").trim() || fundUraianOtomatis(b))) b.desc = fundUraianMobil(fundMobilBaris(b));
+    else if (!pakai && fundUraianTerisi && fundUraianOtomatis(b)) b.desc = "";
+  });
+  fundUraianTerisi = pakai;
+}
+
 /* "8771 4421 8723 / 877334611529" -> [{ kunci: "877144218723",
    teks: "8771 4421 8723" }, { ... }]. Pemisahnya "/", koma, titik koma,
    "|" atau baris baru; spasi DI DALAM satu nomor bukan pemisah. Nomor
@@ -867,14 +941,19 @@ function fundTautanAwbHilang(lines, blAwb) {
 /* Tautan BL/AWB baris yang akan disimpan: kunci baku; dibuang kalau
    pengajuannya menagih kurang dari dua BL/AWB (tidak ada yang perlu
    dipisahkan). Tautan ke nomor yang hilang dibiarkan -- ditolak saat
-   disimpan, supaya pengguna yang memutuskan. */
+   disimpan, supaya pengguna yang memutuskan. Tipe mobil & rit hanya
+   tersimpan di pengajuan Trucking. */
 function fundRapikanTautanAwb(lines, blAwb, transaksi) {
-  const banyak = fundDaftarAwb(blAwb).length > 1 && !fundTanpaPecahAwb({ transactionType: transaksi });
+  const truk = fundTanpaPecahAwb({ transactionType: transaksi });
+  const banyak = fundDaftarAwb(blAwb).length > 1 && !truk;
   return (Array.isArray(lines) ? lines : []).map((b) => {
     const k = kunciAlnum(b && b.awb);
     const salinan = Object.assign({}, b);
     if (k && banyak) salinan.awb = k;
     else delete salinan.awb;
+    if (truk && !barisDiskon(b)) salinan.mobil = fundMobilBaris(b);
+    else delete salinan.mobil;
+    if (!salinan.mobil || !parseLooseNumber(b.rit)) delete salinan.rit;
     return salinan;
   });
 }
@@ -901,7 +980,7 @@ function fundLineDiskonBaru(tarif, pos) {
    tanpa PPN (di form tarif lamanya tetap diingat selama diubah). */
 function fundLinesBersih(lines) {
   return normalisasiBarisDana(lines)
-    .filter((b) => String(b.desc || "").trim() !== "" || String(b.amount || "").trim() !== "")
+    .filter(fundBarisBerisi)
     .map(fundBarisDariSimpanan)
     .map((b) => (fundLineNonPkp(b) ? Object.assign(b, { ppnRate: 0 }) : b));
 }
@@ -952,8 +1031,8 @@ function pilihanPphHtml(b) {
   const r = fundLinePphRate(b);
   return FUND_PPH_RATES.map((x) => `<option value="${x}"${x === r ? " selected" : ""}>${x}%</option>`).join("");
 }
-const judulPphTerkunci = () => tt("Tanpa PPH 23: baris PKP yang tidak dipungut PPN. Pilih PTKP bila penagihnya Perusahaan Tidak Kena Pajak.",
-  "No PPH 23: a PKP line without VAT. Choose PTKP when the biller is not a taxable company (PKP).");
+const judulPphTerkunci = () => tt("Tanpa PPH 23, karena baris ini tidak dipungut PPN. Pilih PTKP kalau penagihnya bukan Pengusaha Kena Pajak.",
+  "No PPH 23, because this line has no VAT. Choose PTKP if the biller is not VAT-registered.");
 
 /* Nominal diskon dalam rupiah, di KOTAK BACA-SAJA sebaris dengan kotak
    isiannya -- bukan teks di bawahnya, yang membuat baris diskon lebih
@@ -1035,8 +1114,19 @@ function selAwbHtml(b, daftar) {
     </select></td>`;
 }
 
-function barisRincianHtml(b, i, v, ppn, daftarAwb, pph) {
-  const kolomAwb = daftarAwb && daftarAwb.length > 1 ? selAwbHtml(b, daftarAwb) : "";
+// Sel tipe mobil & jumlah rit (Trucking), di lajur BL/AWB; baris diskon mengikuti pos di atasnya
+const fundJudulMobil = () => tt("Tipe Mobil × Rit", "Truck Type × Trips");
+function selMobilHtml(b) {
+  if (barisDiskon(b)) return '<td class="fl-awb"></td>';
+  return `<td class="fl-awb" data-label="${escapeAttr(fundJudulMobil())}"><div class="fl-mobil">
+      <select data-fl-f="mobil" aria-label="${escapeAttr(tt("Tipe mobil", "Truck type"))}" data-tanpa-judul>${fundPilihanMobilHtml(fundMobilBaris(b))}</select>
+      <input type="text" data-fl-f="rit" inputmode="numeric" value="${escapeAttr(b.rit || "")}" placeholder="1" aria-label="${escapeAttr(tt("Jumlah rit", "Number of trips"))}" title="${escapeAttr(tt("Jumlah rit (perjalanan) di baris ini", "Number of trips on this line"))}">
+    </div></td>`;
+}
+
+// `lajur` = isi lajur BL/AWB: daftar BL/AWB (dua nomor atau lebih), "truk", atau kosong
+function barisRincianHtml(b, i, v, ppn, lajur, pph) {
+  const kolomAwb = lajur === "truk" ? selMobilHtml(b) : lajur && lajur.length > 1 ? selAwbHtml(b, lajur) : "";
   const tombolHapus = `
         <td class="fl-act">
           <button type="button" class="rm-row" data-fl-del="${i}" title="${escapeAttr(t("f.hapus.baris"))}" aria-label="${escapeAttr(t("f.hapus.baris"))}">
@@ -1064,14 +1154,14 @@ function barisRincianHtml(b, i, v, ppn, daftarAwb, pph) {
     return `
       <tr data-fl="${i}">
         <td class="fl-no">${i + 1}</td>
-        <td class="fl-desc"><input type="text" data-fl-f="desc" value="${escapeAttr(b.desc || "")}" placeholder="${escapeAttr(t("f.uraian"))}" aria-label="${escapeAttr(t("f.uraian"))}"></td>${kolomAwb}
+        <td class="fl-desc" data-label="${escapeAttr(t("f.uraian"))}"><input type="text" data-fl-f="desc" value="${escapeAttr(b.desc || "")}" placeholder="${escapeAttr(t("f.uraian"))}" aria-label="${escapeAttr(t("f.uraian"))}"></td>${kolomAwb}
         <td class="fl-amt" data-label="${labelNilai}">${kotakNilai}</td>${selTarif}
       </tr>`;
   }
   return `
       <tr data-fl="${i}" class="fl-row-diskon">
         <td class="fl-no">${i + 1}</td>
-        <td class="fl-desc">
+        <td class="fl-desc" data-label="${escapeAttr(t("f.uraian"))}">
           <div class="fl-desc-diskon">
             <span class="fl-tag-diskon">${escapeHtml(tt("Diskon", "Discount"))}</span>
             <input type="text" data-fl-f="desc" value="${escapeAttr(b.desc || "")}" placeholder="${escapeAttr(tt("Keterangan diskon", "Discount description"))}" aria-label="${escapeAttr(tt("Keterangan diskon", "Discount description"))}">
@@ -1193,6 +1283,8 @@ function perbaruiJudulKelompok() {
 
 // Jumlah kolom tabel rincian (judul kelompok dokumen & baris tawaran Salin ke bawah selebar tabel)
 const fundKolomRincian = (pakaiAwb) => (pakaiAwb ? 10 : 9);
+// Banyaknya BL/AWB di isian saat tabel terakhir digambar (Trucking: 0)
+let fundAwbTergambar = 0;
 
 function renderFundLines() {
   const body = document.getElementById("fundLinesBody");
@@ -1201,19 +1293,23 @@ function renderFundLines() {
   fundLines = normalisasiBarisDana(fundLines);
   if (!fundLines.length) fundLines = [fundLineBaru()];
   if (fundDokumen.length) fundLinesUrutkan();
+  fundIsiUraianMobil();
   const nilai = fundLineValues(fundLines);
   const ppn = fundLinePpnDaftar(fundLines, nilai, fundMataForm(), fundPayeeForm());
   const pph = fundLinePphDaftar(fundLines, nilai, fundMataForm(), fundPayeeForm());
-  // Kolom BL/AWB hanya saat pengajuan ini menagih dua BL/AWB atau lebih
-  const daftarAwb = fundAwbForm();
-  const pakaiAwb = daftarAwb.length > 1;
+  // Kolom BL/AWB hanya saat pengajuan ini menagih dua BL/AWB atau lebih; Trucking: tipe mobil
+  const truk = fundTanpaPecahAwb({ transactionType: fundTransaksiForm() });
+  const lajur = truk ? "truk" : fundAwbForm();
+  const pakaiAwb = truk || lajur.length > 1;
+  fundAwbTergambar = truk ? 0 : lajur.length;
   const tabel = body.closest("table");
   if (tabel) {
     tabel.classList.toggle("fund-lines--awb", pakaiAwb);
+    tabel.querySelector("th.fl-awb").textContent = truk ? fundJudulMobil() : "BL/AWB";
     // Kolom Nilai selebar tiga kotak hanya bila ada baris diskon
     tabel.classList.toggle("fund-lines--diskon", fundLines.some(barisDiskon));
   }
-  const baris = (b, i) => barisRincianHtml(b, i, nilai[i], ppn[i], daftarAwb, pph[i]);
+  const baris = (b, i) => barisRincianHtml(b, i, nilai[i], ppn[i], lajur, pph[i]);
   if (!fundDokumen.length) {
     body.innerHTML = fundLines.map(baris).join("");
   } else {
@@ -1296,7 +1392,7 @@ function gambarKakiRincian() {
       ${r.totalDiskon ? `<div class="fl-sum fl-sum--minus"><span>${escapeHtml(tt("Total Diskon", "Total Discount"))}</span><b>${fundUangForm(r.totalDiskon, true)}</b></div>` : ""}
       <div class="fl-sum"><span>${escapeHtml(t("f.total.ppn"))}</span><b>${fundUangForm(r.totalPpn)}</b></div>
       <div class="fl-sum fl-sum--minus"><span>${escapeHtml(labelPotonganPph(r.tarifPph))}</span><b>${fundUangForm(r.pph, true)}</b></div>
-      <div class="fl-sum fl-sum--total"><span>GRAND TOTAL</span><b${r.adaManual ? ` title="${escapeAttr(tt("Termasuk total dokumen yang disesuaikan manual", "Includes manually adjusted document totals"))}"` : ""}>${fundUangForm(r.grandTotal)}</b></div>
+      <div class="fl-sum fl-sum--total"><span>GRAND TOTAL</span><b${r.adaManual ? ` title="${escapeAttr(tt("Termasuk total dokumen yang diketik sendiri", "Includes document totals typed by hand"))}"` : ""}>${fundUangForm(r.grandTotal)}</b></div>
       ${kakiPerDokumenHtml(r)}
       ${kakiPerAwbHtml()}`;
 }
@@ -1312,7 +1408,7 @@ function kotakTotalHtml(x, label, k) {
   const manual = k ? !!(x.manualBagian && x.manualBagian[k]) : x.manual;
   const minus = k === "totalDiskon" || k === "pph";
   const teks = formatNilai(nilai);
-  const judul = tt(`${label} bisa diubah bila berbeda pembulatan dengan invoice / hitungan finance`, `${label} can be changed when its rounding differs from the invoice / finance`);
+  const judul = tt(`Ubah ${label} kalau pembulatannya berbeda dengan invoice atau hitungan Finance`, `Change the ${label} if its rounding differs from the invoice or Finance`);
   const kunci = k ? `data-fl-bagian="${escapeAttr(x.id)}" data-fl-bagian-k="${k}"` : `data-fl-total="${escapeAttr(x.id)}"`;
   // rapat tanpa spasi di tepi: teks kakinya tetap "GRAND TOTALRp. 1,234" seperti angka tebal dulu
   return `<label class="fl-total-ubah${manual ? " is-manual" : ""}" title="${escapeAttr(judul)}"><span class="fl-total-satuan">${minus ? "- " : ""}${escapeHtml(satuan === "Rp" ? "Rp." : satuan)}</span> `
@@ -1336,8 +1432,8 @@ function catatanTotalHtml(x, k) {
     const besar = Math.abs(selisih) > (fundRupiahPenuh(fundMataForm()) ? 100 : 1);
     const teksSelisih = `${selisih > 0 ? "+" : "−"}${formatNilai(Math.abs(selisih))}`;
     return `<div class="fl-total-catatan${besar ? " is-besar" : ""}" ${atribut}>
-        <span><i class="bi ${besar ? "bi-exclamation-triangle" : "bi-pencil-square"}" aria-hidden="true"></i> ${escapeHtml(tt(`Disesuaikan manual · hitungan sistem ${fundUangForm(sistem)} (selisih ${teksSelisih})${besar ? " — selisihnya besar, periksa lagi" : ""}`,
-          `Adjusted manually · system total ${fundUangForm(sistem)} (difference ${teksSelisih})${besar ? " — a large difference, double-check" : ""}`))}</span>
+        <span><i class="bi ${besar ? "bi-exclamation-triangle" : "bi-pencil-square"}" aria-hidden="true"></i> ${escapeHtml(tt(`Diketik sendiri · hitungan aplikasi ${fundUangForm(sistem)} (selisih ${teksSelisih})${besar ? ". Selisihnya besar, periksa lagi" : ""}`,
+          `Typed by hand · app total ${fundUangForm(sistem)} (difference ${teksSelisih})${besar ? ". That is a large difference, check it" : ""}`))}</span>
         <button type="button" class="btn-quiet fl-total-kembali" ${tombol}><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> ${escapeHtml(tt("Kembalikan", "Reset"))}</button>
       </div>`;
   }
@@ -1347,8 +1443,8 @@ function catatanTotalHtml(x, k) {
   if (lama && fundSen(lama.hitung) !== fundSen(sistemKini)) {
     const nama = k ? FUND_LABEL_TOTAL[k](x) : "TOTAL";
     return `<div class="fl-total-catatan is-lepas" ${atribut}>
-        <span><i class="bi bi-info-circle" aria-hidden="true"></i> ${escapeHtml(tt(`${nama} manual ${fundUangForm(lama.nilai)} dilepas karena rinciannya berubah — ubah lagi bila perlu.`,
-          `Manual ${nama} ${fundUangForm(lama.nilai)} released because the lines changed — adjust again if needed.`))}</span>
+        <span><i class="bi bi-info-circle" aria-hidden="true"></i> ${escapeHtml(tt(`${nama} yang Anda ketik (${fundUangForm(lama.nilai)}) dilepas karena rinciannya berubah. Ketik lagi bila perlu.`,
+          `The ${nama} you typed (${fundUangForm(lama.nilai)}) was cleared because the lines changed. Type it again if needed.`))}</span>
       </div>`;
   }
   return "";
@@ -1506,6 +1602,7 @@ function kakiPerAwbHtml() {
 }
 
 function setFundLines(lines) {
+  fundUraianTerisi = false;
   fundLines = Array.isArray(lines) && lines.length ? lines.map(fundBarisDariSimpanan) : [fundLineBaru()];
   renderFundLines();
 }
@@ -1617,7 +1714,7 @@ const fundLinesBodyEl = document.getElementById("fundLinesBody");
    "input" DAN "change": peramban memicu "input" lebih dulu, dan tabel yang
    digambar ulang di sana membuat "change" jatuh ke <select> yang sudah lepas. */
 // Isian <select> baris rincian: disimpan & tabel digambar ulang (fundPilihanBerubah)
-const FUND_ISIAN_PILIHAN = ["ppnRate", "discType", "awb", "pkp", "pphRate"];
+const FUND_ISIAN_PILIHAN = ["ppnRate", "discType", "awb", "pkp", "pphRate", "mobil"];
 /* Status pajak disimpan hanya bila PTKP; tarif PPH hanya bila bukan 2% (bawaan):
    data lama & baris bawaan tetap tanpa isian ini. */
 function fundSetelPilihan(b, f, nilai) {
@@ -1630,12 +1727,30 @@ function fundSetelPilihan(b, f, nilai) {
     else delete b.pphRate;
   } else b[f] = nilai;
 }
+/* Banyak isian sekaligus dari baris di atasnya (salin-baris.js):
+   ubah = [{ i: nomor baris, k: isian, v: nilai kotaknya }]; tabelnya cukup
+   digambar ulang sekali. */
+function fundSalinTerapkan(ubah) {
+  ubah.forEach(({ i, k, v }) => {
+    const b = fundLines[i];
+    if (!b) return;
+    if (FUND_ISIAN_PILIHAN.includes(k)) fundSetelPilihan(b, k, v);
+    else b[k] = k === "amount" ? nilaiKotakDana(v, kotakPersen(b, k)) : v;
+  });
+  renderFundLines();
+}
 function fundPilihanBerubah(tr, f, nilai) {
   const idx = Number(tr.dataset.fl);
   if (!fundLines[idx]) return;
+  if (nilai === FUND_MOBIL_LAIN) {
+    // Dropdown kembali ke pilihannya dulu; batal mengisi = tidak ada yang berubah
+    renderFundLines();
+    fundMobilTambah((nama) => fundPilihanBerubah(tr, f, nama));
+    return;
+  }
   fundSetelPilihan(fundLines[idx], f, nilai);
   renderFundLines();
-  if (f === "awb" || f === "ppnRate" || f === "pkp" || f === "pphRate") fundSalinTawarkan(idx, f);
+  if (f !== "discType") fundSalinTawarkan(idx, f);
 }
 if (fundLinesBodyEl) {
   fundLinesBodyEl.addEventListener("input", (e) => {
@@ -1656,6 +1771,12 @@ if (fundLinesBodyEl) {
     // hanya sel hitungan, supaya fokus tidak direbut dari kotak yang sedang diketik.
     if (FUND_ISIAN_PILIHAN.includes(f)) return fundPilihanBerubah(tr, f, e.target.value);
     baris[f] = f === "amount" ? nilaiKotakDana(e.target.value, kotakPersen(baris, f)) : e.target.value;
+    // Tipe mobil yang belum dipilih sendiri mengikuti uraian yang diketik
+    const mobil = f === "desc" && tr.querySelector('[data-fl-f="mobil"]');
+    if (mobil) {
+      if (fundUraianOtomatis(baris) && fundMobilDariUraian(baris.desc)) delete baris.mobil;
+      mobil.value = fundMobilBaris(baris);
+    }
     perbaruiHitunganRincian();
   });
   /* Pilihan (tarif PPN, jenis diskon) DISIMPAN di sini juga sebelum
@@ -1663,8 +1784,13 @@ if (fundLinesBodyEl) {
      kebetulan ikut terpicu pada <select> di peramban modern. */
   fundLinesBodyEl.addEventListener("change", (e) => {
     const f = e.target.dataset.flF;
-    if (!FUND_ISIAN_PILIHAN.includes(f)) return;
     const tr = e.target.closest("[data-fl]");
+    // Uraian ongkos mobil yang dikosongkan terisi lagi (tanpa menggambar ulang: fokusnya sudah pindah)
+    if (f === "desc" && tr && fundUraianTerisi && !e.target.value.trim()) {
+      fundIsiUraianMobil();
+      e.target.value = fundLines[Number(tr.dataset.fl)].desc || "";
+    }
+    if (!FUND_ISIAN_PILIHAN.includes(f)) return;
     if (tr) fundPilihanBerubah(tr, f, e.target.value);
   });
   // Pindah kotak = rumus dihitung, seperti menekan Enter.
@@ -1710,6 +1836,8 @@ const FUND_SALIN_LABEL = {
   ppnRate: () => "PPN",
   pkp: () => fundJudulStatusPajak(),
   pphRate: () => "PPH",
+  mobil: () => tt("Tipe Mobil", "Truck Type"),
+  rit: () => tt("Jumlah Rit", "Trips"),
   desc: () => tt("Uraian", "Description"),
   amount: () => tt("Nilai", "Amount"),
 };
@@ -1732,6 +1860,7 @@ function fundSalinNilai(b, f) {
   if (f === "ppnRate") return String(fundLineRate(b));
   if (f === "pkp") return fundLineNonPkp(b) ? FUND_NON_PKP : "pkp";
   if (f === "pphRate") return String(fundLinePphRate(b));
+  if (f === "mobil") return fundMobilBaris(b);
   return String(b[f] == null ? "" : b[f]).trim();
 }
 
@@ -1746,7 +1875,7 @@ function fundSalinTeks(b, f) {
   if (f === "pkp") return fundLineNonPkp(b) ? FUND_PTKP_LABEL : "PKP";
   if (f === "pphRate") return `${fundLinePphRate(b)}%`;
   if (f === "amount") return isiKotakNilai(b) || "0";
-  return String(b[f] || "").trim() || tt("(kosong)", "(empty)");
+  return fundSalinNilai(b, f) || tt("(kosong)", "(empty)");
 }
 
 // Nama kelompok dokumen baris `idx` ("Invoice IN-WL2611-00037"), "" bila pengajuannya satu dokumen
@@ -1794,15 +1923,18 @@ function fundSalinKeBawah(idx, f) {
   const perubahan = [];
   sasaran.forEach((i) => {
     const b = fundLines[i];
-    if (fundSalinNilai(b, f) === fundSalinNilai(sumber, f)) return;
-    perubahan.push({ i, f, lama: b[f], baru: sumber[f], desc: String(b.desc || "") });
-    if (sumber[f] === undefined) delete b[f]; // PKP / PPH 2% bawaan: tanpa isian
-    else b[f] = sumber[f];
+    if (fundSalinNilai(b, f) === fundSalinNilai(sumber, f) || (f === "mobil" && barisDiskon(b))) return;
+    // Uraian & nilai pos biaya tidak menimpa baris diskon di bawahnya (dan sebaliknya); pajak & BL/AWB-nya ikut
+    if ((f === "desc" || f === "amount") && barisDiskon(b) !== barisDiskon(sumber)) return;
+    const baru = f === "mobil" ? fundMobilBaris(sumber) : sumber[f];
+    perubahan.push({ i, f, lama: b[f], baru, desc: String(b.desc || "") });
+    if (baru === undefined) delete b[f]; // PKP / PPH 2% bawaan: tanpa isian
+    else b[f] = baru;
   });
   renderFundLines();
   if (!perubahan.length) {
     fundSalinBarisInfo(idx, `<i class="bi bi-check2" aria-hidden="true"></i> <span class="fl-salin-teks">${escapeHtml(
-      sasaran.length ? tt("Baris di bawahnya sudah sama.", "The lines below already match.") : tt("Tidak ada baris di bawahnya dalam dokumen ini.", "No lines below in this document."),
+      sasaran.length ? tt("Baris di bawahnya sudah sama.", "The lines below already match.") : tt("Tidak ada baris lain di bawahnya di dokumen ini.", "There are no more lines below in this document."),
     )}</span>`);
     return 0;
   }
@@ -2009,7 +2141,7 @@ if (fundDokListEl) {
     if (!del) return;
     const id = del.dataset.fdDel;
     const dok = fundDokumen.find((d) => d.id === id);
-    const isi = fundLines.filter((b) => String(b.dok || "") === id && (String(b.desc || "").trim() || parseRupiah(b.amount)));
+    const isi = fundLines.filter((b) => String(b.dok || "") === id && fundBarisBerisi(b));
     const hapus = () => {
       fundDokumen = fundDokumen.filter((d) => d.id !== id);
       fundLines = fundLines.filter((b) => String(b.dok || "") !== id);
@@ -2017,10 +2149,12 @@ if (fundDokListEl) {
       renderFundLines();
     };
     if (!isi.length || typeof showConfirm !== "function") return hapus();
-    const nama = `${fundDokNama(dok.jenis)}${dok.nomor ? " " + dok.nomor : ""}`;
     showConfirm(
-      tt(`${nama} beserta ${isi.length} baris rinciannya akan dihapus dari pengajuan ini. Dokumen lain tidak berubah.`,
-        `${nama} and its ${isi.length} cost line(s) will be removed from this request. Other documents stay as they are.`),
+      {
+        teks: tt("Dokumen ini dan baris biayanya dihapus dari pengajuan.", "This document and its cost lines are removed from the request."),
+        rincian: [[fundDokNama(dok.jenis), dok.nomor || "—"], [tt("Baris Biaya", "Cost Lines"), tt(`${isi.length} baris ikut dihapus`, `${isi.length} line(s) removed too`)]],
+        catatan: tt("Dokumen lain di pengajuan ini tidak berubah.", "Other documents in this request do not change."),
+      },
       hapus,
       { title: tt(`Hapus ${fundDokNama(dok.jenis)}?`, `Remove ${fundDokNama(dok.jenis)}?`), confirmText: tt(`Hapus ${fundDokNama(dok.jenis)}`, `Remove ${fundDokNama(dok.jenis)}`), icon: "bi-trash3" });
   });
@@ -2028,8 +2162,13 @@ if (fundDokListEl) {
 // Nomor invoice utama diketik -> judul kelompok utama ikut
 document.addEventListener("input", (e) => {
   if (e.target.closest('[data-docnum-panel="fund"] [data-dn="invoiceNo"]') && fundDokumen.length) perbaruiJudulKelompok();
-  // BL/AWB diketik -> kolom & pilihan BL/AWB di rincian, dan bagian per BL/AWB
-  if (e.target.closest('[data-docnum-panel="fund"] [data-dn="blAwb"]')) renderFundLines();
+  /* BL/AWB diketik -> kolom & pilihan BL/AWB di rincian, dan bagian per BL/AWB.
+     Rinciannya baru menyebut nomor itu bila ada dua atau lebih (sebelum atau
+     sesudah ketikan ini); selain itu cukup petunjuk ukurannya yang ikut. */
+  if (e.target.closest('[data-docnum-panel="fund"] [data-dn="blAwb"]')) {
+    if (fundAwbTergambar > 1 || fundAwbForm().length > 1) renderFundLines();
+    else fundSelaraskanIsianAwb();
+  }
 });
 
 /* Jenis transaksi berganti -> Trucking menyembunyikan pemisahan per
@@ -2049,9 +2188,25 @@ function fundSelaraskanIsianAwb() {
   el.dataset.enPh = darat ? "DO / delivery note number" : "BL / AWB number";
   const teks = activeLang === "en" ? el.dataset.enPh : el.dataset.idEnPh;
   if (el.placeholder !== teks) el.placeholder = teks;
+  // Ukuran kiriman; Trucking dihitung per rit (tipe mobil & rit di tiap baris rincian)
+  const ukuran = document.getElementById("fundUkuran");
+  if (!ukuran) return;
+  ukuran.hidden = darat;
+  ukuran.querySelector('[for="dn-fund-beratKg"]').textContent = fundLabelBerat(fundTransaksiForm());
+  // Volume tiga desimal seperti di B/L, juga pengajuan lama yang tersimpan "0.26"
+  const volume = ukuran.querySelector('[data-dn="volumeCbm"]');
+  if (volume.value && document.activeElement !== volume) volume.value = bqVolumeRapi(volume.value);
+  // Kotak yang kosong menyebut angka jadwalnya; dicari ulang hanya bila BL/AWB / bahasanya berganti
+  const kunci = [activeLang, typeof data === "undefined" || !data ? 0 : (data.import || []).length + (data.export || []).length, el.value.trim()].join("|");
+  if (ukuran.dataset.awb === kunci) return;
+  ukuran.dataset.awb = kunci;
+  const petunjuk = el.value.trim() ? bqPetunjukUkuran(el.value) : {};
+  ukuran.querySelectorAll("[data-dn]").forEach((x) => (x.placeholder = petunjuk[x.dataset.dn] || ""));
 }
+// Berat di invoice udara = berat tagih (chargeable weight); selainnya berat kotor
+const fundLabelBerat = (transaksi) => (/^Air/.test(transaksi) ? tt("Berat Tagih (kg)", "Chargeable Weight (kg)") : tt("Berat Kotor (kg)", "Gross Weight (kg)"));
 document.addEventListener("change", (e) => {
-  if (!e.target.closest('[data-docnum-panel="fund"] [data-dn="transactionType"]')) return;
+  if (!e.target.closest('[data-docnum-panel="fund"] :is([data-dn="transactionType"], [data-dn="expenseType"])')) return;
   fundSelaraskanIsianAwb();
   renderFundLines();
 });

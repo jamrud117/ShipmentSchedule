@@ -404,8 +404,8 @@ function mstPesanMigrasi(kolom) {
         ? ["HS Code", "The HS Code needs"]
         : ["Nilai (USD)", "Values (USD) need"];
   return tt(
-    `${apa} butuh pembaruan database: jalankan ${berkas} di Supabase (SQL Editor), lalu muat ulang halaman ini.`,
-    `${what} a database update: run ${berkas} in Supabase (SQL Editor), then reload this page.`,
+    `${apa} butuh pembaruan database. Jalankan ${berkas} di Supabase, lalu muat ulang halaman ini.`,
+    `${what} a database update. Run ${berkas} in Supabase, then reload this page.`,
   );
 }
 const mstPesanMigrasiPib = () => mstPesanMigrasi("pibs");
@@ -736,13 +736,13 @@ function mstKetNilai(b) {
       );
     case "selisih":
       return tt(
-        `Unit sudah habis, tapi nilai invoicenya masih kurang ${mstFmtUang(b.nilaiSisa)} dari nilai masterlist.`,
+        `Unitnya sudah habis, tetapi nilai invoicenya masih kurang ${mstFmtUang(b.nilaiSisa)} dari nilai masterlist.`,
         `All units are used, but the invoice value is still ${mstFmtUang(b.nilaiSisa)} short of the masterlist value.`,
       );
     case "belum":
       return tt(
-        `${mstFmt(b.tanpaNilai)} realisasi belum dicatat nilainya — sisa nilai belum pasti.`,
-        `${mstFmt(b.tanpaNilai)} ${b.tanpaNilai === 1 ? "realization has" : "realizations have"} no value yet — the remaining value is not final.`,
+        `${mstFmt(b.tanpaNilai)} realisasi belum dicatat nilainya, jadi sisa nilainya belum pasti.`,
+        `${mstFmt(b.tanpaNilai)} ${b.tanpaNilai === 1 ? "realization has" : "realizations have"} no value yet, so the remaining value is not final.`,
       );
     default:
       return "";
@@ -845,18 +845,18 @@ function mstGambarPapan(ring) {
       `${mstFmt(ring.sisa)} masterlist quota ${unit(ring.sisa)} still available`,
     );
   } else {
-    judul.textContent = tt("Seluruh kuota masterlist sudah terealisasi", "All masterlist quota has been realized");
+    judul.textContent = tt("Semua kuota masterlist sudah terpakai", "All masterlist quota is used");
   }
 
   const b = (n) => `<b>${escapeHtml(mstFmt(n))}</b>`;
   const bagian = [
-    tt(`${b(ring.terpakai)} dari ${b(ring.kuota)} unit terealisasi`, `${b(ring.terpakai)} of ${b(ring.kuota)} units realized`),
-    tt(`${b(ring.bersisa)} dari ${b(ring.baris)} baris masih bersisa`, `${b(ring.bersisa)} of ${b(ring.baris)} lines still have quota`),
+    tt(`${b(ring.terpakai)} dari ${b(ring.kuota)} unit terpakai`, `${b(ring.terpakai)} of ${b(ring.kuota)} unit(s) used`),
+    tt(`${b(ring.bersisa)} dari ${b(ring.baris)} baris masih bersisa`, `${b(ring.bersisa)} of ${b(ring.baris)} line(s) with quota left`),
   ];
   // Nilai (USD) -- hanya dari baris yang nilai masterlist-nya sudah diisi
   if (ring.nilaiBaris) {
     const u = (n) => `<b>${escapeHtml(mstFmtUang(n))}</b>`;
-    bagian.push(tt(`nilai ${u(ring.nilaiTerpakai)} dari ${u(ring.nilaiKuota)} terealisasi`, `value ${u(ring.nilaiTerpakai)} of ${u(ring.nilaiKuota)} realized`));
+    bagian.push(tt(`nilai ${u(ring.nilaiTerpakai)} dari ${u(ring.nilaiKuota)} terpakai`, `value ${u(ring.nilaiTerpakai)} of ${u(ring.nilaiKuota)} used`));
   }
   if (masa) {
     bagian.push(
@@ -883,7 +883,7 @@ function mstGambarTersedia(baris) {
   if (!bersisa.length) {
     box.innerHTML = mstKosongHtml(
       "bi-check2-all",
-      tt("Seluruh kuota sudah terealisasi — tidak ada yang tersisa.", "All quota has been realized — nothing is left."),
+      tt("Semua kuota sudah terpakai.", "All quota is used."),
     );
     return;
   }
@@ -924,7 +924,7 @@ function mstGambarTersedia(baris) {
   if (habis > 0) {
     kaki.push(
       `<span>${escapeHtml(
-        tt(`${mstFmt(habis)} jenis mesin lain sudah habis terealisasi.`, `${mstFmt(habis)} other machine ${habis === 1 ? "type is" : "types are"} fully realized.`),
+        tt(`${mstFmt(habis)} jenis mesin lain sudah habis kuotanya.`, `${mstFmt(habis)} other machine ${habis === 1 ? "type is" : "types are"} fully used.`),
       )} <button type="button" class="mst-taut" data-mst-lihat-status="habis">${escapeHtml(tt("Lihat di daftar", "See in the list"))}</button></span>`,
     );
   }
@@ -972,8 +972,8 @@ function mstGambarDokumen() {
         ? ""
         : `<p class="mst-dok-ket"><i class="bi bi-info-circle" aria-hidden="true"></i> ${escapeHtml(
             tt(
-              "Masa berlaku belum diisi. Isi tanggalnya supaya pengingat masa berlaku muncul di sini.",
-              "The validity date is not filled in yet. Add it to see the expiry reminder here.",
+              "Masa berlakunya belum diisi. Isi tanggalnya supaya Anda diingatkan sebelum habis.",
+              "The validity date is missing. Fill it in to be reminded before it expires.",
             ),
           )}</p>`
     }
@@ -991,12 +991,12 @@ function mstGambarBelumDicatat() {
   if (!daftar.length) {
     box.innerHTML = `<div class="mst-perlu-kosong">
         <p><i class="bi bi-check2-circle" aria-hidden="true"></i> ${escapeHtml(
-          tt("Tidak ada jadwal import berfasilitas Masterlist yang belum dicatat.", "No import schedule with the Masterlist facility is waiting to be recorded."),
+          tt("Semua jadwal Import dengan fasilitas Masterlist sudah dicatat.", "Every Import schedule with the Masterlist facility has been recorded."),
         )}</p>
         <p class="mst-redup">${escapeHtml(
           tt(
-            "Jadwal import yang barangnya ditandai fasilitas Masterlist akan muncul di sini sampai nomor ajunya dicatat sebagai realisasi.",
-            "Import schedules whose items are tagged with the Masterlist facility appear here until their aju number is recorded as a realization.",
+            "Jadwal Import yang barangnya memakai fasilitas Masterlist muncul di sini sampai nomor ajunya dicatat sebagai realisasi.",
+            "Import schedules with items under the Masterlist facility show here until their aju number is recorded as a realization.",
           ),
         )}</p>
       </div>`;
@@ -1039,8 +1039,8 @@ function mstRincianRealisasiHtml(u, b) {
     isi.length > 1
       ? `<span class="mst-parsial" title="${escapeAttr(
           tt(
-            `Dikirim bertahap lewat ${isi.length} PIB; kuotanya dihitung sekali.`,
-            `Shipped in stages under ${isi.length} PIBs; the quota is counted once.`,
+            `Dikirim bertahap lewat ${isi.length} PIB. Kuotanya dihitung sekali.`,
+            `Shipped in stages under ${isi.length} PIBs. The quota is counted once.`,
           ),
         )}">${escapeHtml(tt(`${isi.length} PIB · parsial`, `${isi.length} PIBs · partial`))}</span>`
       : "";
@@ -1079,7 +1079,7 @@ function mstRincianNilaiHtml(b) {
   if (b.nilaiKuota == null) {
     const kalimat = [tt("Nilai masterlist baris ini belum diisi.", "This line's masterlist value is not filled in yet.")];
     if (b.nilaiTerpakai > 0) kalimat.push(tt(`Nilai invoice tercatat ${mstFmtUang(b.nilaiTerpakai)}.`, `Recorded invoice value: ${mstFmtUang(b.nilaiTerpakai)}.`));
-    if (canEdit()) kalimat.push(tt("Isi lewat Ubah baris supaya sisa nilainya terlacak.", "Fill it in with Edit line to track the remaining value."));
+    if (canEdit()) kalimat.push(tt("Isi lewat Ubah Baris supaya sisa nilainya ikut dihitung.", "Fill it in with Edit Line to track the remaining value."));
     return `<div class="mst-rinci-nilai">${label}<p class="mst-redup mst-nilai-kosong">${escapeHtml(kalimat.join(" "))}</p></div>`;
   }
   const isi = (dt, dd, kelas) => `<div><dt>${escapeHtml(dt)}</dt><dd${kelas ? ` class="${kelas}"` : ""}>${escapeHtml(dd)}</dd></div>`;
@@ -1145,8 +1145,8 @@ function mstUnitPibHtml(g) {
     (g.unitParsial
       ? `<span class="mst-parsial" title="${escapeAttr(
           tt(
-            `${mstFmt(g.unitParsial)} unit dikirim bertahap bersama PIB lain; di kuota dihitung sekali.`,
-            `${mstFmt(g.unitParsial)} ${g.unitParsial === 1 ? "unit" : "units"} shipped in stages with another PIB; counted once against the quota.`,
+            `${mstFmt(g.unitParsial)} unit dikirim bertahap dengan PIB lain, jadi kuotanya dihitung sekali.`,
+            `${mstFmt(g.unitParsial)} ${g.unitParsial === 1 ? "unit" : "units"} shipped in stages with another PIB, so the quota is counted once.`,
           ),
         )}">${escapeHtml((g.unit ? "+" : "") + tt(`${mstFmt(g.unitParsial)} parsial`, `${mstFmt(g.unitParsial)} partial`))}</span>`
       : "")
@@ -1168,8 +1168,8 @@ function mstTanggalBedaHtml(g) {
   if (!g.tanggalBeda) return "";
   const daftar = [...g.semuaTanggal].sort().map(fmtDate).join(", ");
   const ket = tt(
-    `Tanggal PIB ini belum sama di semua catatannya (${daftar}${g.tanpaTanggal ? `; ${mstFmt(g.tanpaTanggal)} belum bertanggal` : ""}). Samakan lewat Atur tanggal.`,
-    `This PIB's date differs between its records (${daftar}${g.tanpaTanggal ? `; ${mstFmt(g.tanpaTanggal)} undated` : ""}). Align them with Set date.`,
+    `Tanggal PIB ini berbeda di beberapa catatan (${daftar}${g.tanpaTanggal ? `; ${mstFmt(g.tanpaTanggal)} belum bertanggal` : ""}). Samakan lewat Atur Tanggal.`,
+    `This PIB has different dates in its records (${daftar}${g.tanpaTanggal ? `; ${mstFmt(g.tanpaTanggal)} undated` : ""}). Use Set Date to make them the same.`,
   );
   return `<i class="bi bi-exclamation-triangle-fill mst-tgl-beda" role="img" aria-label="${escapeAttr(ket)}" title="${escapeAttr(ket)}"></i>`;
 }
@@ -1417,7 +1417,7 @@ function mstGambarDaftar(baris) {
     box.innerHTML = mstKosongHtml(
       "bi-card-checklist",
       canEdit()
-        ? tt("Belum ada baris. Tambahkan lewat tombol Tambah baris di atas.", "No lines yet. Add one with the Add line button above.")
+        ? tt("Belum ada baris. Tambahkan lewat tombol Tambah Baris di atas.", "No lines yet. Add one with the Add Line button above.")
         : tt("Belum ada baris masterlist.", "No masterlist lines yet."),
     );
     mstGambarPaginasi(0);
@@ -1572,8 +1572,8 @@ async function loadMasterlist() {
       const pesan = mstKosongHtml(
         "bi-exclamation-triangle",
         tt(
-          "Gagal memuat masterlist. Pastikan migration-masterlist.sql sudah dijalankan.",
-          "Failed to load the masterlist. Make sure migration-masterlist.sql has been run.",
+          "Masterlist gagal dimuat. Pastikan migration-masterlist.sql sudah dijalankan di Supabase.",
+          "The masterlist could not be loaded. Make sure migration-masterlist.sql has been run in Supabase.",
         ),
       );
       ["#mstTersedia", "#mstDaftar"].forEach((sel) => {
@@ -1583,7 +1583,7 @@ async function loadMasterlist() {
       const sub = $("#mstSub");
       if (sub) sub.textContent = tt("Data tidak bisa dimuat.", "The data could not be loaded.");
     } else {
-      showToast(tt("Gagal memuat ulang masterlist.", "Failed to reload the masterlist."), "danger");
+      showToast(tt("Masterlist gagal dimuat ulang. Coba lagi.", "The masterlist could not be reloaded. Try again."), "danger");
     }
     return false;
   }
@@ -1764,33 +1764,33 @@ function mstGambarKetPib(i) {
   const pesan = [];
   let awas = false;
   if (bagian.length > 1) {
-    pesan.push(tt("Satu kotak untuk satu nomor aju — PIB berikutnya ditambahkan lewat Tambah PIB.", "One box per aju number — add the next PIB with Add PIB."));
+    pesan.push(tt("Satu kotak untuk satu nomor aju. PIB berikutnya ditambahkan lewat Tambah PIB.", "One box per aju number. Add the next PIB with Add PIB."));
     awas = true;
   } else if (bagian.length === 1) {
     const jadwal = mstJadwalUntukAju(bagian[0]);
     if (jadwal.length === 1)
       pesan.push(
         tt("Jadwal", "Schedule") + ": " + dispVal(jadwal[0].party) + " · " + dispVal(jadwal[0].invoice) + ".",
-        tt("PI, LS, SKB PPh, SKB PPN & Masterlist (912) diambil langsung dari jadwal ini.", "PI, LS, SKB PPh, SKB PPN & Masterlist (912) are taken straight from this schedule."),
+        tt("PI, LS, SKB PPh, SKB PPN, dan Masterlist (912) diambil langsung dari jadwal ini.", "PI, LS, SKB PPh, SKB PPN and Masterlist (912) come straight from this schedule."),
       );
     const info = mstTanggalTercatat(mstKunciAju(bagian[0]), mstForm.id);
     if (info.catatan)
       pesan.push(
         tt(
-          `PIB ini sudah punya ${mstFmt(info.catatan)} baris realisasi tercatat.`,
-          `This PIB already has ${mstFmt(info.catatan)} realization ${info.catatan === 1 ? "line" : "lines"} recorded.`,
+          `PIB ini sudah punya ${mstFmt(info.catatan)} baris realisasi.`,
+          `This PIB already has ${mstFmt(info.catatan)} realization ${info.catatan === 1 ? "line" : "lines"}.`,
         ),
       );
     if (info.tanggal.length === 1 && p.otomatis) {
       pesan.push(tt(`Tanggalnya mengikuti catatan itu (${fmtDate(info.tanggal[0])}).`, `Its date follows those records (${fmtDate(info.tanggal[0])}).`));
     } else if (!info.tanggal.length && p.otomatis && p.tanggal) {
-      pesan.push(tt(`Tanggal dari nomor aju (${fmtDate(p.tanggal)}) — ubah kalau berbeda.`, `Date from the aju number (${fmtDate(p.tanggal)}) — change it if it differs.`));
+      pesan.push(tt(`Diambil dari tanggal di nomor aju (${fmtDate(p.tanggal)}). Ubah kalau berbeda.`, `Taken from the date in the aju number (${fmtDate(p.tanggal)}). Change it if it differs.`));
     } else if (info.tanggal.length === 1 && p.tanggal && p.tanggal !== info.tanggal[0]) {
       pesan.push(tt(`Catatan lain PIB ini bertanggal ${fmtDate(info.tanggal[0])}.`, `Other records of this PIB are dated ${fmtDate(info.tanggal[0])}.`));
       awas = true;
     } else if (info.tanggal.length > 1) {
       const daftar = info.tanggal.map(fmtDate).join(", ");
-      pesan.push(tt(`Catatan lain PIB ini memakai beberapa tanggal: ${daftar}.`, `Other records of this PIB use several dates: ${daftar}.`));
+      pesan.push(tt(`Catatan lain PIB ini memakai tanggal berbeda: ${daftar}.`, `This PIB's other records use different dates: ${daftar}.`));
       awas = true;
     }
   }
@@ -1867,13 +1867,13 @@ function mstGambarPilih() {
         .map((s) => `<option value="r:${escapeAttr(s.u.id)}" ${s.u.id === x.lanjutId ? "selected" : ""}>${escapeHtml(mstLabelLanjutan(s.b, s.u))}</option>`)
         .join("");
       const opsi = opsiLanjut
-        ? (opsiBaru ? `<optgroup label="${escapeAttr(tt("Realisasi baru — memakai kuota", "New realization — uses quota"))}">${opsiBaru}</optgroup>` : "") +
-          `<optgroup label="${escapeAttr(tt("Kiriman lanjutan — tambahkan PIB ke realisasi yang ada (jumlah tetap)", "Follow-up shipment — add the PIB to an existing realization (quantity unchanged)"))}">${opsiLanjut}</optgroup>`
+        ? (opsiBaru ? `<optgroup label="${escapeAttr(tt("Realisasi baru: memakai kuota", "New realization: uses quota"))}">${opsiBaru}</optgroup>` : "") +
+          `<optgroup label="${escapeAttr(tt("Kiriman lanjutan: PIB-nya ditambahkan ke realisasi yang sudah ada", "Follow-up shipment: its PIB is added to an existing realization"))}">${opsiLanjut}</optgroup>`
         : opsiBaru;
       return `<div class="mst-pilih${lanjut ? " is-lanjutan" : ""}" data-mst-pilih="${i}">
           <select class="login-input mst-pilih-baris" data-mst-pilih-baris ${ubah ? "disabled" : ""}
                   aria-label="${escapeAttr(tt("Baris masterlist", "Masterlist line"))}">
-            <option value="">${escapeHtml(tt("— pilih baris —", "— choose a line —"))}</option>
+            <option value="">${escapeHtml(tt("Pilih baris…", "Select a line…"))}</option>
             ${opsi}
           </select>
           <input type="text" class="login-input mst-pilih-qty" data-mst-pilih-qty data-num inputmode="decimal" autocomplete="off"
@@ -1926,8 +1926,8 @@ function mstGambarKetPilih(i) {
     if (b) {
       pesan.push(
         tt(
-          `Kiriman lanjutan: PIB di atas ditambahkan ke realisasi ini (sekarang PIB ${mstRingkasPib(mstPibs(u))}). Kuotanya tidak berkurang lagi.`,
-          `Follow-up shipment: the PIB above is added to this realization (now PIB ${mstRingkasPib(mstPibs(u))}). No more quota is used.`,
+          `Kiriman lanjutan: PIB ini ditambahkan ke realisasi yang sudah ada (sekarang PIB ${mstRingkasPib(mstPibs(u))}). Kuotanya tidak berkurang lagi.`,
+          `Follow-up shipment: this PIB is added to the existing realization (now PIB ${mstRingkasPib(mstPibs(u))}). The quota is not reduced again.`,
         ),
       );
       /* Kiriman lanjutan TIDAK menambah jumlah. Baris yang masih bersisa:
@@ -1936,8 +1936,8 @@ function mstGambarKetPilih(i) {
       if (b.sisa > 0)
         pesan.push(
           tt(
-            `Kiriman ini membawa unit tambahan? Pilih baris ${b.no} di Realisasi baru dan isi jumlahnya (sisa ${mstFmt(b.sisa)} ${b.satuan}).`,
-            `Does this shipment bring more units? Choose line ${b.no} under New realization and enter its quantity (${mstFmt(b.sisa)} ${b.satuan} left).`,
+            `Ada unit tambahan di kiriman ini? Pilih baris ${b.no} di Realisasi Baru dan isi jumlahnya (sisa ${mstFmt(b.sisa)} ${b.satuan}).`,
+            `Does this shipment bring more units? Choose line ${b.no} under New Realization and enter the quantity (${mstFmt(b.sisa)} ${b.satuan} left).`,
           ),
         );
       const nilaiLama = mstNilaiDb(u.invoice_value);
@@ -1945,7 +1945,7 @@ function mstGambarKetPilih(i) {
         pesan.push(
           nilaiLama != null
             ? tt(`Nilai invoice PIB ini ditambahkan ke nilai realisasinya (sekarang ${mstFmtUang(nilaiLama)}).`, `This PIB's invoice value is added to the realization's value (now ${mstFmtUang(nilaiLama)}).`)
-            : tt("Isi nilai invoice PIB ini supaya sisa nilainya ikut terlacak.", "Enter this PIB's invoice value so the remaining value stays tracked."),
+            : tt("Isi nilai invoice PIB ini supaya sisa nilainya ikut dihitung.", "Enter this PIB's invoice value to track the remaining value."),
         );
       if (nilai > 0 && b.nilaiKuota != null && nilai > b.nilaiSisa + MST_TOLERANSI_NILAI)
         awas.push(tt(`Melebihi sisa nilai masterlist (${mstFmtUang(b.nilaiSisa)}).`, `More than the remaining masterlist value (${mstFmtUang(b.nilaiSisa)}).`));
@@ -1967,8 +1967,8 @@ function mstGambarKetPilih(i) {
       if (x.nilaiOtomatis && taksiran != null && nilai === taksiran)
         pesan.push(
           tt(
-            `Nilai invoice dihitung otomatis: ${mstFmt(qty)} × ${mstFmtUang(b.hargaSatuan)} — ketik sendiri kalau invoicenya berbeda.`,
-            `Invoice value calculated automatically: ${mstFmt(qty)} × ${mstFmtUang(b.hargaSatuan)} — type your own if the invoice differs.`,
+            `Nilai invoice dihitung dari ${mstFmt(qty)} × ${mstFmtUang(b.hargaSatuan)}. Ketik sendiri kalau di invoicenya berbeda.`,
+            `The invoice value is ${mstFmt(qty)} × ${mstFmtUang(b.hargaSatuan)}. Type your own if the invoice differs.`,
           ),
         );
       if (nilai != null && !Number.isNaN(nilai)) {
@@ -2032,8 +2032,8 @@ function mstBukaRealisasi(opsi) {
     o.ket ||
     (habis
       ? tt(
-          "Seluruh kuota sudah terealisasi — yang masih bisa dicatat hanya kiriman lanjutan: PIB berikutnya untuk realisasi yang sudah ada.",
-          "All quota has been realized — only follow-up shipments can still be recorded: the next PIB of an existing realization.",
+          "Semua kuota sudah terpakai. Yang masih bisa dicatat hanya PIB berikutnya untuk realisasi yang sudah ada.",
+          "All quota is used. You can only record the next PIB of an existing realization.",
         )
       : "");
   $("#mstCatatan").value = u ? u.notes || "" : "";
@@ -2279,10 +2279,14 @@ function mstHapusRealisasi(id) {
     .map((p) => p.aju)
     .join(" / ");
   showConfirm(
-    tt(
-      `Hapus realisasi ${mstFmt(u.qty)} unit (PIB ${pib}) dari baris ${b ? b.no : "?"}? Kuotanya kembali tersedia.`,
-      `Delete the realization of ${mstFmt(u.qty)} ${Number(u.qty) === 1 ? "unit" : "units"} (PIB ${pib}) from line ${b ? b.no : "?"}? The quota becomes available again.`,
-    ),
+    {
+      teks: tt("Realisasi ini dihapus, dan kuotanya bisa dipakai lagi.", "This realization is deleted, and its quota can be used again."),
+      rincian: [
+        [tt("Baris", "Line"), b ? `${b.no} — ${b.description}` : "?"],
+        ["PIB", pib],
+        [tt("Jumlah", "Quantity"), tt(`${mstFmt(u.qty)} unit`, `${mstFmt(u.qty)} unit(s)`)],
+      ],
+    },
     async () => {
       const { error } = await supabaseClient.from("masterlist_usages").delete().eq("id", id);
       if (error) {
@@ -2331,12 +2335,12 @@ function mstAturDokumen(id, i) {
     title: tt(`Dokumen PIB ${mstAjuRingkas(p.aju)}`, `PIB ${mstAjuRingkas(p.aju)} documents`),
     desc: j
       ? tt(
-          `Baris ${baris}. Kotak yang dikosongkan memakai dokumen jadwal ${dispVal(j.party)} (${dispVal(j.invoice)}) — isinya tertulis redup di kotaknya.`,
-          `Line ${baris}. Boxes left empty use the documents of schedule ${dispVal(j.party)} (${dispVal(j.invoice)}) — shown faded in each box.`,
+          `Baris ${baris}. Kotak yang dikosongkan memakai dokumen dari jadwal ${dispVal(j.party)} (${dispVal(j.invoice)}), yang tampil redup di kotaknya.`,
+          `Line ${baris}. Empty boxes use the documents from schedule ${dispVal(j.party)} (${dispVal(j.invoice)}), shown faded in each box.`,
         )
       : tt(
-          `Baris ${baris}. Tidak ada jadwal dengan nomor aju ini — isi dokumennya di sini. Masterlist (912) yang dikosongkan memakai No. SK dokumen masterlist.`,
-          `Line ${baris}. No schedule has this aju number — enter its documents here. An empty Masterlist (912) uses the masterlist decree number.`,
+          `Baris ${baris}. Belum ada jadwal dengan nomor aju ini, jadi isi dokumennya di sini. Kalau Masterlist (912) dikosongkan, dipakai No. SK masterlist-nya.`,
+          `Line ${baris}. No schedule has this aju number yet, so fill in the documents here. If Masterlist (912) is empty, the masterlist's SK number is used.`,
         ),
     icon: "bi-file-earmark-text",
     okText: tt("Simpan", "Save"),
@@ -2392,8 +2396,8 @@ function mstAturTanggalPib(kunci) {
   showPrompt({
     title: tt(`Tanggal PIB ${label}`, `PIB ${label} date`),
     desc: tt(
-      `Dipasang ke ${mstFmt(n)} catatan realisasi PIB ini — satu PIB, satu tanggal.`,
-      `Applied to this PIB's ${mstFmt(n)} realization ${n === 1 ? "record" : "records"} — one PIB, one date.`,
+      `Dipasang ke ${mstFmt(n)} catatan PIB ini. Satu PIB hanya punya satu tanggal.`,
+      `Applied to this PIB's ${mstFmt(n)} ${n === 1 ? "record" : "records"}. A PIB has just one date.`,
     ),
     icon: "bi-calendar-event",
     okText: tt("Simpan", "Save"),
@@ -2436,7 +2440,7 @@ async function mstSimpanTanggalPib(kunci, label, realisasi, tanggal) {
     showToast(
       tt(
         `${mstFmt(gagal.length)} dari ${mstFmt(hasil.length)} catatan PIB ${label} gagal diperbarui. Coba lagi.`,
-        `${mstFmt(gagal.length)} of ${mstFmt(hasil.length)} PIB ${label} records could not be updated. Try again.`,
+        `${mstFmt(gagal.length)} of ${mstFmt(hasil.length)} PIB ${label} record(s) could not be updated. Try again.`,
       ),
       "danger",
     );
@@ -2469,7 +2473,7 @@ function mstIsianBaris(b) {
       placeholder: tt("Cth: 8477.80.10", "e.g. 8477.80.10"),
       inputmode: "numeric",
       filter: batasiHsCode,
-      hint: tt("Opsional. Ikut di unduhan Excel, tidak di cetakan.", "Optional. Included in the Excel download, not in the printout."),
+      hint: tt("Boleh kosong. Ikut di unduhan Excel, tidak di cetakan.", "May stay empty. Included in the Excel download, not in the printout."),
       lebar: "setengah",
     },
     {
@@ -2478,8 +2482,8 @@ function mstIsianBaris(b) {
       type: "textarea",
       value: b ? b.specification || "" : "",
       hint: tt(
-        'Salin dari dokumen masterlist. Bagian "FOR FLOW PROSES MANUFAKTUR …" di akhirnya dibaca sebagai lini proses.',
-        'Copy it from the masterlist document. The trailing "FOR FLOW PROSES MANUFAKTUR …" part is read as the process line.',
+        "Salin dari dokumen masterlist. Tulisan \"FOR FLOW PROSES MANUFAKTUR …\" di ujungnya menjadi lini prosesnya.",
+        "Copy it from the masterlist document. The \"FOR FLOW PROSES MANUFAKTUR …\" at its end becomes the process line.",
       ),
     },
     {
@@ -2535,8 +2539,8 @@ function mstTerpakaiNilai(idBaris) {
 function mstKetNilaiKuota(b) {
   const terpakai = b ? mstTerpakaiNilai(b.id) : 0;
   return terpakai > 0
-    ? tt(`Nilai invoice yang sudah terealisasi: ${mstFmtUang(terpakai)}.`, `Invoice value already realized: ${mstFmtUang(terpakai)}.`)
-    : tt("Opsional. Nilai total baris ini di masterlist — sisa nilai invoicenya dilacak seperti sisa unit.", "Optional. This line's total value in the masterlist — the remaining invoice value is tracked like the remaining units.");
+    ? tt(`Nilai invoice yang sudah terpakai: ${mstFmtUang(terpakai)}.`, `Invoice value already used: ${mstFmtUang(terpakai)}.`)
+    : tt("Boleh kosong. Nilai total baris ini di masterlist. Kalau diisi, sisa nilai invoicenya ikut dihitung.", "May stay empty. This line's total value in the masterlist. If filled in, the remaining invoice value is tracked too.");
 }
 
 function mstTerpakai(idBaris) {
@@ -2544,7 +2548,7 @@ function mstTerpakai(idBaris) {
 }
 function mstKetKuota(b) {
   const terpakai = mstTerpakai(b.id);
-  return terpakai > 0 ? tt(`Tidak boleh lebih kecil dari yang sudah terpakai (${mstFmt(terpakai)}).`, `Cannot be lower than what is already used (${mstFmt(terpakai)}).`) : "";
+  return terpakai > 0 ? tt(`Tidak boleh kurang dari yang sudah terpakai (${mstFmt(terpakai)}).`, `It can't be less than what is already used (${mstFmt(terpakai)}).`) : "";
 }
 
 /* Isian kotak -> baris siap simpan, atau pesan galat (string). */
@@ -2559,10 +2563,10 @@ function mstPeriksaBaris(v, lama) {
   if (!(kuota > 0)) return tt("Kuota harus lebih dari 0.", "The quota must be greater than 0.");
   if (mstBulat(kuota) !== kuota) return tt("Kuota paling banyak tiga angka di belakang koma.", "The quota can have at most three decimals.");
   if (lama && kuota < mstTerpakai(lama.id))
-    return tt(`Kuota tidak boleh lebih kecil dari yang sudah terpakai (${mstFmt(mstTerpakai(lama.id))}).`, `The quota cannot be lower than what is already used (${mstFmt(mstTerpakai(lama.id))}).`);
+    return tt(`Kuota tidak boleh kurang dari yang sudah terpakai (${mstFmt(mstTerpakai(lama.id))}).`, `The quota can't be less than what is already used (${mstFmt(mstTerpakai(lama.id))}).`);
   // Nilai masterlist: boleh kosong; kalau diisi harus angka > 0, paling banyak dua desimal
   const nilai = mstBacaNilai(v.nilai);
-  if (nilai != null && !(nilai > 0)) return tt("Nilai masterlist harus angka lebih dari 0 — atau kosongkan.", "The masterlist value must be a number greater than 0 — or leave it empty.");
+  if (nilai != null && !(nilai > 0)) return tt("Nilai masterlist harus lebih dari 0, atau kosongkan.", "The masterlist value must be more than 0, or leave it empty.");
   if (nilai != null && mstUang(nilai) !== nilai) return tt("Nilai masterlist paling banyak dua angka di belakang koma.", "The masterlist value can have at most two decimals.");
   // HS Code: boleh kosong; paling banyak 8 angka, titik hanya pemisah (batasiHsCode, hscode-view.js)
   const hs = batasiHsCode(v.hs).replace(/\.+$/, "");
@@ -2580,7 +2584,7 @@ function mstPeriksaBaris(v, lama) {
 function mstTambahBaris() {
   if (!requireEdit()) return;
   if (!mstDok) {
-    showToast(tt("Dokumen masterlist belum ada. Jalankan migration-masterlist.sql lebih dulu.", "There is no masterlist document yet. Run migration-masterlist.sql first."), "danger");
+    showToast(tt("Dokumen masterlist belum bisa dipakai. Jalankan migration-masterlist.sql di Supabase dulu.", "Masterlist documents can't be used yet. Run migration-masterlist.sql in Supabase first."), "danger");
     return;
   }
   showPrompt({
@@ -2649,12 +2653,14 @@ function mstHapusBaris(id) {
   if (!b) return;
   const realisasi = mstRealisasiDb.filter((u) => u.item_id === id).length;
   showConfirm(
-    realisasi
-      ? tt(
-          `Hapus baris ${b.no} (${b.description})? ${mstFmt(realisasi)} catatan realisasinya IKUT terhapus.`,
-          `Delete line ${b.no} (${b.description})? Its ${mstFmt(realisasi)} realization ${realisasi === 1 ? "record is" : "records are"} deleted TOO.`,
-        )
-      : tt(`Hapus baris ${b.no} (${b.description})?`, `Delete line ${b.no} (${b.description})?`),
+    {
+      teks: tt("Baris ini dihapus dari masterlist.", "This line is deleted from the masterlist."),
+      rincian: [
+        [tt("Baris", "Line"), `${b.no} — ${b.description}`],
+        [tt("Realisasi", "Realization"), realisasi ? tt(`${mstFmt(realisasi)} catatan ikut dihapus`, `${mstFmt(realisasi)} record(s) deleted too`) : ""],
+      ],
+      permanen: true,
+    },
     async () => {
       const { error } = await supabaseClient.from("masterlist_items").delete().eq("id", id);
       if (error) {
@@ -2678,8 +2684,8 @@ function mstUbahDokumen() {
   showPrompt({
     title: tt("Dokumen masterlist", "Masterlist document"),
     desc: tt(
-      "Nomor & tanggal SK serta masa berlakunya. Masa berlaku dipakai untuk pengingat di halaman ini.",
-      "The decree number, its date, and the validity period. The validity date drives the reminder on this page.",
+      "Nomor dan tanggal SK serta masa berlakunya. Anda diingatkan sebelum masa berlakunya habis.",
+      "The decree number, its date and the validity period. You are reminded before it expires.",
     ),
     icon: "bi-file-earmark-text",
     okText: tt("Simpan", "Save"),
@@ -2951,7 +2957,7 @@ async function mstUnduhExcel() {
     tautan.click();
     document.body.removeChild(tautan);
     setTimeout(() => URL.revokeObjectURL(tautan.href), 1000);
-    showToast(tt(`Berkas Excel diunduh: ${mstFmt(baris.length)} baris.`, `Excel file downloaded: ${mstFmt(baris.length)} lines.`), "success");
+    showToast(tt(`Berkas Excel diunduh: ${mstFmt(baris.length)} baris.`, `Excel file downloaded: ${mstFmt(baris.length)} line(s).`), "success");
   } catch (e) {
     console.error(e);
     showToast(tt("Berkas Excel gagal dibuat.", "The Excel file could not be created."), "danger");
@@ -3044,7 +3050,7 @@ function mstTanganiKlik(e) {
       .join(", ");
     return mstBukaRealisasi({
       aju: s.noAju || "",
-      ket: tt(`${dispVal(s.party)} — barang berfasilitas Masterlist: ${barang}.`, `${dispVal(s.party)} — items under the Masterlist facility: ${barang}.`),
+      ket: tt(`${dispVal(s.party)} · Barang dengan fasilitas Masterlist: ${barang}.`, `${dispVal(s.party)} · Items under the Masterlist facility: ${barang}.`),
     });
   }
   if ((el = cari("[data-mst-catat]"))) return mstBukaRealisasi({ itemId: el.dataset.mstCatat });

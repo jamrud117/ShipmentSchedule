@@ -104,10 +104,6 @@ function lapKelompokSyarat(teks) {
   if (["CFR", "CNF", "C&F", "CIF", "CPT", "CIP"].indexOf(k) >= 0) return "C";
   return "D";
 }
-const lapAngka = (v) => {
-  const n = parseFloat(String(v == null ? "" : v).replace(/[^\d.-]/g, ""));
-  return isFinite(n) ? n : 0;
-};
 
 /* Satu pengajuan dana -> angka laporan (IDR, sebelum PPN). */
 /* Kurs untuk satu transaksi: `kurs` boleh angka (satu kurs untuk semua)
@@ -200,7 +196,7 @@ function lapBarisInvoice(row, kurs) {
   const kursPeb = mata === "USD" && jadwal && Number(jadwal.ndpbm) > NDPBM_MINIMAL ? Number(jadwal.ndpbm) : 0;
   const faktor = kursPeb && kurs && typeof kurs.dariKiriman === "function" ? kurs.dariKiriman(jadwal) : kursPeb || lapKursUntuk(kurs, mata, tanggal);
   const jumlahBarang = jadwal ? (jadwal.items || []).length : 0;
-  const jumlah = nilai ? nilai.total : lapAngka(p.amount);
+  const jumlah = nilai ? nilai.total : bkAngka(p.amount);
   return {
     id: row.id,
     nomor: row.doc_number || "",
@@ -338,10 +334,10 @@ function hitungLaporanBiaya(dana, invoice, opsi) {
 /* Pemakaian anggaran (budget usage). */
 function hitungAnggaran(lap, anggaran) {
   const a = anggaran || {};
-  const berubah = lapAngka(a.berubah) || lapAngka(a.tahunan);
+  const berubah = bkAngka(a.berubah) || bkAngka(a.tahunan);
   const total = lap.bulanan.slice(0, lap.bulan).reduce((s, b) => s + b.biaya, 0);
   return {
-    tahunan: lapAngka(a.tahunan),
+    tahunan: bkAngka(a.tahunan),
     berubah,
     bulanIni: lap.bulanan[lap.bulan - 1] ? lap.bulanan[lap.bulan - 1].biaya : 0,
     total,
@@ -935,7 +931,7 @@ function hitungAnalisis(dana, opsi) {
 
   // Anggaran tahun berjalan
   const ang = o.anggaran && !o.anggaran.gagal ? o.anggaran : null;
-  const nilaiAnggaran = ang ? lapAngka(ang.berubah) || lapAngka(ang.tahunan) : 0;
+  const nilaiAnggaran = ang ? bkAngka(ang.berubah) || bkAngka(ang.tahunan) : 0;
 
   const hasil = {
     Y, M, ini, lalu, adaLalu, ytd, ytdLalu, totalLalu, yoy, bulanIni, bulanSebelum, mom, yoyBulan,
@@ -1026,13 +1022,13 @@ const lapJuta = (n) => (Number(n) || 0) / 1e6;
 /* SATUAN DI SETIAP ANGKA. Dulu tabel menulis "10,726.9" dengan
    keterangan "IDR million" di judulnya -- terbaca "10 ribu", padahal
    Rp 10,7 miliar. Sekarang tiap angka membawa satuannya sendiri:
-   "IDR 10.73 bn", "IDR 599.3 m". */
+   "IDR 10.73 Bn", "IDR 599.3 M". */
 function lapFmtUang(n) {
   const v = Number(n) || 0;
   if (!v) return "-";
   const abs = Math.abs(v);
-  if (abs >= 1e9) return `IDR ${angkaLokal(v / 1e9, "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} bn`;
-  if (abs >= 1e6) return `IDR ${angkaLokal(v / 1e6, "en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} m`;
+  if (abs >= 1e9) return `IDR ${angkaLokal(v / 1e9, "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} Bn`;
+  if (abs >= 1e6) return `IDR ${angkaLokal(v / 1e6, "en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 })} M`;
   return `IDR ${Math.round(v).toLocaleString("en-US")}`;
 }
 const lapFmtJt = lapFmtUang;
@@ -1448,17 +1444,20 @@ const LAP_WARNA = { udara: "#2563eb", laut: "#0d9488", darat: "#d97706", lain: "
    viewBox 1200 x 440: di layar mengikuti lebar wadahnya (100%), di Excel
    menjadi gambar 1200 x 440. */
 const LAP_GRAFIK = { W: 1200, H: 440 };
+/* Tulisan di dalam grafik dilewati judul-kata.js (dan ikut ke Excel sebagai
+   gambar): Title Case-nya ditulis langsung di sini. */
+const lapTulis = (x) => escapeHtml(judulKata(String(x)));
 function lapSvgKerangka(judul, isi, legenda, satuan) {
   const { W, H } = LAP_GRAFIK;
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="xMidYMid meet" font-family="Inter, Arial, sans-serif" role="img" aria-label="${escapeAttr(judul)}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="100%" preserveAspectRatio="xMidYMid meet" font-family="Inter, Arial, sans-serif" role="img" aria-label="${escapeAttr(judulKata(judul))}">
     <rect width="${W}" height="${H}" fill="#ffffff"/>
-    <text x="24" y="34" font-size="20" font-weight="700" fill="#0f172a">${escapeHtml(judul)}</text>
-    <text x="${W - 24}" y="34" font-size="14" text-anchor="end" fill="#64748b">${escapeHtml(satuan || "IDR million")}</text>
+    <text x="24" y="34" font-size="20" font-weight="700" fill="#0f172a">${lapTulis(judul)}</text>
+    <text x="${W - 24}" y="34" font-size="14" text-anchor="end" fill="#64748b">${lapTulis(satuan || "IDR million")}</text>
     ${legenda}${isi}</svg>`;
 }
 function lapSvgLegenda(seri) {
   return seri.map((s, i) => `<rect x="${24 + i * 210}" y="52" width="14" height="14" rx="2" fill="${s.warna}"${s.pudar ? ' fill-opacity="0.55"' : ""}/>` +
-    `<text x="${24 + i * 210 + 20}" y="64" font-size="14" fill="#334155">${escapeHtml(s.nama)}</text>`).join("");
+    `<text x="${24 + i * 210 + 20}" y="64" font-size="14" fill="#334155">${lapTulis(s.nama)}</text>`).join("");
 }
 function lapSvgSumbu(maks, y, kiri, kanan, desimal) {
   return [0, 0.25, 0.5, 0.75, 1].map((f) => `<line x1="${kiri}" x2="${kanan}" y1="${y(maks * f).toFixed(1)}" y2="${y(maks * f).toFixed(1)}" stroke="#e2e8f0"/>` +
@@ -1702,7 +1701,7 @@ function lapGambar(box) {
 
     <div class="lap-kepala">
       <div class="lap-kepala-judul">EXIM Spending Report ${escapeHtml(String(a.Y))}</div>
-      <div class="lap-kepala-sub">January – ${escapeHtml(lapNamaBulan(a.M))} ${escapeHtml(String(a.Y))}, compared with ${escapeHtml(String(a.Y - 1))}. All amounts in rupiah (IDR m = million, bn = billion). Revenue = Invoice Number values (USD at the customs rate, NDPBM). Bases: “Month by month”, “Where the money goes” and the details count each Fund Request before VAT, in the month of its vendor INVOICE DATE (not payment date); “From cash to true cost” and “Payables” show the full cash requested, taxes included; “Shipment economics” and “Duties & taxes” group shipments by PIB / PEB date and count every cost linked to the shipment, whenever it was invoiced.</div>
+      <div class="lap-kepala-sub">January – ${escapeHtml(lapNamaBulan(a.M))} ${escapeHtml(String(a.Y))}, compared with ${escapeHtml(String(a.Y - 1))}. All amounts in rupiah (IDR M = million, Bn = billion). Revenue = Invoice Number values (USD at the customs rate, NDPBM). Bases: “Month by month”, “Where the money goes” and the details count each Fund Request before VAT, in the month of its vendor INVOICE DATE (not payment date); “From cash to true cost” and “Payables” show the full cash requested, taxes included; “Shipment economics” and “Duties & taxes” group shipments by PIB / PEB date and count every cost linked to the shipment, whenever it was invoiced.</div>
     </div>
     ${indeks}
 
@@ -1769,7 +1768,7 @@ document.addEventListener("click", (e) => {
         { key: "berubah", label: "Current budget after revisions (IDR) — empty = same", inputmode: "numeric", value: formatNumberValue(x.berubah), filter: formatNumberTyping },
       ],
       onSubmit: (v) => {
-        lapSimpanAnggaran({ tahunan: lapAngka(v.tahunan), berubah: lapAngka(v.berubah) });
+        lapSimpanAnggaran({ tahunan: bkAngka(v.tahunan), berubah: bkAngka(v.berubah) });
         return true;
       },
     });
