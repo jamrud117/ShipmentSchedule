@@ -61,7 +61,7 @@ function skemaCatatHilang(tabel, kolom) {
 }
 
 async function periksaSkemaDb() {
-  if (typeof canEdit !== "function" || !canEdit() || typeof supabaseClient === "undefined" || !supabaseClient) return skemaDb;
+  if (typeof canEdit !== "function" || !canEdit()) return skemaDb;
   if (skemaDb.keadaan === "memeriksa") return skemaDb;
   skemaDb.keadaan = "memeriksa";
   skemaGambarStatus();

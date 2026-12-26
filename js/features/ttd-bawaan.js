@@ -101,16 +101,14 @@ function ttdBawaanSimpanLokal(jenis, nilai) {
    lain menyimpannya (realtime): salinan peramban dulu, lalu database. */
 function ttdBawaanMuat() {
   Object.keys(TTD_BAWAAN_ISIAN).forEach((jenis) => ttdBawaanTerapkan(jenis, ttdBawaanMuatLokal(jenis)));
-  if (typeof supabaseClient === "undefined" || !supabaseClient) return Promise.resolve();
   return Promise.all(
     Object.keys(TTD_BAWAAN_KUNCI).map(async (jenis) => {
       if (ttdBawaanSibuk[jenis]) return;
       try {
-        const { data, error } = await supabaseClient.from("report_settings").select("key, value").eq("key", TTD_BAWAAN_KUNCI[jenis]).maybeSingle();
-        if (error) throw error;
-        if (!data || !data.value || ttdBawaanSibuk[jenis]) return; // belum pernah disimpan: bawaan HTML / salinan peramban
-        ttdBawaanSimpanLokal(jenis, data.value);
-        ttdBawaanTerapkan(jenis, data.value);
+        const nilai = await setelanBaca(TTD_BAWAAN_KUNCI[jenis]);
+        if (!nilai || ttdBawaanSibuk[jenis]) return; // belum pernah disimpan: bawaan HTML / salinan peramban
+        ttdBawaanSimpanLokal(jenis, nilai);
+        ttdBawaanTerapkan(jenis, nilai);
       } catch (e) {
         console.error(e); // tabel belum ada / jaringan putus: salinan peramban tetap berlaku
       }
@@ -132,12 +130,7 @@ async function ttdBawaanSimpan(jenis) {
   ttdBawaanTerapkan(jenis, nilai);
   let galat = null;
   try {
-    const { error } = await supabaseClient.from("report_settings").upsert({
-      key: TTD_BAWAAN_KUNCI[jenis],
-      value: nilai,
-      updated_by: authState && authState.user ? authState.user.id : null,
-    });
-    galat = error;
+    await setelanSimpan(TTD_BAWAAN_KUNCI[jenis], nilai);
   } catch (e) {
     galat = e;
   }
@@ -148,8 +141,8 @@ async function ttdBawaanSimpan(jenis) {
     console.error(galat);
     showToast(
       tt(
-        "Penanda tangan baru tersimpan di browser ini, belum di database. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
-        "The signatories are only saved in this browser, not in the database. Make sure migration-report-settings.sql has been run in Supabase.",
+        "Penanda tangan baru tersimpan di browser ini saja. Periksa koneksi, lalu coba lagi.",
+        "The signatories are only saved in this browser. Check your connection, then try again.",
       ),
       "warning",
       { judul: tt("Belum tersimpan untuk semua", "Not saved for everyone yet") },

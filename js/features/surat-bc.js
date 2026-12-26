@@ -540,19 +540,14 @@ function suratPpjkSegarkanHapus() {
 }
 
 async function suratPpjkBaca() {
-  const { data: baris, error } = await supabaseClient.from("report_settings").select("key, value").eq("key", SURAT_PPJK_KUNCI).maybeSingle();
-  if (error) throw error;
-  if (!baris || !baris.value || !Array.isArray(baris.value.ppjk)) return null;
-  return baris.value.ppjk.map(suratPpjkRapi).filter((p) => pilihanKunci(p.nama));
+  const { ppjk } = (await setelanBaca(SURAT_PPJK_KUNCI)) || {};
+  return Array.isArray(ppjk) ? ppjk.map(suratPpjkRapi).filter((p) => pilihanKunci(p.nama)) : null;
 }
 
 // Dibaca tiap halaman Nomor Dokumen dibuka & saat pengguna lain mengubahnya (realtime)
 async function suratPpjkMuat() {
   try {
-    if (typeof supabaseClient !== "undefined" && supabaseClient) {
-      const daftar = await suratPpjkBaca();
-      if (daftar) suratPpjkTersimpan = daftar;
-    }
+    suratPpjkTersimpan = (await suratPpjkBaca()) || suratPpjkTersimpan;
   } catch (e) {
     console.warn("Daftar PPJK surat tidak termuat:", e);
   }
@@ -560,12 +555,7 @@ async function suratPpjkMuat() {
 }
 
 async function suratPpjkTulis(daftar) {
-  const { error } = await supabaseClient.from("report_settings").upsert({
-    key: SURAT_PPJK_KUNCI,
-    value: { ppjk: daftar },
-    updated_by: typeof authState !== "undefined" && authState && authState.user ? authState.user.id : null,
-  });
-  if (error) throw error;
+  await setelanSimpan(SURAT_PPJK_KUNCI, { ppjk: daftar });
   suratPpjkTersimpan = daftar;
 }
 
@@ -598,8 +588,8 @@ async function suratPpjkSimpan(entri, opsi) {
     if (!(opsi && opsi.diam)) {
       showToast(
         tt(
-          "Data PPJK belum masuk daftar. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
-          "The PPJK was not added to the list. Make sure migration-report-settings.sql has been run in Supabase.",
+          "Data PPJK belum masuk daftar. Periksa koneksi, lalu coba lagi.",
+          "The PPJK was not added to the list. Check your connection, then try again.",
         ),
         "warning",
       );
@@ -628,7 +618,6 @@ async function suratPpjkHapus(nama) {
 function suratPpjkIngat(payload) {
   const p = payload || {};
   if ((p.letterType !== SURAT_BC_KUASA && p.letterType !== SURAT_BC_TEMP_EKSPOR) || !pilihanKunci(p.ppjkNama) || p.ppjkNama === SURAT_PPJK_BARU) return Promise.resolve(false);
-  if (typeof supabaseClient === "undefined" || !supabaseClient) return Promise.resolve(false);
   return suratPpjkSimpan({ nama: p.ppjkNama, npwp: p.ppjkNpwp, pimpinan: p.ppjkPimpinan, alamat: p.ppjkAlamat, telp: p.ppjkTelp }, { diam: true });
 }
 
@@ -650,13 +639,10 @@ function suratPpjkTambah(kotak) {
   showPrompt({
     title: tt("Tambah PPJK baru", "Add a new PPJK"),
     icon: "bi-building-add",
-    desc: tt(
-      "PPJK ini langsung terpilih dan masuk daftar untuk semua pengguna. Datanya bisa Anda lengkapi di form.",
-      "This PPJK is selected right away and added to everyone's list. You can complete its details in the form.",
-    ),
+    ck: tt("PPJK ini langsung terpilih dan masuk daftar untuk semua pengguna. Datanya bisa Anda lengkapi di form.", "This PPJK is selected right away and added to everyone's list. You can complete its details in the form."),
     okText: tt("Tambah", "Add"),
     fields: [
-      { key: "nama", label: tt("Nama PPJK", "PPJK name"), placeholder: tt("Cth: PT. Wide Logistics", "e.g. PT. Wide Logistics") },
+      { key: "nama", label: tt("Nama PPJK", "PPJK name"), placeholder: tt("mis. PT. Wide Logistics", "e.g. PT. Wide Logistics") },
       { key: "npwp", label: "NPWP", lebar: "setengah" },
       { key: "telp", label: tt("No. Telp/Fax", "Phone/Fax"), lebar: "setengah" },
       { key: "pimpinan", label: tt("Nama Pimpinan PPJK", "PPJK Director") },

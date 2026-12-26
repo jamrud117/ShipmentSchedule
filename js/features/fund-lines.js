@@ -748,7 +748,7 @@ function fundMobilTambah(pakai) {
     title: tt("Tipe mobil lain", "Another truck type"),
     icon: "bi-truck",
     okText: tt("Pakai", "Use"),
-    fields: [{ key: "nama", label: tt("Tipe mobil", "Truck type"), placeholder: tt("Cth: WINGBOX, TRAILER 40", "e.g. WINGBOX, TRAILER 40") }],
+    fields: [{ key: "nama", label: tt("Tipe mobil", "Truck type"), placeholder: tt("mis. WINGBOX, TRAILER 40", "e.g. WINGBOX, TRAILER 40") }],
     onSubmit: (v) => {
       const nama = fundMobilCatat(v.nama);
       if (!nama) return tt("Tipe mobil harus diisi.", "The truck type is required.");
@@ -1371,6 +1371,7 @@ function barisTotalHtml(x, k, kelas) {
   return `<div class="fl-sum fl-sum--ubah${kelas ? " " + kelas : ""}"><span>${escapeHtml(FUND_LABEL_TOTAL[k](x))}</span>${kotakTotalHtml(x, FUND_LABEL_TOTAL[k](x), k)}</div>${catatanTotalHtml(x, k)}`;
 }
 function gambarKakiRincian() {
+  if (typeof smPeriksaForm === "function") smPeriksaForm(); // trucking mobil yang sudah ditagih
   segarkanSatuanDana();
   gambarTotalPdri(); // kaki format Billing: mata uang & bahasanya ikut
   const kaki = document.getElementById("fundLinesFoot");
@@ -1823,12 +1824,13 @@ if (fundLinesBodyEl) {
    Jalannya:
      - memilih BL/AWB atau PPN di sebuah baris memunculkan TAWARAN tepat di
        bawah baris itu (hanya bila ada baris di bawahnya yang berbeda):
-         ⤓ Samakan BL/AWB SRE454292 ke baris 2–8 (Invoice IN-WL2611-00037)?
+         Samakan BL/AWB SRE454292 ke baris 2–8 (Invoice IN-WL2611-00037)?
        [Samakan] menyalinnya, x menutup tawaran;
      - Ctrl/⌘+D di kotak mana pun (Uraian, BL/AWB, Nilai, PPN) langsung
        menyalin isian kotak itu ke bawah -- seperti "isi ke bawah" Excel;
-     - sesudah menyalin, keterangan di tempat yang sama + [Urungkan]
-       (mengembalikan isian lama tiap baris -- kecuali yang sudah diubah lagi).
+     - sesudah menyalin, keterangan di tempat yang sama + [Urungkan], atau
+       Ctrl/⌘+Z (mengembalikan isian lama tiap baris -- kecuali yang sudah
+       diubah lagi).
    Tawaran & keterangan hilang begitu tabel digambar ulang.
 ================================================================== */
 const FUND_SALIN_LABEL = {
@@ -1908,8 +1910,7 @@ function fundSalinTawarkan(idx, f) {
     `Samakan ${FUND_SALIN_LABEL[f]()} <b>${escapeHtml(fundSalinTeks(b, f))}</b> ke baris ${fundSalinRentang(sasaran)}${dok ? ` (${escapeHtml(dok)})` : ""}?`,
     `Copy ${FUND_SALIN_LABEL[f]()} <b>${escapeHtml(fundSalinTeks(b, f))}</b> down to line${sasaran.length > 1 ? "s" : ""} ${fundSalinRentang(sasaran)}${dok ? ` (${escapeHtml(dok)})` : ""}?`,
   );
-  fundSalinBarisInfo(idx, `<i class="bi bi-arrow-bar-down" aria-hidden="true"></i>
-    <span class="fl-salin-teks">${kalimat}</span>
+  fundSalinBarisInfo(idx, `<span class="fl-salin-teks">${kalimat}</span>
     <button type="button" class="btn-quiet fl-salin-ya" data-fl-salin="${idx}" data-fl-salin-f="${f}">${escapeHtml(tt("Samakan", "Copy down"))} <kbd>Ctrl+D</kbd></button>
     <button type="button" class="rm-row fl-salin-tutup" data-fl-salin-tutup title="${escapeAttr(tt("Tutup", "Dismiss"))}" aria-label="${escapeAttr(tt("Tutup tawaran", "Dismiss"))}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>`);
 }
@@ -1939,6 +1940,7 @@ function fundSalinKeBawah(idx, f) {
     return 0;
   }
   fundSalinUrung = { perubahan };
+  sembunyikanBilahUrung(); // Urungkan milik penyalinan sebelumnya (item-samakan.js)
   const dok = fundSalinNamaDokumen(idx);
   fundSalinBarisInfo(idx, `<i class="bi bi-check2-circle" aria-hidden="true"></i>
     <span class="fl-salin-teks">${escapeHtml(tt(
@@ -1957,7 +1959,8 @@ function fundSalinUrungkan() {
   let n = 0;
   u.perubahan.forEach((c) => {
     const b = fundLines[c.i];
-    if (!b || String(b.desc || "") !== c.desc || String(b[c.f]) !== String(c.baru)) return;
+    // Barisnya dikenali dari uraiannya -- kecuali yang disalin memang uraiannya
+    if (!b || (c.f !== "desc" && String(b.desc || "") !== c.desc) || String(b[c.f]) !== String(c.baru)) return;
     if (c.lama === undefined) delete b[c.f];
     else b[c.f] = c.lama;
     n++;
@@ -1977,14 +1980,22 @@ if (fundLinesBodyEl) {
     } else if (e.target.closest("[data-fl-salin-urung]")) fundSalinUrungkan();
     else if (e.target.closest("[data-fl-salin-tutup]")) e.target.closest("tr.fl-salin").remove();
   });
-  // Ctrl/⌘+D di kotak rincian = salin isian kotak itu ke baris di bawahnya (invoice ini saja)
+  /* Ctrl/⌘+D di kotak rincian = salin isian kotak itu ke baris di bawahnya
+     (invoice ini saja); Ctrl/⌘+Z selagi tombol Urungkan-nya tampil = menekannya. */
   fundLinesBodyEl.addEventListener("keydown", (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey || (e.key !== "d" && e.key !== "D")) return;
+    if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
     const tr = e.target.closest("[data-fl]");
     const f = e.target.dataset.flF;
-    if (!tr || !FUND_SALIN_LABEL[f]) return;
+    const urung = String(e.key).toLowerCase() === "z" && fundLinesBodyEl.querySelector("[data-fl-salin-urung]") && ctrlZUntukSamakan(e.target);
+    if (!tr || !(urung || (String(e.key).toLowerCase() === "d" && FUND_SALIN_LABEL[f]))) return;
     e.preventDefault();
     const idx = Number(tr.dataset.fl);
+    if (urung) {
+      fundSalinUrungkan();
+      const asal = fundLinesBodyEl.querySelector(`[data-fl="${idx}"] [data-fl-f="${f}"]`);
+      if (asal) asal.focus();
+      return;
+    }
     // Rumus / ketikan yang belum diterapkan dihitung dulu
     if (f === "amount") {
       if (adalahRumus(e.target.value) && !terapkanRumusKotak(e.target, kotakPersen(fundLines[idx], f))) return;

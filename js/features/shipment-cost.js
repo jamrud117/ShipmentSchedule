@@ -113,7 +113,7 @@ function hitungBiayaKiriman(s, rows, kursFn) {
   const calc = computeCustoms(s);
   const impor = s.mode !== "export";
   const nilaiUsd = Number(calc.totalUSD) || 0;
-  const kursBarang = impor ? bkAngka(s.ndpbm) : kurs("USD", s.etd || s.docDate || "");
+  const kursBarang = impor ? bkAngka(s.ndpbm) : kurs(mataJadwal(s), s.etd || s.docDate || "");
   const nilaiBarang = impor ? calc.cifRupiah || calc.fobRupiah || nilaiUsd * kursBarang : nilaiUsd * kursBarang;
   const total = jumlah(baris);
   const logistik = total - jumlah(pajak);
@@ -174,6 +174,7 @@ function bkHtml(s, h) {
         <div class="bk-kotak-nilai">${nilai}</div>
         <div class="bk-kotak-ket">${escapeHtml(ket)}</div>
       </div>`;
+  const persen = `${angkaLokal(h.persen * 100, "en-US", { maximumFractionDigits: 1 })}%`;
   const statusTotal = h.belumJumlah
     ? tt(`${h.belumJumlah} belum lunas (${bkRp(h.belumNilai)})`, `${h.belumJumlah} unpaid (${bkRp(h.belumNilai)})`)
     : tt("Semua sudah lunas", "All paid");
@@ -182,6 +183,7 @@ function bkHtml(s, h) {
       ${kotak(tt("Total dikeluarkan", "Total spent"), bkRp(h.total), tt("semua pengajuan, termasuk pajak", "all requests, taxes included"), true)}
       ${kotak(tt("Bea & pajak", "Duties & taxes"), bkRp(h.pajak), tt("Billing & Tax Advance", "Billing & Tax Advance"))}
       ${kotak(tt("Biaya logistik", "Logistics cost"), bkRp(h.logistik), "Freight, Storage, Other Charge")}
+      ${h.nilaiBarang ? kotak(tt("Nilai barang", "Goods value"), bkRp(h.nilaiBarang), tt(`biaya kiriman ini ${persen}`, `this shipment's cost is ${persen}`)) : ""}
     </div>
     <div class="bk-wrap mb-2">
       <table class="bk-tabel">
@@ -189,14 +191,13 @@ function bkHtml(s, h) {
         <tbody>${isi}</tbody>
         <tfoot><tr><td colspan="4">Total</td><td class="bk-dibayar">${bkRp(h.total)}</td><td class="bk-status">${escapeHtml(statusTotal)}</td></tr></tfoot>
       </table>
-    </div>
-    ${h.nilaiBarang ? `<div class="form-text-note">${escapeHtml(tt(
-      `Nilai barang ${bkRp(h.nilaiBarang)} (kurs NDPBM ${bkRp(h.kursBarang)}). Biaya kiriman ini ${angkaLokal(h.persen * 100, "en-US", { maximumFractionDigits: 1 })}% dari nilai barang.`,
-      `Goods value ${bkRp(h.nilaiBarang)} (NDPBM rate ${bkRp(h.kursBarang)}). This shipment's cost is ${angkaLokal(h.persen * 100, "en-US", { maximumFractionDigits: 1 })}% of the goods value.`))}</div>` : ""}`;
+    </div>`;
 }
 
 /* Bagian di panel detail: kerangka langsung, isinya menyusul. */
 function biayaKirimanKerangka(s) {
+  // Local Sale tanpa B/L & AWB: tidak ada yang bisa dicocokkan dengan Pengajuan Dana
+  if (jadwalLokal(s) && !bkKunciKiriman(s).length) return "";
   return `
     <div class="subsection-title"><i class="bi bi-calculator"></i> ${tt("Biaya Kiriman Ini", "This Shipment's Cost")}</div>
     <div id="detailBiaya" class="bk-isi" data-id="${escapeAttr(s.id)}"><div class="form-text-note">${escapeHtml(tt("Memuat biaya…", "Loading costs…"))}</div></div>`;

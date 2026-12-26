@@ -77,6 +77,7 @@ body {
 #viewForm,
 #viewDocNum,
 #viewOverview,
+#viewMaster,
 #viewMasterlist,
 #viewHsCode,
 #viewAccounts,
@@ -86,7 +87,7 @@ body {
   display: flex;
   flex-direction: column;
 }
-:is(#viewMasterlist, #viewHsCode, #viewAccounts, #viewChecker, #viewNamePlate) > main {
+:is(#viewMaster, #viewMasterlist, #viewHsCode, #viewAccounts, #viewChecker, #viewNamePlate) > main {
   flex: 1 0 auto;
 }
 
@@ -162,11 +163,6 @@ body {
 }
 
 /* TOMBOL */
-/* Tombol yang mengisi lebar induknya (mis. tombol utama di dalam
-   panel sempit). */
-.btn-block {
-  width: 100%;
-}
 /* Tombol utama & kedua: tinggi, sudut, dan huruf yang SAMA -- yang
    membedakan perannya warna & isiannya, bukan ukuran. Keadaan (hover,
    ditekan, nonaktif, sibuk) diseragamkan di css/system.css (TOMBOL). */

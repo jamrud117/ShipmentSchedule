@@ -98,8 +98,8 @@ function skbBawaanGambar() {
   let teks;
   if (!b.nomor) {
     teks = tt(
-      "<b>SKB PPh bawaan belum diatur.</b> Atur sekali saja; tiap barang baru langsung membawa SKB PPh dan tanggalnya.",
-      "<b>The default SKB PPh is not set.</b> Set it once; every new item then carries the SKB PPh and its date.",
+      "<b>SKB PPh bawaan belum diatur.</b> Atur sekali untuk semua barang baru.",
+      "<b>The default SKB PPh is not set.</b> Set it once for all new items.",
     );
   } else {
     const nomor = `<b>${escapeHtml(b.nomor)}</b>`;
@@ -109,8 +109,8 @@ function skbBawaanGambar() {
       : "";
     teks = lewat
       ? tt(
-          `SKB PPh bawaan ${nomor}${tgl} <b>sudah habis masa berlakunya</b>${sampai}, jadi tidak lagi dipasang otomatis. Ganti dengan SKB yang baru.`,
-          `The default SKB PPh ${nomor}${tgl} <b>has expired</b>${sampai}, so it is no longer added. Replace it with the new SKB.`,
+          `SKB PPh bawaan ${nomor}${tgl} <b>sudah habis masa berlakunya</b>${sampai}. Ganti dengan SKB yang baru.`,
+          `The default SKB PPh ${nomor}${tgl} <b>has expired</b>${sampai}. Replace it with the new SKB.`,
         )
       : tt(`SKB PPh bawaan untuk barang baru: ${nomor}${tgl}${sampai}`, `Default SKB PPh for new items: ${nomor}${tgl}${sampai}`);
   }
@@ -158,10 +158,10 @@ function skbBawaanBukaUbah() {
   const b = skbBawaan;
   showPrompt({
     title: tt("SKB PPh bawaan", "Default SKB PPh"),
-    desc: tt(
-      "Dipasang ke tiap barang baru di jadwal Import. Barang yang sudah tersimpan tidak berubah. Masa berlakunya boleh kosong. Untuk berhenti memakainya, kosongkan nomornya.",
-      "Added to every new item on Import schedules. Saved items do not change. The expiry date is optional. To stop using it, clear the number.",
-    ),
+    ck: [
+      tt("Dipasang ke tiap barang baru di jadwal Import. Barang yang sudah tersimpan tidak berubah.", "Added to every new item on Import schedules. Saved items do not change."),
+      tt("Untuk berhenti memakainya, kosongkan nomornya.", "To stop using it, clear the number."),
+    ],
     icon: "bi-patch-check",
     okText: tt("Simpan", "Save"),
     fields: [
@@ -169,7 +169,7 @@ function skbBawaanBukaUbah() {
       { key: "tanggal", label: tt("Tanggal SKB", "SKB date"), type: "date", value: b.tanggal, lebar: "setengah" },
       {
         key: "berlakuSampai",
-        label: tt("Berlaku sampai", "Valid until"),
+        label: tt("Berlaku sampai (opsional)", "Valid until (optional)"),
         type: "date",
         value: b.berlakuSampai,
         lebar: "setengah",
@@ -225,15 +225,13 @@ let skbBawaanJanji = null;
    dimulai SEBELUM penyimpanan itu sudah basi dan dibuang. */
 let skbBawaanUbahan = 0;
 function skbBawaanMuat() {
-  if (typeof supabaseClient === "undefined" || !supabaseClient) return Promise.resolve();
   const ubahanAwal = skbBawaanUbahan;
   skbBawaanJanji = (async () => {
     try {
-      const { data, error } = await supabaseClient.from("report_settings").select("key, value").eq("key", SKB_BAWAAN_KUNCI).maybeSingle();
-      if (error) throw error;
+      const nilai = await setelanBaca(SKB_BAWAAN_KUNCI);
       if (skbBawaanSibuk || ubahanAwal !== skbBawaanUbahan) return;
       const lama = skbBawaan;
-      const baru = skbBawaanRapikan(data && data.value);
+      const baru = skbBawaanRapikan(nilai);
       if (JSON.stringify(baru) !== JSON.stringify(lama)) {
         skbBawaanTerapkan(baru);
         skbBawaanSegarkanDraftBaru(lama);
@@ -254,12 +252,7 @@ async function skbBawaanSimpan(baru) {
   skbBawaanTerapkan(baru);
   let galat = null;
   try {
-    const { error } = await supabaseClient.from("report_settings").upsert({
-      key: SKB_BAWAAN_KUNCI,
-      value: skbBawaan,
-      updated_by: authState && authState.user ? authState.user.id : null,
-    });
-    galat = error;
+    await setelanSimpan(SKB_BAWAAN_KUNCI, skbBawaan);
   } catch (e) {
     galat = e;
   }
@@ -269,8 +262,8 @@ async function skbBawaanSimpan(baru) {
     skbBawaanTerapkan(sebelum);
     showToast(
       tt(
-        "SKB PPh bawaan gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
-        "The default SKB PPh could not be saved. Make sure migration-report-settings.sql has been run in Supabase.",
+        "SKB PPh bawaan gagal disimpan. Periksa koneksi, lalu coba lagi.",
+        "The default SKB PPh could not be saved. Check your connection, then try again.",
       ),
       "danger",
     );

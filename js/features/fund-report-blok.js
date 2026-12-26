@@ -57,35 +57,34 @@ function lapTafsirKorelasi(c) {
 function lapWawasanBuku(a) {
   const L = a.ledger;
   const out = [];
-  const per = `Jan–${lapBulanPendek(a.M)} ${a.Y}`;
   const J = L.jembatan.total;
   if (J.kas) {
     const kotor = J.kas + J.tahan;
-    out.push(`Of ${lapFmtUang(kotor)} billed ${per} (before PPh 23 withholding), ${lapFmtUang(J.biaya)} (${lapPc(kotor ? J.biaya / kotor : null, 0)}) is true cost and ${lapFmtUang(J.pulih)} (${lapPc(kotor ? J.pulih / kotor : null, 0)}) is creditable tax paid in advance — a receivable from the tax office, not an expense. HQ funded ${lapFmtUang(J.kas)} in cash.`);
+    out.push(["True cost", `${lapFmtUang(J.biaya)}, ${lapPc(J.biaya / kotor, 0)} of the ${lapFmtUang(kotor)} billed. ${lapFmtUang(J.pulih)} (${lapPc(J.pulih / kotor, 0)}) is creditable tax that comes back, not an expense.`]);
   }
   const impor = L.ekonomi.jalur.filter((g) => /Import$/.test(g.nama) && g.nilai > 0);
   if (impor.length) {
     const s = (f) => impor.reduce((x, g) => x + g[f], 0);
-    out.push(`Imports: logistics and import duty add ${lapPc(s("biaya") / s("nilai"), 2)} to goods value across ${lapJamak(s("berbiaya"), "shipment")} with costs recorded (duty alone ${lapPc(s("bm") / s("nilai"), 2)}).`);
+    out.push(["Imports", `Logistics and import duty add ${lapPc(s("biaya") / s("nilai"), 2)} to the goods value (duty alone ${lapPc(s("bm") / s("nilai"), 2)}), from ${lapJamak(s("berbiaya"), "shipment")} with costs.`]);
   }
   const c = L.ekonomi.cocok;
   if (c.tertaut) {
-    out.push(`Exports: logistics cost is ${lapPc(c.persen, 2)} of the revenue of the same ${lapJamak(c.tertaut, "shipment")}${c.kasus > c.tertaut ? `; ${c.kasus - c.tertaut} more with costs have no linked invoice` : ""}.`);
+    out.push(["Exports", `Logistics cost ${lapPc(c.persen, 2)} of the revenue of the same ${lapJamak(c.tertaut, "shipment")}.${c.kasus > c.tertaut ? ` ${c.kasus - c.tertaut} more with costs have no linked invoice.` : ""}`]);
   }
   const R = L.rekon;
   if (R.baris.length) {
     const cocok = R.baris.filter((b) => b.status === "Matched").length;
-    out.push(cocok === R.baris.length
-      ? `Duties & taxes: all ${R.baris.length} import shipments reconcile to the PIB.`
-      : `Duties & taxes: ${cocok} of ${R.baris.length} import shipments reconcile to the PIB; ${R.masalah.length} need review (net difference ${lapFmtUang(R.masalah.reduce((x, b) => x + b.selisih, 0))}).`);
+    out.push(["Duties & taxes", cocok === R.baris.length
+      ? `All ${R.baris.length} import shipments match the PIB.`
+      : `${cocok} of ${R.baris.length} import shipments match the PIB. ${R.masalah.length} need review (net difference ${lapFmtUang(R.masalah.reduce((x, b) => x + b.selisih, 0))}).`]);
   }
   const H = L.hutang;
   if (H.penutup.jumlah) {
-    out.push(`Payables at ${lapTgl(H.acuan)}: ${lapFmtUang(H.penutup.nilai)} (${lapJamak(H.penutup.jumlah, "request")})${H.terlambat.jumlah ? `, of which ${lapFmtUang(H.terlambat.nilai)} is overdue (oldest ${H.terlambat.tertua} days)` : ", none overdue"}.${H.disiplin.persenTepat != null ? ` ${lapPc(H.disiplin.persenTepat, 0)} of this year's payments were on time.` : ""}`);
+    out.push(["Payables", `${lapFmtUang(H.penutup.nilai)} open at ${lapTgl(H.acuan)} (${lapJamak(H.penutup.jumlah, "request")}), ${H.terlambat.jumlah ? `${lapFmtUang(H.terlambat.nilai)} of it overdue, the oldest by ${H.terlambat.tertua} days` : "none overdue"}.${H.disiplin.persenTepat != null ? ` ${lapPc(H.disiplin.persenTepat, 0)} of this year's payments were on time.` : ""}`]);
   }
   const K = L.kontrol;
   if (K.butir.length) {
-    out.push(`Data quality: ${lapPc(K.persenTaut, 0)} of cash is linked to a shipment; ${K.jumlahReview === 0 ? "all checks passed" : `${K.jumlahReview} of ${K.butir.length} checks need review`} (see Controls).`);
+    out.push(["Data quality", `${lapPc(K.persenTaut, 0)} of the cash is linked to a shipment. ${K.jumlahReview === 0 ? "All checks passed" : `${K.jumlahReview} of ${K.butir.length} checks need review`}.`]);
   }
   return out;
 }
@@ -103,7 +102,7 @@ function lapKartuBuku(a) {
   const sub = (teks, kelas) => `<span class="lap-kpi-banding${kelas ? " " + kelas : ""}">${escapeHtml(teks)}</span>`;
   return {
     kas: {
-      k: `Cash requested · Jan–${lapBulanPendek(a.M)} ${a.Y}`,
+      k: `Cash requested · ${lapPeriodeUtuh(a)}`,
       v: J.kas ? lapFmtUang(J.kas) : "—",
       s: sub(J.kas ? `true cost ${lapFmtUang(J.biaya)} · creditable tax ${lapFmtUang(J.pulih)}` : "no requests"),
     },
@@ -283,11 +282,17 @@ function lapBlokBuku(a) {
   const T = J.total;
   B.jembatan = {
     judul: "From cash requested to true cost",
-    sub: `${per} · all expense types, regardless of the filter above`,
+    sub: per,
     kepala: ["Expense type", "Requests", "Cash requested", "+ PPh 23 withheld", "= Billed amount", "− Creditable taxes", "= True cost", "Share of true cost"],
     baris: J.baris.map((r) => [sel(nama(r.jenis)), sel(r.jumlah, "n"), sel(r.kas, "jt"), sel(r.tahan, "jt"), sel(r.kas + r.tahan, "jt"), sel(r.pulih, "jt"), sel(r.biaya, "jt"), sel(T.biaya ? r.biaya / T.biaya : null, "pct")]),
     kaki: [sel("Total"), sel(T.jumlah, "n"), sel(T.kas, "jt"), sel(T.tahan, "jt"), sel(T.kas + T.tahan, "jt"), sel(T.pulih, "jt"), sel(T.biaya, "jt"), sel(T.biaya ? 1 : 0, "pct")],
-    catatan: "Cash requested is what leaves the company's accounts, not what the shipment costs. PPh 23 is withheld from the vendor and remitted by the company by the 10th of the next month (a liability). Input VAT, import VAT (PPN) and PPh 22 are creditable and come back through the VAT return and corporate tax (a receivable). True cost is what is left: service expenses, plus import duty (BM) that is capitalised into the cost of the goods (PSAK 14 / IAS 2).",
+    ck: [
+      "Covers all expense types, whatever is ticked above.",
+      "Cash requested: the money that leaves the company.",
+      "PPh 23: withheld from the vendor and paid to the tax office by the 10th of the next month.",
+      "Input VAT, import VAT (PPN) and PPh 22: creditable, so they come back through the VAT return and corporate tax.",
+      "True cost: what is left. Service expenses plus import duty (BM), which is part of the cost of the goods (PSAK 14 / IAS 2).",
+    ],
   };
   const S = J.sifat;
   const sifatBaris = [
@@ -301,7 +306,7 @@ function lapBlokBuku(a) {
   ].filter((r) => r[1]);
   B.jembatanSifat = {
     judul: "What the cash pays for",
-    sub: `${per} · accounting treatment`,
+    sub: per,
     kepala: ["Component", "Amount", "Share of cash", "Accounting treatment"],
     baris: sifatBaris.map((r) => [sel(r[0]), sel(r[1], "jt"), sel(T.kas ? r[1] / T.kas : null, "pct"), sel(r[2], "txt", { teks: true })]),
     kaki: [sel("Cash requested"), sel(T.kas, "jt"), sel(T.kas ? 1 : 0, "pct"), sel("")],
@@ -309,11 +314,14 @@ function lapBlokBuku(a) {
   const bulanAda = J.bulan.map((b, i) => ({ b, i })).filter((x) => x.b.jumlah > 0);
   B.jembatanBulan = {
     judul: "Cash vs true cost by month",
-    sub: "by vendor invoice date",
     kepala: ["Month", "Requests", "Cash requested", "Creditable taxes", "PPh 23 withheld", "True cost", "True cost ÷ cash"],
     baris: bulanAda.map(({ b, i }) => [sel(lapNamaBulan(i + 1)), sel(b.jumlah, "n"), sel(b.kas, "jt"), sel(b.pulih, "jt"), sel(b.tahan, "jt"), sel(b.biaya, "jt"), sel(b.kas ? b.biaya / b.kas : null, "pct")]),
     kaki: [sel(`Total ${per}`), sel(T.jumlah, "n"), sel(T.kas, "jt"), sel(T.pulih, "jt"), sel(T.tahan, "jt"), sel(T.biaya, "jt"), sel(T.kas ? T.biaya / T.kas : null, "pct")],
-    catatan: "HQ funds the cash column; only the true-cost column belongs in the shipment's cost. A month with heavy import duties shows a low true-cost ÷ cash ratio because most of the cash is creditable tax.",
+    ck: [
+      "By vendor invoice date.",
+      "HQ funds the cash column. Only the true cost belongs in the shipment's cost.",
+      "A month with heavy import duties has a low ratio, because most of that cash is creditable tax.",
+    ],
   };
 
   /* ---- 2. ekonomi kiriman ---- */
@@ -331,36 +339,55 @@ function lapBlokBuku(a) {
   });
   B.ekonomi = {
     judul: "Landed cost and cost ratio per shipment",
-    sub: `${per} · shipments grouped by PIB / PEB date`,
+    sub: per,
     kepala: ["Lane", "Shipments", "With costs", "Goods value / revenue", "Services", "Import duty (BM)", "Other duty-related", "Total cost", "% of value", "Avg per shipment", "Service cost per kg (GW)"],
     baris: barisEkonomi,
-    catatan: `Every cost linked to a shipment is counted, even when it was invoiced in another month (matching principle). Goods value is the customs value for imports and the linked invoice for exports, so imports and exports are subtotalled separately and never added together. The % of value only uses shipments that already have costs, so unbilled shipments (${E.tanpaBiaya} in this period) do not flatter the ratio. Import VAT and PPh 22 are creditable and left out. Cost per kg is shown per lane only: sea and air rates are not comparable.`,
+    ck: [
+      "Shipments are grouped by PIB / PEB date. Every cost linked to a shipment counts, even when it was invoiced in another month.",
+      "Goods value: the customs value for imports, the linked invoice for exports. Imports and exports are never added together.",
+      `% of value: only shipments that already have costs${E.tanpaBiaya ? ` (${E.tanpaBiaya} in this period have none yet)` : ""}.`,
+      "Import VAT and PPh 22 are creditable, so they are left out.",
+      "Cost per kg is shown per lane, because sea and air rates are not comparable.",
+    ],
   };
   B.ekonomiSyarat = {
     judul: "Cost ratio by trade terms",
-    sub: `${per} · shipments with costs`,
+    sub: per,
     kepala: ["Direction · terms group", "Shipments", "Goods value / revenue", "Total cost", "% of value", "Avg per shipment"],
     baris: E.syarat.map((g) => [sel(g.nama), sel(g.berbiaya, "n"), sel(g.nilai, "jt"), sel(g.biaya, "jt"), sel(g.persen, "pct2"), sel(g.perKasus, "jt")]),
-    catatan: "Terms groups: E = ex-works, F = free carrier / FOB, C = CIF / CFR (seller pays main carriage), D = delivered. Under C and D terms the seller pays the main freight, so an exporter's cost ratio is expected to be higher than under F terms, and an importer's lower.",
+    ck: [
+      "Shipments with costs only.",
+      "E: ex-works. F: free carrier / FOB. C: CIF / CFR. D: delivered.",
+      "Under C and D terms the seller pays the main freight, so an exporter's cost ratio is normally higher than under F terms, and an importer's lower.",
+    ],
   };
   B.eksporPelanggan = {
-    judul: "Export customers — revenue vs logistics cost of the same shipments",
+    judul: "Export customers: revenue vs logistics cost",
     sub: per,
     kepala: ["Customer", "Shipments", "Revenue", "Logistics cost", "Cost % of revenue", "Revenue after logistics"],
     baris: E.pelanggan.map((g) => [sel(g.nama), sel(g.kasus, "n"), sel(g.pendapatan, "jt"), sel(g.biaya, "jt"), sel(g.persen, "pct2"), sel(g.sisa, "jt")]),
     kaki: E.cocok.tertaut ? [sel("Total"), sel(E.cocok.tertaut, "n"), sel(E.cocok.pendapatan, "jt"), sel(E.cocok.biaya, "jt"), sel(E.cocok.persen, "pct2"), sel(E.cocok.pendapatan - E.cocok.biaya, "jt")] : null,
-    catatan: `Matched on the shipment the invoice is linked to, not on the customer's typed name. ${E.cocok.kasus > E.cocok.tertaut ? `${E.cocok.kasus - E.cocok.tertaut} export shipment(s) with costs have no linked invoice and are excluded. ` : ""}Revenue after logistics is not profit: product cost and other overheads are not in this data.`,
+    ck: [
+      "Both sides come from the same shipments: those an invoice is linked to.",
+      E.cocok.kasus > E.cocok.tertaut ? `${E.cocok.kasus - E.cocok.tertaut} export shipment(s) with costs have no linked invoice and are left out.` : "",
+      "Revenue after logistics is not profit: product cost and overheads are not in this data.",
+    ],
   };
 
   /* ---- 3. bea & pajak ---- */
   const R = L.rekon;
   B.bea = {
     judul: "Duties & taxes: PIB vs payment",
-    sub: `${per} · import shipments · tolerance IDR ${R.toleransi.toLocaleString("en-US")}`,
+    sub: per,
     kepala: ["Result", "Shipments", "PIB assessed", "Paid (Billing / Tax Advance)", "Difference", "What it means"],
     baris: R.ringkas.filter((r) => r.jumlah).map((r) => [sel(r.nama, "txt", { b: r.nama !== "Matched" }), sel(r.jumlah, "n"), sel(r.pib, "jt"), sel(r.bayar, "jt"), sel(r.selisih, "jt"), sel(LAP_ARTI_BEA[r.nama], "txt", { teks: true })]),
     kaki: R.baris.length ? [sel("Total"), sel(R.baris.length, "n"), sel(R.baris.reduce((x, b) => x + b.pib, 0), "jt"), sel(R.bayarTotal, "jt"), sel(R.baris.reduce((x, b) => x + b.selisih, 0), "jt"), sel("")] : null,
-    catatan: `PIB amounts come from Customs & Charges on each schedule; payments from Billing and Tax Advance requests that name the same BL/AWB. ${R.beban != null ? `Duties and taxes assessed are ${lapPc(R.beban, 2)} of the customs value (import duty ${lapPc(R.bebanBm, 2)}); the PPN and PPh 22 part is creditable, so it ties up cash rather than adding cost.` : ""}`,
+    ck: [
+      "PIB assessed: from Customs & Charges on each import schedule.",
+      "Paid: Billing and Tax Advance requests with the same BL/AWB.",
+      `Differences up to IDR ${R.toleransi.toLocaleString("en-US")} count as matched.`,
+      R.beban != null ? `Duties and taxes assessed are ${lapPc(R.beban, 2)} of the customs value (import duty ${lapPc(R.bebanBm, 2)}). PPN and PPh 22 are creditable: they tie up cash but add no cost.` : "",
+    ],
   };
   const urutSelisih = R.masalah.slice().sort((x, y) => Math.abs(y.selisih) - Math.abs(x.selisih));
   B.beaDaftar = {
@@ -369,7 +396,7 @@ function lapBlokBuku(a) {
     kepala: ["Shipment", "BL/AWB", "PIB date", "PIB assessed", "Paid", "Difference", "Result"],
     baris: urutSelisih.slice(0, 10)
       .map((b) => [sel(b.k.pihak || b.k.id), sel(b.k.blAwb || "—"), sel(lapTgl(b.k.tanggal)), sel(b.pib, "jt"), sel(b.bayar, "jt"), sel(b.selisih, "jt", { kelas: "lap-naik" }), sel(b.status)]),
-    catatan: R.masalah.length > 10 ? `Showing 10 of ${R.masalah.length}; every import shipment is listed on the Duties & Taxes sheet of the Excel file.` : "",
+    keadaan: R.masalah.length > 10 ? `Showing 10 of ${R.masalah.length}. The full list is on the Duties & Taxes sheet of the Excel file.` : "",
   };
   // Excel: semua kiriman impor, komponen demi komponen -- PIB vs yang dibayar
   B.beaRinci = {
@@ -379,14 +406,17 @@ function lapBlokBuku(a) {
     baris: R.baris.slice().sort((x, y) => (x.k.tanggal < y.k.tanggal ? -1 : 1))
       .map((b) => [sel(b.k.pihak || b.k.id), sel(b.k.blAwb || "—"), sel(lapTgl(b.k.tanggal)), sel(b.k.pib.bm, "rp"), sel(b.k.pib.ppn, "rp"), sel(b.k.pib.pph, "rp"), sel(b.pib, "rp"),
         sel(b.bm, "rp"), sel(b.ppnImpor, "rp"), sel(b.pph22, "rp"), sel(b.bayar, "rp"), sel(b.selisih, "rp", b.status === "Matched" ? {} : { kelas: "lap-naik" }), sel(b.status, "txt", b.status === "Matched" ? {} : { b: true })]),
-    catatan: "Paid: BM / PPN / PPh 22 are the parts of Billing and Tax Advance requests that name the shipment's BL/AWB; \"Paid to state\" can include fines and other duty-related charges.",
+    ck: [
+      "Paid BM / PPN / PPh 22: the parts of Billing and Tax Advance requests with the shipment's BL/AWB.",
+      "Paid to state: can include fines and other duty-related charges.",
+    ],
   };
 
   /* ---- 4. hutang usaha ---- */
   const H = L.hutang;
   B.hutangRingkas = {
     judul: "Payables roll-forward",
-    sub: `${lapTgl(`${Y}-01-01`)} to ${lapTgl(H.acuan)} · amounts as requested from HQ (net of PPh 23)`,
+    sub: `${lapTgl(`${Y}-01-01`)} to ${lapTgl(H.acuan)}`,
     kepala: ["", "Requests", "Amount"],
     baris: [
       [sel(`Opening payables (${lapTgl(`${Y - 1}-12-31`)})`), sel(H.pembuka.jumlah, "n"), sel(H.pembuka.nilai, "jt")],
@@ -394,15 +424,23 @@ function lapBlokBuku(a) {
       [sel("− Paid this year"), sel(H.dibayar.jumlah, "n"), sel(H.dibayar.nilai, "jt")],
     ],
     kaki: [sel(`Closing payables (${lapTgl(H.acuan)})`), sel(H.penutup.jumlah, "n"), sel(H.penutup.nilai, "jt")],
-    catatan: `Opening + invoiced − paid = closing${Math.abs(H.seimbang) < 1 ? " ✓" : ` — does not balance by ${lapFmtUang(H.seimbang)}`}. Position at ${lapTgl(H.acuan)}: the earlier of the end of the selected month and today. A request is open from its vendor invoice date until its paid date.`,
+    ck: [
+      "Amounts as requested from HQ, net of PPh 23.",
+      "A request is open from its vendor invoice date until its paid date.",
+      `Position at ${lapTgl(H.acuan)}: the end of the selected month, or today if that is earlier.`,
+    ],
+    keadaan: Math.abs(H.seimbang) < 1 ? "" : `Opening + invoiced − paid does not equal closing: ${lapFmtUang(H.seimbang)} difference.`,
   };
   B.hutangUmur = {
     judul: "Payables by days past due",
-    sub: `at ${lapTgl(H.acuan)} · by the vendor's due date, not the invoice date`,
+    sub: `at ${lapTgl(H.acuan)}`,
     kepala: ["Bucket", "Requests", "Amount", "Share"],
     baris: H.umur.map((u) => [sel(u.nama), sel(u.jumlah, "n"), sel(u.nilai, "jt"), sel(H.penutup.nilai ? u.nilai / H.penutup.nilai : null, "pct")]),
     kaki: [sel("Total payables"), sel(H.penutup.jumlah, "n"), sel(H.penutup.nilai, "jt"), sel(H.penutup.nilai ? 1 : 0, "pct")],
-    catatan: "Requests without a due date cannot be aged; they are listed apart rather than guessed.",
+    ck: [
+      "Counted from the vendor's due date, not the invoice date.",
+      "Requests without a due date cannot be aged, so they are listed apart.",
+    ],
   };
   const D = H.disiplin;
   const nota = (teks) => sel(teks, "txt", { teks: true });
@@ -425,7 +463,9 @@ function lapBlokBuku(a) {
     kepala: ["When", "Requests", "Amount"],
     baris: [[sel("Overdue now", "txt", { b: !!H.terlambat.jumlah }), sel(H.terlambat.jumlah, "n"), sel(H.terlambat.nilai, "jt", H.terlambat.jumlah ? { kelas: "lap-naik" } : {})]]
       .concat(H.datang.map((d) => [sel(d.nama), sel(d.jumlah, "n"), sel(d.nilai, "jt")])),
-    catatan: "Use the first rows to ask HQ for funds before the due dates, not after.",
+    ck: [
+      "Ask HQ for the funds in the first rows before their due dates.",
+    ],
   };
   B.hutangVendor = {
     judul: "Payables and payment behaviour by vendor",
@@ -434,12 +474,14 @@ function lapBlokBuku(a) {
     baris: H.perVendor.filter((r) => r.terbuka || r.bayarN).map((r) => [sel(r.nama), sel(r.terbuka, "jt"), sel(r.telat, "jt", r.telat ? { kelas: "lap-naik" } : {}), sel(r.tertua || null, "n"), sel(r.rataHari, "hari"), sel(r.persenTepat, "pct")]),
   };
   B.pph23 = {
-    judul: "PPh 23 withheld — remittance deadlines",
-    sub: "withheld from vendors, remitted by the company by the 10th of the following month",
+    judul: "PPh 23 withheld: payment deadlines",
     kepala: ["Invoice month", "PPh 23 withheld", "Remit by"],
     baris: H.pph23.filter((r) => r.nilai).map((r) => [sel(lapNamaBulan(r.bulan)), sel(r.nilai, "jt"), sel(lapTgl(r.batas))]),
     kaki: [sel("Total"), sel(H.pph23.reduce((x, r) => x + r.nilai, 0), "jt"), sel("")],
-    catatan: "Based on the vendor invoice month; PPh 23 is due when the income is paid or accrued, whichever is earlier — confirm the exact month with the tax team.",
+    ck: [
+      "Withheld from vendors and paid to the tax office by the 10th of the following month.",
+      "Listed by vendor invoice month. PPh 23 is due when the income is paid or accrued, whichever is earlier: confirm the exact month with the tax team.",
+    ],
   };
 
   /* ---- 5. kartu vendor ---- */
@@ -447,11 +489,15 @@ function lapBlokBuku(a) {
   const kons = K.konsentrasi;
   B.kartuVendor = {
     judul: "Vendor scorecard",
-    sub: `${per} · logistics services (freight, storage, other), before VAT`,
+    sub: per,
     kepala: ["Vendor", "Spend", "Share", "Cumulative", "Requests", "Shipments", "Avg per shipment", "Open payables", "Overdue", "Avg days to pay", "Paid on time"],
     baris: K.daftar.map((r) => [sel(r.nama), sel(r.belanja, "jt"), sel(r.porsi, "pct"), sel(r.kumulatif, "pct"), sel(r.pengajuan, "n"), sel(r.kiriman, "n"), sel(r.perKiriman, "jt"), sel(r.terbuka, "jt"), sel(r.telat, "jt", r.telat ? { kelas: "lap-naik" } : {}), sel(r.rataHari, "hari"), sel(r.persenTepat, "pct")]),
     kaki: K.daftar.length ? [sel("Total"), sel(K.total, "jt"), sel(1, "pct"), sel(""), sel(K.daftar.reduce((x, r) => x + r.pengajuan, 0), "n"), sel(""), sel(""), sel(K.daftar.reduce((x, r) => x + r.terbuka, 0), "jt"), sel(K.daftar.reduce((x, r) => x + r.telat, 0), "jt"), sel(""), sel("")] : null,
-    catatan: kons.n ? `Concentration: the largest vendor takes ${lapPc(kons.teratas, 0)} and the top three ${lapPc(kons.tiga, 0)} of spend; HHI ${Math.round(kons.hhi).toLocaleString("en-US")} (${kons.tingkat}). ${kons.tingkat === "high" ? "Dependence on one or two vendors weakens negotiating power and is a continuity risk." : "Spend is spread across enough vendors to negotiate."} Customs duties (Billing) are paid to the state, not a vendor, and are left out.` : "",
+    ck: [
+      "Logistics services only (freight, storage, other), before VAT. Customs duties go to the state, so they are left out.",
+      kons.n ? `Concentration index (HHI): ${Math.round(kons.hhi).toLocaleString("en-US")}, ${kons.tingkat}. ${kons.tingkat === "high" ? "Depending on one or two vendors weakens negotiating power and is a continuity risk." : "Spend is spread across enough vendors to negotiate."}` : "",
+    ],
+    keadaan: kons.n ? `The largest vendor takes ${lapPc(kons.teratas, 0)} of spend, the top three ${lapPc(kons.tiga, 0)}.` : "",
   };
 
   /* ---- 6. kontrol ---- */
@@ -461,21 +507,30 @@ function lapBlokBuku(a) {
     sub: `${per} · ${KT.jumlahReview === 0 ? "all passed" : `${KT.jumlahReview} to review`}`,
     kepala: ["Check", "Count", "Amount", "Status", "What to do"],
     baris: KT.butir.map((b) => [sel(b.nama), sel(b.jumlah, "n"), sel(b.uang || null, "jt"), sel(b.status === "ok" ? "OK" : "Review", "txt", b.status === "ok" ? { kelas: "lap-turun" } : { b: true, kelas: "lap-naik" }), sel(b.status === "ok" ? "" : b.saran, "txt", { teks: true })]),
-    catatan: "Unlinked or undated records still count in the totals, but they weaken every ratio built on shipments, due dates or invoices.",
+    ck: [
+      "Records that are not linked or have no date still count in the totals, but they weaken every ratio built on shipments, due dates or invoices.",
+    ],
   };
   const tabelAkrual = (maks) => ({
     judul: "Shipments under way with no cost recorded",
-    sub: "possible unbooked liabilities · 14+ days after SPPB / arrival (import) or departure (export)",
+    ck: [
+      "Shipments still without a cost request 14 days after SPPB or arrival (import), or after departure (export). They may be liabilities that are not booked yet.",
+      "Ask the forwarder for the invoice, or book an accrual at month-end.",
+    ],
+    kosong: "No such shipments.",
     kepala: ["Lane", "Party", "Forwarder", "BL/AWB", "Event date", "Days since", "Terms"],
     baris: L.akrual.slice(0, maks).map((x) => [sel(x.k.jalur), sel(x.k.pihak || "—"), sel(x.k.forwarder || "—"), sel(x.k.blAwb || "—"), sel(lapTgl(x.peristiwa)), sel(x.umur, "n"), sel(x.k.incoterm || "—")]),
-    catatan: L.akrual.length > maks ? `Showing the ${maks} oldest of ${L.akrual.length}; the full list is on the Controls sheet of the Excel file.` : L.akrual.length ? "Ask the forwarder for the invoice, or book an accrual at month-end." : "No such shipments.",
+    keadaan: L.akrual.length > maks ? `Showing the ${maks} oldest of ${L.akrual.length}. The full list is on the Controls sheet of the Excel file.` : "",
   });
   const tabelPencilan = (maks) => ({
     judul: "Shipments with unusually high service cost",
-    sub: "modified z-score above 3.5 within the lane · lanes with 6+ shipments",
+    ck: [
+      "Service costs far above the usual for the same lane (modified z-score above 3.5). Only lanes with six or more shipments.",
+      "Check for a duplicated or mistyped invoice, an extra charge such as demurrage or detention, or a different service.",
+    ],
+    kosong: "No outliers.",
     kepala: ["Lane", "Party", "BL/AWB", "Service cost", "Lane median", "Times the median"],
     baris: L.pencilan.slice(0, maks).map((p) => [sel(p.jalur), sel(p.k.pihak || "—"), sel(p.k.blAwb || "—"), sel(p.jasa, "jt"), sel(p.median, "jt"), sel(p.kali, "kali")]),
-    catatan: L.pencilan.length ? "Check for a duplicated or mis-keyed invoice, an extra charge (demurrage, detention), or a genuinely different service." : "No outliers.",
   });
   B.akrual = tabelAkrual(10);
   B.akrualSemua = tabelAkrual(1e9);
@@ -485,18 +540,24 @@ function lapBlokBuku(a) {
   /* ---- 7. pendorong biaya ---- */
   const P = L.penggerak;
   B.penggerak = {
-    judul: "What drives the cost — correlations",
-    sub: "Pearson r on shipments / months with data · 95% significance test",
+    judul: "What drives the cost",
     kepala: ["Relationship", "Points", "r", "R²", "Strength", "Reliable", "Reading"],
     baris: P.korelasi.map((c) => [sel(c.nama), sel(c.n, "n"), sel(c.r, "dec2"), sel(c.r2, "pct", {}), sel(c.kekuatan), sel(c.signifikan ? "Yes" : "Not yet", "txt", c.signifikan ? {} : { kelas: "lap-naik" }), sel(lapTafsirKorelasi(c), "txt", { teks: true })]),
-    catatan: P.korelasi.length ? "A strong r alone proves nothing with few points; 'Reliable' means the relationship would be unlikely by chance at 95% confidence. Correlation is not causation — use it to ask why, then confirm with the forwarder's rate card." : "Not enough linked shipments with costs yet — links appear once requests carry the shipment's BL/AWB.",
+    ck: [
+      "r shows how closely two things move together: 0 = not at all, 1 or −1 = fully (Pearson, on shipments or months with data).",
+      "Reliable: unlikely to be chance, at 95% confidence. A strong r with few points proves nothing.",
+      "Moving together is not proof of cause. Use it to ask why, then confirm with the forwarder's rate card.",
+    ],
+    kosong: "Not enough linked shipments with costs yet.",
   };
   B.jalurBc = {
     judul: "Customs lane vs time held and local costs",
-    sub: "import shipments with costs · SPPB lane recorded on the PIB / Billing / SPPB step",
     kepala: ["Customs lane", "Shipments", "Avg days arrival → SPPB", "Avg storage + other cost per shipment"],
     baris: P.jalurBc.map((g) => [sel(LAP_JALUR_BC[g.jalur] || g.jalur), sel(g.kasus, "n"), sel(g.rataDwell, "hari"), sel(g.rataLokal, "jt")]),
-    catatan: "Red-lane shipments are inspected, which holds the cargo longer; that is where storage cost is created.",
+    ck: [
+      "Import shipments with costs, by the SPPB lane recorded on the PIB / Billing / SPPB step.",
+      "Red-lane shipments are inspected, so the cargo is held longer and storage costs rise.",
+    ],
   };
 
   /* ---- 8. kontrol anggaran ---- */
@@ -505,7 +566,6 @@ function lapBlokBuku(a) {
     const sisa = a.anggaran - a.ytd;
     B.anggaranKontrol = {
       judul: `Budget control ${Y}`,
-      sub: "spending vs budget and time elapsed",
       kepala: ["Indicator", "Value", "Reading"],
       baris: [
         [sel("Budget (current)"), sel(a.anggaran, "jt"), sel("")],

@@ -178,6 +178,7 @@ function lapBarisDana(row, kurs) {
     ppn: ppn * faktor,
     total: dpp * faktor,
     catatan: String(p.notes || "").trim(),
+    _lengkap: true, // seluruh kolom analisisnya ada (lapLengkapi, fund-report-ledger.js)
   };
 }
 
@@ -209,8 +210,7 @@ function lapBarisInvoice(row, kurs) {
     syaratTeks: String(p.termsDelivery || "").trim(),
     syarat: lapKelompokSyarat(p.termsDelivery),
     mata,
-    // Ekspor ditagih dalam valuta asing; Local Sale dalam IDR
-    kanal: mata === "IDR" ? "Local Sale" : "Export",
+    kanal: invoiceLokal({ jenisJual: p.jenisJual, currency: mata }) ? "Local Sale" : "Export",
     kurs: faktor,
     // "peb" = NDPBM PEB jadwalnya sendiri; "terdekat" = NDPBM kiriman terdekat
     kursDari: kursPeb ? "peb" : "terdekat",
@@ -348,13 +348,15 @@ function hitungAnggaran(lap, anggaran) {
 
 /* ---------------------------- data ---------------------------- */
 
+// Commercial Invoice: Export & Local Sale
+const lapDeretInvoice = () => dnDeretSub(DOCNUM_SUBTYPES.invoice.Commercial);
 async function lapAmbilInvoice() {
   const semua = [];
   for (let mulai = 0; mulai < 50 * FSUM_PER_AMBIL; mulai += FSUM_PER_AMBIL) {
     const { data: hasil, error } = await supabaseClient
       .from("document_numbers")
       .select("id, doc_number, doc_date, payload")
-      .eq("doc_type", "invoice")
+      .in("doc_type", lapDeretInvoice())
       .order("doc_date", { ascending: false })
       .range(mulai, mulai + FSUM_PER_AMBIL - 1);
     if (error) throw error;
@@ -368,15 +370,8 @@ async function lapAmbilInvoice() {
    Tabel belum dibuat -> laporan tetap jalan, bagian anggarannya memberi
    tahu cara mengaktifkannya. */
 const lapKunciAnggaran = (tahun) => `anggaran-biaya-angkut-${tahun}`;
-async function lapAmbilAnggaran(tahun) {
-  const { data: hasil, error } = await supabaseClient
-    .from("report_settings")
-    .select("key, value")
-    .eq("key", lapKunciAnggaran(tahun))
-    .maybeSingle();
-  if (error) return { gagal: true };
-  return (hasil && hasil.value) || {};
-}
+const lapAmbilAnggaran = (tahun) =>
+  setelanBaca(lapKunciAnggaran(tahun)).then((nilai) => nilai || {}).catch(() => ({ gagal: true }));
 
 /* Pembaruan realtime (docnum-view.js): pengajuan dana / invoice yang
    baru disimpan, diubah, atau dihapus pengguna lain dipasang di data
@@ -385,8 +380,9 @@ async function lapAmbilAnggaran(tahun) {
 function lapTerapkanBaris(id, baris, docType) {
   if (!lapData || typeof realtimePasangBaris !== "function") return false;
   let berubah = false;
-  if (docType !== "invoice") berubah = realtimePasangBaris(lapData.dana, id, docType === "fund" ? baris : null) || berubah;
-  if (docType !== "fund") berubah = realtimePasangBaris(lapData.invoice, id, docType === "invoice" ? baris : null) || berubah;
+  const invoice = lapDeretInvoice().includes(docType);
+  if (!invoice) berubah = realtimePasangBaris(lapData.dana, id, docType === "fund" ? baris : null) || berubah;
+  if (docType !== "fund") berubah = realtimePasangBaris(lapData.invoice, id, invoice ? baris : null) || berubah;
   return berubah;
 }
 /* Anggaran tahun yang sedang dilihat diubah pengguna lain (realtime):
@@ -394,7 +390,7 @@ function lapTerapkanBaris(id, baris, docType) {
    = sambung ulang, anggaran tahun itu dibaca ulang saja. */
 async function lapSegarkanAnggaran(kunci) {
   if (!lapData || !lapSaringan.tahun || (kunci && kunci !== lapKunciAnggaran(lapSaringan.tahun))) return;
-  lapData.anggaran = await lapAmbilAnggaran(lapSaringan.tahun).catch(() => ({ gagal: true }));
+  lapData.anggaran = await lapAmbilAnggaran(lapSaringan.tahun);
   const tampil =
     document.documentElement.dataset.halaman === "docnum" &&
     typeof docNumActiveTab !== "undefined" && docNumActiveTab === "fund" &&
@@ -439,7 +435,7 @@ async function renderLaporanBiaya(box, bar) {
   const hariIni = todayISO();
   if (!lapSaringan.tahun) lapSaringan.tahun = hariIni.slice(0, 4);
   if (!lapSaringan.bulan) lapSaringan.bulan = String(Number(hariIni.slice(5, 7)));
-  baru.anggaran = await lapAmbilAnggaran(lapSaringan.tahun).catch(() => ({ gagal: true }));
+  baru.anggaran = await lapAmbilAnggaran(lapSaringan.tahun);
   // Ada penulisan selama menunggu: dibaca sekali lagi
   if (versi !== lapVersi) {
     if (lapTampil()) renderLaporanBiaya(box, bar);
@@ -451,6 +447,8 @@ async function renderLaporanBiaya(box, bar) {
   // Pindah tab selama menunggu: tabel tab itu tidak ditimpa
   if (!sama && lapTampil()) lapGambar(box);
 }
+
+DN_TAB_KHUSUS.set(LAPORAN_TAB, { ikon: "bi-bar-chart-line", nama: () => "Report", gambar: renderLaporanBiaya, gambarUlang: lapGambarUlangDiam, tanpaAlat: true });
 
 /* ---------------------------- statistik ---------------------------- */
 
@@ -865,41 +863,8 @@ function hitungAnalisis(dana, opsi) {
     ini: statPeriode(Y, M),
   };
 
-  /* PEMBAYARAN -- dari status bayar Pengajuan Dana: lunas vs belum, lama
-     bayar (tanggal invoice -> tanggal lunas), umur tagihan yang belum
-     lunas. Nilainya nilai yang dibayar (termasuk PPN). */
   const dalamPeriodeIni = baris.filter((d) => d.tahun === Y && d.bulan <= M);
-  const hariAntara = (a, b) => Math.round((new Date(b + "T00:00:00Z") - new Date(a + "T00:00:00Z")) / 86400000);
-  const lunas = dalamPeriodeIni.filter((d) => d.tglBayar);
-  const belum = dalamPeriodeIni.filter((d) => !d.tglBayar);
-  const lamaBayar = lunas.map((d) => hariAntara(d.tanggal, d.tglBayar)).filter((x) => isFinite(x) && x >= 0);
-  const acuan = o.hariIni || (typeof todayISO === "function" ? todayISO() : new Date().toISOString().slice(0, 10));
-  const umur = belum.map((d) => ({ d, hari: Math.max(0, hariAntara(d.tanggal, acuan)) }));
-  const bayar = {
-    lunasJumlah: lunas.length,
-    lunasNilai: lapJumlah(lunas.map((d) => d.tagihan)),
-    belumJumlah: belum.length,
-    belumNilai: lapJumlah(belum.map((d) => d.tagihan)),
-    rataHari: lamaBayar.length ? lapJumlah(lamaBayar) / lamaBayar.length : null,
-    medianHari: lamaBayar.length ? lapStat(lamaBayar).median : null,
-    tertua: umur.length ? Math.max(...umur.map((u) => u.hari)) : null,
-    umur: [["0–30 days", 0, 30], ["31–60 days", 31, 60], ["61–90 days", 61, 90], ["Over 90 days", 91, Infinity]].map(([nama, x1, x2]) => {
-      const isi = umur.filter((u) => u.hari >= x1 && u.hari <= x2);
-      return { nama, jumlah: isi.length, nilai: lapJumlah(isi.map((u) => u.d.tagihan)) };
-    }),
-    perVendor: (() => {
-      const peta = new Map();
-      umur.forEach(({ d, hari }) => {
-        const k = fsumKunci(d.vendor) || "-";
-        const r = peta.get(k) || { nama: d.vendor || "-", jumlah: 0, nilai: 0, tertua: 0 };
-        r.jumlah += 1;
-        r.nilai += d.tagihan;
-        r.tertua = Math.max(r.tertua, hari);
-        peta.set(k, r);
-      });
-      return [...peta.values()].sort((x, y) => y.nilai - x.nilai);
-    })(),
-  };
+  const acuan = o.hariIni || todayISO();
 
   /* BIAYA PER KIRIMAN -- pengajuan dikelompokkan per kiriman: berapa
      biaya EXIM satu kiriman, rata-rata per moda & arah. Pengajuan untuk
@@ -937,7 +902,7 @@ function hitungAnalisis(dana, opsi) {
     Y, M, ini, lalu, adaLalu, ytd, ytdLalu, totalLalu, yoy, bulanIni, bulanSebelum, mom, yoyBulan,
     rataBulan: ytd / bulanEfektif, medianBulan: statIni.median, statIni, g, runRate, proyeksiIni, mulai, bulanEfektif,
     metode, dasar, rendah: urutM[0], tinggi: urutM[urutM.length - 1], cadangan, rekomendasi, porsiBulan, fasing,
-    perJenis, perJenisArah, perModa, perVendor, perCustomer, statistik, bayar, perKiriman,
+    perJenis, perJenisArah, perModa, perVendor, perCustomer, statistik, perKiriman,
     iniEkspor, laluEkspor, iniImpor, iniLain, pendEkspor, pendEksporLalu, ytdEkspor, ytdEksporLalu, pendEksporYtd, pendEksporYtdLalu,
     rasioEkspor, rasioEksporLalu, kursDariPeb, kursTerdekat,
     kirimanJumlah: petaKirim.size, tanpaBlJumlah: tanpaBl.length, tanpaBlNilai: lapJumlah(tanpaBl.map((d) => d.total)),
@@ -991,29 +956,25 @@ function lapCustomerPendapatan(jual, biaya, Y, M) {
     .sort((a, b) => b.pendapatan - a.pendapatan || b.biaya - a.biaya);
 }
 
-/* TEMUAN UTAMA -- kalimat bahasa sehari-hari: pendapatan dan
-   pengeluaran dulu, lalu apa yang diperlihatkan buku besar (kas ke biaya,
-   kiriman, bea, hutang, kontrol -- fund-report-blok.js), terakhir anggaran. */
+/* TEMUAN UTAMA -- [label, kalimat pendek]: pendapatan & pengeluaran dulu,
+   lalu yang diperlihatkan buku besar (kas ke biaya, kiriman, bea, hutang,
+   kontrol -- fund-report-blok.js), terakhir anggaran. */
 function lapWawasan(a) {
-  const out = [];
-  const per = `Jan–${lapBulanPendek(a.M)} ${a.Y}`;
-  const naikTurun = (x) => (x == null ? "" : ` (${x >= 0 ? "up" : "down"} ${Math.abs(x * 100).toFixed(0)}% from ${a.Y - 1})`);
-  if (a.pendYtd) {
-    out.push(a.pendUsdYtd
-      ? `Revenue ${per}: ${lapFmtUsd(a.pendUsdYtd)} from ${a.jumlahInvoice} invoice${a.jumlahInvoice === 1 ? "" : "s"}, which is ${lapFmtUang(a.pendYtd)} at the customs rate (NDPBM)${naikTurun(a.pendYoy)}.`
-      : `Revenue ${per}: ${lapFmtUang(a.pendYtd)} from ${a.jumlahInvoice} invoice${a.jumlahInvoice === 1 ? "" : "s"}${naikTurun(a.pendYoy)}.`);
-  } else {
-    out.push(`No invoice values recorded for ${per} — revenue comparisons are not available.`);
-  }
-  // Biaya terbesar disebut lengkap dengan arahnya ("Import · Billing")
-  const top = a.perJenisArah[0] && Object.assign({}, a.perJenisArah[0], { nama: a.perJenisArah[0].namaArah });
-  out.push(`EXIM spending ${per}: ${lapFmtUang(a.ytd)}${naikTurun(a.yoy)} — export ${lapFmtUang(a.ytdEkspor)}, import ${lapFmtUang(lapJumlah(a.iniImpor.slice(0, a.M)))}${a.rasioEkspor != null
-    ? `; export costs are IDR ${(a.rasioEkspor * 100).toFixed(2)} for every IDR 100 of export revenue${a.rasioEksporLalu != null ? ` (${a.Y - 1}: IDR ${(a.rasioEksporLalu * 100).toFixed(2)})` : ""}` : ""}.${top && top.ini
-    ? ` Largest cost: ${top.nama} (${(top.porsi * 100).toFixed(0)}% of spending); highest month: ${lapNamaBulan(a.statistik.ini.bulanMax)} (${lapFmtUang(a.statIni.max)}).` : ""}`);
-  if (a.ledger && typeof lapWawasanBuku === "function") lapWawasanBuku(a).forEach((x) => out.push(x));
-  out.push(`Suggested ${a.Y + 1} budget: ${lapFmtUang(a.rekomendasi)} — about ${lapFmtUang(a.rekomendasi / 12)} per month, including a ${(a.cadangan * 100).toFixed(0)}% buffer.${a.anggaran
-    ? ` ${a.Y} budget: ${(a.pakaiAnggaran * 100).toFixed(0)}% used so far; expected ${(a.proyeksiAnggaran * 100).toFixed(0)}% by December${a.proyeksiAnggaran > 1 ? " — likely over budget" : ""}.` : ""}`);
-  return out;
+  const banding = (x) => (x == null ? "" : `, ${x >= 0 ? "up" : "down"} ${Math.abs(x * 100).toFixed(0)}% from ${a.Y - 1}`);
+  const persen = (x) => `${(x * 100).toFixed(0)}%`;
+  const top = a.perJenisArah[0];
+  const invoice = `${a.jumlahInvoice} invoice${a.jumlahInvoice === 1 ? "" : "s"}`;
+  return [
+    ["Revenue", !a.pendYtd ? "No invoice values recorded in this period."
+      : a.pendUsdYtd ? `${lapFmtUsd(a.pendUsdYtd)} from ${invoice}${banding(a.pendYoy)}. That is ${lapFmtUang(a.pendYtd)} at the customs rate.`
+      : `${lapFmtUang(a.pendYtd)} from ${invoice}${banding(a.pendYoy)}.`],
+    ["Spending", `${lapFmtUang(a.ytd)}${banding(a.yoy)}: export ${lapFmtUang(a.ytdEkspor)}, import ${lapFmtUang(lapJumlah(a.iniImpor.slice(0, a.M)))}.`],
+    top && top.ini ? ["Largest cost", `${top.namaArah}, ${persen(top.porsi)} of spending. The highest month was ${lapNamaBulan(a.statistik.ini.bulanMax)} (${lapFmtUang(a.statIni.max)}).`] : null,
+    a.rasioEkspor != null ? ["Export cost", `IDR ${(a.rasioEkspor * 100).toFixed(2)} for every IDR 100 of export revenue${a.rasioEksporLalu != null ? ` (${a.Y - 1}: IDR ${(a.rasioEksporLalu * 100).toFixed(2)})` : ""}.`] : null,
+    ...(a.ledger ? lapWawasanBuku(a) : []),
+    a.anggaran ? [`${a.Y} budget`, `${persen(a.pakaiAnggaran)} used so far, ${persen(a.proyeksiAnggaran)} expected by December${a.proyeksiAnggaran > 1 ? ": likely over budget" : ""}.`] : null,
+    [`${a.Y + 1} budget`, `${lapFmtUang(a.rekomendasi)} suggested, about ${lapFmtUang(a.rekomendasi / 12)} per month, with a ${persen(a.cadangan)} buffer.`],
+  ].filter(Boolean);
 }
 
 /* ---------------------------- format ---------------------------- */
@@ -1038,6 +999,8 @@ const lapFmtRp = (n) => (Math.round(n) ? "IDR " + Math.round(n).toLocaleString("
 const LAP_BULAN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const lapNamaBulan = (b) => LAP_BULAN[b - 1] || "";
 const lapBulanPendek = (b) => lapNamaBulan(b).slice(0, 3);
+// "Jan–Dec 2026" di judul kartu, tidak dipatahkan di tengah
+const lapPeriodeUtuh = (a) => `Jan\u2060–\u2060${lapBulanPendek(a.M)}\u00a0${a.Y}`;
 
 /* SEL LAPORAN — satu bentuk untuk layar dan Excel.
    f: "jt" (IDR juta), "rp" (IDR penuh), "pct" (porsi), "chg" (perubahan,
@@ -1090,7 +1053,6 @@ function lapSusunBlok(a, lap, ang) {
   const adaLain = a.iniLain.slice(0, M).some((v) => v);
   B.ringkasBulan = {
     judul: `Month by month — ${Y}`,
-    sub: "export revenue vs export spending · IDR",
     kepala: ["Month (invoice date)", "Export revenue (USD)", "Customs rate (NDPBM)", "Export revenue (IDR)", "Export spending (IDR)", "Export spending % of export revenue", "Import spending (IDR)"]
       .concat(adaLain ? ["Trucking / no direction (IDR)"] : [])
       .concat(["Total EXIM spending (IDR)"])
@@ -1108,13 +1070,16 @@ function lapSusunBlok(a, lap, ang) {
       .concat(adaLaluApaPun ? [sel(a.ytdLalu, "jt"), sel(a.yoy, "chg")] : []),
     /* Rekonsiliasi: jumlah & total yang sama dengan tab sumbernya, supaya
        pembaca bisa mencocokkan angka laporan tanpa menebak. */
-    catatan: [
-      "Export spending = Fund Requests whose transaction type is an export (Air / Sea Export), plus trucking or undirected requests whose BL/AWB belongs to an export shipment: the costs of selling abroad. Import spending (duties, taxes, freight of incoming goods) is shown beside it but not divided by sales — it is not a cost of the revenue.",
-      `Customs rate: each export invoice is converted at the NDPBM on the PEB of the export shipment it bills${a.kursTerdekat ? `; ${a.kursTerdekat} invoice${a.kursTerdekat === 1 ? " is" : "s are"} not linked to a shipment with an NDPBM and use${a.kursTerdekat === 1 ? "s" : ""} the NDPBM of the shipment dated closest to the invoice date (the same weekly KMK rate)` : ""}. The monthly rate shown is the average weighted by USD.`,
-      `Spending is dated by the vendor's invoice date${a.tanpaTglInvoice ? ` (${a.tanpaTglInvoice} request${a.tanpaTglInvoice === 1 ? "" : "s"} without an invoice date use the request date)` : ""}, not by payment date — a bill paid late stays in the month it was invoiced.`,
-      `Check: ${a.jumlahInvoice} invoice${a.jumlahInvoice === 1 ? "" : "s"} (${lapFmtUsd(a.pendUsdYtd)} export${a.pendYtd - a.pendEksporYtd > 0 ? `; local sales of ${lapFmtUang(a.pendYtd - a.pendEksporYtd)} are not export revenue and are left out` : ""}) — same as the Invoice Number tab; ${a.jumlahPengajuan} fund request${a.jumlahPengajuan === 1 ? "" : "s"} (${lapFmtUang(a.ytd)}).`,
-      adaLaluApaPun ? "" : `No ${Y - 1} data recorded yet — year-on-year columns appear once there is.`,
-    ].filter(Boolean).join(" "),
+    ck: [
+      "Export spending: Air / Sea Export requests, plus trucking whose BL/AWB belongs to an export shipment. It is compared with export revenue.",
+      "Import spending is shown beside it but not divided by sales: it is not a cost of that revenue.",
+      "Revenue uses the NDPBM on the PEB of the shipment each invoice bills. The monthly rate is the average weighted by USD.",
+      a.kursTerdekat ? `${a.kursTerdekat} invoice(s) without such a shipment use the NDPBM of the shipment closest to the invoice date.` : "",
+      `Spending counts in the month of the vendor's invoice date, not the payment date${a.tanpaTglInvoice ? ` (${a.tanpaTglInvoice} request(s) without an invoice date use the request date)` : ""}.`,
+      `Same totals as the Invoice Number tab, ${a.jumlahInvoice} invoice(s) or ${lapFmtUsd(a.pendUsdYtd)}, and as Fund Request, ${a.jumlahPengajuan} request(s) or ${lapFmtUang(a.ytd)}.`,
+      a.pendYtd - a.pendEksporYtd > 0 ? `Local sales of ${lapFmtUang(a.pendYtd - a.pendEksporYtd)} are not export revenue, so they are left out.` : "",
+    ],
+    keadaan: adaLaluApaPun ? "" : `No ${Y - 1} data yet. The comparison columns appear once there is.`,
   };
   const ringkasRinci = (judul, daftar, kolom) => ({
     judul,
@@ -1152,7 +1117,7 @@ function lapSusunBlok(a, lap, ang) {
   };
   B.bandingVendor = {
     judul: "Which vendor is cheaper",
-    sub: `${per} · like for like: same lane and same service, vendor charges only, before VAT`,
+    sub: per,
     kepala: ["Lane", "Service", "Vendor", "Shipments", "Total", "Avg per shipment", "Gross weight (kg)", "Per kg (GW)", "Result"],
     baris: a.bandingVendor.flatMap((j, gi, semua) => j.vendor.map((v, i) => [
       sel(i || (gi && semua[gi - 1].jalur === j.jalur) ? "" : j.jalur, "txt", { b: true }),
@@ -1165,7 +1130,13 @@ function lapSusunBlok(a, lap, ang) {
       sel(v.perKg, "jt", { b: !!v.termurah && j.dasar === "kg" }),
       sel(v.termurah ? (j.dasar === "kg" ? "✓ Cheapest per kg" : "✓ Cheapest per shipment") : ""),
     ])),
-    catatan: "Duties & taxes (Billing, Tax Advance) are left out — they are not vendor prices. Vendors are only ranked against others doing the same service on the same lane (a terminal's storage charge is never set against a forwarder's freight); Other charges (documents, courier, handling) are listed but not ranked. Per kg = requests whose BL/AWB matches a schedule ÷ that schedule's gross weight (GW, the billed weight). The cheapest is judged per kg when at least two vendors in the group have it, otherwise per shipment.",
+    ck: [
+      "Compares the same service on the same lane: vendor charges only, before VAT.",
+      "Duties and taxes (Billing, Tax Advance) are left out: they are not vendor prices.",
+      "Other charges (documents, courier, handling) are listed but not ranked.",
+      "Per kg uses the gross weight on the schedule with the same BL/AWB.",
+      "The cheapest is judged per kg when at least two vendors have a weight, otherwise per shipment.",
+    ],
   };
   B.perKiriman = {
     judul: "EXIM cost per shipment (by BL/AWB)",
@@ -1174,38 +1145,11 @@ function lapSusunBlok(a, lap, ang) {
     baris: a.perKiriman.map((r) => [sel(r.nama), sel(r.kiriman, "n"), sel(r.total, "jt"), sel(r.rata, "jt"), sel(r.maks, "jt")]),
     kaki: a.perKiriman.length ? [sel("Total"), sel(a.kirimanJumlah, "n"), sel(lapJumlah(a.perKiriman.map((r) => r.total)), "jt"),
       sel(a.kirimanJumlah ? lapJumlah(a.perKiriman.map((r) => r.total)) / a.kirimanJumlah : null, "jt"), sel(null)] : null,
-    catatan: a.tanpaBlJumlah ? `${a.tanpaBlJumlah} request${a.tanpaBlJumlah === 1 ? "" : "s"} without a BL/AWB number (${lapFmtUang(a.tanpaBlNilai)}) are not counted here.` : "",
-  };
-  const bb = a.bayar;
-  B.bayarStatus = {
-    judul: "Payment status",
-    sub: `${per} · amounts as paid (incl. VAT)`,
-    kepala: ["Status", "Requests", "Amount", "Note"],
-    baris: [
-      [sel("Paid"), sel(bb.lunasJumlah, "n"), sel(bb.lunasNilai, "jt"),
-        sel(bb.rataHari != null ? `Paid on average ${Math.round(bb.rataHari)} days after the invoice date (median ${Math.round(bb.medianHari)})` : "")],
-      [sel("Unpaid"), sel(bb.belumJumlah, "n"), sel(bb.belumNilai, "jt"),
-        sel(bb.tertua != null ? `Oldest unpaid invoice: ${bb.tertua} days` : "")],
-    ],
-    kaki: [sel("Total"), sel(bb.lunasJumlah + bb.belumJumlah, "n"), sel(bb.lunasNilai + bb.belumNilai, "jt"), sel("")],
-  };
-  B.bayarUmur = {
-    judul: "Unpaid requests by age",
-    sub: "days since the invoice date",
-    kepala: ["Age", "Requests", "Amount"],
-    baris: bb.umur.map((u) => [sel(u.nama), sel(u.jumlah, "n"), sel(u.nilai, "jt")]),
-    kaki: [sel("Total unpaid"), sel(bb.belumJumlah, "n"), sel(bb.belumNilai, "jt")],
-  };
-  B.bayarVendor = {
-    judul: "Unpaid by vendor",
-    sub: "",
-    kepala: ["Vendor", "Requests", "Amount", "Oldest (days)"],
-    baris: bb.perVendor.map((r) => [sel(r.nama), sel(r.jumlah, "n"), sel(r.nilai, "jt"), sel(r.tertua, "n")]),
+    keadaan: a.tanpaBlJumlah ? `${a.tanpaBlJumlah} request${a.tanpaBlJumlah === 1 ? "" : "s"} without a BL/AWB (${lapFmtUang(a.tanpaBlNilai)}) are not counted here.` : "",
   };
 
   B.anggaranRingkas = {
     judul: `Budget ${Y + 1}`,
-    sub: "",
     kepala: ["", "Amount", "Note"],
     baris: [
       [sel(`${Y - 1} actual (full year)`), sel(a.totalLalu, "jt"), sel(a.adaLalu ? "" : "No data recorded")],
@@ -1218,7 +1162,10 @@ function lapSusunBlok(a, lap, ang) {
   };
   B.rencanaBulan = {
     judul: `${Y + 1} budget by month`,
-    sub: a.porsiBulan.every((x) => Math.abs(x - 1 / 12) < 1e-9) ? "spread evenly (less than 6 months of history), buffer included" : "follows the usual monthly pattern, buffer included",
+    ck: [
+      a.porsiBulan.every((x) => Math.abs(x - 1 / 12) < 1e-9) ? "Spread evenly, because there is less than six months of history." : "Follows the usual monthly pattern.",
+      "The buffer is included.",
+    ],
     kepala: Array.from({ length: 12 }, (_, i) => lapBulanPendek(i + 1)).concat(["Total"]),
     baris: [a.fasing.map((x) => sel(x * (1 + a.cadangan), "jt")).concat([sel(a.rekomendasi, "jt")])],
   };
@@ -1226,7 +1173,6 @@ function lapSusunBlok(a, lap, ang) {
   // 0. Pendapatan vs pengeluaran
   B.pendapatan = {
     judul: "Export revenue vs export spending",
-    sub: `export invoices at the NDPBM of their own PEB · spending = Fund Requests of export transactions`,
     kepala: ["Month", `Export ${Y - 1} (USD)`, `Export ${Y} (USD)`, `Export revenue ${Y - 1} (IDR)`, `Export revenue ${Y} (IDR)`, "Revenue YoY %", `Export spending ${Y}`, `Export spending / revenue ${Y}`, `Export spending / revenue ${Y - 1}`],
     baris: Array.from({ length: 12 }, (_, i) => {
       const lewat = i < M;
@@ -1235,7 +1181,11 @@ function lapSusunBlok(a, lap, ang) {
         sel(lewat && a.pendEkspor[i] ? a.iniEkspor[i] / a.pendEkspor[i] : null, "pct2"), sel(a.pendEksporLalu[i] ? a.laluEkspor[i] / a.pendEksporLalu[i] : null, "pct2")];
     }),
     kaki: [sel(`Total (${per})`), sel(a.pendUsdYtdLalu, "usd"), sel(a.pendUsdYtd, "usd"), sel(a.pendEksporYtdLalu, "jt"), sel(a.pendEksporYtd, "jt"), sel(lapPerubahan(a.pendEksporYtd, a.pendEksporYtdLalu), "chg"), sel(a.ytdEkspor, "jt"), sel(a.rasioEkspor, "pct2"), sel(a.rasioEksporLalu, "pct2")],
-    catatan: a.pendEksporYtd ? "Import spending is not part of this comparison — see Month by month." : "No export invoice values recorded in this period.",
+    ck: [
+      "Revenue: export invoices at the NDPBM of their own PEB.",
+      "Spending: Fund Requests of export transactions. Import spending is not part of this comparison.",
+    ],
+    keadaan: a.pendEksporYtd ? "" : "No export invoice values recorded in this period.",
   };
   B.kanal = {
     judul: "Revenue by channel",
@@ -1255,7 +1205,10 @@ function lapSusunBlok(a, lap, ang) {
       const pendapatan = lapJumlah(a.perCustomerPend.map((r) => r.pendapatan || 0));
       return [sel("Total"), sel(lapJumlah(a.perCustomerPend.map((r) => r.invoice)), "n"), sel(a.pendUsdYtd, "usd"), sel(pendapatan, "jt"), sel(a.pendYoy, "chg"), sel(biaya, "jt"), sel(pendapatan ? biaya / pendapatan : null, "pct2")];
     })(),
-    catatan: "Customer names are matched between Invoice Number and Fund Request entries; spending without a customer is listed under its own name.",
+    ck: [
+      "Customer names are matched between Invoice Number and Fund Request.",
+      "Spending without a customer has its own row.",
+    ],
   };
 
   // 1. Perbandingan bulanan (YoY & MoM)
@@ -1263,7 +1216,6 @@ function lapSusunBlok(a, lap, ang) {
   let kumLalu = 0;
   B.bulanan = {
     judul: "Monthly spending: year-on-year & month-on-month",
-    sub: `${Y} vs ${Y - 1}`,
     kepala: ["Month", `${Y - 1}`, `${Y}`, "Change (IDR m)", `YoY %`, `MoM % (${Y})`, `Cumulative ${Y - 1}`, `Cumulative ${Y}`]
       .concat(a.anggaran ? [`Budget used (cum.)`] : []),
     baris: Array.from({ length: 12 }, (_, i) => {
@@ -1284,7 +1236,7 @@ function lapSusunBlok(a, lap, ang) {
     }),
     kaki: [sel(`Total (${per})`), sel(a.ytdLalu, "jt"), sel(a.ytd, "jt"), sel(a.ytd - a.ytdLalu, "jt"), sel(a.yoy, "chg"), sel(null),
       sel(a.ytdLalu, "jt"), sel(a.ytd, "jt")].concat(a.anggaran ? [sel(a.pakaiAnggaran, "pct")] : []),
-    catatan: `Months after ${lapNamaBulan(M)} ${Y} are not reported yet. ${Y - 1} full year: ${lapFmtJt(a.totalLalu)}.`,
+    keadaan: [M < 12 ? `Months after ${lapNamaBulan(M)} ${Y} are not reported yet.` : "", a.totalLalu ? `${Y - 1} full year: ${lapFmtJt(a.totalLalu)}.` : ""].filter(Boolean).join(" "),
   };
 
   // 2. Per jenis pengeluaran & per moda
@@ -1307,7 +1259,6 @@ function lapSusunBlok(a, lap, ang) {
   B.moda = blokRinci("Spending by mode & direction", a.perModa, "Mode · direction");
   B.jenisBulan = {
     judul: `Monthly spending by expense type — ${Y}`,
-    sub: "",
     kepala: ["Direction · expense type"].concat(Array.from({ length: M }, (_, i) => lapBulanPendek(i + 1))).concat(["Total"]),
     baris: jenisPerArah.filter((r) => r.ini).map((r) => [sel(r.nama)].concat(r.bulan.slice(0, M).map((x) => sel(x, "jt"))).concat([sel(r.ini, "jt")])),
     kaki: [sel("Total")].concat(a.ini.slice(0, M).map((x) => sel(x, "jt"))).concat([sel(a.ytd, "jt")]),
@@ -1331,7 +1282,6 @@ function lapSusunBlok(a, lap, ang) {
   const barisStat = (label, f, ambil) => [sel(label)].concat(kol.map((x) => sel(ambil(x), f)));
   B.statistik = {
     judul: "Monthly statistics",
-    sub: "",
     kepala: ["Indicator", `${Y - 1} (Jan–Dec)`, `${Y - 1} (${per})`, `${Y} (${per})`],
     baris: [
       barisStat("Total spending", "jt", (x) => x.total),
@@ -1351,7 +1301,6 @@ function lapSusunBlok(a, lap, ang) {
   // 5. Peramalan & anggaran
   B.metode = {
     judul: `Forecast ${Y + 1} — methods`,
-    sub: "",
     kepala: ["Method", `Forecast ${Y + 1}`, `vs ${Y} projection`, "How it is calculated"],
     baris: a.metode.map((m) => [sel(m.nama), sel(m.nilai, "jt"), sel(lapPerubahan(m.nilai, a.proyeksiIni), "chg"), sel(m.catatan)]),
     kaki: [sel("Base forecast (median)"), sel(a.dasar, "jt"), sel(lapPerubahan(a.dasar, a.proyeksiIni), "chg"), sel(`Range ${lapFmtJuta(a.rendah)} – ${lapFmtJuta(a.tinggi)}`)],
@@ -1359,7 +1308,6 @@ function lapSusunBlok(a, lap, ang) {
   B.ramalPend = a.ramalPend
     ? {
         judul: `Revenue forecast ${Y + 1}`,
-        sub: "",
         kepala: ["Method", `Forecast ${Y + 1}`, `vs ${Y} projection`, "How it is calculated"],
         baris: a.ramalPend.metode.map((m) => [sel(m.nama), sel(m.nilai, "jt"), sel(lapPerubahan(m.nilai, a.ramalPend.proyeksiIni), "chg"), sel(m.catatan)]),
         kaki: [sel("Base forecast (median)"), sel(a.ramalPend.dasar, "jt"), sel(lapPerubahan(a.ramalPend.dasar, a.ramalPend.proyeksiIni), "chg"), sel(`${Y} projected revenue ${lapFmtJuta(a.ramalPend.proyeksiIni)}`)],
@@ -1367,7 +1315,6 @@ function lapSusunBlok(a, lap, ang) {
     : null;
   B.anggaranSaran = {
     judul: `Budget recommendation ${Y + 1}`,
-    sub: "",
     kepala: ["Item", "Amount", "Note"],
     baris: [
       [sel(`${Y - 1} actual (full year)`), sel(a.totalLalu, "jt"), sel(a.adaLalu ? "" : "No data recorded")],
@@ -1381,7 +1328,9 @@ function lapSusunBlok(a, lap, ang) {
   };
   B.fasing = {
     judul: `Monthly budget phasing ${Y + 1}`,
-    sub: "base forecast split by the historical monthly pattern",
+    ck: [
+      "The base forecast, split by the monthly pattern of past years.",
+    ],
     kepala: ["Month", `${Y - 1} actual`, `${Y} actual`, "Seasonal share", `Forecast ${Y + 1}`, `With contingency`],
     baris: Array.from({ length: 12 }, (_, i) => [sel(lapNamaBulan(i + 1)), sel(a.lalu[i], "jt"), sel(i < M ? a.ini[i] : null, "jt"),
       sel(a.porsiBulan[i], "pct"), sel(a.fasing[i], "jt"), sel(a.fasing[i] * (1 + a.cadangan), "jt")]),
@@ -1392,14 +1341,12 @@ function lapSusunBlok(a, lap, ang) {
   const bln = Array.from({ length: 12 }, (_, i) => lapBulanPendek(i + 1));
   B.modaBulan = {
     judul: "Spending by mode & direction per month",
-    sub: "",
     kepala: ["Mode · direction"].concat(bln).concat(["Total"]),
     baris: a.perModa.filter((r) => r.ini).map((r) => [sel(r.nama)].concat(r.bulan.map((x) => sel(x, "jt"))).concat([sel(r.ini, "jt")])),
     kaki: [sel("Total")].concat(a.ini.map((x, i) => sel(i < M ? x : null, "jt"))).concat([sel(a.ytd, "jt")]),
   };
   B.jumlahModa = {
     judul: "Requests by mode per month",
-    sub: "count",
     kepala: ["Mode"].concat(bln).concat(["Total", `${lapBulanPendek(M)} share`]),
     baris: LAP_MODA.concat(lap.bulanan.some((b) => b.jumlahModa.lain) ? ["lain"] : []).map((m) => {
       const ini = lap.bulanan[M - 1];
@@ -1409,19 +1356,21 @@ function lapSusunBlok(a, lap, ang) {
   };
   const totV = lap.vendor.reduce((x, v) => [x[0] + v.tanpaPpn, x[1] + v.kenaPpn, x[2] + v.total], [0, 0, 0]);
   B.vendorPpn = {
-    judul: `Vendor settlement — ${lapNamaBulan(M)} ${Y}`,
-    sub: "IDR · before VAT",
+    judul: `Vendor settlement ${lapNamaBulan(M)} ${Y}`,
+    sub: "IDR, before VAT",
     kepala: ["Vendor", "Mode", "Non-VAT", "VAT-able (base)", "Total"],
     baris: lap.vendor.flatMap((v) => [[sel(v.vendor, "txt", { b: true }), sel("All"), sel(v.tanpaPpn, "rp", { b: true }), sel(v.kenaPpn, "rp", { b: true }), sel(v.total, "rp", { b: true })]]
       .concat(LAP_MODA.concat(["lain"]).filter((m) => v.moda[m]).map((m) => [sel(""), sel(lapNamaModa(m === "lain" ? "" : m)), sel(v.moda[m].tanpaPpn, "rp"), sel(v.moda[m].kenaPpn, "rp"), sel(v.moda[m].total, "rp")]))),
     kaki: [sel("Total"), sel(""), sel(totV[0], "rp"), sel(totV[1], "rp"), sel(totV[2], "rp")],
   };
   B.kurs = {
-    judul: "Exchange rates used (NDPBM of the nearest shipment)",
-    sub: "customs rate declared on the PIB / PEB · IDR per USD",
+    judul: "Exchange rates used",
+    sub: "IDR per USD",
     kepala: ["Rate date", "Shipment", "Aju No.", "USD", "Transactions converted"],
     baris: (lap.kursPakai || []).map((k) => [sel(k.tanggal), sel(k.pihak || "-"), sel(k.aju || "-"), sel(k.usd, "rp2"), sel(k.jumlah, "n")]),
-    catatan: lap.kursCatatan || "",
+    ck: [
+      ...(lap.kursCatatan || []),
+    ],
   };
   B.anggaranPakai = ang
     ? {
@@ -1584,10 +1533,11 @@ function lapHitungSekarang() {
   lap.kurs = ndpbm;
   lap.kursPakai = [...pakai.values()].sort((x, y) => (x.tanggal < y.tanggal ? 1 : -1));
   lap.kursCatatan = [
-    "NDPBM is the KMK customs rate declared on each PIB / PEB. A sales invoice linked to an export shipment uses the NDPBM on that shipment's own PEB; anything else uses the NDPBM of the shipment dated closest to it (the same weekly rate).",
-    jauh ? `${jauh} transaction(s) had no shipment within 7 days and used the nearest NDPBM available.` : "",
-    tanpaKurs ? `${tanpaKurs} foreign-currency transaction(s) could not be converted: no shipment has an NDPBM for that currency.` : "",
-  ].filter(Boolean).join(" ");
+    "NDPBM is the weekly customs rate declared on each PIB / PEB.",
+    "An invoice linked to an export shipment uses the rate on that shipment's PEB. Anything else uses the shipment dated closest to it.",
+    jauh ? `${jauh} transaction(s) had no shipment within 7 days and used the nearest rate available.` : "",
+    tanpaKurs ? `${tanpaKurs} foreign-currency transaction(s) could not be converted: no shipment has a rate for that currency.` : "",
+  ];
   const anggaran = lapData.anggaran && !lapData.anggaran.gagal ? lapData.anggaran : null;
   // Jadwal kiriman (gross weight per BL/AWB) untuk perbandingan per kg antar vendor
   const kiriman = semuaKiriman();
@@ -1598,6 +1548,9 @@ function lapHitungSekarang() {
   return { a, lap, ang, blok: lapSusunBlok(a, lap, ang) };
 }
 
+/* Penjelasan sebuah blok (b.ck) di tanda tanya judulnya; di bawah tabel hanya
+   keadaan datanya (b.keadaan), mis. "Showing 10 of 23." */
+const LAP_TANPA_DATA = "No data for this period.";
 function lapTabelHtml(b) {
   if (!b) return "";
   const kelasSel = (c) => [c.f === "chg" && c.v != null ? (c.v > 0.0005 ? "lap-naik" : c.v < -0.0005 ? "lap-turun" : "") : "", c.kelas || "", c.b ? "lap-tebal" : "", c.teks ? "lap-teks" : ""].filter(Boolean).join(" ");
@@ -1608,18 +1561,19 @@ function lapTabelHtml(b) {
         <tbody>${b.baris.map((r) => `<tr>${r.map(td).join("")}</tr>`).join("")}</tbody>
         ${b.kaki ? `<tfoot><tr>${b.kaki.map(td).join("")}</tr></tfoot>` : ""}
       </table>`
-    : `<div class="lap-kosong">No data for this period.</div>`;
+    : `<div class="lap-kosong">${escapeHtml(b.kosong || LAP_TANPA_DATA)}</div>`;
+  const penjelasan = (b.ck || []).filter(Boolean).map(escapeHtml);
   return `<div class="lap-blok">
-      <div class="lap-blok-judul">${escapeHtml(b.judul)}${b.sub ? ` <small>${escapeHtml(b.sub)}</small>` : ""}</div>
+      <div class="lap-blok-judul"><span>${escapeHtml(b.judul)}${b.sub ? ` <small>${escapeHtml(b.sub)}</small>` : ""}</span>${penjelasan.length ? caraKerjaHtml(penjelasan.length > 1 ? [ckDaftar(penjelasan)] : penjelasan) : ""}</div>
       <div class="fsum-wrap">${isi}</div>
-      ${b.catatan ? `<div class="lap-catatan">${escapeHtml(b.catatan)}</div>` : ""}
+      ${b.keadaan ? `<div class="lap-catatan">${escapeHtml(b.keadaan)}</div>` : ""}
     </div>`;
 }
 
 function lapKpi(a) {
-  const banding = (x, label) => (x == null ? `<span class="lap-kpi-banding">${escapeHtml(label)}: no data</span>` :
+  const banding = (x, label) => (x == null ? `<span class="lap-kpi-banding">No ${a.Y - 1} data</span>` :
     `<span class="lap-kpi-banding ${x > 0.0005 ? "lap-naik" : x < -0.0005 ? "lap-turun" : ""}">${x >= 0 ? "▲ up" : "▼ down"} ${Math.abs(x * 100).toFixed(0)}% ${escapeHtml(label)}</span>`);
-  const per = `Jan–${lapBulanPendek(a.M)} ${a.Y}`;
+  const per = lapPeriodeUtuh(a);
   const naikRasio = a.rasioEkspor != null && a.rasioEksporLalu != null ? a.rasioEkspor - a.rasioEksporLalu : null;
   const bulanIni = `<span class="lap-kpi-banding ${a.mom > 0.0005 ? "lap-naik" : a.mom < -0.0005 ? "lap-turun" : ""}">${escapeHtml(lapNamaBulan(a.M))}: ${escapeHtml(lapFmtUang(a.bulanIni))}${a.mom == null ? "" : ` · ${a.mom >= 0 ? "▲" : "▼"} ${Math.abs(a.mom * 100).toFixed(0)}% vs previous month`}</span>`;
   const buku = a.ledger && typeof lapKartuBuku === "function" ? lapKartuBuku(a) : null;
@@ -1633,7 +1587,7 @@ function lapKpi(a) {
      freight bahan baku) bukan biaya penjualan dan tidak ikut dibagi. */
   kartu.push(
     { k: "Export spending per IDR 100 export revenue", v: a.rasioEkspor != null ? `IDR ${(a.rasioEkspor * 100).toFixed(2)}` : "—",
-      s: `<span class="lap-kpi-banding">export ${escapeHtml(lapFmtUang(a.ytdEkspor))} · import ${escapeHtml(lapFmtUang(lapJumlah(a.iniImpor.slice(0, a.M))))}</span>` + (naikRasio == null ? `<span class="lap-kpi-banding">${a.Y - 1}: no data</span>`
+      s: `<span class="lap-kpi-banding">export ${escapeHtml(lapFmtUang(a.ytdEkspor))} · import ${escapeHtml(lapFmtUang(lapJumlah(a.iniImpor.slice(0, a.M))))}</span>` + (naikRasio == null ? `<span class="lap-kpi-banding">No ${a.Y - 1} data</span>`
         : `<span class="lap-kpi-banding ${naikRasio > 0 ? "lap-naik" : "lap-turun"}">${a.Y - 1}: IDR ${(a.rasioEksporLalu * 100).toFixed(2)}</span>`) },
   );
   if (buku) kartu.push(buku.landed, buku.hutang);
@@ -1657,7 +1611,7 @@ function lapGambar(box) {
   const chip = LAP_JENIS.map((j) => `<label class="lap-chip"><input type="checkbox" data-lap-jenis="${escapeAttr(j)}"${lapSaringan.jenis.indexOf(j) >= 0 ? " checked" : ""}> ${escapeHtml(j === "Lainnya" ? "Other" : j)}</label>`).join("");
   const bisaUbah = typeof bolehUbahDocNum === "function" && bolehUbahDocNum();
   const tombolAnggaran = lapData.anggaran && lapData.anggaran.gagal
-    ? `<div class="lap-catatan">Budget tracking is enabled once migration-report-settings.sql has been run in Supabase.</div>`
+    ? `<div class="lap-catatan">The budget could not be loaded. Reload to try again.</div>`
     : bisaUbah ? `<button type="button" class="btn-quiet lap-ubah-anggaran" data-lap-anggaran><i class="bi bi-pencil"></i> Set ${escapeHtml(String(a.Y))} budget</button>` : "";
   const bagian = (no, judul, isi, id) => `<section class="lap-bagian"${id ? ` id="${id}"` : ""}><h3 class="lap-judul"><span class="lap-no">${no}</span>${escapeHtml(judul)}</h3>${isi}</section>`;
   const grafik = (svg) => (svg ? `<div class="lap-grafik">${svg}</div>` : "");
@@ -1668,7 +1622,7 @@ function lapGambar(box) {
      buku besar (yang hanya ada bila datanya tersedia) tidak mengacaukan urutan. */
   const daftarDepan = [
     ["Summary", `${lapKpi(a)}
-      <div class="lap-wawasan"><div class="lap-blok-judul">In short</div><ul>${a.wawasan.map((x) => `<li>${escapeHtml(x)}</li>`).join("")}</ul></div>
+      <dl class="lap-wawasan">${a.wawasan.map(([label, kalimat]) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(kalimat)}</dd></div>`).join("")}</dl>
       ${tombolAnggaran}`],
     adaBuku && ["From cash to true cost", `${lapTabelHtml(B.jembatan)}${grafik(graf.jembatan)}${lapTabelHtml(B.jembatanSifat)}`],
     ["Month by month", `${lapTabelHtml(B.ringkasBulan)}${grafik(graf.yoy)}`],
@@ -1688,26 +1642,37 @@ function lapGambar(box) {
     : "";
 
   box.innerHTML = `
-    <div class="fsum-saring lap-saring">
-      <div class="lap-saring-baris">
-        <label class="fsum-saring-item"><span class="fsum-saring-label">Year</span>
-          <select class="form-select form-select-sm" data-lap="tahun">${opsi(tahunData.map((y) => [y, y]), lapSaringan.tahun)}</select></label>
-        <label class="fsum-saring-item"><span class="fsum-saring-label">Period up to</span>
-          <select class="form-select form-select-sm" data-lap="bulan">${opsi(Array.from({ length: 12 }, (_, i) => [String(i + 1), lapNamaBulan(i + 1)]), lapSaringan.bulan)}</select></label>
-        <div class="lap-chips"><span class="fsum-saring-label">Expense types counted</span>${chip}</div>
+    <div class="lap-saring">
+      <label class="fsum-saring-item"><span class="fsum-saring-label">Year</span>
+        <select class="form-select form-select-sm" data-lap="tahun">${opsi(tahunData.map((y) => [y, y]), lapSaringan.tahun)}</select></label>
+      <label class="fsum-saring-item"><span class="fsum-saring-label">Period up to</span>
+        <select class="form-select form-select-sm" data-lap="bulan">${opsi(Array.from({ length: 12 }, (_, i) => [String(i + 1), lapNamaBulan(i + 1)]), lapSaringan.bulan)}</select></label>
+      <div class="fsum-saring-item lap-chips"><span class="fsum-saring-label">Expense types counted</span><div>${chip}</div></div>
+      <div class="lap-aksi">
+        <button type="button" class="icon-btn" data-dn-segarkan title="Reload" aria-label="Reload"><i class="bi bi-arrow-clockwise" aria-hidden="true"></i></button>
         <button type="button" class="btn-teal btn-sm lap-unduh" data-lap-unduh><i class="bi bi-file-earmark-excel"></i> Download Excel</button>
       </div>
     </div>
 
     <div class="lap-kepala">
-      <div class="lap-kepala-judul">EXIM Spending Report ${escapeHtml(String(a.Y))}</div>
-      <div class="lap-kepala-sub">January – ${escapeHtml(lapNamaBulan(a.M))} ${escapeHtml(String(a.Y))}, compared with ${escapeHtml(String(a.Y - 1))}. All amounts in rupiah (IDR M = million, Bn = billion). Revenue = Invoice Number values (USD at the customs rate, NDPBM). Bases: “Month by month”, “Where the money goes” and the details count each Fund Request before VAT, in the month of its vendor INVOICE DATE (not payment date); “From cash to true cost” and “Payables” show the full cash requested, taxes included; “Shipment economics” and “Duties & taxes” group shipments by PIB / PEB date and count every cost linked to the shipment, whenever it was invoiced.</div>
+      <div class="lap-kepala-judul">EXIM Spending Report ${escapeHtml(String(a.Y))} ${caraKerjaHtml([
+        "All amounts are in rupiah: M = million, Bn = billion.",
+        ckDaftar([
+          "<b>Spending</b>: Fund Requests before VAT, in the month of the vendor's invoice date, not the payment date.",
+          "<b>Revenue</b>: Invoice Number requests. Foreign currency is converted at the NDPBM of the shipment; local sales are in rupiah.",
+          "<b>From Cash to True Cost</b> and <b>Payables</b>: the full cash requested, taxes included.",
+          "<b>Shipment Economics</b> and <b>Duties &amp; Taxes</b>: shipments by PIB / PEB date, with every cost linked to them, whenever it was invoiced.",
+          "<b>Links</b>: requests are tied to shipments by BL/AWB, invoices by the schedule chosen on them.",
+        ]),
+        ckCatatan("Forecasts are estimates from recorded history. Check them against planned shipments and sales before setting a budget."),
+      ])}</div>
+      <div class="lap-kepala-sub">January to ${escapeHtml(lapNamaBulan(a.M))} ${escapeHtml(String(a.Y))}, compared with ${escapeHtml(String(a.Y - 1))}</div>
     </div>
     ${indeks}
 
     ${depan.join("\n    ")}
     <details class="lap-detail">
-      <summary><i class="bi bi-chevron-right"></i> More details for analysis <small>revenue by customer, monthly comparison, cash vs true cost by month, statistics, forecast methods, transport detail, exchange rates</small></summary>
+      <summary><i class="bi bi-chevron-right"></i> More details for analysis</summary>
       ${bagian("A", "Revenue vs spending", `${lapTabelHtml(B.pendapatan)}<div class="lap-grafik-dua">${grafik(graf.pendapatan)}${grafik(graf.rasio)}</div>${lapTabelHtml(B.kanal)}${lapTabelHtml(B.custPend)}`)}
       ${bagian("B", "Monthly spending comparison", `${lapTabelHtml(B.bulanan)}${grafik(graf.kumulatif)}`)}
       ${bagian("C", "Breakdown", `${lapTabelHtml(B.jenis)}${lapTabelHtml(B.jenisBulan)}${lapTabelHtml(B.moda)}${grafik(graf.moda)}`)}
@@ -1717,8 +1682,7 @@ function lapGambar(box) {
       ${bagian("G", "Transport cost detail (DD Korea format)", `${lapTabelHtml(B.modaBulan)}${lapTabelHtml(B.jumlahModa)}${lapTabelHtml(B.vendorPpn)}${lapTabelHtml(B.anggaranPakai)}`)}
       ${bagian("H", "Exchange rates", lapTabelHtml(B.kurs))}
       ${adaBuku ? bagian("I", "Cash vs true cost by month", lapTabelHtml(B.jembatanBulan)) : ""}
-    </details>
-    <p class="lap-catatan">Spending comes from Fund Requests (IDR, before VAT unless a section says cash), dated by invoice date. Revenue comes from Invoice Number requests; foreign-currency invoices are converted at the NDPBM (the KMK tax rate on the PIB / PEB) of the shipment closest to the invoice date, local sales are in IDR. Requests are tied to shipments by the BL/AWB typed on the request, and invoices by the shipment chosen on the invoice. Forecasts are statistical estimates from recorded history — review them against planned shipments and sales plans before setting the budget.</p>`;
+    </details>`;
 }
 
 /* Satu pendengar untuk seluruh panel (isinya digambar ulang terus). */
@@ -1734,12 +1698,10 @@ document.addEventListener("change", (e) => {
   const box = document.getElementById("docNumHistory");
   if (!box) return;
   if (el.dataset.lap === "tahun") {
-    lapAmbilAnggaran(lapSaringan.tahun)
-      .catch(() => ({ gagal: true }))
-      .then((x) => {
-        lapData.anggaran = x;
-        lapGambar(box);
-      });
+    lapAmbilAnggaran(lapSaringan.tahun).then((x) => {
+      lapData.anggaran = x;
+      lapGambar(box);
+    });
     return;
   }
   lapGambar(box);
@@ -1763,9 +1725,10 @@ document.addEventListener("click", (e) => {
       title: `EXIM budget ${lapSaringan.tahun}`,
       icon: "bi-piggy-bank",
       okText: "Save",
+      cancelText: "Cancel", // Report selalu berbahasa Inggris, dialognya juga
       fields: [
         { key: "tahunan", label: "Annual budget (IDR)", inputmode: "numeric", value: formatNumberValue(x.tahunan), filter: formatNumberTyping },
-        { key: "berubah", label: "Current budget after revisions (IDR) — empty = same", inputmode: "numeric", value: formatNumberValue(x.berubah), filter: formatNumberTyping },
+        { key: "berubah", label: "Current budget after revisions (IDR)", placeholder: "Same as the annual budget", inputmode: "numeric", value: formatNumberValue(x.berubah), filter: formatNumberTyping },
       ],
       onSubmit: (v) => {
         lapSimpanAnggaran({ tahunan: bkAngka(v.tahunan), berubah: bkAngka(v.berubah) });
@@ -1776,13 +1739,10 @@ document.addEventListener("click", (e) => {
 });
 
 async function lapSimpanAnggaran(nilai) {
-  const { error } = await supabaseClient.from("report_settings").upsert({
-    key: lapKunciAnggaran(lapSaringan.tahun),
-    value: nilai,
-    updated_by: authState && authState.user ? authState.user.id : null,
-  });
-  if (error) {
-    console.error(error);
+  try {
+    await setelanSimpan(lapKunciAnggaran(lapSaringan.tahun), nilai);
+  } catch (e) {
+    console.error(e);
     showToast("The budget could not be saved.", "danger");
     return;
   }
@@ -1874,17 +1834,18 @@ function lapXlsBlok(ws, b, r) {
   };
   tulisBaris(b.kepala, { kepala: true });
   if (!b.baris.length) {
-    ws.getCell(r, 1).value = "No data for this period.";
+    ws.getCell(r, 1).value = b.kosong || LAP_TANPA_DATA;
     ws.getCell(r, 1).font = { italic: true, color: { argb: "FF64748B" } };
     r += 1;
   }
   b.baris.forEach((row, i) => tulisBaris(row, { zebra: i % 2 === 1 }));
   if (b.kaki) tulisBaris(b.kaki, { kaki: true });
-  if (b.catatan) {
-    ws.getCell(r, 1).value = b.catatan;
+  // Keadaan data & penjelasannya (tanda tanya di layar), satu baris per butir
+  [b.keadaan].concat(b.ck || []).filter(Boolean).forEach((x) => {
+    ws.getCell(r, 1).value = x;
     ws.getCell(r, 1).font = { italic: true, size: 9, color: { argb: "FF64748B" } };
     r += 1;
-  }
+  });
   return r + 1;
 }
 
@@ -2061,7 +2022,7 @@ function lapSusunWorkbook(hasil, gambar) {
   s.getCell(r, 1).font = { bold: true, size: 12 };
   r += 1;
   a.wawasan.forEach((x) => {
-    s.getCell(r, 1).value = "• " + x;
+    s.getCell(r, 1).value = x.join(": ");
     s.mergeCells(r, 1, r, 6);
     s.getCell(r, 1).alignment = { wrapText: true, vertical: "top" };
     s.getRow(r).height = 30;

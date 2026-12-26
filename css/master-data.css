@@ -1,0 +1,233 @@
+/* ==================================================================
+   HALAMAN MASTER DATA (js/views/master-view.js)
+
+   Kerangkanya memakai kelas yang sudah ada: .board, .panel,
+   .hs-bar (judul, kotak cari, tombol Tambah), .hs-halaman (paginasi),
+   .mode-tabs (kedua sakelar di bilahnya, sama dengan papan jadwal).
+   Di sini bilahnya, tabelnya -- rata tengah seperti tabel HS Code -- dan
+   kartunya. Bentuknya mengikuti LEBAR DAFTARNYA, bukan lebar layar: < 960px
+   tiap baris jadi kartu dengan Ubah | Hapus bertulisan di dasarnya.
+================================================================== */
+/* BILAH: Semua | Export | Local di kiri, Customer | Supplier tepat di tengah --
+   seperti papan jadwal. Ponsel: bertumpuk, masing-masing selebar layar,
+   Customer | Supplier di atas. */
+.md-bilah {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  column-gap: 12px;
+  margin-bottom: var(--sp-4);
+  padding: 8px 10px;
+  border: 1px solid var(--pl-garis);
+  border-radius: var(--pl-r-lembar);
+  background: var(--pl-permukaan);
+}
+#mdJual {
+  justify-self: start;
+}
+#mdTabs {
+  grid-column: 2;
+}
+.md-n {
+  margin-left: 3px;
+  font-weight: 500;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 767px) {
+  .md-bilah {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+  }
+  #mdJual {
+    justify-self: stretch;
+  }
+  #mdTabs {
+    grid-column: 1;
+    order: -1;
+  }
+}
+#mdDaftar {
+  container: md-daftar / inline-size;
+}
+.md-tabel-wrap {
+  overflow-x: auto;
+}
+.md-tabel {
+  width: 100%;
+  border-collapse: collapse;
+}
+.md-tabel th {
+  padding: 10px var(--sp-4);
+  font-size: var(--t-xs);
+  font-weight: 600;
+  color: var(--n-500);
+  border-bottom: 1px solid var(--pl-garis-tipis);
+  text-align: center;
+  white-space: nowrap;
+}
+.md-tabel td {
+  padding: 11px var(--sp-4);
+  border-bottom: 1px solid var(--pl-garis-tipis);
+  font-size: var(--t-sm);
+  line-height: 1.5;
+  text-align: center;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.md-tabel tbody tr:last-child td {
+  border-bottom: 0;
+}
+.md-tabel td.is-kosong {
+  color: var(--text-subtle);
+}
+.md-kol-no {
+  width: 4%;
+  color: var(--n-600);
+  font-variant-numeric: tabular-nums;
+}
+.md-kol-nama {
+  width: 20%;
+}
+.md-tabel td.md-kol-nama {
+  font-size: var(--t-base);
+  font-weight: 600;
+  color: var(--ink);
+}
+.md-kol-jenis {
+  width: 9%;
+}
+.md-kol-negara {
+  width: 10%;
+}
+.md-kol-alamat {
+  width: 25%;
+}
+/* break-word, bukan anywhere: kolomnya paling sempit selebar alamat e-mail terpanjang */
+.md-tabel td.md-kol-kontak {
+  overflow-wrap: break-word;
+}
+.md-kol-kontak {
+  width: 20%;
+}
+/* PIC, telepon, e-mail: satu per baris */
+.md-kol-kontak > span {
+  display: block;
+}
+.md-kol-pembayaran {
+  width: 16%;
+}
+.md-tabel .md-kol-aksi {
+  width: 1%;
+}
+.md-aksi {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.md-aksi-teks {
+  display: none;
+}
+@container md-daftar (min-width: 960px) {
+  .md-tabel tbody tr:hover td {
+    background: var(--n-50);
+  }
+}
+@container md-daftar (max-width: 1099.98px) {
+  .md-tabel :is(th, td) {
+    padding-left: var(--sp-3);
+    padding-right: var(--sp-3);
+  }
+}
+/* KARTU: nama & negaranya di atas, lalu alamat, kontak & syarat yang terisi */
+@container md-daftar (max-width: 959.98px) {
+  .md-tabel,
+  .md-tabel tbody td {
+    display: block;
+  }
+  .md-tabel thead,
+  .md-tabel :is(td.md-kol-no, td.is-kosong) {
+    display: none;
+  }
+  /* Mengalir per lajur (kiri habis dulu, lalu kanan): tinggi tiap kartu
+     mengikuti isinya sendiri, bukan kartu di sampingnya */
+  .md-tabel tbody {
+    display: block;
+    columns: 290px;
+    column-gap: 10px;
+    padding: 12px var(--sp-5);
+  }
+  .md-tabel tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    break-inside: avoid;
+    margin-bottom: 10px;
+    padding: 14px 16px 0;
+    border: 1px solid var(--border);
+    border-radius: var(--r-md);
+    background: var(--surface);
+  }
+  .md-tabel tbody tr td {
+    grid-column: 1 / -1;
+    width: auto;
+    padding: 0 0 8px;
+    border: 0;
+    background: none;
+    text-align: left;
+  }
+  .md-tabel tbody tr td.md-kol-nama {
+    grid-area: 1 / 1;
+    line-height: 1.4;
+  }
+  .md-tabel tbody tr td.md-kol-negara {
+    grid-area: 1 / 2;
+    max-width: 150px;
+    line-height: calc(1.4 * var(--t-base));
+    color: var(--n-600);
+  }
+  .md-tabel :is(td.md-kol-jenis, td.md-kol-alamat, td.md-kol-kontak, td.md-kol-pembayaran)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--t-xs);
+    color: var(--n-500);
+  }
+  /* Ubah | Hapus bertulisan di dasar kartu, setinggi jari (44px) */
+  .md-tabel tbody tr td.md-kol-aksi {
+    width: auto;
+    margin: 6px -16px 0;
+    padding: 0;
+    border-top: 1px solid var(--border);
+  }
+  .md-aksi {
+    gap: 0;
+  }
+  .md-aksi .icon-btn {
+    width: 100%;
+    height: 44px;
+    gap: 6px;
+    border: 0;
+    border-radius: 0 0 calc(var(--r-md) - 1px) 0;
+    background: transparent;
+    color: var(--n-700);
+    font-size: 13px;
+    font-weight: 600;
+    opacity: 1;
+  }
+  .md-aksi .icon-btn:first-child {
+    border-radius: 0 0 0 calc(var(--r-md) - 1px);
+    box-shadow: inset -1px 0 0 var(--border);
+  }
+  .md-aksi .icon-btn .bi {
+    font-size: 14px;
+    color: var(--n-500);
+  }
+  .md-aksi-teks {
+    display: inline;
+  }
+}
+@media (max-width: 767px) {
+  .md-tabel tbody {
+    padding-inline: var(--sp-4);
+  }
+}

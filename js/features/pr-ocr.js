@@ -447,7 +447,7 @@ async function prDariBerkas(berkas) {
     } else isi();
   } catch (err) {
     console.error(err);
-    showToast(tt(`PR tidak bisa dibaca: ${(err && err.message) || "kesalahan tidak diketahui"}.`, `The PR could not be read: ${(err && err.message) || "unknown error"}.`), "danger");
+    showToast(tt(`PR tidak bisa dibaca: ${sebabGalat(err)}.`, `The PR could not be read: ${sebabGalat(err)}.`), "danger");
   } finally {
     if (tombol) {
       tombol.disabled = false;

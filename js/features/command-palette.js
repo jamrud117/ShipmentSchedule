@@ -18,7 +18,7 @@ let cmdkResults = [];
    session.js. Menawarkannya lalu menolak di router hanya membuang satu
    langkah pengguna. */
 const CMDK_COMMANDS = [
-  { type: "cmd", halaman: "form", icon: "ik:tambah", get title() { return tt("Tambah jadwal baru", "Add new schedule"); }, get hint() { return tt("Buka form kosong", "Open a blank form"); }, run: () => (location.hash = "#/new") },
+  { type: "cmd", halaman: "form", icon: "ik:tambah", get title() { return tt("Tambah jadwal baru", "Add new schedule"); }, get hint() { return tt("Buka form kosong", "Open a blank form"); }, run: () => tambahJadwalBaru() },
   { type: "cmd", halaman: "overview", icon: "ik:dashboard", get title() { return tt("Buka Ringkasan", "Open Overview"); }, get hint() { return t("s.apa.yang.perlu.ditindak.hari.ini"); }, run: () => (location.hash = "#/ringkasan") },
   { type: "cmd", halaman: "schedule", icon: "ik:jadwal", get title() { return tt("Buka Jadwal", "Open Schedule"); }, get hint() { return tt("Daftar pengiriman", "Shipment list"); }, run: () => (location.hash = "#/") },
   /* Yang tidak mengubah data (marketing, finance) membuka halamannya
@@ -26,10 +26,12 @@ const CMDK_COMMANDS = [
   { type: "cmd", halaman: "docnum", icon: "ik:nomor", get title() { return canEdit() ? tt("Permintaan Nomor Dokumen", "Request Document Number") : tt("Buka Nomor Dokumen", "Open Document Numbers"); }, get hint() { return tt("Invoice, DO, dana, surat", "Invoice, DO, fund, letter"); }, run: () => (location.hash = "#/docnum") },
   { type: "cmd", halaman: "checker", icon: "ik:cek", get title() { return t("nav.checker"); }, get hint() { return tt("PIB/PEB, BL/AWB, manifes, COO, dan asuransi dicocokkan dengan jadwalnya", "PIB/PEB, BL/AWB, manifest, COO and insurance checked against the schedule"); }, run: () => (location.hash = "#/cek") },
   { type: "cmd", halaman: "hscode", icon: "ik:hscode", get title() { return tt("Buka HS Code", "Open HS Code"); }, get hint() { return tt("Database HS Code", "HS Code database"); }, run: () => (location.hash = "#/hscode") },
+  { type: "cmd", halaman: "master", icon: "ik:master", get title() { return tt("Buka Master Data", "Open Master Data"); }, get hint() { return tt("Data Customer dan Supplier", "Customer and supplier details"); }, run: () => (location.hash = "#/master") },
   { type: "cmd", halaman: "masterlist", icon: "ik:masterlist", get title() { return tt("Buka Masterlist", "Open Masterlist"); }, get hint() { return tt("Kuota fasilitas Masterlist dan pemakaiannya", "Masterlist quota and how much is used"); }, run: () => (location.hash = "#/masterlist") },
   { type: "cmd", halaman: "banding", icon: "ik:banding", get title() { return tt("Banding Quotation", "Compare Quotations"); }, get hint() { return tt("Unggah invoice, lalu bandingkan tagihannya dengan vendor lain", "Upload an invoice and compare its charges with other vendors"); }, run: () => (location.hash = "#/banding") },
   { type: "cmd", halaman: "banding", icon: "ik:hitung", get title() { return tt("Hitung Biaya Import / Export", "Import / Export Cost Calculator"); }, get hint() { return tt("Freight, biaya lokal, dan pajak sebuah kiriman", "Freight, local charges and taxes of a shipment"); }, run: () => (location.hash = "#/banding/biaya") },
   { type: "cmd", halaman: "accounts", icon: "ik:akun", get title() { return tt("Kelola Akun", "Manage Accounts"); }, get hint() { return tt("Pengguna & peran", "Users & roles"); }, run: () => (location.hash = "#/akun") },
+  { type: "cmd", halaman: "panduan", icon: "ik:panduan", get title() { return tt("Buka User Manual", "Open User Manual"); }, get hint() { return tt("Panduan memakai setiap halaman, langkah demi langkah", "How to use every page, step by step"); }, run: () => (location.hash = "#/panduan") },
   { type: "cmd", halaman: "schedule", icon: "ik:tukar", get title() { return tt("Ganti buku Import / Export", "Switch Import / Export book"); }, get hint() { return tt("Pindah antar mode", "Switch between modes"); }, run: () => switchMode(activeMode === "import" ? "export" : "import") },
   { type: "cmd", halaman: "schedule", icon: "ik:perhatian", get title() { return tt("Saring: perlu tindakan", "Filter: needs action"); }, get hint() { return t("s.lewat.eta.atau.delay"); }, run: () => { location.hash = "#/"; setTimeout(() => setOnlyNeedsAction(true), 60); } },
   { type: "cmd", halaman: "schedule", icon: "ik:excel", get title() { return tt("Bulk Export ke Excel", "Bulk Export to Excel"); }, get hint() { return t("s.buku.yang.sedang.aktif"); }, run: () => { location.hash = "#/"; setTimeout(() => $("#btnBulkExport").click(), 60); } },
@@ -43,6 +45,7 @@ function cmdkPerintah() {
 function cmdkSearchShipments(q) {
   if (!q) return [];
   const needle = q.toLowerCase();
+  const rapat = tanpaPemisah(needle);
   const out = [];
   ["import", "export"].forEach((mode) => {
     (data[mode] || []).forEach((s) => {
@@ -57,18 +60,21 @@ function cmdkSearchShipments(q) {
         s.voyage,
         s.container,
         s.seal,
+        s.vehicleNo,
         s.forwarder,
         // Seluruh kolom barang CEISA -- lihat catatan di list.js.
         ...(s.items || []).flatMap(teksCariBarang),
       ]
         .join(" ")
         .toLowerCase();
-      if (!hay.includes(needle)) return;
+      // Tanda pisah diabaikan seperti di kotak cari papan ("B9123KXT" = "B 9123 KXT")
+      if (!hay.includes(needle) && !(rapat && tanpaPemisah(hay).includes(rapat))) return;
       out.push({
         type: "shipment",
         mode,
+        sebutan: sebutanJadwal(s),
         id: s.id,
-        icon: s.transport === "udara" ? "bi-airplane" : "bi-water",
+        icon: jadwalLokal(s) ? "bi-truck" : s.transport === "udara" ? "bi-airplane" : "bi-water",
         title: dispVal(s.party),
         hint: `${dispVal(s.docNo)} · ${dispVal(s.invoice)} · ${fmtDate(s.eta)}`,
       });
@@ -89,7 +95,7 @@ function cmdkRender() {
   if (cmdkCursor >= cmdkResults.length) cmdkCursor = 0;
 
   if (!cmdkResults.length) {
-    cmdkListEl.innerHTML = `<div class="cmdk-empty">${tt(`Tidak ada yang cocok dengan “${escapeHtml(q)}”.`, `Nothing matches “${escapeHtml(q)}”.`)}</div>`;
+    cmdkListEl.innerHTML = `<div class="cmdk-empty">${tt("Tidak ada yang cocok dengan", "Nothing matches")} <span data-tanpa-judul>“${escapeHtml(q)}”</span>.</div>`;
     return;
   }
 
@@ -116,7 +122,7 @@ function cmdkRender() {
 function cmdkItemHtml(r, idx) {
   const tag =
     r.type === "shipment"
-      ? `<span class="cmdk-item-tag cmdk-item-tag--${r.mode}">${r.mode === "import" ? "Import" : "Export"}</span>`
+      ? `<span class="cmdk-item-tag cmdk-item-tag--${r.mode}">${r.sebutan}</span>`
       : "";
   return `
     <button type="button" class="cmdk-item ${idx === cmdkCursor ? "is-cursor" : ""}" data-idx="${idx}">
@@ -255,17 +261,19 @@ document.addEventListener("keydown", (e) => {
   const diJadwal = !$("#viewList").classList.contains("d-none");
 
   if (k === "/") {
-    if (!diJadwal) return;
+    // Kotak cari papan Jadwal, atau kotak cari User Manual selagi halamannya tampil
+    const cari = diJadwal ? $("#searchInput") : $("#viewPanduan:not(.d-none) #pdCari");
+    if (!cari) return;
     e.preventDefault();
-    $("#searchInput").focus();
-    $("#searchInput").select();
+    cari.focus();
+    cari.select();
   } else if (k === "n") {
     /* Hanya bagi yang boleh membuka form (tabel PERAN, session.js) --
        sama dengan perintah "Tambah jadwal baru" di palet. Menawarkannya
        ke peran baca-saja cuma berujung penolakan router. */
     if (!bolehBuka("form")) return;
     e.preventDefault();
-    location.hash = "#/new";
+    tambahJadwalBaru();
   } else if (k === "?") {
     e.preventDefault();
     showToast(
@@ -278,6 +286,53 @@ document.addEventListener("keydown", (e) => {
       "dark",
     );
   }
+});
+
+/* ==================================================================
+   SIMPAN DENGAN PAPAN KETIK -- Ctrl / ⌘ + S
+
+   Menekan tombol Simpan form yang sedang dibuka: form jadwal, Nomor
+   Dokumen (Terbitkan Nomor / Simpan Perubahan), Name Plate, dan setiap
+   kotak isian. Tombolnya ditandai data-pintasan="Mod+S", penanda yang
+   sama dengan tooltipnya -- form baru cukup memberi penanda itu.
+
+   - Kotak dialog terbuka: hanya tombol di kotak PALING ATAS. Kotak tanpa
+     tombol simpan (konfirmasi, cetak) membiarkan form di baliknya.
+   - Tombol milik satu bagian saja (Atur Nomor Urut, Daftarkan akun):
+     data-pintasan-wadah = pembungkusnya, berlaku selama kursor di sana.
+   - Sama persis dengan diklik: yang masih diketik diselesaikan dulu
+     (change), pemeriksaan hak & isian wajib tetap berjalan. Tombol yang
+     tersembunyi atau nonaktif dilewati, dan pintasan yang ditahan tidak
+     menyimpan dua kali.
+   - Tanpa tombol simpan: Ctrl+S tetap milik peramban, kecuali di halaman
+     form (HALAMAN_FORM) -- di sana "simpan halaman web" hanya mengagetkan.
+   ================================================================== */
+const HALAMAN_FORM = new Set(["form", "docnum", "nameplate"]);
+
+function tombolSimpanKini() {
+  const tingkat = (m) => Number(m.style.zIndex) || 0;
+  const kotak = [...document.querySelectorAll(".modal.show")].sort((a, b) => tingkat(a) - tingkat(b)).pop();
+  if (!kotak && (isCmdkOpen() || panelNotifTerbuka() || isDetailOpen())) return null;
+  const layar = kotak || $(PAGE_VIEWS[document.documentElement.dataset.halaman]);
+  if (!layar) return null;
+  const milikKursor = (b) => !b.dataset.pintasanWadah || b.closest(b.dataset.pintasanWadah).contains(document.activeElement);
+  return [...layar.querySelectorAll('[data-pintasan^="Mod+S"]')].find((b) => !b.disabled && !b.closest("[hidden], .d-none") && tampilDiLayar(b) && milikKursor(b)) || null;
+}
+
+document.addEventListener("keydown", (e) => {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key !== "s" && e.key !== "S")) return;
+  const tombol = tombolSimpanKini();
+  if (!tombol && !HALAMAN_FORM.has(document.documentElement.dataset.halaman)) return;
+  e.preventDefault();
+  if (!tombol || e.repeat || e.isComposing) return;
+  const isian = document.activeElement;
+  // Kotak bersaran membaca nomornya saat ditinggalkan (dnPasangPemilihJadwal)
+  const bersaran = isian.closest(".saran-awb");
+  if (bersaran) isian.dispatchEvent(new Event("change", { bubbles: true }));
+  fokuskan(tombol, { tanpaGulir: true });
+  tombol.click();
+  // Kursor kembali ke isiannya, kecuali penyimpanannya sudah memindahkannya (isian yang kurang, dialog berikutnya)
+  if (document.activeElement === tombol && !bersaran) fokuskan(isian, { tanpaGulir: true });
 });
 
 /* ==================================================================
@@ -295,6 +350,7 @@ document.addEventListener("keydown", (e) => {
                      Data PIB-PEB
      Cek PIB/PEB     MISMATCH / Semua / MATCH / INFO (sesudah diperiksa)
      Masterlist      Per baris / Per PIB
+     User Manual     Bab demi bab
    Halaman tanpa deret tab tidak menahan tombolnya.
 
    Tabnya DIKLIK (.click()): perpindahannya persis klik tetikus, termasuk
@@ -319,7 +375,9 @@ const TAB_PINTASAN = {
   },
   form: { tombol: "#detailTabs [data-tab]" },
   checker: { tombol: "#cekHasil .cek-seg [data-cek-saring]" },
+  master: { tombol: "#mdTabs [data-md-tab]" },
   masterlist: { tombol: "#viewMasterlist .mst-seg [data-mst-tampilan]" },
+  panduan: { tombol: "#viewPanduan .pd-menu-bab" },
 };
 
 function tabPintasanTombol(halaman) {

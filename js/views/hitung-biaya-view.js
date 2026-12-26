@@ -146,7 +146,7 @@ function hbOpsiVendor() {
   const u = Object.assign({}, hbIsian, { vendor: "" });
   const n = new Map();
   hbRiwayat(u, hbUkuran(u), bqHal.semua).forEach((k) => n.set(k.vendorKunci, { nama: k.vendor, n: ((n.get(k.vendorKunci) || {}).n || 0) + 1 }));
-  return [["", tt("Nilai tengah semua vendor", "Median of all vendors")]].concat([...n].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => [k, `${v.nama} (${v.n})`]), [["-", tt("Tanpa acuan", "No reference")]]);
+  return [["", tt("Nilai tengah", "Median")]].concat([...n].sort((a, b) => b[1].n - a[1].n).map(([k, v]) => [k, `${v.nama} (${v.n})`]), [["-", tt("Tanpa acuan", "No reference")]]);
 }
 
 function hbGambarIsian() {
@@ -249,7 +249,7 @@ function hbTabelHtml(h) {
     <td class="hb-jumlah" data-label="${escapeAttr(tt("Jumlah", "Amount"))}"><b data-hb-isi="rp:${x.id}"></b><small data-hb-isi="hitung:${x.id}"></small></td>
     <td class="hb-aksi"></td>
   </tr>`;
-  return `<thead><tr><th class="hb-ikut"></th><th class="hb-nama">${escapeHtml(tt("Biaya", "Cost"))}</th><th>${escapeHtml(tt("Satuan", "Unit"))}</th><th>${escapeHtml(tt("Tarif", "Rate"))}</th><th>${escapeHtml(tt("Minimum", "Minimum"))}</th><th class="hb-jumlah">${escapeHtml(tt("Jumlah (Rp)", "Amount (Rp)"))}</th><th class="hb-aksi"></th></tr></thead>
+  return `<thead><tr><th class="hb-ikut"><span class="visually-hidden">${escapeHtml(tt("Ikut dihitung", "Included"))}</span></th><th class="hb-nama">${escapeHtml(tt("Biaya", "Cost"))}</th><th>${escapeHtml(tt("Satuan", "Unit"))}</th><th>${escapeHtml(tt("Tarif", "Rate"))}</th><th>${escapeHtml(tt("Minimum", "Minimum"))}</th><th class="hb-jumlah">${escapeHtml(tt("Jumlah (Rp)", "Amount (Rp)"))}</th><th class="hb-aksi"><span class="visually-hidden">${escapeHtml(tt("Aksi", "Actions"))}</span></th></tr></thead>
     ${h.tahap.map((tahap) => `<tbody>${kepala(tahap.id, HB_NAMA_TAHAP[u.arah][tahap.id](hbNegaraPihak()))}${tahap.baris.map(hbBarisHtml).join("")}${kaki(tahap)}</tbody>`).join("")}
     <tbody>${kepala("pajak", h.pabean ? tt("Bea & Pajak Impor", "Import Duty & Taxes") : tt("Pajak", "Tax"))}
       ${h.pabean ? `<tr class="hb-pabean"><td></td><th scope="row" class="hb-nama" colspan="4">${escapeHtml(tt("Nilai Pabean (CIF)", "Customs Value (CIF)"))}<small data-hb-isi="pabean"></small></th><td class="hb-jumlah"><b data-hb-isi="cif"></b></td><td class="hb-aksi"></td></tr>` : ""}
@@ -269,13 +269,14 @@ function hbIsiSel(h) {
   return isi;
 }
 const hbUangUsd = (rp) => `USD ${angkaLokal(rp / hbHasil.c.kursForwarder("USD"), "en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const hbTeksPabean = (p) => [[tt("Barang", "Goods"), p.barang], [tt("angkutan", "transport"), p.angkut], [tt("asuransi", "insurance"), p.asuransi]].filter(([, n]) => n).map(([nama, n]) => `${nama} ${hbUang(n)}`).join(" + ");
+const hbUtuh = (teks) => teks.replace(/ /g, "\u00a0"); // nama & angkanya tidak terpisah baris
+const hbTeksPabean = (p) => [[tt("Barang", "Goods"), p.barang], [tt("angkutan", "transport"), p.angkut], [tt("asuransi", "insurance"), p.asuransi]].filter(([, n]) => n).map(([nama, n]) => hbUtuh(`${nama} ${hbUang(n)}`)).join(" + ");
 
 function hbKartuHtml(h) {
   const { total, tagih, pajak } = h;
   const kartu = (judul, isi, ket) => `<div class="bq-kartu"><span class="bq-kartu-judul">${escapeHtml(judul)}</span><span class="bq-kartu-isi">${escapeHtml(isi)}</span><span class="bq-kartu-ket">${escapeHtml(ket)}</span></div>`;
   const per = { kg: tt("per kg", "per kg"), wm: tt("per CBM", "per CBM"), kontainer: tt("per kontainer", "per container") }[tagih.dasar];
-  const isiPajak = pajak.filter((x) => x.ikut && x.idr).map((x) => `${{ bm: "BM", ppn: "PPN", pph: "PPh 22", jasa: tt("PPN jasa", "Service VAT") }[x.id]} ${hbAngka(x.idr, 0)}`).join(" + ");
+  const isiPajak = pajak.filter((x) => x.ikut && x.idr).map((x) => hbUtuh(`${{ bm: "BM", ppn: "PPN", pph: "PPh 22", jasa: tt("PPN jasa", "Service VAT") }[x.id]} ${hbAngka(x.idr, 0)}`)).join(" + ");
   return [
     kartu(tt("Total Biaya", "Total Cost"), hbUang(total.semua), hbHasil.c.kursForwarder("USD") ? `≈ ${hbUangUsd(total.semua)}` : ""),
     kartu(tt("Biaya Pengiriman", "Shipping Cost"), hbUang(total.biaya), tagih.q && total.biaya ? `${hbUang(total.biaya / tagih.q)} ${per}` : ""),

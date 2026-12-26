@@ -213,9 +213,26 @@ function poSelaraskanDariPr(opsi) {
     kotak.value = pemasok;
     if (pemasok) kotak.dataset.autoFill = "1";
     else delete kotak.dataset.autoFill;
+    poIsiPenjual();
   }
   poGambar("po");
   return true;
+}
+
+/* Penjual yang sudah dikenal (Master Data Supplier, atau PO sebelumnya):
+   alamat, ATTN, TEL, Payment Term, Delivery, Port of Loading & mata uangnya
+   terisi -- hanya yang kosong, masih bawaan, atau masih isian mesin. */
+function poIsiPenjual() {
+  const penjual = masterKenal("supplier", (poIsian("poPenjualNama") || {}).value);
+  if (!penjual) return;
+  const x = penjual.isian;
+  const isi = { poPenjualAlamat: masterAlamat(x), poPenjualAttn: x.pic, poPenjualTel: x.telepon, poPayment: x.pembayaran, poDelivery: x.incoterm, poPortLoading: x.tempat };
+  Object.keys(isi).forEach((k) => isi[k] && dnIsiOtomatis(poPanel(), k, isi[k]));
+  const mata = poIsian("currency");
+  if (x.mata && mata && mata.selectedOptions[0].defaultSelected && mata.value !== x.mata && dnPunyaPilihan(mata, x.mata)) {
+    mata.value = x.mata;
+    mata.dispatchEvent(new Event("change", { bubbles: true })); // judul kolom & total ikut
+  }
 }
 
 /* ---------- tabel barang ---------- */
@@ -312,17 +329,6 @@ function poDocNoCetak(p, iso) {
   return v && !poDocNoAdalahBawaan(v) ? v : poDocNoBawaan(iso);
 }
 
-function poDocNoKeterangan() {
-  const ket = document.getElementById("poDocNoKet");
-  const kotak = poIsian("docNo");
-  if (!ket || !kotak) return;
-  const bawaan = poDocNoAdalahBawaan(kotak.value) || !kotak.value.trim();
-  ket.textContent = bawaan
-    ? tt("Ganti 0000 dengan nomor urut Doc No dari Groupware. Selama masih 0000, nomor ini belum tersimpan dan PO tercetak apa adanya.",
-      "Replace 0000 with the Doc No sequence from Groupware. While it is 0000, this number is not saved and the PO prints it as it is.")
-    : tt("Tersimpan dan tercetak di PO, di kanan judul PURCHASE ORDER.", "Saved and printed on the PO, to the right of the PURCHASE ORDER title.");
-}
-
 // Kotak kosong / masih bawaan -> bawaan bulan Tanggal PO
 function poIsiDocNoBawaan() {
   const kotak = poIsian("docNo");
@@ -332,7 +338,6 @@ function poIsiDocNoBawaan() {
     const bawaan = poDocNoBawaan((poIsian("docDate") || {}).value);
     if (kotak.value !== bawaan) kotak.value = bawaan;
   }
-  poDocNoKeterangan();
 }
 
 /* ---------- Tenggat Waktu PR ---------- */
@@ -530,7 +535,6 @@ function poGambarRingkasPr() {
    jalan dipakai bersama. PR tertaut yang sedang dibuka diperbarui dari
    PR-nya (sumber kebenaran): PO yang mengikuti PR ikut berubah. */
 function poMuatDaftarPr(opsi) {
-  if (typeof supabaseClient === "undefined" || !supabaseClient) return Promise.resolve(poPrDaftar);
   if (poPrMuatJanji) return poPrMuatJanji;
   if (!(opsi && opsi.segar) && poPrDimuatPada && Date.now() - poPrDimuatPada < poPrSegarMs()) return Promise.resolve(poPrDaftar);
   poPrMuatJanji = (async () => {
@@ -726,7 +730,6 @@ function poPulihkanDraf(d) {
   poGambar("po");
   poGambarPilihanPr();
   poGambarRingkasPr();
-  poDocNoKeterangan();
 }
 
 // PO tersimpan dibuka untuk diubah (mulaiUbahDocNum)
@@ -861,6 +864,7 @@ function poPasangTabel(jenis) {
     if (k === "docDate" || k === "prTglMasuk") poHitungTenggat();
     if (k === "prMataUang") poGambarKaki("pr");
   });
+  pasangPilihPihak(prIsian("prPemasok"), { daftar: () => ["Overseas", "Lokal"].concat(masterNama("supplier")), ejaan: (nama) => masterEjaanNama("supplier", nama) });
   poGambar("pr");
 })();
 
@@ -868,16 +872,16 @@ function poPasangTabel(jenis) {
   const panel = poPanel();
   if (!panel) return;
   poPasangTabel("po");
-
+  pasangPilihPihak(poIsian("poPenjualNama"), { daftar: () => masterNama("supplier"), ejaan: (nama) => masterEjaanNama("supplier", nama) });
   panel.addEventListener("input", (e) => {
     const k = e.target.dataset && e.target.dataset.dn;
     if (!k) return;
     if (k === "poPenjualNama") delete e.target.dataset.autoFill;
-    if (k === "docNo") poDocNoKeterangan();
   });
   panel.addEventListener("change", (e) => {
     const k = e.target.dataset && e.target.dataset.dn;
     if (k === "department") e.target.dataset.disentuh = "1";
+    if (k === "poPenjualNama") poIsiPenjual();
     // Bulan Doc No bawaan ikut Tanggal PO
     if (k === "docDate" && poDocNoAdalahBawaan((poIsian("docNo") || {}).value)) poIsiDocNoBawaan();
     // Linked PR dipilih / dilepas

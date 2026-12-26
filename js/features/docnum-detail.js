@@ -133,7 +133,7 @@ const DN_LABEL_FIELD = {
   get sentBy() { return tt("Dikirim Oleh", "Sent By"); },
   get receivedBy() { return tt("Diterima Oleh", "Received By"); },
   get categoryWork() { return "Category Work"; },
-  get totalNote() { return tt("Keterangan Total", "Total Notes"); },
+  get totalNote() { return tt("Total Kemasan", "Total Packages"); },
   get items() { return tt("Daftar Barang", "Item List"); },
   // Isian CIPL
   get invoiceKind() { return tt("Jenis Invoice", "Invoice Type"); },
@@ -391,7 +391,7 @@ const DN_DETAIL_SUSUNAN = {
    memang bukan untuk dibaca orang -- tidak diulang di "Lainnya". */
 const DN_DETAIL_TERPAKAI = new Set([
   // kepala: jenis, tanggal, pemohon (Seri Nomor PO = nama jenisnya di kepala, mis. "PO Purchasing")
-  "docDate", "requester", "department", "invoiceKind", "doKind", "letterType", "itemManual",
+  "docDate", "requester", "department", "invoiceKind", "jenisJual", "doKind", "letterType", "itemManual",
   "expenseType", "transactionType", "poSeri",
   // tampil bersama PO No. (nomor & tanggalnya berpasangan)
   "poDate", "poNoExtra", "poDateExtra",
@@ -451,8 +451,10 @@ function dnRingkasBarisPayload(b) {
 function dndNamaJenis(r, tab) {
   const sub = DOCNUM_SUBTYPES[tab];
   if (sub) {
-    const kena = Object.values(sub).find((s) => s.key === r.doc_type);
-    if (kena && kena.label) return kena.label;
+    const kena = Object.values(sub).find((s) => dnDeretSub(s).includes(r.doc_type));
+    // Deret peran dipakai semua Jenis DO: returnya disebut
+    const retur = tab === "do" && kena && kena.peran && (r.payload || {}).doKind === "Retur";
+    if (kena && kena.label) return kena.label + (tab === "invoice" && invoiceLokal(r.payload) ? " · Local Sale" : retur ? ` · ${SJ_JENIS.Retur()}` : "");
   }
   return (DOCNUM_TYPES[tab] || {}).label || "";
 }
@@ -512,6 +514,8 @@ function dndNilai(k, r) {
   }
   // Bukti bayar (Tandai Sudah Dibayar): tautan yang membuka berkasnya -- hanya selama lunas
   if (k === "paidProof") return p.paidAt && typeof tautanLampiranHtml === "function" ? tautanLampiranHtml(v) : "";
+  // Ukuran kiriman Pengajuan Dana: ribuannya dipisah ("7050" -> "7,050"), desimalnya seperti diketik
+  if (k === "beratKg" || k === "volumeCbm") return dndKosong(v) ? "" : escapeHtml(String(v).replace(/^\d{4,}(?=\.|$)/, fmtNum));
   if (k === "poNo") return dndDaftarPo(p);
   /* Salinan PR di PO: No. Pembelian yang hanya mengulang nomor PR tertautnya
      (PR tanpa No. Pembelian kertas, poSalinanPr) tidak ditulis dua kali */
@@ -620,6 +624,7 @@ function dndLabelIsian(butir, r) {
     const teks = suratLabel(butir.k, p.letterType, p.moda === "laut");
     if (teks) return teks;
   }
+  if (/^invoice/.test(r.doc_type) && INV_SEBUTAN_LOKAL[butir.k] && invoiceLokal(r.payload)) return INV_SEBUTAN_LOKAL[butir.k];
   // Vendor berekening (JNE): isian No. Invoice-nya nomor rekening tujuan bayar
   if (butir.k === "invoiceNo" && typeof fundInvoiceBolehSama === "function" && fundInvoiceBolehSama((r.payload || {}).payee))
     return tt("Nomor Rekening", "Account Number");
@@ -856,7 +861,6 @@ function dndPenandaTanganHtml(r) {
 function dndBarangSuratJalanHtml(r) {
   const daftar = ((r.payload || {}).items || []).filter(Boolean);
   if (!daftar.length) return "";
-  const ekspor = (r.payload || {}).itemManual === "ya"; // Export manual: keterangan = kemasan
   return dndBagianHtml(
     tt("Daftar Barang", "Item List"),
     `<div class="dnd-tabel-wrap">
@@ -866,7 +870,7 @@ function dndBarangSuratJalanHtml(r) {
           <th>${escapeHtml(tt("Nama Barang", "Item Name"))}</th>
           <th class="dnd-angka">Qty</th>
           <th>${escapeHtml(tt("Satuan", "Unit"))}</th>
-          <th>${escapeHtml(ekspor ? tt("Kemasan", "Package") : tt("Keterangan", "Notes"))}</th>
+          <th>${escapeHtml(tt("Kemasan", "Packages"))}</th>
         </tr></thead>
         <tbody>${daftar
           .map(
@@ -1191,8 +1195,9 @@ function dndGambar(r) {
   if (typeof suratIsiGambarKecil === "function") suratIsiGambarKecil($("#dnDetailBadan"));
 }
 
-function tampilkanDetailNomor(id) {
-  const r = (docNumHistoryRows || []).find((x) => String(x.id) === String(id));
+// `baris`: nomor yang tidak ada di halaman riwayat yang tampil (tab Satu Mobil)
+function tampilkanDetailNomor(id, baris) {
+  const r = baris || (docNumHistoryRows || []).find((x) => String(x.id) === String(id));
   if (!r) return;
   dndGrupAktif = "po";
   dndGambar(r);

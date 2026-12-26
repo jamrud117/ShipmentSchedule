@@ -367,6 +367,11 @@ function splitVesselCell(raw) {
   };
 }
 
+/* Jadwal baru dimulai di baris yang NO atau AJU-nya terisi (26 Des 2026).
+   Dulu hanya AJU: jadwal yang belum punya nomor aju melebur ke jadwal di
+   atasnya -- berkas Bulk Export 14 jadwal terbaca 12 saat diimpor kembali,
+   dua jadwalnya hilang. NO / AJU yang diulang di baris barang berikutnya
+   tetap jadwal yang sama. */
 function groupBulkRows(rows, mode) {
   const idx = mode === "import" ? IMPORT_IDX : EXPORT_IDX;
   const groups = [];
@@ -374,9 +379,11 @@ function groupBulkRows(rows, mode) {
   rows.forEach((row) => {
     const isBlank = row.every((v) => v == null || String(v).trim() === "");
     if (isBlank) return;
+    const no = excelStr(row[idx.NO]);
     const aju = excelStr(row[idx.AJU]);
-    if (aju) {
-      current = { rows: [row] };
+    const beda = !current || (no && no !== current.no) || (aju && aju !== current.aju && (current.aju || !no));
+    if ((no || aju) && beda) {
+      current = { no, aju, rows: [row] };
       groups.push(current);
     } else if (current) {
       current.rows.push(row);
@@ -522,6 +529,14 @@ function reconstructShipmentFromGroup(group, mode) {
   return { shipment: s, items, no: excelStr(first[idx.NO]) };
 }
 
+// Menghapus jadwal menurut id, seratus per kiriman (panjang alamatnya terbatas); barang & transitnya ikut (on delete cascade)
+async function hapusBanyakJadwal(ids) {
+  for (let i = 0; i < ids.length; i += 100) {
+    const { error } = await supabaseClient.from("shipments").delete().in("id", ids.slice(i, i + 100));
+    if (error) throw error;
+  }
+}
+
 async function handleBulkImport(mode, file) {
   await ensureXLSX(); // pustaka Excel diunduh saat dibutuhkan saja
   const modeLabel = mode === "import" ? "Import" : "Export";
@@ -531,7 +546,7 @@ async function handleBulkImport(mode, file) {
        membulatkannya ke hari terdekat, jadi berkas yang tanggalnya
        tertulis sebagai tengah malam lokal WIB (Bulk Export lama: seri
        hari sebelumnya pukul 17.00) tetap terbaca pada harinya. */
-    const wb = XLSX.read(buf, { type: "array" });
+    const wb = bacaExcel(buf, { type: "array" });
     const sheetName = wb.SheetNames[0];
     if (!sheetName) {
       showToast(t("m.file.excel.ini.tidak.punya.sheet.sama.sekali"), "danger");
@@ -588,24 +603,35 @@ async function handleBulkImport(mode, file) {
           [tt("Sekarang", "Now"), tt(`${(data[mode] || []).length} jadwal`, `${(data[mode] || []).length} schedule(s)`)],
           [tt("Isi Berkas", "In the File"), tt(`${reconstructed.length} jadwal`, `${reconstructed.length} schedule(s)`)],
         ],
+        catatan: tt("Berkas ini tidak memuat ETD, ETA, rute, progres dokumen, dan kronologi. Untuk cadangan lengkap, pakai Unduh Cadangan di halaman Akun.",
+          "This file has no ETD, ETA, route, document progress or timeline. For a full backup, use Download Backup on the Accounts page."),
         permanen: true,
       },
       async () => {
+        const lama = data[mode] || [];
+        const idLama = lama.map((s) => s.id);
+        const lampiranLama = lama.flatMap(semuaLampiranJadwal);
+        const baru = [];
+        let masuk = false; // seluruh isi berkas sudah tersimpan
         try {
-          // Jadwal lama terganti seluruhnya: lampiran berkasnya ikut dihapus dari bucket
-          const lampiranLama = (data[mode] || []).flatMap(semuaLampiranJadwal);
-          const { error: delErr } = await supabaseClient
-            .from("shipments")
-            .delete()
-            .eq("mode", mode);
-          if (delErr) throw delErr;
-          hapusLampiran(lampiranLama);
-          const baru = [];
           const migrasiAwal = toastMigrasiKe;
-          for (const r of reconstructed) {
-            const baris = await createShipment(r.shipment, r.items, undefined, { tanpaSiaran: true });
-            if (baris && baris.id) baru.push(baris.id);
+          showToast(tt(`Mengimpor ${reconstructed.length} jadwal. Jangan tutup halaman ini.`, `Importing ${reconstructed.length} schedule(s). Keep this page open.`), "info", { tetap: true });
+          /* Isi berkas ditulis DULU, jadwal lama baru dihapus sesudah semuanya
+             masuk: koneksi yang putus di tengah tidak menghilangkan jadwal
+             lama (yang terlanjur masuk dikeluarkan lagi). */
+          try {
+            for (const r of reconstructed) {
+              const baris = await createShipment(r.shipment, r.items, undefined, { tanpaSiaran: true, mode });
+              if (baris && baris.id) baru.push(baris.id);
+            }
+          } catch (err) {
+            await hapusBanyakJadwal(baru);
+            throw err;
           }
+          masuk = true;
+          await hapusBanyakJadwal(idLama);
+          // Jadwal lama terganti seluruhnya: lampiran berkasnya ikut dihapus dari bucket
+          hapusLampiran(lampiranLama);
           // Satu siaran untuk seluruh berkas: pengguna lain memuat ulang papannya sekali (realtime.js)
           if (typeof realtimeSiarkanJadwal === "function") realtimeSiarkanJadwal(baru);
           await loadShipments();
@@ -617,7 +643,9 @@ async function handleBulkImport(mode, file) {
             );
         } catch (err) {
           console.error(err);
-          showToast(t("m.gagal.mengimpor.data.ke.database"), "danger");
+          showToast(masuk
+            ? tt("Isi berkas sudah masuk, tetapi sebagian jadwal lama belum terhapus. Hapus yang lama dari menu tiap jadwal.", "The file was imported, but some old schedules were not deleted. Delete them from each schedule's menu.")
+            : t("m.gagal.mengimpor.data.ke.database"), "danger");
           loadShipments();
         }
       },
@@ -625,9 +653,7 @@ async function handleBulkImport(mode, file) {
     );
   } catch (err) {
     console.error(err);
-    showToast(t("m.gagal.membaca.file.excel.ini.pastikan.formatny"),
-      "danger",
-    );
+    showToast(err && err.berkasRusak ? err.message : t("m.gagal.membaca.file.excel.ini.pastikan.formatny"), "danger");
   }
 }
 
@@ -728,7 +754,7 @@ $("#bulkActionBtn").addEventListener("click", async () => {
       await handleBulkExport(mode);
     } catch (err) {
       console.error(err);
-      showToast(err.message || t("z.gagal.membuat.berkas.excel"), "danger");
+      showToast(t("x.gagal.menyusun.excel", { err: sebabGalat(err) }), "danger");
     }
     bulkModal.hide();
   } else {

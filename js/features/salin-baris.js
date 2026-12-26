@@ -1,24 +1,20 @@
 "use strict";
 
 /* ==================================================================
-   SALIN BARIS KE SEMUA BARIS DI BAWAHNYA -- semua daftar berinput banyak
+   SALIN KE SEMUA BARIS DI BAWAHNYA -- semua daftar berinput banyak
 
-   Daftar Barang form jadwal sudah punya "Samakan ke Bawah"
-   (item-samakan.js). Berkas ini membawanya ke SEMUA daftar isian lain
-   dengan tombol, menu, pintasan & bilah Urungkan yang sama:
-
-     tombol ⤓ di tiap baris (kecuali yang terakhir) -> menu: Seluruh
-     Baris, atau satu isian saja (hanya yang memang berbeda di bawahnya);
      Ctrl/⌘+D di sebuah kotak = isian itu ke semua baris di bawahnya;
-     Ctrl/⌘+Shift+D = seluruh barisnya; Ctrl/⌘+Z = Urungkan.
+     Ctrl/⌘+Shift+D = seluruh barisnya; Ctrl/⌘+Z = Urungkan (bilahnya di
+     kiri bawah).
+
+   Sama dengan pintasan Daftar Barang form jadwal (item-samakan.js). Tidak
+   ada tombolnya di tiap baris (dihapus 24 Des 2026, permintaan pengguna).
 
    Satu daftar = satu entri SALIN_DAFTAR; menambah daftar baru cukup
    menambah entrinya:
      wadah   elemen pembungkus barisnya (tetap ada; isinya boleh digambar ulang)
      baris   satu baris;  isian  kotak-kotaknya
      kunci   nama kolom sebuah kotak: kunci dataset, atau fungsi(el)
-     tempat  (opsional) deret tombol yang sudah ada di baris; tanpa ini
-             tombolnya berbagi lajur dengan tombol hapus (.baris-aksi)
      grup    (opsional) baris hanya disalin di dalam elemen ini (PI, LS, ...)
      batas   (opsional) baris pemisah: penyalinan berhenti di sana
              (rincian biaya per invoice / debit note)
@@ -28,7 +24,6 @@
      cocok   (opsional) (baris sumber, baris tujuan) => boolean
      terap   (opsional) menulis sekaligus ke data modulnya, untuk tabel
              yang digambar ulang tiap isian berubah: [{ i, k, v }]
-     amati   (opsional) elemen yang isinya digambar ulang, bila bukan wadahnya
 
    ATURAN: isian yang KOSONG tidak menimpa apa pun; kotak terkunci di
    baris tujuan dilewati; hanya baris yang tampil (saringan Cari baris)
@@ -49,7 +44,6 @@ const SALIN_DAFTAR = [
     terap: (ubah) => fundSalinTerapkan(ubah),
   },
   { wadah: "#fundDokList", baris: "[data-fd]", isian: "[data-fd-f]", kunci: "fdF", label: { nomor: () => tt("Nomor", "Number"), tanggal: () => tt("Tanggal", "Date") } },
-  // Tombolnya ikut digambar drRincianHtml (tabelnya dibuat ulang tiap langkah review)
   { wadah: "#drRincian", baris: "[data-dr-baris]", isian: "[data-dr-l]", kunci: "drL", label: { desc: () => t("f.uraian"), amount: () => t("f.nilai"), ppnRate: () => "PPN", mobil: () => tt("Tipe Mobil", "Truck Type"), rit: () => tt("Jumlah Rit", "Trips") } },
   {
     wadah: "#poNoList", baris: ".po-row", isian: "input", kunci: (el) => (el.matches('[data-dn="poDate"], [data-po-tgl-extra]') ? "tanggal" : "nomor"),
@@ -63,10 +57,10 @@ const SALIN_DAFTAR = [
   { wadah: "#suratInvoiceList", baris: "[data-si]", isian: "[data-si-f]", kunci: "siF", label: { nomor: () => tt("No. Invoice", "Invoice No."), tanggal: () => tt("Tanggal Invoice", "Invoice Date") } },
   { wadah: "#suratBarangBody", baris: "[data-sb]", isian: "[data-sb-f]", kunci: "sbF", label: { nama: () => t("f.nama.barang"), hs: () => "HS Code" } },
   { wadah: "#suratTempBody", baris: "[data-st]", isian: "[data-st-f]", kunci: "stF", label: { nama: () => t("f.nama.barang") } },
-  { wadah: "#suratLampiranList", baris: "[data-sl]", isian: "[data-sl-f]", kunci: "slF", tempat: ".sl-aksi", label: { ket: () => t("f.keterangan") } },
+  { wadah: "#suratLampiranList", baris: "[data-sl]", isian: "[data-sl-f]", kunci: "slF", label: { ket: () => t("f.keterangan") } },
   // Form jadwal: invoice & packing list, dokumen pelengkap, terminal transit
   {
-    wadah: "#invoiceDaftar", amati: "#invoiceLainIsi", baris: ".inv-baris", isian: "[data-inv-k]", kunci: "invK", tempat: ".inv-info",
+    wadah: "#invoiceDaftar", baris: ".inv-baris", isian: "[data-inv-k]", kunci: "invK",
     unik: (tr, k) => k === "nomor" || k === "pl",
   },
   {
@@ -75,13 +69,13 @@ const SALIN_DAFTAR = [
     unik: (tr, k) => k === "nomor" && !!tr.closest('[data-dp="pi"]'),
     label: { kode: () => tt("Kode Dokumen", "Document Code"), nomor: () => tt("Nomor", "Number"), tanggal: () => tt("Tanggal", "Date") },
   },
-  { wadah: "#routeStopsBody", baris: ".route-stop-card", isian: "[data-f]", kunci: "f", tempat: ".route-stop-actions" },
+  { wadah: "#routeStopsBody", baris: ".route-stop-card", isian: "[data-f]", kunci: "f" },
   // Banding Quotation: rincian invoice yang diunggah / diketik
   { wadah: "#bqRincian", grup: ".bq-dok", baris: "[data-bq-baris]", isian: "[data-bq-f]", kunci: "bqF", label: { desc: () => t("f.uraian") } },
   // Hitung Biaya: ukuran per kemasan
   { wadah: "#hbKemasan", baris: "[data-hb-kemasan]", isian: "[data-hb-k]", kunci: "hbK" },
   // Berat per box (Name Plate): seluruh tabelnya digambar ulang tiap ditulis
-  { wadah: "#npTabel", baris: "[data-np-baris]", isian: ".np-in", kunci: "npK", tempat: ".np-c-no", terap: (ubah) => npSalinTerapkan(ubah) },
+  { wadah: "#npTabel", baris: "[data-np-baris]", isian: ".np-in", kunci: "npK", terap: (ubah) => npSalinTerapkan(ubah) },
   // Realisasi Masterlist: PIB & baris yang direalisasikan (pilihan barisnya sendiri harus berbeda-beda)
   {
     wadah: "#mstPib", baris: "[data-mst-pib]", isian: "input", kunci: (el) => (el.hasAttribute("data-mst-pib-aju") ? "aju" : "tanggal"),
@@ -267,119 +261,7 @@ function salinUrungkan(d, ubah, jumlahBaris, label) {
   tampilkanBilahUrung("kabar", tt(`${label} dikembalikan di ${n} baris.`, `${label} restored in ${n} ${n === 1 ? "row" : "rows"}.`));
 }
 
-/* ---------------- tombol di tiap baris ---------------- */
-
-/* Lajur tombol sebuah baris: [ ⤓ ][ x ] -- tombol hapusnya dibungkus di
-   tempatnya; baris tanpa tombol hapus (baris pertama nomor PO, mobil)
-   mendapat lajur yang sama, supaya semua barisnya tetap lurus. */
-function salinLajur(tr) {
-  let lajur = tr.querySelector(".baris-aksi");
-  if (lajur) return lajur;
-  lajur = document.createElement("span");
-  lajur.className = "baris-aksi";
-  const hapus = tr.querySelector(".rm-row, .dp-hapus");
-  if (hapus) {
-    hapus.replaceWith(lajur);
-    lajur.appendChild(hapus);
-  } else (tr.querySelector(".fl-act, .sb-aksi") || tr).appendChild(lajur);
-  return lajur;
-}
-
-/* Dipanggil tiap daftarnya digambar ulang: baris yang masih punya baris di
-   bawahnya mendapat tombol, yang terakhir tidak. .ada-salin = lajur
-   tombolnya melebar di semua baris (--lajur-aksi, components.css). */
-function salinPasangTombol(d) {
-  const banyak = new Set();
-  salinKelompok(d).forEach((kelompok) => {
-    const bisa = kelompok.length > 1 && [...salinIsian(d, kelompok[0]).values()].some(salinBisaDiisi);
-    if (bisa) banyak.add(kelompok[0].closest(d.grup || "table") || document.querySelector(d.wadah));
-    kelompok.forEach((tr, i) => {
-      const tombol = tr.querySelector("[data-salin-baris]");
-      if (!bisa || i === kelompok.length - 1) {
-        if (tombol) tombol.remove();
-        if (bisa && !d.tempat) salinLajur(tr);
-      } else if (!tombol) (d.tempat ? tr.querySelector(d.tempat) : salinLajur(tr)).insertAdjacentHTML("beforeend", tombolSalinHtml());
-    });
-  });
-  const wadah = document.querySelector(d.wadah);
-  (d.grup ? $$(`${d.wadah} ${d.grup}`) : [wadah.closest("table") || wadah.querySelector("table") || wadah]).forEach((el) => el.classList.toggle("ada-salin", banyak.has(el)));
-}
-
-/* ---------------- menu ---------------- */
-
-/* SATU menu untuk semua daftar, dipasang di atas tombol yang ditekan. Di
-   dalam pop-up ia menjadi anak pop-upnya: penahan fokus Bootstrap merebut
-   fokus dari apa pun di luarnya. */
-let salinMenuEl = null;
-let salinMenuAktif = null; // { tombol, d, tr } -- Daftar Barang: { tombol, barang: true }
-const salinJangkar = () => salinMenuEl && salinMenuEl.querySelector(".salin-menu-jangkar");
-
-function salinMenuBuat() {
-  salinMenuEl = document.createElement("div");
-  salinMenuEl.className = "dropdown salin-menu";
-  salinMenuEl.innerHTML =
-    `<button type="button" class="salin-menu-jangkar" data-bs-toggle="dropdown" data-bs-popper-config='{"strategy":"fixed"}' tabindex="-1" aria-hidden="true"></button><ul class="dropdown-menu dropdown-menu-end samakan-menu"></ul>`;
-  salinMenuEl.addEventListener("click", salinMenuDiklik);
-  salinMenuEl.addEventListener("hidden.bs.dropdown", () => {
-    const { tombol } = salinMenuAktif;
-    tombol.removeAttribute("aria-expanded");
-    // Esc / panah: fokus Bootstrap berhenti di jangkarnya yang tak terlihat
-    if (salinMenuEl.contains(document.activeElement)) fokuskan(tombol, { tanpaGulir: true });
-  });
-  // Menunya berposisi tetap: halaman digulir menjauh = ditutup (menggulir isi menunya sendiri tidak)
-  window.addEventListener("scroll", (e) => {
-    if (!salinMenuAktif || (e.target.nodeType === 1 && salinMenuEl.contains(e.target))) return;
-    if (Math.abs(salinMenuAktif.tombol.getBoundingClientRect().top - parseFloat(salinMenuEl.style.top)) < 40) return;
-    const menu = bootstrap.Dropdown && bootstrap.Dropdown.getInstance(salinJangkar());
-    if (menu) menu.hide();
-  }, { capture: true, passive: true });
-}
-
-function salinBukaMenu(tombol, isiHtml, konteks) {
-  if (!salinMenuEl) salinMenuBuat();
-  (tombol.closest(".modal") || document.body).appendChild(salinMenuEl);
-  const r = tombol.getBoundingClientRect();
-  Object.assign(salinMenuEl.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
-  salinMenuEl.querySelector(".samakan-menu").innerHTML = isiHtml;
-  salinMenuAktif = Object.assign({ tombol }, konteks);
-  tombol.setAttribute("aria-expanded", "true");
-  // Sesudah klik ini selesai: klik yang sama menutup menu yang baru terbuka
-  if (bootstrap.Dropdown) setTimeout(() => bootstrap.Dropdown.getOrCreateInstance(salinJangkar()).show(), 0);
-}
-
-function salinMenuDiklik(e) {
-  const a = salinMenuAktif;
-  if (a.barang) return samakanMenuDiklik(e);
-  const butir = e.target.closest("[data-samakan-kolom], [data-samakan-baris]");
-  if (butir && a.tr.isConnected) salinBarisKeBawah(a.d, a.tr, butir.dataset.samakanKolom || "");
-}
-
-document.addEventListener("click", (e) => {
-  const tombol = e.target.closest && e.target.closest("[data-salin-baris]");
-  if (!tombol) return;
-  // Daftar Barang form jadwal: kolom & aturannya di item-samakan.js
-  const barang = tombol.closest("#itemTableBody tr[data-idx]");
-  if (barang) {
-    samakanBarisAktif = Number(barang.dataset.idx);
-    isiMenuSamakan();
-    salinBukaMenu(tombol, samakanMenuIsiEl.innerHTML, { barang: true });
-    return;
-  }
-  const d = SALIN_DAFTAR.find((x) => tombol.closest(x.wadah));
-  const tr = d && tombol.closest(d.baris);
-  if (!tr) return;
-  const r = salinRencana(d, tr);
-  salinBukaMenu(
-    tombol,
-    samakanMenuHtml({
-      sumber: barisSumberSamakan(r.dari),
-      rentang: rentangSamakan(r.n, r.dari),
-      dari: r.dari,
-      butir: r.butir.map((b) => ({ kunci: b.k, label: b.label, nilai: b.nilai, baris: b.tuju.length })),
-    }),
-    { d, tr },
-  );
-});
+/* ---------------- pintasan ---------------- */
 
 /* Ctrl/⌘+D = isian ini ke bawah, + Shift = seluruh baris. Daftar Barang &
    Rincian Biaya menangani Ctrl+D-nya sendiri (preventDefault). */
@@ -397,13 +279,6 @@ document.addEventListener("keydown", (e) => {
   const tr = salinSemuaBaris(d)[i];
   fokuskan(salinIsian(d, tr).get(k), { tanpaGulir: true });
   salinBarisKeBawah(d, tr, e.shiftKey ? "" : k);
-});
-
-SALIN_DAFTAR.forEach((d) => {
-  const isi = document.querySelector(d.amati || d.wadah);
-  if (!isi) return; // digambar belakangan, tombolnya dirakit bersama barisnya
-  salinPasangTombol(d);
-  new MutationObserver(() => salinPasangTombol(d)).observe(isi, { childList: true });
 });
 
 // Pindah halaman: daftar yang baru disalin tidak lagi di layar

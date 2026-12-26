@@ -286,12 +286,25 @@ function kelompokCipl(sumber, sisi) {
   return kelompok;
 }
 
+/* Kotak Vessel/Flight CIPL satu teks: "KMTC SHIMIZU 2611S" -> Nama Vessel
+   & No. Voyage masing-masing. Dulu semuanya masuk No. Voyage dan Nama
+   Vessel kosong, jadi kiriman sekapal dari PIB & dari CIPL tidak saling
+   mengenali (ETA sekapal). Nomor saja ("TW155") tetap No. Voyage / Flight;
+   nama saja ("DHL") = Nama Vessel / Maskapai. */
+function pisahKapalCipl(f) {
+  if (f.vessel || !f.voyage) return;
+  const k = dkKapal(f.voyage);
+  if (k) Object.assign(f, { vessel: k.nama, voyage: k.voyage });
+  else if (!/\d/.test(f.voyage)) Object.assign(f, { vessel: f.voyage, voyage: "" });
+}
+
 /* Satu hasil CIPL = satu invoice: nomor & tanggal invoice beserta Packing
    List-nya jadi fields.dokInvoice, dan tiap barangnya ditandai invoice itu
    (item.invoiceNomor) -- dasar gabungHasilCipl & penambahan invoice ke
    jadwal yang sudah berisi barang (apply-to-form.js). */
 function tandaiHasilCipl(r) {
   const f = r.fields || (r.fields = {});
+  pisahKapalCipl(f);
   const dp = f.dataPabean || {};
   f.dokInvoice = rapikanDokInvoice([{ nomor: f.invoice, tanggal: f.invoiceDate || f.docDate, pl: dp.packingListNomor, plTanggal: dp.packingListTanggal }]);
   const nomor = f.dokInvoice.length ? f.dokInvoice[0].nomor : "";
@@ -509,7 +522,14 @@ async function bacaBerkasImport(file) {
 
   await ensureXLSX();
   const buf = await file.arrayBuffer();
-  const wb = XLSX.read(buf, { type: "array", cellDates: true });
+  let wb;
+  try {
+    wb = bacaExcel(buf, { type: "array", cellDates: true });
+  } catch (e) {
+    // Gambar, Word, dsb. yang dilepas ke form: bukan soal Excel yang rusak
+    if (!/\.(xlsx|xlsm|xlsb|xls)$/i.test(file.name)) throw new Error(t("y.bukan.format.dikenali", { nama: file.name }));
+    throw e;
+  }
   const hasBcFormat = wb.Sheets["HEADER"] && wb.Sheets["BARANG"];
   if (hasBcFormat) return { hasil: parseBcExcelWorkbook(wb) };
 

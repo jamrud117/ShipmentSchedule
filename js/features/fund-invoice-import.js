@@ -2000,7 +2000,8 @@ async function danaBacaBerkasBanyak(file, vendor, progres, opsi) {
     try {
       ocr = await ocrBacaBerkas(file, { pdf, progres, halamanSiap });
     } catch (e) {
-      e.galatOcr = true;
+      // Gambar yang rusak bukan soal pembaca scan yang gagal dimuat
+      if (e && !e.berkasRusak) e.galatOcr = true;
       throw e;
     }
     halaman = ocr.halaman.map((x) => x.teks);
@@ -2331,14 +2332,17 @@ function danaTanyaMode(dokumen) {
         teks: tt(`Terbaca ${n} invoice${dokumen.length > n ? ` dan ${dokumen.length - n} debit note` : ""}.`,
           `${n} invoice(s)${dokumen.length > n ? ` and ${dokumen.length - n} debit note(s)` : ""} were read.`),
         pilihan: [
-          ["Split", tt("Tiap invoice menjadi pengajuan sendiri dan diperiksa satu per satu sebelum disimpan.", "Each invoice becomes its own request and is checked one by one before saving.")],
-          ["Merge", tt("Semua invoice masuk ke satu pengajuan ini.", "Every invoice goes into this one request.")],
+          // Debit note juga berdiri sendiri (fund-invoice-review.js), jadi ikut dihitung di tombolnya
+          ["Split", dokumen.length > n
+            ? tt("Tiap invoice dan debit note menjadi pengajuan sendiri dan diperiksa satu per satu sebelum disimpan.", "Each invoice and debit note becomes its own request and is checked one by one before saving.")
+            : tt("Tiap invoice menjadi pengajuan sendiri dan diperiksa satu per satu sebelum disimpan.", "Each invoice becomes its own request and is checked one by one before saving.")],
+          ["Merge", tt("Semuanya masuk ke satu pengajuan ini.", "Everything goes into this one request.")],
         ],
       },
       () => selesai("split"),
       {
         title: tt("Split atau Merge Invoice?", "Split or Merge the Invoices?"),
-        confirmText: tt(`Split (${n} Pengajuan)`, `Split (${n} Requests)`),
+        confirmText: tt(`Split (${dokumen.length} Pengajuan)`, `Split (${dokumen.length} Requests)`),
         cancelText: tt("Merge (1 Pengajuan)", "Merge (1 Request)"),
         tone: "primary",
         icon: "bi-files",
@@ -2386,6 +2390,7 @@ async function danaDariBerkasPdf(berkas, mode) {
     const tidakTerbaca = [];
     let galat = 0;
     let galatOcr = 0;
+    let sebabRusak = ""; // "PDF ini terkunci kata sandi. ...", "Pembaca PDF gagal dimuat. ..."
     let ocrJalan = false;
     /* BERKAS BERIKUTNYA DISIAPKAN SELAGI YANG INI DIBACA. Begitu halaman sebuah berkas
        sudah di tangan pekerja OCR (tahap baca), berkas sesudahnya mulai dibuka, digambar
@@ -2454,6 +2459,7 @@ async function danaDariBerkasPdf(berkas, mode) {
         console.warn("Invoice vendor tidak terbaca:", e);
         galat++;
         if (e && e.galatOcr) galatOcr++;
+        if (e && (e.berkasRusak || e.pembacaGagal)) sebabRusak = e.message;
         tidakTerbaca.push(dipakai[i].name || "?");
         continue;
       }
@@ -2468,7 +2474,7 @@ async function danaDariBerkasPdf(berkas, mode) {
       if (galat === dipakai.length && galatOcr === galat) {
         showToast(tt("Hasil scan tidak bisa dibaca karena pembacanya gagal dimuat. Periksa koneksi internet, lalu coba lagi.",
           "The scan could not be read because the reader failed to load. Check your internet connection, then try again."), "error");
-      } else if (galat === dipakai.length) showToast(tt("Gagal membaca PDF invoice.", "Could not read the invoice PDF."), "error");
+      } else if (galat === dipakai.length) showToast((dipakai.length === 1 && sebabRusak) || tt("Gagal membaca PDF invoice.", "Could not read the invoice PDF."), "error");
       else if (dipakai.length > 1) showToast(tt("Berkasnya tidak bisa dibaca otomatis. Isi formnya sendiri.", "The files could not be read automatically. Fill in the form yourself."), "warning");
       else showToast(tt("Invoice ini tidak bisa dibaca otomatis. Isi formnya sendiri.", "This invoice could not be read automatically. Fill in the form yourself."), "warning");
       return;

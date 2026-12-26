@@ -175,10 +175,7 @@ function segarkanRentangInvoice(opsi) {
     ket1.textContent = !hasil
       ? ""
       : !hasil.ditandai
-        ? tt(
-            "Isi “Barang mulai ke-” di invoice berikutnya, supaya aplikasi tahu barang mana milik invoice mana.",
-            "Fill in “Items start at” on the next invoice, so the app knows which items belong to which invoice.",
-          )
+        ? tt("Isi “Barang mulai ke-” di invoice berikutnya.", "Fill in “Items start at” on the next invoice.")
         : r1
           ? tt(`Barang ${teksRentangBarang(r1)} milik invoice ini.`, `Items ${teksRentangBarang(r1)} belong to this invoice.`)
           : tt("Belum ada barang milik invoice ini.", "No items belong to this invoice yet.");

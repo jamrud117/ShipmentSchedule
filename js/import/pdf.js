@@ -10,6 +10,7 @@ const PDFJS_VER = "6.1.200";
    kalau PDF-nya memang memuat gambar jenis itu. Wajib berakhiran "/". */
 const PDFJS_WASM_URL = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/wasm/`;
 let pdfjsLibPromise = null;
+// Unduhan yang gagal tidak diingat: percobaan berikutnya mengunduh lagi
 function ensurePdfJs() {
   if (!pdfjsLibPromise) {
     pdfjsLibPromise = import(
@@ -17,6 +18,10 @@ function ensurePdfJs() {
     ).then((lib) => {
       lib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/build/pdf.worker.mjs`;
       return lib;
+    }).catch((e) => {
+      pdfjsLibPromise = null;
+      const pesan = tt("Pembaca PDF gagal dimuat. Periksa koneksi internet, lalu coba lagi.", "The PDF reader failed to load. Check your internet connection, then try again.");
+      throw Object.assign(new Error(pesan), { pembacaGagal: true, cause: e });
     });
   }
   return pdfjsLibPromise;
@@ -41,10 +46,22 @@ function groupPdfItemsIntoLines(items, yTolerance = 2.5) {
   return pdfLines(items, yTolerance).map((l) => l.text);
 }
 
+// Dokumen pdf.js dari berkas pilihan pengguna; galatnya berpesan untuk pengguna (galatBerkas, ui/dom.js)
+async function bukaPdf(file) {
+  const lib = await ensurePdfJs();
+  const data = new Uint8Array(await file.arrayBuffer());
+  try {
+    return await lib.getDocument({ data, wasmUrl: PDFJS_WASM_URL }).promise;
+  } catch (e) {
+    throw galatBerkas(e && e.name === "PasswordException"
+      ? tt("PDF ini terkunci kata sandi. Simpan salinan tanpa kata sandi, lalu pilih lagi.", "This PDF is password-protected. Save a copy without the password, then choose it again.")
+      : tt("PDF ini rusak atau tidak bisa dibuka. Pakai berkas aslinya, lalu pilih lagi.", "This PDF is damaged or can't be opened. Use the original file, then choose it again."), e);
+  }
+}
+
 async function extractPdfText(file) {
   const pdfjsLib = await ensurePdfJs();
-  const buf = await file.arrayBuffer();
-  const pdf = await pdfjsLib.getDocument({ data: buf, wasmUrl: PDFJS_WASM_URL }).promise;
+  const pdf = await bukaPdf(file);
   const pageTexts = [];
   const pagesItems = [];
   for (let p = 1; p <= pdf.numPages; p++) {

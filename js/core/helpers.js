@@ -7,6 +7,12 @@
    pencocokan nama pihak, nomor aju, BL/AWB & kode -- SATU aturan,
    bukan salinan di tiap berkas. */
 const kunciAlnum = (v) => String(v == null ? "" : v).toUpperCase().replace(/[^A-Z0-9]/g, "");
+// "Freight Collect / FOB", "CNF" -> "FOB", "CFR"; tanpa kode Incoterm -> ""
+function kodeIncoterm(teks) {
+  const m = String(teks || "").toUpperCase().match(/\b(EXW|FCA|FAS|FOB|CFR|CNF|CIF|CPT|CIP|DAP|DPU|DAT|DDP|DDU)\b|\bC ?& ?F\b/);
+  if (!m) return "";
+  return m[1] && m[1] !== "CNF" ? m[1] : "CFR";
+}
 
 // Teks bebas jadwal, spasi dirapikan: "-" & "—" berarti belum diisi
 const teksIsi = (v) => {
@@ -115,15 +121,38 @@ function fmtDateLong(d) {
     year: "numeric",
   });
 }
+/* Angka uang: sennya dua angka bila ada (1,234.50 -- bukan 1,234.5), dan
+   tidak ditulis bila bulat (1,234 -- bukan 1,234.00). */
+function angkaUang(n) {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  return angkaLokal(v, "en-US", { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 });
+}
 function fmtUSD(n) {
-  n = Number(n) || 0;
-  return (
-    "$" +
-    angkaLokal(n, "en-US", {
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    })
-  );
+  return "$" + angkaUang(n);
+}
+/* JENIS PENJUALAN JADWAL BUKU EXPORT (24 Des 2026): Export (dijual ke luar
+   negeri) atau Local Sale (dijual di dalam negeri). Dipilih saat jadwalnya
+   dibuat, bisa diubah di form. Yang tersimpan hanya "LOCAL SALE" (isian
+   jenisJual Data PIB/PEB, tanpa kolom database baru): jadwal tanpa isian
+   ini -- semua jadwal sebelum pilihannya ada -- = Export.
+   Harga barang jadwal Local Sale dalam mata uang jadwalnya sendiri (isian
+   valuta, bawaan IDR); jadwal lain selalu USD. */
+const JUAL_LOKAL = "LOCAL SALE";
+const LOKAL_VALUTA = "IDR";
+function jadwalLokal(s) {
+  return !!s && s.mode === "export" && (s.dataPabean || {}).jenisJual === JUAL_LOKAL;
+}
+function mataJadwal(s) {
+  return jadwalLokal(s) ? String(s.dataPabean.valuta || LOKAL_VALUTA) : "USD";
+}
+// Sebutan jenis jadwalnya di daftar, notifikasi & saran: Import / Export / Local Sale
+const sebutanJadwal = (s) => (s.mode !== "export" ? "Import" : jadwalLokal(s) ? "Local Sale" : "Export");
+/* Nilai barang menurut mata uang jadwalnya (mataJadwal): USD "$1,234.50",
+   IDR "Rp 1,234,000", lainnya "KRW 1,234". */
+function fmtMata(n, mata) {
+  if (!mata || mata === "USD") return fmtUSD(n);
+  if (mata === "IDR") return fmtRpPresisi(n);
+  return `${mata} ${angkaUang(n)}`;
 }
 /* ANGKA -- di layar dan di cetakan: koma ribuan, titik desimal, sama
    dengan kotak angka yang diketik ("Rp 1,544,000", "1,234.5 Kg"). */
@@ -134,9 +163,7 @@ function fmtRp(n) {
    banyak 2 angka -- Rp 35,032,591.22, tapi Rp 84,639,460 (bukan
    84,639,460.00). Untuk Nilai Pabean, yang di PIB pun bersen. */
 function fmtRpPresisi(n) {
-  const v = Math.round((Number(n) || 0) * 100) / 100;
-  const bulat = Number.isInteger(v);
-  return "Rp " + angkaLokal(v, "en-US", { minimumFractionDigits: bulat ? 0 : 2, maximumFractionDigits: 2 });
+  return "Rp " + angkaUang(n);
 }
 function fmtNum(n) {
   return angkaLokal(Number(n) || 0, "en-US");

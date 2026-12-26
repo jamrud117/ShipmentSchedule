@@ -77,8 +77,7 @@
 
    KOTAK YANG DIKECUALIKAN
 
-   `data-kotak-tanggal-off` -- dipakai #filterDateFrom/To (disembunyikan,
-   sumber kebenaran pemilih rentang) dan pemilih pembantu itu sendiri.
+   `data-kotak-tanggal-off` -- dipakai pemilih pembantu di bawah.
 
    `data-kotak-tanggal-tanpa-ikon` -- tetap kotak ketik yang dirapikan,
    tetapi tanpa ikon kalender dan tanpa Alt+Panah-bawah/F4. Dipakai

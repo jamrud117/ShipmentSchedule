@@ -491,6 +491,8 @@ const DD_WARNA = {
 const DD_JARAK_SISI = 3;
 const DD_ISI_MM = 190 - 2 * (ttMm(ttPx(2)) + DD_JARAK_SISI); // 182,94 mm = 190 mm bingkai - 2 x 2 px garis - 2 x jarak sisi
 const DD_TABEL_PERSEN = [4, 18, 24, 12, 7, 7, 14, 14];
+// CI Rupiah (Local Sale): Unit Price & Amount lebih lebar -- miliaran tercetak seukuran huruf lain
+const DD_TABEL_PERSEN_IDR = [4, 18, 24, 12, 5.5, 5.5, 15.5, 15.5];
 /* Lebar 4 kotak RINCIAN PENGIRIMAN lembar Dynamic Design (% bidang isi,
    12 Des 2026): kotak ke-4 (Sailing on or About / Remarks) isinya pendek
    -- cukup selebar labelnya satu baris (20%, dulu 28%); 8% sisanya DIBAGI
@@ -708,14 +710,15 @@ function ciplDdRincianData(row, shipment) {
   const prof = ciplProfilCocok(p.customer || (shipment && shipment.party)) || {};
   const muat = portKodeKeAlias(p.portLoading) || prof.portLoading || (shipment ? portKotaNegara(shipment.origin) : "");
   const tujuan = portKodeKeAlias(p.finalDestination) || prof.finalDestination || (shipment ? portKotaNegara(shipment.destination) : "");
+  const sebut = (k, ekspor) => (invoiceLokal(p) ? INV_SEBUTAN_LOKAL[k] : ekspor);
   return [
-    ["Port of Loading", muat],
+    [sebut("portLoading", "Port of Loading"), muat],
     ["Final Destination", tujuan],
-    // Udara: No Flight saja; laut: kapal + voyage (carrierCipl, core/carrier-master.js)
-    ["Vessel / Flight", carrierCipl(p, shipment)],
+    // Udara: No Flight saja; laut: kapal + voyage; Local Sale: No. Kendaraan (carrierCipl, core/carrier-master.js)
+    [sebut("carrier", "Vessel / Flight"), carrierCipl(p, shipment)],
     // Elemen ke-3 { iso }: unduhan Excel menulis sel tanggal sungguhan (cetakan hanya membaca [label, nilai])
     // KAPITAL seperti tanggal invoice & PO ("3 OCT 2026"), sama dengan sel tanggal Excel-nya
-    ["Sailing on or About", ciplTanggal(p.sailingDate || "").toUpperCase(), { iso: p.sailingDate || "" }],
+    [sebut("sailingDate", "Sailing on or About"), ciplTanggal(p.sailingDate || "").toUpperCase(), { iso: p.sailingDate || "" }],
     ["Terms of Delivery", ciplSyaratKirim(p.termsDelivery, tujuan, muat)],
     ["Terms of Payment", p.termPayment || ""],
     ["Country of Origin", CIPL_ASAL_BARANG],
@@ -728,7 +731,7 @@ function ciplDdRincianData(row, shipment) {
    tidak turun sendiri; kalau tetap tak muat, dibiarkan turun baris pada
    ukuran semula -- teks yang turun masih terbaca, yang terpotong tidak.
    Isian lain boleh turun baris. */
-const CIPL_RINCI_SATU_BARIS = ["Port of Loading", "Final Destination"];
+const CIPL_RINCI_SATU_BARIS = ["Port of Loading", "Place of Loading", "Final Destination"];
 const CIPL_UKURAN_MIN_PT = 7;
 
 /* ---------------- POTONGAN MODEL ---------------- */
@@ -1183,7 +1186,7 @@ function ciplKotakReferensi(judul, ref) {
 }
 function ciplDdKartu(row, shipment, baris) {
   const p = row.payload || {};
-  const shipper = ciplKotakPihak("Shipper / Exporter", ciplShipperBaris(), true);
+  const shipper = ciplKotakPihak(invoiceLokal(p) ? "Seller / Shipper" : "Shipper / Exporter", ciplShipperBaris(), true);
   const notify = ciplKapital(p.notifyParty || "SAME AS CONSIGNEE");
   const pembeli = ciplPembeliBaris(row, shipment);
   const hs = ciplRefHsCode(baris);
@@ -1240,7 +1243,7 @@ function ciplDdTata(jenis, row, shipment, baris) {
   return ciplTataFormal({
     nama: jenis,
     judul: ci ? ciplJudulInvoice(row) : "PACKING LIST",
-    persen: DD_TABEL_PERSEN,
+    persen: ci && p.currency === "IDR" ? DD_TABEL_PERSEN_IDR : DD_TABEL_PERSEN,
     kartu: ciplDdKartu(row, shipment, baris),
     rinci: ciplDdRincianData(row, shipment),
     // Sailing on or About / Remarks lebih sempit, sisanya dibagi rata ke kiri (DD_RINCI_PERSEN)

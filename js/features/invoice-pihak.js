@@ -33,8 +33,9 @@
    pengguna) dan diperbarui tiap kali nomor invoice untuknya terbit atau
    diubah (invCustomerIngat). Memilih customer mengisi form dari data itu
    -- atau, untuk customer yang belum punya, dari pengajuan invoice
-   terakhirnya di riwayat, lalu profil pelanggan (CIPL_PROFIL). Hanya
-   isian yang belum diubah sendiri yang diisi.
+   terakhirnya di riwayat, lalu profil pelanggan (CIPL_PROFIL). Alamat,
+   negara & syarat customer yang ada di MASTER DATA (master-data.js) selalu
+   menang. Hanya isian yang belum diubah sendiri yang diisi.
 
    Dipakai cetak & Excel CIPL (ciplShipperBaris, ciplPembeliBaris,
    ciplKonsigneeBaris di cipl-print.js); pengajuan lama tanpa isian ini
@@ -140,7 +141,7 @@ function invTeruskanSemua(panel) {
   [...new Set(invPasanganKunci(invPolaForm(panel)).map(([a]) => a))].forEach((k) => invTeruskan(panel, k, sudah));
 }
 
-/* ---------- tanda "= Penjual" & keterangan Skema Invoice ---------- */
+/* ---------- tanda "= Penjual" ---------- */
 function invSegarkanTanda(panel) {
   const pola = invPolaForm(panel);
   panel.querySelectorAll("[data-inv-ikut]").forEach((chip) => {
@@ -154,16 +155,6 @@ function invSegarkanTanda(panel) {
     chip.hidden = !sama;
     chip.textContent = sama ? `= ${tt(...INV_PIHAK_LABEL[pas[0]])}` : "";
   });
-  const ket = panel.querySelector("#dnPolaKet");
-  if (ket)
-    ket.textContent =
-      (pola === "langsung"
-        ? tt("Direct Invoice: Pemilik sama dengan Penjual, Pembeli sama dengan Penerima. Terisi sendiri dan tetap bisa diubah.",
-          "Direct Invoice: the Owner is the Seller and the Buyer is the Consignee. Filled in for you and still editable.")
-        : tt("Third Party Invoice: Pembeli dan Penerima berbeda. Bawaannya Pembeli = Dynamic Design Co., Ltd. (Korea), dan Penerima mengikuti Customer.",
-          "Third Party Invoice: the Buyer and the Consignee differ. By default the Buyer is Dynamic Design Co., Ltd. (Korea) and the Consignee follows the Customer.")) +
-      " " + tt("Shipper di CI, PL, dan SI selalu PT Dynamic Design Indonesia, jadi kolom Penjual terkunci.",
-        "The shipper on the CI, PL and SI is always PT Dynamic Design Indonesia, so the Seller column is locked.");
   panel.dataset.polaKini = pola;
 }
 
@@ -238,6 +229,37 @@ function invAmbilData(sumber) {
    (Kumho: Third Party, pembeli Dynamic Design Korea) MENANG untuk isian
    yang ia tentukan -- data tersimpan hanya melengkapi sisanya. */
 function invSumberCustomer(nama, opsi) {
+  const dasar = invSumberTersimpan(nama, opsi);
+  const master = opsi && opsi.profilSaja ? null : invDariMaster(nama, dasar);
+  return master ? Object.assign({}, dasar, master) : dasar;
+}
+/* Alamat & negara dari Master Data: Penerima = customer ini; Pembeli = customer
+   yang sama (Direct Invoice) atau nama pembelinya sendiri (Third Party). */
+function invDariMaster(nama, dasar) {
+  const pihakKetiga = invPola((dasar || {}).polaPihak) === "pihak-ketiga";
+  const isi = {};
+  [["penerima", nama], ["pembeli", pihakKetiga ? dasar.pembeliNama : nama]].forEach(([pihak, n]) => {
+    const m = masterCari("customer", n);
+    if (!m) return;
+    if (m.isian.alamat) isi[invKunci(pihak, "alamat")] = masterBlok(m.isian);
+    if (m.isian.negara) isi[invKunci(pihak, "negara")] = m.isian.negara;
+  });
+  return Object.keys(isi).length ? isi : null;
+}
+/* Syarat customer di Master Data: hanya isian yang masih bawaan / isian mesin.
+   Tertaut jadwal: tujuan, incoterm & mata uangnya milik jadwal itu. */
+const INV_SYARAT_MASTER = { termPayment: "pembayaran", termsDelivery: "incoterm", finalDestination: "tempat", currency: "mata" };
+function invIsiSyarat(panel, nama, tertaut) {
+  const m = masterCari("customer", nama);
+  if (!m) return;
+  Object.keys(INV_SYARAT_MASTER).forEach((k) => {
+    const el = invEl(panel, k);
+    const v = m.isian[INV_SYARAT_MASTER[k]];
+    if (!v || !el || !invBelumDiubah(el) || (tertaut && k !== "termPayment" && invNilai(el))) return;
+    if (el.tagName !== "SELECT" || dnPunyaPilihan(el, v)) invIsiOtomatis(el, v);
+  });
+}
+function invSumberTersimpan(nama, opsi) {
   if (!pilihanKunci(nama)) return null;
   const prof = ciplProfilCocok(nama);
   const dariProfil = prof && prof.isianPihak ? prof.isianPihak : null;
@@ -296,15 +318,9 @@ function invIsiDariSumber(panel, sumber) {
   });
 }
 
-// Pilihan Customer: tersimpan, profil pelanggan, riwayat invoice, buyer jadwal export
-function invCustomerDaftar() {
-  return pilihanSatukan(
-    invCustomerTersimpan.map((c) => c.nama),
-    CIPL_PROFIL.map((b) => b.nama || ""),
-    invRiwayatInvoice().map((r) => r.payload.customer || ""),
-    typeof daftarNamaPihak === "function" ? daftarNamaPihak("export") : [],
-  ).filter((n) => n !== INV_CUSTOMER_BARU);
-}
+/* Nama yang ditawarkan di kotak Customer, Pembeli & Penerima: customer Master
+   Data yang jenisnya sama dengan tab form ini (Export / Local Sale) */
+const invCustomerDaftar = () => masterNama("customer", invJualForm());
 function invCustomerGambar() {
   pilihanGambar(invCustomerKotak(), invCustomerDaftar(), {
     kosong: tt("Pilih customer…", "Select a customer…"),
@@ -312,19 +328,19 @@ function invCustomerGambar() {
     sentinel: INV_CUSTOMER_BARU,
   });
 }
+// Ejaan bakunya, juga customer yang jenisnya tidak ditawarkan di tab ini
+const invEjaanCustomer = (nama) => masterEjaanNama("customer", nama) || nama;
 // Nama dari luar daftar (jadwal ditautkan, pengajuan lama) jadi pilihan; ejaan yang ada menang
 function invCustomerPastikan(nama) {
-  return pilihanPastikan(invCustomerKotak(), nama);
+  return pilihanPastikan(invCustomerKotak(), invEjaanCustomer(nama));
 }
 
 /* report_settings "invoice-customer" = { customer: [{ nama, isian }] }.
    Dimuat tiap halaman Nomor Dokumen dibuka; gagal -> daftar yang ada
    tetap dipakai, form tetap bisa diisi. */
 async function invCustomerBaca() {
-  const { data, error } = await supabaseClient.from("report_settings").select("key, value").eq("key", INV_CUSTOMER_KUNCI).maybeSingle();
-  if (error) throw error;
-  const daftar = data && data.value && Array.isArray(data.value.customer) ? data.value.customer : [];
-  return daftar.filter((c) => c && pilihanKunci(c.nama)).map((c) => ({ nama: pilihanRapikan(c.nama), isian: invAmbilData(c.isian) }));
+  const { customer } = (await setelanBaca(INV_CUSTOMER_KUNCI)) || {};
+  return (Array.isArray(customer) ? customer : []).filter((c) => c && pilihanKunci(c.nama)).map((c) => ({ nama: pilihanRapikan(c.nama), isian: invAmbilData(c.isian) }));
 }
 async function invCustomerMuat() {
   try {
@@ -352,12 +368,7 @@ async function invCustomerSimpan(nama, isian, opsi) {
     }
     if (i >= 0) daftar[i] = baru;
     else daftar.push(baru);
-    const { error } = await supabaseClient.from("report_settings").upsert({
-      key: INV_CUSTOMER_KUNCI,
-      value: { customer: daftar },
-      updated_by: authState && authState.user ? authState.user.id : null,
-    });
-    if (error) throw error;
+    await setelanSimpan(INV_CUSTOMER_KUNCI, { customer: daftar });
     invCustomerTersimpan = daftar;
     return true;
   } catch (e) {
@@ -365,8 +376,8 @@ async function invCustomerSimpan(nama, isian, opsi) {
     if (!(opsi && opsi.diam))
       showToast(
         tt(
-          `${rapi} dipakai untuk pengajuan ini, tetapi belum masuk daftar customer. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.`,
-          `${rapi} is used for this request, but was not added to the customer list. Make sure migration-report-settings.sql has been run in Supabase.`,
+          `${rapi} dipakai untuk pengajuan ini, tetapi belum masuk daftar customer. Periksa koneksi, lalu coba lagi.`,
+          `${rapi} is used for this request, but was not added to the customer list. Check your connection, then try again.`,
         ),
         "warning",
       );
@@ -389,13 +400,10 @@ function invCustomerTambah(kotak) {
   showPrompt({
     title: tt("Tambah customer baru", "Add a new customer"),
     icon: "bi-person-plus",
-    desc: tt(
-      "Customer langsung terpilih. Lengkapi datanya di form; tersimpan saat nomor diterbitkan dan terisi sendiri lain kali.",
-      "The customer is selected right away. Complete its details in the form; they are saved with the number and filled in next time.",
-    ),
+    ck: tt("Customer langsung terpilih. Lengkapi datanya di form; tersimpan saat nomor diterbitkan dan terisi sendiri lain kali.", "The customer is selected right away. Complete its details in the form; they are saved with the number and filled in next time."),
     okText: tt("Tambah", "Add"),
     fields: [
-      { key: "nama", label: tt("Nama customer", "Customer name"), placeholder: tt("Cth: KUMHO TIRE (VIETNAM) CO., LTD", "e.g. KUMHO TIRE (VIETNAM) CO., LTD") },
+      { key: "nama", label: tt("Nama customer", "Customer name"), placeholder: tt("mis. KUMHO TIRE (VIETNAM) CO., LTD", "e.g. KUMHO TIRE (VIETNAM) CO., LTD") },
       {
         key: "polaPihak",
         label: tt("Skema Invoice", "Invoice Scheme"),
@@ -409,7 +417,7 @@ function invCustomerTambah(kotak) {
       if (!nama) return tt("Nama customer harus diisi.", "The customer name is required.");
       if (nama.length > INV_CUSTOMER_MAKS_HURUF)
         return tt(`Nama customer paling panjang ${INV_CUSTOMER_MAKS_HURUF} huruf.`, `The customer name can have at most ${INV_CUSTOMER_MAKS_HURUF} characters.`);
-      pilihanPilih(kotak, nama); // data customer bernama sama (bila ada) ikut terisi
+      pilihanPilih(kotak, invEjaanCustomer(nama)); // data customer bernama sama (bila ada) ikut terisi
       // Skema yang dipilih di kotak isian ini yang berlaku
       const panel = invPanel();
       const pola = invEl(panel, "polaPihak");
@@ -417,7 +425,8 @@ function invCustomerTambah(kotak) {
         invIsiOtomatis(pola, invPola(v.polaPihak));
         invGantiPola(panel);
       }
-      invCustomerSimpan(kotak.value, { polaPihak: invPola(v.polaPihak) });
+      // Local Sale: negaranya Indonesia, jadi namanya langsung masuk daftar customer Local
+      invCustomerSimpan(kotak.value, Object.assign({ polaPihak: invPola(v.polaPihak) }, invJualForm() === "Lokal" ? { penerimaNegara: "ID" } : {}));
       return true;
     },
   });
@@ -430,11 +439,13 @@ function invCustomerTambah(kotak) {
    mengisi alamat & negaranya -- tidak diketik ulang tiap invoice, dan
    tidak berbeda-beda tiap kali diketik. Sumbernya, yang lebih dulu
    menang:
+     0. Master Data Customer (master-data.js);
      1. pengajuan invoice di riwayat, terbaru dulu (isian pihaknya);
      2. data pengisian customer tersimpan (report_settings);
      3. profil pelanggan (CIPL_PROFIL): Kumho Vietnam (penerima, alamat
         yang tercetak) & pembelinya Dynamic Design Co., Ltd.;
-     4. Data PEB jadwal export (pembeli & penerima hasil impor CEISA).
+     4. Data PEB jadwal export (pembeli & penerima hasil impor CEISA);
+     5. penerima Surat Jalan Lokal yang sudah terbit (masterSemua).
    Jadi pihak baru cukup diketik sekali: begitu nomor invoicenya terbit,
    namanya dikenal di invoice berikutnya.
    Satu buku per peran; nama yang belum pernah menjadi peran itu dicari
@@ -442,13 +453,14 @@ function invCustomerTambah(kotak) {
    Direct Invoice dan Pembeli di Third Party Invoice. Nama dicocokkan
    dengan huruf & angka saja ("DYNAMIC DESIGN CO., LTD." = "Dynamic Design
    Co Ltd").
-   Hanya mengisi alamat / negara yang belum diubah sendiri (kosong, atau
-   masih isian mesin). Nama yang diganti ke nama yang tidak dikenal
+   Diketik: hanya mengisi alamat / negara yang belum diubah sendiri (kosong,
+   atau masih isian mesin). Dipilih dari daftarnya: alamat & negaranya selalu
+   ikut perusahaan itu. Nama yang diganti ke nama yang tidak dikenal
    mengosongkan lagi alamat & negara yang tadi diisikan buku ini, supaya
    alamat perusahaan lain tidak tertinggal. */
 const INV_BUKU_PERAN = {
-  pembeli: { nama: "pembeliNama", alamat: "pembeliAlamat", negara: "pembeliNegara", saran: "dnDaftarPembeli" },
-  penerima: { nama: "penerimaNama", alamat: "consigneeAddress", negara: "penerimaNegara", saran: "dnDaftarPenerima" },
+  pembeli: { nama: "pembeliNama", alamat: "pembeliAlamat", negara: "pembeliNegara" },
+  penerima: { nama: "penerimaNama", alamat: "consigneeAddress", negara: "penerimaNegara" },
 };
 const invPeranLain = (peran) => (peran === "pembeli" ? "penerima" : "pembeli");
 let invBukuSimpan = null; // dibentuk saat kotak nama difokus, dipakai selama mengetik
@@ -477,6 +489,7 @@ function invBentukBuku() {
      Korea) DULUAN: blok alamat tulisan pengguna menang atas alamat lama di
      riwayat invoice (yang bisa saja satu baris tanpa ATTN / TEL). Nama
      lain: riwayat terbaru tetap yang menang. */
+  masterTersimpan.customer.forEach((e) => !e.hapus && catat("penerima", e.nama, masterBlok(e.isian), e.isian.negara));
   CIPL_PROFIL.filter((prof) => prof.pihakBaku).forEach(dariProfil);
   invRiwayatInvoice()
     .slice()
@@ -491,6 +504,7 @@ function invBentukBuku() {
       catat(peran, x.nama, x.alamat, x.negara);
     });
   });
+  masterRiwayat.customer.forEach((e) => catat("penerima", e.nama, e.isian.alamat, e.isian.negara));
   return buku;
 }
 const invBuku = () => invBukuSimpan || (invBukuSimpan = invBentukBuku());
@@ -500,12 +514,22 @@ function invCariBuku(peran, nama) {
   const k = kunciAlnum(nama);
   if (!k) return null;
   const buku = invBuku();
+  // Yang beralamat di Master Data tercatat di buku penerima, untuk kedua peran
+  const master = masterCari("customer", nama);
+  if (master && master.isian.alamat) return buku.penerima.get(k);
   return buku[peran].get(k) || buku[invPeranLain(peran)].get(k) || null;
+}
+
+// { nama, alamat, negara } perusahaan yang sudah dikenal, atau null (buku dibentuk ulang: data bisa baru)
+function invPihakDikenal(nama) {
+  invBukuSimpan = null;
+  return invCariBuku("penerima", nama);
 }
 
 /* Alamat & negara satu peran menurut namanya. kosongSaja: hanya isian
    yang masih kosong (sesudah Customer dipilih -- isian dari data
-   customer tidak ditimpa). Hasil: ada yang berubah atau tidak. */
+   customer tidak ditimpa); paksa: namanya baru dipilih dari daftar, isian
+   yang diketik sendiri pun diganti. Hasil: ada yang berubah atau tidak. */
 function invIsiDariBuku(panel, peran, opsi) {
   const isian = INV_BUKU_PERAN[peran];
   const hit = invCariBuku(peran, invNilai(invEl(panel, isian.nama)));
@@ -521,7 +545,7 @@ function invIsiDariBuku(panel, peran, opsi) {
         if (invBelumDiubah(el)) invDariBuku[k] = v;
         return;
       }
-      if (!invBelumDiubah(el) || (opsi && opsi.kosongSaja && invNilai(el))) return;
+      if (!(opsi && opsi.paksa) && (!invBelumDiubah(el) || (opsi && opsi.kosongSaja && invNilai(el)))) return;
       invIsiOtomatis(el, v);
       invDariBuku[k] = el.value;
       diubah.push(k);
@@ -535,19 +559,6 @@ function invIsiDariBuku(panel, peran, opsi) {
   // Direct Invoice: Pembeli ikut alamat & negara Penerima yang baru terisi
   diubah.forEach((k) => invTeruskan(panel, k, new Set()));
   return diubah.length > 0;
-}
-
-// Saran di kotak Nama Pembeli / Penerima: nama dari kedua buku, baris pertama alamatnya sebagai petunjuk
-function invGambarSaranBuku(peran) {
-  const dl = document.getElementById(INV_BUKU_PERAN[peran].saran);
-  if (!dl) return;
-  const buku = invBuku();
-  const semua = new Map();
-  [buku[peran], buku[invPeranLain(peran)]].forEach((m) => m.forEach((x, k) => semua.has(k) || semua.set(k, x)));
-  dl.innerHTML = [...semua.values()]
-    .sort((a, b) => a.nama.localeCompare(b.nama))
-    .map((x) => `<option value="${escapeAttr(x.nama)}">${escapeHtml(x.alamat.split("\n")[0])}</option>`)
-    .join("");
 }
 
 /* Isian pihak yang DITETAPKAN profil pelanggan (cipl-print.js) untuk
@@ -576,10 +587,12 @@ function invIsiDariJadwal(s, set) {
   /* Customer berprofil pihakBaku (Kumho): isian Pihak-nya dari profil dulu
      -- sama dengan memilih customer itu di dropdown (kotak Customer diisi
      docnum-view.js tanpa peristiwa change). Isian yang diubah sendiri
-     tidak ditimpa (invIsiDariSumber). */
+     tidak ditimpa (invIsiDariSumber). Begitu pula customer di Master Data. */
   const prof = typeof ciplProfilCocok === "function" ? ciplProfilCocok(nama) : null;
-  if (panel && prof && prof.pihakBaku) invIsiDariSumber(panel, invSumberCustomer(nama));
+  const master = invDariMaster(nama, invSumberTersimpan(nama));
+  if (panel && ((prof && prof.pihakBaku) || master)) invIsiDariSumber(panel, invSumberCustomer(nama));
   const dariProfil = invIsianProfil(nama);
+  Object.keys(master || {}).forEach((k) => dariProfil.add(k));
   [["eksportir", "penjual"], ["pemilik", "pemilik"], ["pembeli", "pembeli"], ["penerima", "penerima"]].forEach(([dari, ke]) => {
     const x = pihak[dari] || {};
     INV_PIHAK_ISIAN[ke].forEach((f) => {
@@ -627,6 +640,7 @@ function invPihakSegarkan(opsi) {
   const panel = invPanel();
   if (!panel || !invEl(panel, "polaPihak")) return;
   invPasangBawaan(panel);
+  invTerapkanShipperBaku(panel);
   invCustomerGambar();
   const peranNama = (k) => Object.keys(INV_BUKU_PERAN).find((p) => INV_BUKU_PERAN[p].nama === k) || "";
   panel.addEventListener("input", (e) => {
@@ -642,10 +656,12 @@ function invPihakSegarkan(opsi) {
     if (k === "polaPihak") invGantiPola(panel);
     else if (k === "customer" && e.target.value !== INV_CUSTOMER_BARU) {
       invIsiDariSumber(panel, invSumberCustomer(e.target.value));
-      // Profil pihakBaku (Kumho): alamat consignee profil menang atas buku alamat / riwayat
+      invIsiSyarat(panel, e.target.value, !!$("#dnInvoiceShipmentPick").value);
+      // Profil pihakBaku (Kumho): alamat consignee profil menang atas buku alamat / riwayat -- tidak atas Master Data
       const prof = ciplProfilCocok(e.target.value);
+      const master = masterCari("customer", e.target.value);
       const alamat = invEl(panel, "consigneeAddress");
-      if (prof && prof.pihakBaku && alamat && invBelumDiubah(alamat) && (prof.lines || []).length) invIsiOtomatis(alamat, prof.lines.join("\n"));
+      if (prof && prof.pihakBaku && !(master && master.isian.alamat) && alamat && invBelumDiubah(alamat) && (prof.lines || []).length) invIsiOtomatis(alamat, prof.lines.join("\n"));
       invGantiPola(panel);
       // Nama yang ikut Customer: alamat yang masih kosong dari buku alamat
       invBukuSimpan = null;
@@ -653,13 +669,20 @@ function invPihakSegarkan(opsi) {
       invSegarkanTanda(panel);
     }
   });
-  // Buku & saran dibentuk ulang tiap kotak nama difokus: riwayat, customer & jadwal bisa sudah bertambah
+  // Buku dibentuk ulang tiap kotak nama difokus: riwayat, customer & jadwal bisa sudah bertambah
   panel.addEventListener("focusin", (e) => {
-    const peran = peranNama(e.target.dataset && e.target.dataset.dn);
-    if (!peran) return;
-    invBukuSimpan = null;
-    invGambarSaranBuku(peran);
+    if (peranNama(e.target.dataset && e.target.dataset.dn)) invBukuSimpan = null;
   });
+  Object.keys(INV_BUKU_PERAN).forEach((peran) =>
+    pasangPilihPihak(invEl(panel, INV_BUKU_PERAN[peran].nama), {
+      daftar: invCustomerDaftar,
+      ejaan: (nama) => masterEjaanNama("customer", nama),
+      dipilih: () => {
+        invBukuSimpan = null; // Master Data bisa baru dimuat selagi kotaknya difokus
+        invIsiDariBuku(panel, peran, { paksa: true });
+        invSegarkanTanda(panel);
+      },
+    }));
   // Pilihan disegarkan tiap dibuka: riwayat & jadwal bisa sudah bertambah
   invCustomerKotak().addEventListener("focus", invCustomerGambar);
   pilihanPasangTambah('[data-docnum-panel="invoice"] [data-dn="customer"]', INV_CUSTOMER_BARU, invCustomerTambah);

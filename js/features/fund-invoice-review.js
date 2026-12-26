@@ -452,7 +452,6 @@ function drRincianHtml(butir) {
         <td class="dr-hapus">${kunci ? "" : `<div class="dr-baris-aksi">
           <button type="button" class="rm-row dr-sisip" data-dr-sisip="${i}" title="${escapeAttr(tt("Tambahkan baris di bawah baris ini (Ctrl+Enter)", "Add a line below this one (Ctrl+Enter)"))}" aria-label="${escapeAttr(tt(`Sisipkan baris di bawah baris ${i + 1}`, `Insert a line below line ${i + 1}`))}"><i class="bi bi-plus-lg" aria-hidden="true"></i></button>
           <button type="button" class="rm-row" data-dr-hapus="${i}" title="${escapeAttr(tt("Hapus baris", "Remove line"))}" aria-label="${escapeAttr(tt(`Hapus baris ${i + 1}`, `Remove line ${i + 1}`))}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
-          ${i < h.lines.length - 1 ? tombolSalinHtml() : ""}
         </div>`}</td>
       </tr>`).join("");
   return `

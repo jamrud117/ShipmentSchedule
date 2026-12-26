@@ -60,7 +60,7 @@ const CADANGAN_PER_KIRIM_JADWAL = 50;
 // Kunci report_settings: kapan cadangan terakhir diunduh (tidak ikut dipulihkan)
 const CADANGAN_KUNCI_TERAKHIR = "cadangan_terakhir";
 // Karakter yang tidak sah di XML lembar Excel: kolomnya ditulis sebagai JSON (escape \uXXXX)
-const CADANGAN_TAK_SAH_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const CADANGAN_TAK_SAH_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF\uD800-\uDFFF]/u;
 
 /* Tabel yang dicadangkan. kunci = primary key / kunci unik (upsert),
    urut = urutan baris di lembarnya (supaya enak dibaca), anak = barisnya
@@ -400,11 +400,7 @@ async function cadanganUnduh() {
     const terakhir = { at: info.dibuat, oleh: info.oleh, baris: jumlah, lembar };
     cadanganGambarTerakhir(terakhir);
     try {
-      await supabaseClient.from("report_settings").upsert({
-        key: CADANGAN_KUNCI_TERAKHIR,
-        value: terakhir,
-        updated_by: authState && authState.user ? authState.user.id : null,
-      });
+      await setelanSimpan(CADANGAN_KUNCI_TERAKHIR, terakhir);
     } catch (e) {
       /* hanya pengingat */
     }
@@ -508,7 +504,7 @@ function cadanganBacaLembar(ws, meta) {
    Melempar Error berpesan bila bukan berkas cadangan aplikasi ini. */
 async function cadanganUraiBerkas(buf) {
   await ensureXLSX();
-  const wb = XLSX.read(buf, { type: "array", cellDates: false, cellNF: false, cellStyles: false });
+  const wb = bacaExcel(buf, { type: "array", cellDates: false, cellNF: false, cellStyles: false });
   const wsSkema = wb.Sheets[CADANGAN_LEMBAR_SKEMA];
   if (!wsSkema)
     throw new Error(
@@ -898,7 +894,7 @@ function cadanganGambarTerakhir(v) {
   const box = document.getElementById("cadanganTerakhir");
   if (!box) return;
   if (!v || !v.at) {
-    box.innerHTML = `<i class="bi bi-clock-history" aria-hidden="true"></i> ${escapeHtml(tt("Belum pernah dicadangkan dari aplikasi ini.", "Never backed up from this app yet."))}`;
+    box.innerHTML = `<i class="bi bi-clock-history" aria-hidden="true"></i> ${escapeHtml(tt("Belum pernah dicadangkan", "Never backed up"))}`;
     return;
   }
   const hari = typeof delayDaysBetween === "function" ? delayDaysBetween(cadanganTanggalLokal(v.at), todayISO()) : null;
@@ -913,14 +909,7 @@ function cadanganGambarTerakhir(v) {
 
 // Dipanggil saat halaman Akun dibuka (showAccountView)
 async function cadanganSegarkan() {
-  if (!document.getElementById("cadanganPanel")) return;
-  try {
-    const { data, error } = await supabaseClient.from("report_settings").select("key, value").eq("key", CADANGAN_KUNCI_TERAKHIR).maybeSingle();
-    if (error) throw error;
-    cadanganGambarTerakhir(data ? data.value : null);
-  } catch (e) {
-    cadanganGambarTerakhir(null);
-  }
+  if (document.getElementById("cadanganPanel")) cadanganGambarTerakhir(await setelanBaca(CADANGAN_KUNCI_TERAKHIR).catch(() => null));
 }
 
 function cadanganGambarHasil(lapor) {
@@ -1066,10 +1055,12 @@ function cadanganTawarkan(cad, namaBerkas) {
   showPrompt({
     title: tt("Pulihkan dari Cadangan", "Restore from Backup"),
     icon: "bi-database-up",
-    desc: tt(
-      `${namaBerkas || "Cadangan"}, dibuat ${cadanganWaktu(info.dibuat) || "?"}${info.oleh ? ` oleh ${info.oleh}` : ""}. Akun tidak ikut dipulihkan.`,
-      `${namaBerkas || "Backup"}, made ${cadanganWaktu(info.dibuat) || "?"}${info.oleh ? ` by ${info.oleh}` : ""}. Accounts are not restored.`,
-    ),
+    rincian: [
+      [tt("Berkas", "File"), namaBerkas],
+      [tt("Dibuat", "Made"), cadanganWaktu(info.dibuat) || "?"],
+      [tt("Oleh", "By"), info.oleh],
+    ],
+    ck: tt("Akun tidak ikut dipulihkan, dan data yang dibuat setelah cadangan ini tidak dihapus.", "Accounts are not restored, and data created after this backup is not deleted."),
     fields: [
       {
         key: "cara",
@@ -1077,13 +1068,13 @@ function cadanganTawarkan(cad, namaBerkas) {
         type: "select",
         value: "hilang",
         options: [
-          { value: "hilang", label: tt("Tambahkan yang hilang saja. Data yang ada tidak diubah.", "Add missing data only. Existing data is not changed.") },
-          { value: "timpa", label: tt("Samakan dengan cadangan. Data yang sama ditimpa.", "Match the backup. The same data is overwritten.") },
+          { value: "hilang", label: tt("Tambahkan yang hilang saja", "Add missing data only") },
+          { value: "timpa", label: tt("Samakan dengan cadangan", "Match the backup") },
         ],
-        hint: tt(
-          "Data yang dibuat setelah cadangan ini tidak dihapus.",
-          "Data created after this backup is not deleted.",
-        ),
+        ck: ckDaftar([
+          tt("<b>Tambahkan yang hilang saja</b>: data yang ada tidak diubah.", "<b>Add missing data only</b>: existing data is not changed."),
+          tt("<b>Samakan dengan cadangan</b>: data yang sama ditimpa.", "<b>Match the backup</b>: the same data is overwritten."),
+        ]),
       },
       {
         key: "grup",
@@ -1094,6 +1085,7 @@ function cadanganTawarkan(cad, namaBerkas) {
       },
     ],
     okText: tt("Pulihkan", "Restore"),
+    tanpaPintasan: true,
     busyText: tt("Memulihkan…", "Restoring…"),
     onSubmit: (nilai) => {
       if (!nilai.grup || !nilai.grup.length) return tt("Pilih paling sedikit satu halaman.", "Choose at least one page.");

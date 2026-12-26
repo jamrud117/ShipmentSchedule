@@ -272,7 +272,7 @@
   gap: var(--sp-3);
   margin-top: var(--sp-4);
   padding-top: var(--sp-4);
-  border-top: 1px solid var(--n-100);
+  border-top: 1px solid var(--pl-garis-tipis);
 }
 .cek-status {
   display: flex;
@@ -425,13 +425,13 @@
 /* ---------- ringkasan per bagian ---------- */
 .cek-bagian {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
 }
 .cek-bagian-baris {
   grid-template-columns: 9.5rem minmax(60px, 1fr) auto;
 }
 .cek-bagian-baris.has-beda .cek-bagian-nama {
-  color: var(--ts-danger);
+  color: var(--pl-merah);
 }
 .cek-batang {
   display: flex;
@@ -453,7 +453,7 @@
   justify-content: space-between;
   gap: 8px;
   padding: 12px var(--sp-5);
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
 }
 .cek-seg {
   margin-left: 0;
@@ -461,7 +461,6 @@
 .cek-seg button b {
   margin-left: 4px;
   font-weight: 700;
-  opacity: 0.75;
 }
 .cek-alat-kanan {
   display: flex;
@@ -510,7 +509,7 @@
   transform: rotate(45deg);
 }
 .cek-grup[open] > summary {
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
 }
 .cek-grup-judul {
   display: flex;
@@ -573,7 +572,7 @@
 }
 .cek-tabel th {
   padding: 9px var(--sp-4);
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
   color: var(--n-500);
   font-size: var(--t-xs);
   text-align: left;
@@ -581,7 +580,7 @@
 }
 .cek-tabel td {
   padding: 9px var(--sp-4);
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
   vertical-align: top;
   font-size: var(--t-sm);
   color: var(--n-800);
@@ -687,7 +686,7 @@
   align-items: center;
   gap: var(--sp-3);
   padding: 11px var(--sp-5);
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
 }
 .cek-saran li:last-child {
   border-bottom: 0;
@@ -716,29 +715,6 @@
 }
 .cek-saran-simpan {
   height: 32px;
-}
-
-/* ---------- apa yang diperiksa ---------- */
-.cek-aturan > summary {
-  padding: 13px var(--sp-5);
-  cursor: pointer;
-  font-family: var(--font-display);
-  font-size: var(--t-sm);
-  font-weight: 700;
-  color: var(--tp-700);
-}
-.cek-aturan[open] > summary {
-  border-bottom: 1px solid var(--n-100);
-}
-.cek-aturan ul {
-  margin: 0;
-  padding-left: 1.1rem;
-  font-size: var(--t-sm);
-  line-height: 1.6;
-  color: var(--n-700);
-}
-.cek-aturan li + li {
-  margin-top: 4px;
 }
 
 /* ---------- layar sempit ---------- */
@@ -811,10 +787,6 @@
   .cek-alat-kanan .btn.mst-tombol {
     padding: 0 10px;
   }
-  .cek-seg button {
-    flex: 1 1 0;
-    padding: 0 6px;
-  }
   .cek-daftar {
     padding: var(--sp-3);
   }
@@ -841,7 +813,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px 14px;
     padding: 12px var(--sp-4);
-    border-bottom: 1px solid var(--n-100);
+    border-bottom: 1px solid var(--pl-garis-tipis);
   }
   .cek-tabel tr:last-child {
     border-bottom: 0;
@@ -906,8 +878,7 @@
   #viewChecker .cek-berkas,
   #viewChecker .cek-alat,
   #viewChecker .cek-saran-panel,
-  #viewChecker .cek-letak,
-  #viewChecker .cek-aturan {
+  #viewChecker .cek-letak {
     display: none !important;
   }
 }
@@ -1047,6 +1018,14 @@
   display: grid;
   gap: 10px;
   min-width: 0;
+}
+/* Satu acuan, satu yang diperiksa: kedua kotaknya sama tinggi, walau
+   keterangan salah satunya turun baris */
+.cdv-alur--1 > :not(.cdv-panah) {
+  align-self: stretch;
+}
+.cdv-alur--1 .cek-drop {
+  flex: 1;
 }
 .cdv-panah {
   display: grid;

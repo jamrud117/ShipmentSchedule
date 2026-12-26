@@ -115,6 +115,9 @@ const ICON_KAPAL =
 const ICON_MOBIL =
   '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7.5" width="9" height="4.5" rx="1" fill="var(--p-300)"/><rect x="3" y="12" width="18" height="3.5" rx="1" fill="var(--sec-400)"/><circle cx="7.5" cy="16.5" r="1.8" fill="var(--p-700)"/><circle cx="16.5" cy="16.5" r="1.8" fill="var(--p-700)"/></svg>';
 
+// Diangkut mobil: seluruh jalan jadwal Local Sale, atau dari terminal ke pabrik
+const lewatDarat = (s) => jadwalLokal(s) || sudahTibaTerminal(s);
+
 function iconForMode(mode) {
   return mode === "udara" ? ICON_PESAWAT : ICON_KAPAL;
 }
@@ -316,7 +319,7 @@ function computeLaneModel(s) {
   }
   const leg = transportForLeg(s, nodes, legIdx);
   // Mobil begitu sudah tiba terminal/bandara — lihat sudahTibaTerminal() di atas.
-  const icon = sudahTibaTerminal(s) ? ICON_MOBIL : iconForMode(leg.mode);
+  const icon = lewatDarat(s) ? ICON_MOBIL : iconForMode(leg.mode);
   return { nodes, fractions, progress, legIdx, leg, icon };
 }
 
@@ -403,7 +406,7 @@ function buildLaneHtml(s) {
     // Mobil dapat jejak & gerak sendiri (is-road) — bukan is-air/is-sea
     // ruas internasionalnya, yang tidak lagi cocok begitu sudah ganti
     // ikon (goyangan kapal & semburan pesawat tidak masuk akal untuk mobil).
-    sudahTibaTerminal(s) ? "is-road" : lane.leg && lane.leg.mode === "udara" ? "is-air" : "is-sea",
+    lewatDarat(s) ? "is-road" : lane.leg && lane.leg.mode === "udara" ? "is-air" : "is-sea",
   ]
     .filter(Boolean)
     .join(" ");

@@ -1031,11 +1031,20 @@ function ocrCatatMesin(st, m) {
   ocrPelapor.forEach((lapor) => lapor({ tahap: "mesin", status, persen }));
 }
 
-/* Satu pekerja Tesseract (WebAssembly di Web Worker), siap membaca halaman */
+/* Satu pekerja Tesseract (WebAssembly di Web Worker), siap membaca halaman.
+   Data bahasa yang gagal diunduh (jaringan kantor memblokir, koneksi putus)
+   hanya sampai ke `errorHandler` -- janji createWorker sendiri tidak pernah
+   selesai: dulu pembacaan menggantung dan setiap unggahan berikutnya ditolak
+   "masih dibaca" sampai halaman dimuat ulang. */
 async function ocrBuatPekerja() {
   const T = await ocrMuatTesseract();
   const st = { param: OCR_PARAM_HALAMAN, sibuk: false, kemajuan: null };
-  const pekerja = await T.createWorker(OCR_BAHASA, 1, { logger: (m) => ocrCatatMesin(st, m) });
+  const pekerja = await new Promise((beres, gagal) => {
+    T.createWorker(OCR_BAHASA, 1, {
+      logger: (m) => ocrCatatMesin(st, m),
+      errorHandler: (e) => gagal(new Error(String((e && e.message) || e))),
+    }).then(beres, gagal);
+  });
   await pekerja.setParameters(OCR_PARAM_HALAMAN);
   ocrKeadaan.set(pekerja, st);
   return pekerja;
@@ -1208,7 +1217,9 @@ async function ocrRenderHalaman(halaman) {
    diikuti peramban. */
 const OCR_SISI_TARGET = 3300;
 async function ocrMuatGambar(berkas) {
-  const bmp = await createImageBitmap(berkas);
+  const bmp = await createImageBitmap(berkas).catch((e) => {
+    throw galatBerkas(tt("Gambar ini rusak atau bentuknya tidak didukung. Pakai JPG atau PNG.", "This image is damaged or its format isn't supported. Use a JPG or PNG."), e);
+  });
   try {
     const sisi = Math.max(bmp.width, bmp.height);
     let skala = sisi < OCR_SISI_TARGET * 0.8 ? Math.min(3, OCR_SISI_TARGET / sisi) : 1;
@@ -1927,7 +1938,11 @@ async function ocrBacaBerkasBaru(berkas, o) {
   ocrPelapor.add(laporMesin);
   try {
     lapor({ tahap: "siap", halaman: 1, dari: 1 });
-    await ocrKolam(); // unduhan pertama (kode + data bahasa) & pekerja tambahan disiapkan di sini, sebelum halaman pertama diolah
+    // unduhan pertama (kode + data bahasa) & pekerja tambahan disiapkan di sini, sebelum halaman pertama diolah
+    await ocrKolam().catch((e) => {
+      const pesan = tt("Pembaca scan gagal dimuat. Periksa koneksi internet, lalu coba lagi.", "The scan reader failed to load. Check your internet connection, then try again.");
+      throw Object.assign(new Error(pesan), { pembacaGagal: true, cause: e });
+    });
     const baca = { bacaUlang: o.bacaUlang, bacaGanda: o.bacaGanda, urutan };
     if (ocrAdalahGambar(berkas)) {
       const info = (m) => lapor(Object.assign({ halaman: 1, dari: 1 }, m));

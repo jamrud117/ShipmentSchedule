@@ -239,7 +239,7 @@ function ringkasDelayKapal(list, opsi) {
 
   (list || []).forEach((s) => {
     const rencana = basis === "tiba" ? s && s.eta : s && s.etd;
-    if (!rencana || rencana < awal) return;
+    if (!rencana || rencana < awal || jadwalLokal(s)) return; // Local Sale diangkut truk
     const d = delayKapalKiriman(s, hariIni)[basis];
     if (d == null) return;
     const moda = s.transport === "udara" ? "udara" : "laut";

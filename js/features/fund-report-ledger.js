@@ -280,7 +280,8 @@ function lapTanggalKasus(s, buku) {
 /* Satu jadwal -> kasus. `ndpbmUsd(tanggal)` = rupiah per USD untuk nilai
    barang ekspor (impor memakai NDPBM kirimannya sendiri). */
 function lapKasusDari(s, ndpbmUsd) {
-  if (!s || s.id == null) return null;
+  // Local Sale tidak ber-B/L & ber-PEB: bukan kiriman impor / ekspor (penjualannya di kanal Local Sale)
+  if (!s || s.id == null || jadwalLokal(s)) return null;
   const buku = lapBukuKiriman(s);
   const kunci = [...new Set([s.masterBL, s.houseBL].map((x) => kunciAlnum(x)).filter((k) => k.length >= 5))];
   const calc = typeof computeCustoms === "function" ? computeCustoms(s) : {};

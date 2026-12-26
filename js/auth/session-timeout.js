@@ -99,9 +99,8 @@ function mulaiPeringatanSesi() {
     if (kotak) kotak.textContent = pesanHitungMundur();
     if (sesiSisaDetik <= 0) {
       clearInterval(sesiTimerHitung);
-      tutupKotakKonfirmasi();
-      showToast(t("m.sesi.berakhir.karena.tidak.ada.aktivitas"), "warning", { judul: tt("Sesi berakhir", "Session ended") });
-      setTimeout(signOut, 400);
+      titipPesanLogin(t("m.sesi.berakhir.karena.tidak.ada.aktivitas"));
+      signOut();
     }
   }, 1000);
 }
@@ -126,13 +125,6 @@ function lanjutkanSesi() {
   clearInterval(sesiTimerHitung);
   resetIdleTimer();
   showToast(t("m.sesi.dilanjutkan"), "dark");
-}
-
-function tutupKotakKonfirmasi() {
-  const el = document.getElementById("confirmModal");
-  if (!el) return;
-  const inst = bootstrap.Modal.getInstance(el);
-  if (inst) inst.hide();
 }
 
 /* Menutup kotak peringatan dianggap "saya masih di sini" — sama

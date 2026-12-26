@@ -73,29 +73,26 @@ function mintaEtdBaru(s, statusBaru) {
       lebar: "setengah",
     });
   }
-  const catatan = [
-    delay ? tt(`ETD rencana ${fmtDate(s.etd)} tetap disimpan sebagai pembanding.`, `The planned ETD ${fmtDate(s.etd)} is kept for comparison.`) : "",
-    manual ? tt("ETA ikut bergeser sejauh ETD. Ubah kalau forwarder memberi tanggal lain.", "The ETA moves by the same number of days. Change it if the forwarder gave another date.") : "",
-  ].filter(Boolean);
-
   showPrompt({
     title: tt("Kapal belum berangkat?", "Not departed yet?"),
     icon: "bi-calendar-event",
-    desc: [
-      tt(
-        `ETD ${fmtDate(lama)} sudah lewat, jadi jadwal ini terbaca Delivered. Isi ETD yang baru untuk mengembalikan statusnya ke ${namaStatus}.`,
-        `ETD ${fmtDate(lama)} has passed, so this schedule reads as Delivered. Enter the new ETD to set the status back to ${namaStatus}.`,
-      ),
-      catatan.join(" "),
-    ].filter(Boolean).join("\n"),
+    ck: [
+      tt("ETD yang sudah lewat membuat jadwalnya terbaca Delivered. Isi ETD yang baru untuk mengembalikan statusnya.", "Once its ETD has passed, a schedule reads as Delivered. Enter the new ETD to set its status back."),
+      manual ? tt("ETA ikut bergeser sejauh ETD. Ubah kalau forwarder memberi tanggal lain.", "The ETA moves by the same number of days. Change it if the forwarder gave another date.") : "",
+    ],
+    rincian: [
+      [tt("ETD sekarang", "Current ETD"), [fmtDate(lama), tt("Sudah lewat", "Already passed")]],
+      [tt("ETD rencana", "Planned ETD"), delay ? [fmtDate(s.etd), tt("Tetap disimpan sebagai pembanding", "Kept for comparison")] : ""],
+      [tt("Status setelah disimpan", "Status after saving"), namaStatus],
+    ],
     okText: tt("Simpan", "Save"),
     fields,
     onSubmit: (v) => {
       if (!v.etd) return tt("Isi ETD barunya.", "Enter the new ETD.");
       if (v.etd <= todayISO())
         return tt(
-          "ETD baru harus setelah hari ini. ETD hari ini atau sebelumnya berarti kapalnya sudah berangkat.",
-          "The new ETD must be after today. An ETD of today or earlier means it has already departed.",
+          "ETD baru harus setelah hari ini.",
+          "The new ETD must be after today.",
         );
       if (manual && v.eta && v.eta < v.etd) return tt("ETA tidak boleh sebelum ETD.", "ETA cannot be before ETD.");
       terapkanEtdBaru(s, statusBaru, { etd: v.etd, eta: manual ? v.eta || "" : null }, lama);
@@ -226,7 +223,7 @@ cardContainer.addEventListener("change", (e) => {
     render();
     persistFields(id, patch);
     if (isiTiba)
-      showToast(tt(`Status jadi Arrived dan In Factory diisi ${fmtDate(s.factoryDate)}. Kalau tanggalnya lain, ubah lewat tombol pensil.`, `The status is now Arrived and In Factory is set to ${fmtDate(s.factoryDate)}. Use the pencil button if the date differs.`), "success");
+      showToast(tt(`Status jadi Arrived dan In Factory diisi ${fmtDate(s.factoryDate)}. Kalau tanggalnya lain, ganti lewat menu ⋯, Ubah Jadwal.`, `The status is now Arrived and In Factory is set to ${fmtDate(s.factoryDate)}. If the date differs, change it from the ⋯ menu, Edit Schedule.`), "success");
   } else if (el.dataset.action === "date") {
     const field = el.dataset.field;
     const patch = { [field]: el.value };
@@ -278,19 +275,37 @@ cardContainer.addEventListener("keydown", (e) => {
    dirakit saat pertama dibuka (isiRincianPapan); selebihnya yang berubah
    hanya kelas & aria. Gerak buka/tutupnya di CSS (peta-laut.css,
    .papan-rincian). */
-function bukaTutupBarisPapan(baris, buka) {
-  if (!baris) return;
-  const jadi = buka != null ? !!buka : !baris.classList.contains("is-buka");
-  if (jadi) isiRincianPapan(baris);
-  baris.classList.toggle("is-buka", jadi);
+function bukaTutupBarisPapan(baris) {
+  const jadi = !baris.classList.contains("is-buka");
+  aturBarisPapan(baris, jadi);
   // Panelnya naik berurutan sekali saat dibuka (css/peta-laut.css, bagian H)
   if (jadi) {
     baris.classList.add("baru-dibuka");
     setTimeout(() => baris.classList.remove("baru-dibuka"), 700);
   }
+  papanSegarkanKepala();
+}
+/* SEMUA BARIS (#btnBukaSemua): seluruh jadwal yang tersaring, jadi halaman
+   berikutnya ikut terbuka; menutupnya menutup semuanya. Tanpa gerak
+   (.is-serentak): puluhan baris yang membuka bersamaan tersendat, dan
+   kelasnya saja yang berganti -- catatan yang sedang diketik di sebuah
+   baris tidak hilang seperti bila papannya digambar ulang. */
+function bukaTutupSemuaPapan() {
+  const jadi = !papanSemuaTerbuka();
+  if (jadi) getFiltered().forEach((s) => papanTerbuka.add(String(s.id)));
+  else papanTerbuka.clear();
+  cardContainer.classList.add("is-serentak");
+  cardContainer.querySelectorAll(".papan-baris").forEach((baris) => aturBarisPapan(baris, jadi));
+  requestAnimationFrame(() => requestAnimationFrame(() => cardContainer.classList.remove("is-serentak")));
+  papanSegarkanKepala();
+}
+$("#btnBukaSemua").addEventListener("click", bukaTutupSemuaPapan);
+
+function aturBarisPapan(baris, jadi) {
+  if (jadi) isiRincianPapan(baris);
+  baris.classList.toggle("is-buka", jadi);
   if (jadi) papanTerbuka.add(baris.dataset.id);
   else papanTerbuka.delete(baris.dataset.id);
-  papanSegarkanKepala();
   const tombol = baris.querySelector("[data-papan-buka]");
   if (!tombol) return;
   const teks = jadi ? tt("Tutup Rincian", "Hide Details") : tt("Buka Rincian", "Show Details");
@@ -393,8 +408,8 @@ cardContainer.addEventListener("hidden.bs.dropdown", (e) => {
   if (kartu) kartu.classList.remove("is-menu-buka");
 });
 
-$("#btnAdd").addEventListener("click", () => (location.hash = "#/new"));
-$("#btnAddEmpty").addEventListener("click", () => (location.hash = "#/new"));
+$("#btnAdd").addEventListener("click", () => tambahJadwalBaru());
+$("#btnAddEmpty").addEventListener("click", () => tambahJadwalBaru());
 // Dibungkus arrow function (bukan referensi langsung) karena goBackToList() didefinisikan
 $("#btnFormBack").addEventListener("click", () => goBackToList());
 $("#btnFormCancel").addEventListener("click", () => goBackToList());

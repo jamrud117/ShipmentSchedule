@@ -182,8 +182,8 @@ function suratUnduhPilihan() {
   showPrompt({
     title: tt(`Unduh ${rows.length} Surat (Ms Word)`, `Download ${rows.length} Letters (Ms Word)`),
     icon: "bi-file-earmark-word",
-    desc: tt("Satu nomor surat = satu dokumen. Pilih bentuk unduhannya:", "One letter number = one document. Choose the download format:"),
     okText: tt("Unduh", "Download"),
+    tanpaPintasan: true,
     fields: [
       {
         key: "bentuk",

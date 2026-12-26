@@ -179,7 +179,11 @@ function predictionTransitDays(ctx) {
 
 function predictEta(src, etdOverride) {
   const ctx = predictionContext(src);
-  const transit = predictionTransitDays(ctx);
+  // Local Sale diangkut truk di dalam negeri: tiba di hari yang sama, tanpa tabel & kapal pelayaran
+  const lokal = jadwalLokal(src);
+  const transit = lokal
+    ? { days: 0, min: 0, max: 0, hasRange: false, kind: "direct", ruleId: "lokal", ruleLabel: tt("Diantar di hari yang sama", "Delivered the same day") }
+    : predictionTransitDays(ctx);
   /* Bawaannya ETD RENCANA, bukan ETD mundur.
 
      Kolom `eta` berpasangan dengan `etd`, dan `etaUpdate` dengan
@@ -206,7 +210,7 @@ function predictEta(src, etdOverride) {
      voyage + tujuan yang sama sudah Sandar, atau ETA-nya diisi manual
      dari forwarder: kapalnya tiba hari itu, untuk kiriman ini juga
      (etaSekapal, prediction-milestones.js). */
-  const kakak = typeof etaSekapal === "function" ? etaSekapal(src, etdDipakai) : null;
+  const kakak = !lokal && typeof etaSekapal === "function" ? etaSekapal(src, etdDipakai) : null;
   if (kakak) {
     const n = calendarDaysBetweenISO(etdDipakai, kakak.date);
     return {

@@ -17,7 +17,7 @@
 .hb-isian > [hidden] {
   display: none;
 }
-.hb-lebar {
+:is(.hb-lebar, .hb-lebar-luas) {
   grid-column: span 2;
 }
 /* Banyaknya kotak kurs mengikuti mata uang yang dipakai */
@@ -84,8 +84,11 @@
   border-radius: var(--r-lg);
   overflow: hidden;
 }
+/* fixed: lebar kolom hanya dari baris kepala, jadi nama biaya mendapat seluruh
+   sisanya -- bukan kolom tombol di ujung, yang dulu melar oleh baris cip */
 .hb-tabel {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--t-sm);
   font-variant-numeric: tabular-nums;
@@ -141,13 +144,13 @@
   height: 34px;
   padding-block: 4px;
 }
-.hb-tabel td:nth-child(3) {
+.hb-tabel > thead > tr > th:nth-child(3) {
   width: 172px;
 }
-.hb-tabel td:nth-child(4) {
+.hb-tabel > thead > tr > th:nth-child(4) {
   width: 208px;
 }
-.hb-tabel td:nth-child(5) {
+.hb-tabel > thead > tr > th:nth-child(5) {
   width: 176px;
 }
 .hb-tabel :is([data-hb-f="tarif"], [data-hb-f="minimum"]) {
@@ -245,6 +248,28 @@
   .hb-isian {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
+  .hb-lebar-luas {
+    grid-column: auto;
+  }
+  /* Export (tanpa COO): HS Code mengisi tempatnya */
+  .hb-isian:has(> [data-hb-hanya="import"][hidden]) > .hb-hs {
+    grid-column: span 2;
+  }
+}
+/* Tabel di wadah sedang: kolom angkanya menyempit supaya nama biayanya tidak terbungkus kata demi kata */
+@container hb (max-width: 1130px) {
+  .hb-tabel > thead > tr > th:nth-child(3) {
+    width: 150px;
+  }
+  .hb-tabel > thead > tr > th:nth-child(4) {
+    width: 194px;
+  }
+  .hb-tabel > thead > tr > th:nth-child(5) {
+    width: 162px;
+  }
+  .hb-tabel > * > tr > .hb-jumlah {
+    width: 152px;
+  }
 }
 /* Tabel jadi kartu: centang & nama | jumlahnya, lalu satuan | tarif |
    minimum. Biaya yang tidak dicentang tinggal sebaris namanya. */
@@ -340,42 +365,49 @@
   #hbKartu .bq-kartu-isi {
     font-size: 1rem;
   }
-  /* Satuan | minimum, tarif selebar kartu, lalu jumlahnya */
+  /* Sebaris satu isian: sebutannya di kiri, kotaknya lurus di kanan */
   .hb-tabel > * > tr {
-    grid-template-columns: 26px minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 26px minmax(0, 1fr);
     padding-inline: 12px;
   }
-  .hb-pos > .hb-nama {
-    grid-column: 2 / -1;
-  }
-  .hb-pos > .hb-jumlah {
-    grid-row: 4;
-    grid-column: 2 / -1;
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: space-between;
-    align-items: baseline;
-    gap: 2px 12px;
-  }
-  .hb-pos > td:is(:nth-child(3), :nth-child(5)) {
-    grid-row: 2;
-  }
-  .hb-pos > td:nth-child(5) {
-    grid-column: 3;
-  }
-  .hb-pos:has(> .is-kosong) > td:nth-child(3) {
-    grid-column: 2 / -1;
-  }
-  .hb-pos > td:nth-child(4),
+  .hb-pos > td:not(.hb-ikut),
   .hb-pos > .hb-dasar + td {
-    grid-row: 3;
-    grid-column: 2 / -1;
+    grid-area: auto / 2;
   }
-  .hb-pos > .hb-aksi {
-    grid-row: 5;
-    grid-column: 3;
+  .hb-pos > td:is(:nth-child(3), :nth-child(4), :nth-child(5), .hb-jumlah) {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: center;
+  }
+  .hb-pos > td:is(:nth-child(3), :nth-child(4), :nth-child(5), .hb-jumlah)::before {
+    content: attr(data-label);
+    margin: 0;
+    font-size: var(--t-xs);
+    text-align: left;
+    color: var(--n-500);
+  }
+  .hb-pos > .hb-jumlah > small {
+    grid-column: 1 / -1;
+  }
+  .hb-pos > .hb-nama,
+  .hb-pos.is-mati > .hb-nama {
+    grid-column: 2;
   }
   .hb-kemasan {
     padding: 10px;
+  }
+}
+/* Ponsel sempit: isiannya mulai dari tepi kartu, jadi 1,144,000 tetap utuh */
+@container hb (max-width: 350px) {
+  .hb-pos > td:is(:nth-child(3), :nth-child(4), :nth-child(5), .hb-jumlah) {
+    grid-column: 1 / -1;
+    grid-template-columns: 3.75rem minmax(0, 1fr);
+  }
+  #viewBanding :is(.hb-isian, .hb-tabel) .form-select {
+    padding-right: 24px;
+    background-position: right 8px center;
+  }
+  #viewBanding .hb-tabel .hb-gabung > .form-control {
+    padding-inline: 8px;
   }
 }

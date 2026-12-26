@@ -292,6 +292,7 @@ function reportItemNames(s) {
 /* MODE DI REPORT: kiriman udara ditulis bersama bukunya -- "Air Import" /
    "Air Export"; laut jenis muatannya (FCL / LCL). Kedua buku memuatnya. */
 function modeReport(s, mode) {
+  if (jadwalLokal(s)) return "Local Sale";
   if (s.transport === "udara") return mode === "export" ? "Air Export" : "Air Import";
   return dispVal(muatanKiriman(s));
 }

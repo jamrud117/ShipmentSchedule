@@ -189,7 +189,7 @@ function dupRingkasKiriman(s) {
   const eta = effectiveEta(s);
   return [
     dispVal(s.party),
-    s.mode === "export" ? "Export" : "Import",
+    sebutanJadwal(s),
     // Spasi tetap: "ETD" tidak terpisah dari tanggalnya, titik tengah tidak mengawali baris
     etd ? "ETD\u00a0" + fmtDate(etd) : eta ? "ETA\u00a0" + fmtDate(eta) : "",
   ]

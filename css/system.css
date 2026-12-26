@@ -15,15 +15,68 @@ h1, h2, h3, h4, h5, h6,
   font-variant-numeric: tabular-nums;
 }
 
-/* Hormati preferensi sistem: matikan animasi bila diminta. */
+/* Hormati preferensi sistem: matikan animasi bila diminta. Transisi 0s,
+   bukan 0.01ms: dengan durasi sekecil apa pun SETIAP properti ikut
+   bertransisi (transition-property bawaannya all), jadi ukuran yang dibaca
+   tepat sesudah gayanya diganti masih ukuran lama. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
+    transition-delay: 0s !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* ==================================================================
+   TEPI MEMUDAR = MASIH ADA ISI DI SEBELAH SANA
+
+   Batang gulir tidak pernah tampil (peta-laut.css), jadi wadah yang
+   digulir ke SAMPING memudarkan sisi yang masih berisi: kolom Subtotal di
+   Daftar Barang, tab Surat di ponsel, Summary & Report di riwayat
+   Pengajuan Dana. Mengikuti posisi gulirnya sendiri
+   (scroll-driven animation, tanpa JS); wadah yang isinya muat tidak
+   berubah, dan peramban lama cukup tanpa pudarnya.
+================================================================== */
+@property --tepi-kiri {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --tepi-kanan {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@keyframes tepi-memudar {
+  from {
+    --tepi-kiri: 0px;
+    --tepi-kanan: 44px;
+  }
+  12%,
+  88% {
+    --tepi-kiri: 44px;
+    --tepi-kanan: 44px;
+  }
+  to {
+    --tepi-kiri: 44px;
+    --tepi-kanan: 0px;
+  }
+}
+@supports (animation-timeline: scroll(self inline)) {
+  .item-table-wrap,
+  .docnum-tabs,
+  .docnum-subtabs,
+  .np-contoh,
+  .dpb-tabs,
+  .status-tab,
+  .cek-tabs {
+    mask-image: linear-gradient(90deg, transparent, #000 var(--tepi-kiri), #000 calc(100% - var(--tepi-kanan)), transparent);
+    animation: tepi-memudar linear both;
+    animation-timeline: scroll(self inline);
   }
 }
 
@@ -184,7 +237,6 @@ select.form-select.is-invalid,
 .docnum-panel select.form-select,
 select.login-input,
 .dn-saring-bayar select,
-.dn-saring-dasar select,
 table.fund-lines select,
 .pagination-size select {
   appearance: none;
@@ -305,13 +357,11 @@ table.fund-lines select,
 }
 
 /* ---- TABEL: baris zebra, sorot saat disorot, kepala menempel ---- */
-table.item-table,
-.docnum-table {
+table.item-table {
   border-collapse: separate;
   border-spacing: 0;
 }
-table.item-table thead th,
-.docnum-table thead th {
+table.item-table thead th {
   position: sticky;
   top: 0;
   z-index: 2;
@@ -382,63 +432,6 @@ input[data-kotak-tanggal][readonly] {
   cursor: not-allowed;
 }
 
-/* ---- Atur / reset nomor urut ---- */
-.counter-box {
-  margin-top: var(--sp-6);
-  padding: var(--sp-4);
-  border: 1px solid var(--n-200);
-  border-radius: var(--r-lg);
-  background: var(--n-50);
-}
-.counter-head {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  flex-wrap: wrap;
-  font-size: var(--t-xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--n-600);
-  margin-bottom: var(--sp-3);
-}
-.counter-info {
-  font-family: var(--font-mono);
-  font-weight: 500;
-  text-transform: none;
-  letter-spacing: 0;
-  color: var(--n-500);
-}
-/* Label, kotak, dan dua tombolnya sebaris dan sama tinggi (38px) --
-   label duduk di tengah, bukan menggantung di dasar baris. */
-.counter-body {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
-  flex-wrap: wrap;
-}
-/* Label di barisnya sendiri, lalu [ nomor ][ Simpan ][ Reset ] sebaris */
-.counter-body .form-label {
-  flex: 0 0 100%;
-  margin: 0;
-}
-.counter-body .form-control {
-  width: 130px;
-  height: 38px;
-  font-family: var(--font-mono);
-  font-size: var(--t-base);
-}
-.counter-body .btn {
-  white-space: nowrap;
-}
-.counter-box .form-text-note {
-  margin-top: var(--sp-3);
-}
-@media (max-width: 575px) {
-  .counter-body .form-control { width: 100%; }
-  .counter-body .btn { flex: 1; }
-}
-
 /* Blok tindakan merusak */
 
 /* Bilah paginasi ringkas untuk riwayat nomor dokumen */
@@ -454,28 +447,10 @@ input[data-kotak-tanggal][readonly] {
   box-shadow: none;
 }
 
-/* Kolom aksi di riwayat nomor: dibuat sesempit mungkin dan tombolnya */
-.docnum-table th.dn-act,
-.docnum-table td.dn-act {
-  width: 1%;
-  white-space: nowrap;
-  text-align: right;
-  padding-right: var(--sp-2);
-}
-/* Tombolnya berjajar, bukan bertumpuk.
-
-   `white-space: nowrap` saja tidak cukup: .icon-btn memakai
-   `display: grid` (agar ikonnya rata tengah), dan elemen tingkat blok
-   tetap turun ke baris baru berapa pun aturan spasinya.
-
-   Yang dijadikan baris flex adalah PEMBUNGKUS di dalam sel, bukan
-   <td>-nya. Sel yang diberi display:flex keluar dari susunan tabel:
-   tingginya tidak lagi mengikuti baris (terukur 3px lebih pendek),
-   jadi garis pemisah di kolom aksi tidak segaris dengan garis baris
-   dan tepi kanan tabel tampak mengambang. */
+/* Tombol aksi riwayat nomor: sebaris */
 .docnum-table td.dn-act .dn-act-tombol {
   display: flex;
-  justify-content: flex-end;
+  justify-content: center;
   align-items: center;
   gap: 4px;
 }
@@ -639,7 +614,6 @@ select:focus,
 .delay-strip-fields input[data-kotak-tanggal]:focus,
 .basis-select-wrap select:focus,
 .dn-saring-bayar select:focus,
-.dn-saring-dasar select:focus,
 .dn-cari input:focus,
 select.acct-role:focus,
 .acct-row .acct-role:focus,
@@ -775,7 +749,7 @@ table.item-table textarea:focus,
 /* Tiga angka ringkas di atas tabel: total, bea & pajak, logistik */
 .bk-ringkas {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
   margin-bottom: 10px;
 }
@@ -806,11 +780,6 @@ table.item-table textarea:focus,
 .bk-kotak-ket {
   font-size: var(--t-xs);
   color: var(--n-500);
-}
-@media (max-width: 640px) {
-  .bk-ringkas {
-    grid-template-columns: 1fr;
-  }
 }
 /* Panel sempit (ponsel): tiap pengajuan jadi kartu -- nomor sebagai
    judul, tanggal/vendor/jenis/status berlabel (data-label,

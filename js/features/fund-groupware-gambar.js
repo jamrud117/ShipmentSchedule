@@ -1,7 +1,7 @@
 "use strict";
 
 /* ------------------------------------------------------------------
-   GAMBAR TABEL PRICE DETAILS (laporan Salin Groupware)
+   GAMBAR TABEL PRICE DETAILS (laporan Groupware)
 
    Bagian 02. Price Details di laporan Groupware (fund-export-groupware.js)
    berupa GAMBAR tabel yang rupanya sama dengan lembar Excel Groupware
@@ -231,7 +231,7 @@ function fexGbGambar(baris, kanvas) {
     cv.height = Math.round(tata.tinggi * k);
     ctx.setTransform(k, 0, 0, k, 0, 0);
     fexGbLukis(ctx, tata);
-    return { url: cv.toDataURL("image/png"), lebar: tata.lebar, tinggi: tata.tinggi, kanvas: cv };
+    return { url: cv.toDataURL("image/png"), lebar: tata.lebar, tinggi: tata.tinggi };
   } catch (e) {
     console.warn("Gambar Price Details gagal dibuat:", e);
     return null;

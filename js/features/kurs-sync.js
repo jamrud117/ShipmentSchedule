@@ -58,8 +58,7 @@ function kursSyncSegarkan() {
       teks = tt(`NDPBM belum diisi. Kurs terbaru ${kursFormat(usd)} (${umur}).`, `The NDPBM is empty. Latest rate ${kursFormat(usd)} (${umur}).`) + " " + ajakan;
     } else {
       status = "lama";
-      teks = tt(`Masih kurs lama (${kursFormat(isi)}). Kurs terbaru ${kursFormat(usd)} (${umur}), jadi isian ini ${beda > 0 ? "lebih tinggi" : "lebih rendah"} ${kursFormat(Math.abs(beda))}.`,
-        `Still an old rate (${kursFormat(isi)}). The latest is ${kursFormat(usd)} (${umur}), so this field is ${kursFormat(Math.abs(beda))} ${beda > 0 ? "higher" : "lower"}.`) + " " + ajakan;
+      teks = tt(`Masih kurs lama (${kursFormat(isi)}). Yang terbaru ${kursFormat(usd)} (${umur}).`, `Still an old rate (${kursFormat(isi)}). The latest is ${kursFormat(usd)} (${umur}).`) + " " + ajakan;
     }
     if (salinan) teks += " " + tt("(Kurs terbaru tidak terbaca. Ini salinan yang tersimpan.)", "(The latest rate could not be read. This is a saved copy.)");
   }

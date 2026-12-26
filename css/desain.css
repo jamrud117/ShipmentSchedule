@@ -147,12 +147,14 @@ html::-webkit-scrollbar-thumb:hover {
    tautannya bila peran tertentu tidak boleh membukanya. */
 .site-nav-link[data-page="docnum"],
 .site-nav-link[data-page="hscode"],
-.site-nav-link[data-page="accounts"] {
+.site-nav-link[data-page="accounts"],
+body.tutup-accounts .site-nav-link[data-page="panduan"] {
   margin-top: 9px;
 }
 .site-nav-link[data-page="docnum"]::after,
 .site-nav-link[data-page="hscode"]::after,
-.site-nav-link[data-page="accounts"]::after {
+.site-nav-link[data-page="accounts"]::after,
+body.tutup-accounts .site-nav-link[data-page="panduan"]::after {
   content: "";
   position: absolute;
   left: 8px;
@@ -206,6 +208,9 @@ button.site-nav-link {
   font-size: var(--t-base);
   margin-top: 6px;
   max-width: 78ch;
+}
+.board-sub:empty {
+  display: none;
 }
 .board-sub b {
   font-weight: 600;
@@ -262,7 +267,6 @@ button.site-nav-link {
 .form-progress,
 .footer-brand,
 .footer-heading,
-.acct-legend-judul,
 .samakan-nilai-label,
 .form-subhead,
 .fl-awb-judul,
@@ -815,7 +819,7 @@ table.item-table th,
   background: var(--surface);
   color: var(--ink);
   border-bottom: 1px solid var(--border);
-  padding: 9px var(--sp-6);
+  padding: 9px clamp(var(--sp-4), 3vw, var(--sp-6));
 }
 .page-form-header :focus-visible {
   outline-color: var(--focus-ring);
@@ -1156,7 +1160,7 @@ table.item-table th,
   align-items: baseline;
   gap: 8px;
   padding: 4px 6px;
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
 }
 .cek-kurs-baris.is-dipakai {
   background: var(--p-50);
@@ -1305,7 +1309,7 @@ table.item-table th,
   margin: var(--sp-4) 0 0;
   text-align: center;
   font-size: var(--t-xs);
-  color: var(--n-400);
+  color: var(--n-500);
 }
 .login-judul {
   margin: 0 0 var(--sp-1);
@@ -1404,15 +1408,15 @@ table.item-table th,
   }
 
   /* PETA JALUR PELAYARAN (index.html, figure.login-peta). Selebar papan
-     (100cqw, keluar dari kolom 620px), tingginya mengikuti peta 1000 x 604
+     (100cqw, keluar dari kolom 620px), tingginya mengikuti peta 1000 x 537
      -- di layar pendek LEBARNYA yang dikecilkan, supaya nama pelabuhan
      (persen dari kotak peta) tetap tepat di titiknya. Tepi peta memudar
      ke navy, bukan bingkai bersudut. */
   .login-peta {
-    --peta-lebar: min(100cqw, (100dvh - 380px) * 1.656);
+    --peta-lebar: min(100cqw, (100dvh - 380px) * 1.862);
     position: relative;
     width: var(--peta-lebar);
-    aspect-ratio: 1000 / 604;
+    aspect-ratio: 1000 / 537;
     margin: clamp(18px, 3.5vh, 36px) 0 0 calc(50% - var(--peta-lebar) / 2);
   }
   .lpeta {
@@ -1500,84 +1504,114 @@ table.item-table th,
   .lpeta-label--asal b {
     color: #f0cf86;
   }
-  /* Helsinki & St. Petersburg berdekatan: Helsinki naik sedikit */
-  .lpeta-label--helsinki {
+  /* Naik sedikit: Helsinki dari St. Petersburg, Ho Chi Minh dari lintasan ke barat */
+  .lpeta-label--helsinki,
+  .lpeta-label--hcm {
     transform: translate(calc(-100% - 10px), -78%);
   }
-  /* Busan dekat tepi kanan papan: namanya di ATAS titik, bukan terpotong */
-  .lpeta-label--atas {
-    align-items: center;
-    text-align: center;
-    transform: translate(-50%, calc(-100% - 9px));
+  /* Dekat tepi papan: namanya di ATAS titik, bukan terpotong */
+  .lpeta-label--busan {
+    transform: translate(-18px, calc(-100% - 9px));
   }
-/* Dihasilkan dari jalur di atas (kecepatan tetap 380 satuan/detik) */
-  .lpeta-lajur--vietnam {
+  .lpeta-label--dayton {
+    transform: translate(-6px, calc(-100% - 9px));
+  }
+/* Dihasilkan dari jalur di atas (kecepatan tetap 214 satuan/detik) */
+  .lpeta-lajur--barat {
     --tunda: 0.4s;
-    --durasi: 0.3s;
+    --durasi: 1.66s;
+  }
+  .lpeta-lajur--romania {
+    --tunda: 2.06s;
+    --durasi: 0.38s;
+  }
+  .lpeta-lajur--tengah {
+    --tunda: 2.06s;
+    --durasi: 0.7s;
+  }
+  .lpeta-lajur--baltik {
+    --tunda: 2.76s;
+    --durasi: 1.17s;
+  }
+  .lpeta-lajur--rusia {
+    --tunda: 3.93s;
+    --durasi: 0.09s;
+  }
+  .lpeta-lajur--amerika {
+    --tunda: 2.76s;
+    --durasi: 1.44s;
   }
   .lpeta-lajur--korea {
     --tunda: 0.4s;
-    --durasi: 0.81s;
+    --durasi: 0.87s;
   }
-  .lpeta-lajur--barat {
+  .lpeta-lajur--qingdao {
+    --tunda: 1.12s;
+    --durasi: 0.16s;
+  }
+  .lpeta-lajur--vietnam {
     --tunda: 0.4s;
-    --durasi: 1.56s;
-  }
-  .lpeta-lajur--romania {
-    --tunda: 1.96s;
-    --durasi: 0.35s;
-  }
-  .lpeta-lajur--baltik {
-    --tunda: 1.96s;
-    --durasi: 1.74s;
-  }
-  .lpeta-lajur--rusia {
-    --tunda: 3.69s;
-    --durasi: 0.3s;
+    --durasi: 0.31s;
   }
   .lpeta-titik--hcm,
   .lpeta-label--hcm {
-    --tiba: 0.7s;
+    --tiba: 0.71s;
   }
   .lpeta-titik--busan,
   .lpeta-label--busan {
-    --tiba: 1.21s;
+    --tiba: 1.27s;
+  }
+  .lpeta-titik--qingdao,
+  .lpeta-label--qingdao {
+    --tiba: 1.28s;
   }
   .lpeta-titik--constanta,
   .lpeta-label--constanta {
-    --tiba: 2.31s;
+    --tiba: 2.44s;
   }
   .lpeta-titik--helsinki,
   .lpeta-label--helsinki {
-    --tiba: 3.69s;
+    --tiba: 3.93s;
   }
   .lpeta-titik--spb,
   .lpeta-label--spb {
-    --tiba: 3.99s;
+    --tiba: 4.02s;
   }
-  .lpeta-label--priok {
-    left: 74.93%;
-    top: 94.42%;
+  .lpeta-titik--dayton,
+  .lpeta-label--dayton {
+    --tiba: 4.2s;
   }
   .lpeta-label--hcm {
-    left: 74.84%;
-    top: 76.89%;
+    left: 79.98%;
+    top: 71.12%;
   }
   .lpeta-label--busan {
-    left: 88.78%;
-    top: 49.29%;
+    left: 88.36%;
+    top: 52.45%;
+  }
+  .lpeta-label--qingdao {
+    left: 85.11%;
+    top: 51.6%;
   }
   .lpeta-label--constanta {
-    left: 26.03%;
-    top: 37.05%;
+    left: 50.62%;
+    top: 44.17%;
   }
   .lpeta-label--helsinki {
-    left: 23.72%;
-    top: 9.72%;
+    left: 49.23%;
+    top: 25.69%;
   }
   .lpeta-label--spb {
-    left: 27%;
-    top: 10.26%;
+    left: 51.2%;
+    top: 26.05%;
+  }
+  .lpeta-label--dayton {
+    left: 7.89%;
+    top: 52.1%;
+  }
+  .lpeta-label--priok {
+    left: 80.03%;
+    top: 82.99%;
   }
   @keyframes lpeta-gambar {
     to {
@@ -1669,8 +1703,6 @@ table.item-table th,
 ================================================================== */
 .user-chip-role,
 .acct-self,
-.acct-legend-judul,
-.acct-legend-peran,
 .info-label,
 .date-field label,
 .docstep-label,
@@ -1682,20 +1714,12 @@ table.item-table th,
   font-family: var(--font-body);
   font-weight: 600;
 }
-.acct-legend-judul {
-  font-size: var(--t-sm);
-  color: var(--n-700);
-}
-.acct-legend-peran {
-  font-size: var(--t-xs);
-  letter-spacing: 0;
-  padding: 2px 9px;
-}
-
 /* Kotak hitung (barang -> CIF -> x NDPBM -> Nilai Pabean): rata, tanpa
-   bayangan, angka di huruf papan. Kotak ketiga (Nilai Pabean) adalah
-   hasil akhir rantainya, jadi diberi tepi biru. */
+   bayangan, angka di huruf papan, mengecil bersama kotaknya supaya rupiah
+   belasan digit tetap utuh. Kotak ketiga (Nilai Pabean) adalah hasil akhir
+   rantainya, jadi diberi tepi biru. */
 .calc-box {
+  container-type: inline-size;
   padding: 12px 16px 13px;
   background: var(--n-50);
   border: 1px solid var(--border);
@@ -1713,7 +1737,7 @@ table.item-table th,
   margin-top: 1px;
   font-family: var(--font-board);
   font-weight: 600;
-  font-size: 1.7rem;
+  font-size: clamp(1.05rem, 9.6cqi, 1.7rem);
   line-height: 1.2;
   letter-spacing: 0;
   font-variant-numeric: tabular-nums;

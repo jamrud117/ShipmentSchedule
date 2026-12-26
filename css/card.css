@@ -142,9 +142,9 @@
 .detail-fac-line {
   font-size: 0.76rem;
   color: var(--ink);
-  white-space: nowrap;
+  white-space: normal;
   display: flex;
-  align-items: center;
+  align-items: baseline;
   gap: 5px;
 }
 .detail-fac-line + .detail-fac-line {
@@ -511,12 +511,15 @@
   font-weight: 600;
   letter-spacing: 0.01em;
 }
+/* Namanya boleh dua baris; lengkapnya di tooltip */
 .port-labels .p-nama {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   max-width: 100%;
-  color: var(--n-500);
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
+  color: var(--n-500);
 }
 .port-labels .p.text-end {
   text-align: right;
@@ -555,13 +558,6 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.port-labels--multi .p-nama {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  white-space: normal;
-  overflow-wrap: anywhere;
 }
 .port-labels .p-tgl {
   color: var(--n-500);

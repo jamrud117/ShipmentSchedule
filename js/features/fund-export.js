@@ -8,7 +8,8 @@
    SENDIRI -- data yang diekspor dipilih di sana, lepas dari saringan
    riwayat di belakangnya -- dan pilihan FORMAT berkasnya (Payment Plan /
    Invoice Summary / Groupware, lihat di bawah):
-     - Status bayar: Semua / Lunas / Belum Lunas (payload.paidAt);
+     - Status bayar: Semua / Lunas / Belum Lunas / Lewat Jatuh Tempo
+       (DN_STATUS_BAYAR, docnum-view.js);
      - Vendor ("Dibayarkan Kepada"): ejaan yang hanya beda huruf besar /
        tanda baca ("PT. WIDE LOGISTICS", "PT WIDE LOGISTICS") satu vendor;
      - Rentang tanggal menurut Tanggal Invoice ATAU Jatuh Tempo invoice.
@@ -58,7 +59,7 @@
       SUMMARY <vendor>, SATU BARIS PER INVOICE / DEBIT NOTE (Value, PPN,
       PPH23 masing-masing dokumen), Total Payment = yang harus dibayar untuk
       pengajuan itu, baris TOTAL di bawahnya. Laporan HTML-nya (Invoice
-      Payment Report, tombol Salin Groupware) -- fund-export-groupware.js.
+      Payment Report, tombol Groupware) -- fund-export-groupware.js.
 
    Ketiga format diurutkan menurut tanggal yang dipakai saringan, terlama
    dulu.
@@ -239,8 +240,7 @@ const fexJudulDasar = (dasar) => ({ terbit: "Issued Date", jatuhTempo: "Invoice 
 function fexSaring(baris, f) {
   const s = f || {};
   return baris.filter((b) => {
-    if (s.bayar === "lunas" && !b.lunas) return false;
-    if (s.bayar === "belum" && b.lunas) return false;
+    if (!dnCocokBayar(s.bayar, b.jatuhTempo, b.lunas)) return false;
     if (s.vendor && fexKunciVendor(b.vendor) !== s.vendor) return false;
     const tgl = fexTglDasar(b, s.dasar);
     if ((s.dari || s.sampai) && !tgl) return false;
@@ -293,7 +293,7 @@ function fexTotal(baris) {
 function fexNamaBerkas(f, daftarVendor, hariIni, format) {
   const s = f || {};
   const bagian = [FEX_FORMAT[fexFormatSah(format)].berkas];
-  if (s.bayar) bagian.push(s.bayar === "lunas" ? "Paid" : "Unpaid");
+  if (s.bayar) bagian.push({ lunas: "Paid", belum: "Unpaid", lewat: "Overdue" }[s.bayar]);
   if (s.vendor) {
     const v = (daftarVendor || []).find((x) => x.kunci === s.vendor);
     bagian.push(String(v ? v.nama : s.vendor).toUpperCase().replace(/[^A-Z0-9]+/g, "_").replace(/^_+|_+$/g, "").slice(0, 30));
@@ -1016,21 +1016,30 @@ const fexTampil = () => {
 const fexTahun = () => fexTahunPilih || fexTahunOtomatis(fexHasil(), fexSaringan);
 const fexTeksTotal = (baris) => fexTotal(baris).map(([m, n]) => escapeHtml(typeof frNilai === "function" ? frNilai(n, m) : `${m} ${n}`)).join(" + ");
 
-// Kalimat pembuka dialog: kolom berkas menurut format yang dipilih
-function fexTeksKolom() {
+// Tanda tanya Format: kolom berkasnya & yang khas dari format itu
+function fexCaraKerjaFormat() {
   const format = fexFormatSah(fexFormatPilih);
-  const kolom = FEX_FORMAT[format].kolom().join(", ");
-  const tambahan = format === "invoiceSummary"
-    ? tt(" Karena ada USD, kolom CURRENCY ikut ditambahkan.", " Because some are in USD, a CURRENCY column is added.")
-    : "";
-  return tt(`Pilih pengajuan yang diekspor. Kolom: ${kolom}.`, `Choose the requests to export. Columns: ${kolom}.`) + tambahan;
+  return caraKerjaHtml([
+    `<b>${escapeHtml(tt("Kolom", "Columns"))}</b>: ${escapeHtml(FEX_FORMAT[format].kolom().join(", "))}`,
+    ckDaftar({
+      invoiceSummary: [
+        tt("Kolom CURRENCY ikut ditambahkan kalau ada USD.", "A CURRENCY column is added when some are in USD."),
+        tt("Total per bulan (Januari sampai Desember) ada di kanan tabel, menurut Paid Date. Rupiah dan USD dipisah.", "Monthly totals (January to December) are to the right of the table, by Paid Date. Rupiah and USD are kept separate."),
+      ],
+      groupware: [
+        tt("Judulnya mengikuti vendor yang dipilih.", "The title follows the chosen vendor."),
+        tt("Invoice dan debit note ditulis di baris masing-masing.", "Invoices and debit notes get a row each."),
+        tt("Total Payment = jumlah yang harus dibayar.", "Total Payment = the amount to pay."),
+      ],
+    }[format] || []),
+  ]);
 }
 
 function fexIsiDialogHtml() {
   const f = fexSaringan;
   const denganTahun = fexFormatSah(fexFormatPilih) === "invoiceSummary";
   const denganGw = fexFormatSah(fexFormatPilih) === "groupware";
-  const bayar = [["", tt("Semua", "All")], ["lunas", tt("Lunas", "Paid")], ["belum", tt("Belum Lunas", "Unpaid")]];
+  const bayar = [["", tt("Semua", "All")], ...dnPilihanBayar()];
   return `
     <div class="dialog-head">
       <div class="dialog-icon" aria-hidden="true"><i class="bi bi-file-earmark-spreadsheet"></i></div>
@@ -1038,11 +1047,10 @@ function fexIsiDialogHtml() {
       <button type="button" class="dialog-tutup" data-bs-dismiss="modal" aria-label="${escapeAttr(tt("Tutup", "Close"))}" title="${escapeAttr(tt("Tutup (Esc)", "Close (Esc)"))}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
     </div>
     <div class="modal-body dialog-body">
-      <p class="dialog-text" id="fexKolomTeks">${escapeHtml(fexTeksKolom())}</p>
       <div class="fex-saring">
         <div class="fex-format-baris">
           <div class="prompt-field fex-bidang-format">
-            <label class="prompt-label" for="fexFormat">Format</label>
+            <div class="prompt-label-ck"><label class="prompt-label" for="fexFormat">Format</label><span class="ck-wadah" id="fexFormatCk">${fexCaraKerjaFormat()}</span></div>
             <select class="login-input" id="fexFormat" data-fex="format">${Object.keys(FEX_FORMAT)
               .map((k) => `<option value="${k}"${k === fexFormatPilih ? " selected" : ""}>${escapeHtml(FEX_FORMAT[k].label)}</option>`)
               .join("")}</select>
@@ -1051,9 +1059,7 @@ function fexIsiDialogHtml() {
             <label class="prompt-label" for="fexTahun">${escapeHtml(tt("Tahun rekap", "Recap year"))}</label>
             <select class="login-input fex-tahun" id="fexTahun" data-fex="tahun"></select>
           </div>
-          <div class="prompt-hint fex-petunjuk-tahun${denganTahun ? "" : " d-none"}">${escapeHtml(tt(
-            "Menambahkan total per bulan (Januari–Desember) di kanan tabel, menurut Paid Date. Rupiah dan USD dipisah.",
-            "Adds monthly totals (January–December) to the right of the table, by Paid Date. Rupiah and USD are kept separate."))}</div>
+          <button type="button" class="btn-quiet fex-reset" data-fex-reset><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset</button>
           <div class="prompt-hint fex-petunjuk-gw${denganGw ? "" : " d-none"}" id="fexPetunjukGw"></div>
         </div>
         <div class="prompt-field">
@@ -1067,33 +1073,17 @@ function fexIsiDialogHtml() {
           <select class="login-input" id="fexVendor" data-fex="vendor"></select>
         </div>
         <div class="prompt-field">
-          <span class="prompt-label" id="fexLabelTanggal">${escapeHtml(tt("Rentang tanggal", "Date range"))}</span>
-          <div class="fex-tanggal" role="group" aria-labelledby="fexLabelTanggal">
-            <select class="login-input fex-dasar" id="fexDasar" data-fex="dasar" aria-label="${escapeAttr(tt("Rentang tanggal menurut", "Date range by"))}">
-              <option value="terbit"${f.dasar === "terbit" ? " selected" : ""}>${escapeHtml(tt("Tanggal Terbit", "Issued Date"))}</option>
-              <option value="invoice"${f.dasar === "invoice" ? " selected" : ""}>${escapeHtml(tt("Tanggal Invoice", "Invoice Date"))}</option>
-              <option value="jatuhTempo"${f.dasar === "jatuhTempo" ? " selected" : ""}>${escapeHtml(tt("Jatuh Tempo Invoice", "Invoice Due Date"))}</option>
-            </select>
-            <div class="fex-rentang" id="fexRentang"></div>
-          </div>
+          <span class="prompt-label">${escapeHtml(tt("Rentang tanggal", "Date range"))}</span>
+          <div class="fex-rentang" id="fexRentang"></div>
         </div>
       </div>
       <div class="fex-pratinjau" id="fexPratinjau" aria-live="polite"></div>
       <div class="prompt-field fex-gw-bank${denganGw ? "" : " d-none"}" id="fexGwPanel"></div>
     </div>
     <div class="modal-footer dialog-foot">
-      <button type="button" class="btn-quiet fex-reset" data-fex-reset><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
-      <button type="button" class="btn-quiet" data-bs-dismiss="modal">${escapeHtml(tt("Batal", "Cancel"))}</button>
-      <!-- Pemisah baris kaki Format Groupware yang sempit: Reset & Batal di atas, aksi utama di bawah (css/docnum.css) -->
-      <span class="fex-kaki-pisah" aria-hidden="true"></span>
-      <!-- Format Groupware: gambar tabel Price Details + Salin Groupware, satu kelompok -->
-      <span class="fex-salin-grup${denganGw ? "" : " d-none"}">
-        <button type="button" class="btn-quiet fex-salin-gambar" data-fex-salin-gambar disabled
-          title="${escapeAttr(tt("Salin gambar tabel Price Details", "Copy the Price Details table image"))}"
-          aria-label="${escapeAttr(tt("Salin gambar tabel Price Details", "Copy the Price Details table image"))}"><i class="bi bi-image" aria-hidden="true"></i></button>
-        <button type="button" class="btn-quiet fex-salin-gw" data-fex-salin-gw disabled
-          title="${escapeAttr(tt("Kode laporan pembayaran untuk ditempel di Groupware", "Payment report code to paste into Groupware"))}"><i class="bi bi-code-slash" aria-hidden="true"></i> ${escapeHtml(tt("Salin Groupware", "Copy Groupware"))}</button>
-      </span>
+      <!-- Format Groupware: menyalin kode laporannya (fund-export-groupware.js) -->
+      <button type="button" class="btn-quiet fex-salin-gw${denganGw ? "" : " d-none"}" data-fex-salin-gw disabled
+        title="${escapeAttr(tt("Salin kode laporan pembayaran untuk ditempel di Groupware", "Copy the payment report code to paste into Groupware"))}"><i class="bi bi-code-slash" aria-hidden="true"></i> Groupware</button>
       <button type="button" class="btn-primary-navy fex-unduh" id="danaEksporUnduh" data-fex-unduh disabled><i class="bi bi-download"></i> ${escapeHtml(tt("Unduh Excel", "Download Excel"))} <span class="fex-unduh-n"></span></button>
     </div>`;
 }
@@ -1120,24 +1110,16 @@ function fexIsiVendor() {
   sel.disabled = !fexSemua;
 }
 
-/* Petunjuk format Groupware (di bawah Format): judul berkas yang akan
-   terbentuk dari saringan saat ini -- "INVOICE SUMMARY WIDE" -- atau ajakan
-   memilih vendor selama pengajuannya bercampur vendor. */
+/* Format Groupware: judul berkas yang akan terbentuk dari saringan saat ini
+   ("INVOICE SUMMARY WIDE"), atau ajakan memilih vendor selama pengajuannya
+   bercampur vendor. */
 function fexIsiPetunjukGw() {
   const el = document.getElementById("fexPetunjukGw");
-  if (!el) return;
-  const hasil = fexHasil();
+  const hasil = el ? fexHasil() : [];
   const judul = hasil.length ? fexGwJudul(hasil) : "";
-  const baris = tt(
-    "Invoice dan debit note ditulis di baris masing-masing. Total Payment = jumlah yang harus dibayar.",
-    "Invoices and debit notes get a row each. Total Payment = the amount to pay.");
-  let kepala;
-  if (!judul) kepala = escapeHtml(tt("Judulnya mengikuti vendor yang dipilih: INVOICE SUMMARY <VENDOR>.", "The title follows the chosen vendor: INVOICE SUMMARY <VENDOR>."));
-  else if (judul === "INVOICE SUMMARY") kepala = tt(
-    `Judul: <b>${escapeHtml(judul)}</b>. Pilih Vendor supaya namanya ikut di judul.`,
-    `Title: <b>${escapeHtml(judul)}</b>. Choose a Vendor to add its name to the title.`);
-  else kepala = tt(`Judul: <b>${escapeHtml(judul)}</b>.`, `Title: <b>${escapeHtml(judul)}</b>.`);
-  el.innerHTML = `${kepala} ${escapeHtml(baris)}`;
+  if (el) el.innerHTML = judul && judul !== "INVOICE SUMMARY"
+    ? `${escapeHtml(tt("Judul", "Title"))}: <b data-tanpa-judul>${escapeHtml(judul)}</b>`
+    : escapeHtml(tt("Pilih satu vendor supaya namanya ikut di judul.", "Choose one vendor to add its name to the title."));
 }
 
 function fexGambarPratinjau() {
@@ -1163,7 +1145,7 @@ function fexGambarPratinjau() {
           <div class="fex-cari">
             <i class="bi bi-search" aria-hidden="true"></i>
             <input type="search" class="login-input" data-fex-cari value="${escapeAttr(fexCariDaftar)}" autocomplete="off" spellcheck="false"
-              placeholder="${escapeAttr(tt("Cari vendor / no. invoice", "Search vendor / invoice no."))}" aria-label="${escapeAttr(tt("Cari di daftar pengajuan", "Search the request list"))}">
+              placeholder="${escapeAttr(t("ph.cari"))}" aria-label="${escapeAttr(tt("Cari di daftar pengajuan", "Search the request list"))}">
           </div>
         </div>
         <div class="fex-daftar">
@@ -1238,7 +1220,7 @@ function fexPerbaruiPilihan() {
     semua.indeterminate = n > 0 && n < tampil.length;
     semua.disabled = !tampil.length;
   }
-  // Format Groupware: tombol Salin Groupware & panel rekening vendornya (fund-export-groupware.js)
+  // Format Groupware: tombol Groupware & panel rekening vendornya (fund-export-groupware.js)
   if (typeof fexGwSegarkan === "function") fexGwSegarkan();
 }
 
@@ -1261,29 +1243,17 @@ function fexGambarDialog() {
   if (!konten) return;
   if (fexPemilih) fexPemilih.lepas();
   konten.innerHTML = fexIsiDialogHtml();
-  fexPemilih = typeof buatRentangTanggal === "function"
-    ? buatRentangTanggal(document.getElementById("fexRentang"), {
-        pintas: [
-          { label: () => t("u.minggu.ini"), rentang: RENTANG_PINTAS.mingguIni },
-          { label: () => t("u.bulan.ini"), rentang: RENTANG_PINTAS.bulanIni },
-          { label: () => t("u.bulan.lalu"), rentang: RENTANG_PINTAS.bulanLalu },
-          // Jatuh tempo bulan depan: tagihan yang sebentar lagi harus dibayar
-          { label: () => tt("Bulan Depan", "Next Month"), rentang: () => {
-            const kini = new Date();
-            return [drpIsoOf(kini.getFullYear(), kini.getMonth() + 1, 1), drpIsoOf(kini.getFullYear(), kini.getMonth() + 2, 0)];
-          } },
-          { label: () => t("u.tahun.ini"), rentang: RENTANG_PINTAS.tahunIni },
-        ],
-        awal: [fexSaringan.dari, fexSaringan.sampai],
-        onApply: (a, b) => {
-          fexSaringan.dari = a;
-          fexSaringan.sampai = b;
-          fexTahunPilih = ""; // tahun rekap ikut rentang yang baru
-          fexIsiTahun();
-          fexGambarPratinjau();
-        },
-      })
-    : null;
+  fexPemilih = buatRentangTanggal(document.getElementById("fexRentang"), {
+    jenis: dnPilihanTanggal("invoice", "jatuhTempo", "terbit"),
+    pintas: RENTANG_PINTAS_DANA,
+    awal: [fexSaringan.dari, fexSaringan.sampai, fexSaringan.dasar],
+    onApply: (dari, sampai, dasar) => {
+      Object.assign(fexSaringan, { dari, sampai, dasar });
+      fexTahunPilih = ""; // tahun rekap ikut rentang yang baru
+      fexIsiTahun();
+      fexGambarPratinjau();
+    },
+  });
   fexIsiVendor();
   fexIsiTahun();
   fexGambarPratinjau();
@@ -1340,7 +1310,7 @@ async function fexKlikUnduh() {
   } catch (e) {
     console.error(e);
     // Sebabnya disebut -- satu-satunya petunjuk untuk yang memperbaikinya
-    showToast(tt(`Excel gagal dibuat: ${(e && e.message) || "kesalahan tidak diketahui"}`, `The Excel file could not be created: ${(e && e.message) || "unknown error"}`), "danger");
+    showToast(t("x.gagal.menyusun.excel", { err: sebabGalat(e) }), "danger");
   } finally {
     fexSibuk = false;
     if (tombol.isConnected) {
@@ -1401,13 +1371,12 @@ document.addEventListener("change", (e) => {
   if (el.matches("[data-fex-cari]")) return;
   if (el.dataset.fex === "format") {
     fexFormatPilih = fexFormatSah(el.value);
-    const teks = document.getElementById("fexKolomTeks");
-    if (teks) teks.textContent = fexTeksKolom();
-    // Tahun rekap & petunjuknya hanya untuk Invoice Summary; petunjuk judul hanya untuk Groupware
-    document.querySelectorAll("#danaEksporModal :is(.fex-bidang-tahun, .fex-petunjuk-tahun)").forEach((x) => x.classList.toggle("d-none", fexFormatPilih !== "invoiceSummary"));
-    document.querySelectorAll("#danaEksporModal .fex-petunjuk-gw").forEach((x) => x.classList.toggle("d-none", fexFormatPilih !== "groupware"));
+    document.getElementById("fexFormatCk").innerHTML = fexCaraKerjaFormat();
+    // Tahun rekap hanya untuk Invoice Summary; judul berkas hanya untuk Groupware
+    document.querySelector("#danaEksporModal .fex-bidang-tahun").classList.toggle("d-none", fexFormatPilih !== "invoiceSummary");
+    document.getElementById("fexPetunjukGw").classList.toggle("d-none", fexFormatPilih !== "groupware");
     fexIsiTahun();
-    fexGambarPratinjau(); // -> fexGwSegarkan: panel rekening & tombol Salin Groupware ikut format
+    fexGambarPratinjau(); // -> fexGwSegarkan: panel rekening & tombol Groupware ikut format
     return;
   }
   if (el.dataset.fex === "tahun") {
@@ -1416,23 +1385,7 @@ document.addEventListener("change", (e) => {
   }
   if (el.name === "fexBayar") fexSaringan.bayar = el.value;
   else if (el.dataset.fex === "vendor") fexSaringan.vendor = el.value;
-  else if (el.dataset.fex === "dasar") fexSaringan.dasar = fexDasarSah(el.value);
   else return;
   fexIsiTahun(); // tahun otomatis bisa bergeser bersama baris yang tersaring
   fexGambarPratinjau();
 });
-/* Esc saat kalender rentang terbuka menutup KALENDERNYA saja, bukan
-   seluruh dialog: ditangkap lebih dulu (fase capture) dari pendengar
-   Bootstrap di elemen dialog yang sama. */
-(() => {
-  const el = fexDialog();
-  if (!el) return;
-  el.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    const pemicu = el.querySelector('#fexRentang [data-rt="pemicu"][aria-expanded="true"]');
-    if (!pemicu) return;
-    e.stopPropagation();
-    e.preventDefault();
-    pemicu.click();
-  }, true);
-})();

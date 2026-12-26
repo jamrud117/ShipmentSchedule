@@ -62,14 +62,16 @@ function updateStats(shown) {
   if (lblArr) lblArr.textContent = statusLabel("arrived", activeMode);
 
   /* TAB STATUS papan jadwal (desain Peta Laut): jumlah per tab dari
-     SELURUH buku aktif, tab yang menyala = nilai #filterStatus. */
+     SELURUH buku aktif (menurut Jenis Penjualan yang dipilih), tab yang
+     menyala = nilai #filterStatus. */
+  const perTab = list.filter(cocokJual);
   const aktif = ($("#filterStatus") || {}).value || "";
   document.querySelectorAll("[data-status-tab]").forEach((b) => {
     const k = b.dataset.statusTab;
     const n = b.querySelector(".status-tab-n");
     // Dihitung dengan aturan yang SAMA dengan saringannya (getFiltered)
     if (n) {
-      const jumlahTab = list.filter((s) => cocokSaringanStatus(s, k)).length;
+      const jumlahTab = perTab.filter((s) => cocokSaringanStatus(s, k)).length;
       n.textContent = jumlahTab;
       n.toggleAttribute("data-nol", jumlahTab === 0); // angka Delay merah hanya kalau ada
     }
@@ -78,15 +80,6 @@ function updateStats(shown) {
     b.setAttribute("aria-pressed", String(nyala));
   });
   geserPenandaTab();
-
-  syncQuickDateActive();
-  /* Tombol Hari Ini/Minggu Ini/Minggu Depan & resetDateRangeFilter()
-     mengubah #filterDateFrom/To lewat .value langsung tanpa memicu
-     event "change" (batasan DOM biasa, bukan lalai) -- disinkronkan
-     di sini juga (bukan cuma lewat listener "change" di
-     date-range-picker.js) supaya teks tombol pemicu kalender tetap
-     benar dari jalur mana pun asalnya. */
-  if (typeof drpSyncTriggerFromFilter === "function") drpSyncTriggerFromFilter();
 }
 
 /* PENANDA TAB STATUS YANG MENGGESER (css/peta-laut.css, .status-tab::before).
@@ -122,40 +115,6 @@ function geserPenandaTab() {
   new ResizeObserver(() => geserPenandaTab()).observe(grup);
 })();
 
-/* Menyalakan tombol Hari Ini/Minggu Ini/Minggu Depan kalau rentang
-   tanggal yang SEDANG AKTIF persis sama dengan yang akan tombol itu
-   isi -- bukan cuma menandai tombol yang terakhir diklik (rentangnya
-   bisa saja lalu diubah manual lewat kalender, atau datang dari
-   jumpToDateFilter() di halaman Ringkasan yang kebetulan sama). */
-function syncQuickDateActive() {
-  const dari = ($("#filterDateFrom") || {}).value || "";
-  const sampai = ($("#filterDateTo") || {}).value || "";
-  if (!dari || !sampai) {
-    ["btnQuickToday", "btnQuickWeek", "btnQuickNextWeek"].forEach((id) => {
-      const el = $("#" + id);
-      if (el) el.classList.remove("is-active");
-    });
-    return;
-  }
-  const hari = todayISO();
-  /* addCalendarDaysISO() (core/workdays.js) -- BUKAN
-     `new Date(...).toISOString()`. toISOString() mengubah ke UTC, dan
-     untuk zona WIB (UTC+7) itu memundurkan tanggalnya satu hari
-     (tengah malam WIB = jam 5 sore UTC hari sebelumnya), sehingga
-     tanggal yang dibandingkan di sini tidak akan pernah cocok dengan
-     yang ditulis isiRentangHariIni() di bawah. */
-  const cocok = {
-    btnQuickToday: dari === hari && sampai === hari,
-    btnQuickWeek: dari === hari && sampai === addCalendarDaysISO(hari, 6),
-    btnQuickNextWeek:
-      dari === addCalendarDaysISO(hari, 7) && sampai === addCalendarDaysISO(hari, 13),
-  };
-  Object.keys(cocok).forEach((id) => {
-    const el = $("#" + id);
-    if (el) el.classList.toggle("is-active", cocok[id]);
-  });
-}
-
 /* CATATAN SARINGAN */
 function activeFilterSummary() {
   const bits = [];
@@ -171,6 +130,13 @@ function activeFilterSummary() {
   return bits;
 }
 
+/* Yang DICARI tetapi tersembunyi tab statusnya: tab bawaannya Berjalan,
+   sedangkan nomor mobil / invoice lama hampir selalu milik kiriman yang
+   sudah tiba -- tanpa ini papannya tampak seolah datanya tidak ada. */
+function cocokDiTabLain(shown) {
+  return $("#filterStatus").value && $("#searchInput").value.trim() ? getFiltered("").length - shown : 0;
+}
+
 function renderFilterNote(shown, total) {
   const wrap = $("#filterNote");
   if (!wrap) return;
@@ -180,8 +146,11 @@ function renderFilterNote(shown, total) {
     return;
   }
   wrap.classList.remove("d-none");
-  $("#filterNoteText").textContent =
-    t("x.menampilkan.disaring", { shown, total, bits: bits.join(", ") });
+  const lain = cocokDiTabLain(shown);
+  const tombolLain = $("#btnCariSemuaStatus");
+  tombolLain.classList.toggle("d-none", !lain);
+  tombolLain.textContent = tt(`Lihat ${lain} lagi di status lain`, `Show ${lain} more in other statuses`);
+  $("#filterNoteText").innerHTML = teksUtuhHtml(t("x.menampilkan.disaring", { shown, total, bits: bits.join(", ") }));
 }
 
 function resetAllFilters(opsi) {
@@ -218,6 +187,12 @@ function syncSearchClear() {
 /* PENGKABELAN */
 const btnResetFilters = $("#btnResetFilters");
 if (btnResetFilters) btnResetFilters.addEventListener("click", () => resetAllFilters());
+// Pencariannya tetap, tab statusnya jadi Semua
+$("#btnCariSemuaStatus").addEventListener("click", () => {
+  $("#filterStatus").value = "";
+  currentPage = 1;
+  render();
+});
 
 const btnClearSearch = $("#btnClearSearch");
 if (btnClearSearch) {
@@ -229,28 +204,3 @@ if (btnClearSearch) {
     $("#searchInput").focus();
   });
 }
-
-/* "Hari Ini"/"Minggu Ini"/"Minggu Depan" cuma MENGISI filterDateFrom/To
-   yang sama dengan yang bisa diketik manual -- aksi sekali klik, bukan
-   sakelar yang perlu diingat statusnya. Basis (ETA/ETD/Estimasi
-   Delivery) SENGAJA tidak ikut diubah -- kalau pengguna sudah memilih
-   ETD, tombol ini semestinya mengisi rentang ETD, bukan diam-diam
-   mengganti ke basis lain. */
-function isiRentangHariIni(mulaiHariKe, akhirHariKe) {
-  // addCalendarDaysISO(), BUKAN "new Date(...).toISOString()" -- lihat
-  // komentar panjang di syncQuickDateActive() soal bug pergeseran WIB->UTC.
-  const hari = todayISO();
-  $("#filterDateFrom").value = addCalendarDaysISO(hari, mulaiHariKe);
-  $("#filterDateTo").value = addCalendarDaysISO(hari, akhirHariKe);
-  applyDateRangeClearVisibility();
-  currentPage = 1;
-  render();
-}
-const btnQuickToday = $("#btnQuickToday");
-if (btnQuickToday) btnQuickToday.addEventListener("click", () => isiRentangHariIni(0, 0));
-const btnQuickWeek = $("#btnQuickWeek");
-// 7 hari bergulir dari hari ini.
-if (btnQuickWeek) btnQuickWeek.addEventListener("click", () => isiRentangHariIni(0, 6));
-const btnQuickNextWeek = $("#btnQuickNextWeek");
-// 7 hari berikutnya setelah "Minggu Ini" — hari ke-7 s.d. ke-13.
-if (btnQuickNextWeek) btnQuickNextWeek.addEventListener("click", () => isiRentangHariIni(7, 13));

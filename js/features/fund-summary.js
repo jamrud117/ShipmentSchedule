@@ -45,7 +45,7 @@ let fsumPemilih = null; // pemilih rentang tanggal milik tab ini
    saat halaman dimuat, supaya halaman yang dibiarkan terbuka melewati
    tahun baru ikut berpindah ke tahun yang baru. */
 const FSUM_SARINGAN_AWAL = {
-  dari: "", sampai: "", company: "", customer: "", jenis: "", transaksi: "", bayar: "", kelompok: "company",
+  dasar: "invoice", dari: "", sampai: "", company: "", customer: "", jenis: "", transaksi: "", bayar: "", kelompok: "company",
   tahun: "",
   dasarRekap: "invoice", // tanggal yang dipakai rekap bulanan: "invoice" | "bayar"
 };
@@ -72,6 +72,7 @@ function fsumKolom(row) {
     docNo: String(p.docNo || "").trim(), // isian "Doc No" di form; hanya untuk dicari (fsumSaring)
     tanggal: fsumTanggal(row),
     adaTglInvoice: !!p.invoiceDate,
+    tglTerbit: String(row.doc_date || "").slice(0, 10),
     nomor: (typeof fundSemuaNomor === "function" ? fundSemuaNomor(p) : [p.invoiceNo]).concat([p.billingNo])
       .map((x) => String(x || "").trim()).filter(Boolean).join(" / "),
     blAwb: String(p.blAwb || "").trim(),
@@ -88,16 +89,17 @@ function fsumKolom(row) {
   };
 }
 
+// Jenis tanggal yang disaring rentangnya -> kolomnya (fsumKolom)
+const FSUM_TANGGAL = { invoice: "tanggal", jatuhTempo: "jatuhTempo", bayar: "tglBayar", terbit: "tglTerbit" };
 function fsumSaring(kolom, f) {
   return kolom.filter((k) => {
-    if (f.dari && (!k.tanggal || k.tanggal < f.dari)) return false;
-    if (f.sampai && (!k.tanggal || k.tanggal > f.sampai)) return false;
+    const tgl = k[FSUM_TANGGAL[f.dasar]];
+    if (f.dari && (!tgl || tgl < f.dari || tgl > f.sampai)) return false;
     if (f.company && fsumKunci(k.company) !== f.company) return false;
     if (f.customer && fsumKunci(k.customer) !== f.customer) return false;
     if (f.jenis && k.jenis !== f.jenis) return false;
     if (f.transaksi && k.transaksi !== f.transaksi) return false;
-    if (f.bayar === "lunas" && !k.lunas) return false;
-    if (f.bayar === "belum" && k.lunas) return false;
+    if (!dnCocokBayar(f.bayar, k.jatuhTempo, k.lunas)) return false;
     // Kotak cari riwayat ikut berlaku di sini: seluruh kolom teks + nominal Cost (dnAngkaCari, docnum-view.js)
     if (f.q) {
       const isi = [k.nomorSurat, k.docNo, k.nomor, k.blAwb, k.company, k.customer, k.detail, k.jenis, k.transaksi].join(" ").toLowerCase();
@@ -174,7 +176,7 @@ const FSUM_KELOMPOK = {
     tampil: (k) => fsumTeksBulan((k.tanggal || "").slice(0, 7)),
     saring: (kunci) => {
       const [y, m] = kunci.split("-").map(Number);
-      return { dari: drpIsoOf(y, m - 1, 1), sampai: drpIsoOf(y, m, 0) };
+      return { dasar: "invoice", dari: drpIsoOf(y, m - 1, 1), sampai: drpIsoOf(y, m, 0) };
     },
   },
 };
@@ -191,6 +193,8 @@ function fsumPivot(kolom, kelompok) {
   const peta = new Map();
   const totalSemua = {};
   kolom.forEach((k) => {
+    totalSemua[k.mataUang] = (totalSemua[k.mataUang] || 0) + k.nilai;
+    if (!def) return;
     const kunci = def.kunci(k) || "";
     let g = peta.get(kunci);
     if (!g) {
@@ -199,7 +203,6 @@ function fsumPivot(kolom, kelompok) {
     }
     g.jumlah += 1;
     g.total[k.mataUang] = (g.total[k.mataUang] || 0) + k.nilai;
-    totalSemua[k.mataUang] = (totalSemua[k.mataUang] || 0) + k.nilai;
   });
   const grup = [...peta.values()].sort((a, b) =>
     kelompok === "bulan"
@@ -286,11 +289,14 @@ function fsumRekapHtml(semua, saringan) {
   const opsiDasar = [["invoice", tt("Tanggal Invoice", "Invoice Date")], ["bayar", tt("Tanggal Bayar", "Paid Date")]]
     .map(([v, teks]) => `<option value="${v}" ${v === dasarTgl ? "selected" : ""}>${escapeHtml(teks)}</option>`)
     .join("");
-  const catatan = dasarTgl === "bayar"
-    ? tt("Jumlah invoice dan total biaya per bulan menurut Tanggal Bayar. Hanya yang sudah lunas. Rentang tanggal di atas tidak berlaku di sini.",
-         "Invoices and total cost per month by Payment Date. Paid ones only. The date range above does not apply here.")
-    : tt("Jumlah invoice dan total biaya per bulan menurut Tanggal Invoice. Rentang tanggal di atas tidak berlaku di sini.",
-         "Invoices and total cost per month by Invoice Date. The date range above does not apply here.");
+  const cara = caraKerjaHtml([
+    tt("Jumlah invoice dan total biaya tiap bulan dalam setahun. Rentang tanggal di atas tidak berlaku di sini.",
+      "Invoices and total cost of each month of the year. The date range above does not apply here."),
+    ckDaftar([
+      tt("<b>Tanggal Invoice</b>: semua pengajuan.", "<b>Invoice Date</b>: every request."),
+      tt("<b>Tanggal Bayar</b>: hanya yang sudah lunas.", "<b>Paid Date</b>: paid ones only."),
+    ]),
+  ]);
   const baris = r.bulan.map((b) => `
     <tr class="${b.jumlah ? "" : "fsum-rekap-kosong"}">
       <td>${escapeHtml(bulanPanjang(b.bulan))}</td>
@@ -300,10 +306,7 @@ function fsumRekapHtml(semua, saringan) {
   return `
     <section class="fsum-rekap">
       <div class="fsum-rekap-kepala">
-        <div>
-          <div class="fsum-judul">${escapeHtml(tt(`Rekap Bulanan Tahun ${tahun}`, `Monthly Recap ${tahun}`))}</div>
-          <div class="fsum-rekap-catatan">${escapeHtml(catatan)}</div>
-        </div>
+        <div class="fsum-judul">${escapeHtml(tt(`Rekap Bulanan Tahun ${tahun}`, `Monthly Recap ${tahun}`))}${cara}</div>
         <div class="fsum-rekap-pilih">
           <label class="fsum-rekap-tahun">
             <span class="fsum-saring-label">${escapeHtml(tt("Berdasarkan", "Based on"))}</span>
@@ -375,25 +378,13 @@ function fsumPanelHtml(kolom) {
       `<option value="${escapeAttr(nilai)}" ${nilai === pilih ? "selected" : ""}>${escapeHtml(teks)}</option>`).join("");
   const semua = `<option value="">${escapeHtml(tt("Semua", "All"))}</option>`;
   const jenisDaftar = DOCNUM_HISTORY_FILTERS.fund.options.map((j) => [j, fsumTeksJenis(j)]);
-  const kelompokDaftar = [["", tt("Tanpa kelompok", "No grouping")],
-    ...Object.keys(FSUM_KELOMPOK).map((k) => [k, FSUM_KELOMPOK[k].label()])];
   return `
     <div class="fsum-panel">
-      <!-- Dua baris: kalender & Reset di atas, pilihan penyaring di
-           kisi di bawahnya. Kisinya menyesuaikan lebar layar sendiri
-           (auto-fit), jadi tidak ada satu pilihan yang tertinggal
-           sendirian di baris kedua seperti saat semuanya satu baris. -->
       <div class="fsum-saring">
-        <div class="fsum-saring-atas">
-          <div class="fsum-saring-item fsum-saring-item--rentang">
-            <span class="fsum-saring-label">${escapeHtml(tt("Tanggal Invoice", "Invoice Date"))}</span>
-            <div id="fsumRentang"></div>
-          </div>
-          <button type="button" class="btn-quiet fsum-reset" data-fsum-reset>
-            <i class="bi bi-arrow-counterclockwise"></i> Reset
-          </button>
+        <div class="fsum-saring-item fsum-saring-item--rentang">
+          <span class="fsum-saring-label">${escapeHtml(tt("Rentang Tanggal", "Date Range"))}</span>
+          <div id="fsumRentang"></div>
         </div>
-        <div class="fsum-saring-grid">
         <label class="fsum-saring-item">
           <span class="fsum-saring-label">Company</span>
           <select class="form-select form-select-sm" data-fsum="company">${semua}${opsi(fsumPilihan(kolom, (k) => k.company), f.company)}</select>
@@ -413,22 +404,21 @@ function fsumPanelHtml(kolom) {
         </label>
         <label class="fsum-saring-item">
           <span class="fsum-saring-label">${escapeHtml(tt("Status Bayar", "Payment"))}</span>
-          <select class="form-select form-select-sm" data-fsum="bayar">${semua}${opsi(
-            [["lunas", tt("Lunas", "Paid")], ["belum", tt("Belum Lunas", "Unpaid")]], f.bayar)}</select>
+          <select class="form-select form-select-sm" data-fsum="bayar">${semua}${opsi(dnPilihanBayar(), f.bayar)}</select>
         </label>
-        <label class="fsum-saring-item fsum-saring-item--kelompok">
-          <span class="fsum-saring-label">${escapeHtml(tt("Kelompokkan per", "Group by"))}</span>
-          <select class="form-select form-select-sm" data-fsum="kelompok">${opsi(kelompokDaftar, f.kelompok)}</select>
-        </label>
-        </div>
+        <button type="button" class="btn-quiet fsum-reset" data-fsum-reset>
+          <i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset
+        </button>
       </div>
       <div id="fsumHasil"></div>
     </div>`;
 }
 
 function fsumPivotHtml(pivot, kelompok) {
-  const def = FSUM_KELOMPOK[kelompok];
+  const judul = kelompok ? FSUM_KELOMPOK[kelompok].label() : "";
   const kolomUang = pivot.mataUang;
+  const pilihan = [["", tt("Tanpa kelompok", "No grouping")], ...Object.keys(FSUM_KELOMPOK).map((k) => [k, FSUM_KELOMPOK[k].label()])]
+    .map(([k, teks]) => `<option value="${k}"${k === kelompok ? " selected" : ""}>${escapeHtml(teks)}</option>`).join("");
   const baris = pivot.grup.map((g) => `
     <tr class="fsum-pivot-baris" data-fsum-drill="${escapeAttr(g.kunci)}"
         title="${escapeAttr(tt("Klik untuk menyaring rincian ke kelompok ini", "Click to filter the details to this group"))}">
@@ -437,11 +427,17 @@ function fsumPivotHtml(pivot, kelompok) {
       ${kolomUang.map((m) => `<td class="fsum-angka">${g.total[m] ? fsumUang(g.total[m], m) : "—"}</td>`).join("")}
     </tr>`).join("");
   return `
-    <div class="fsum-judul">Total per ${escapeHtml(def.label())}</div>
+    <div class="fsum-rekap-kepala">
+      <div class="fsum-judul">Total${judul ? ` per ${escapeHtml(judul)}` : ""}</div>
+      <label class="fsum-rekap-tahun">
+        <span class="fsum-saring-label">${escapeHtml(tt("Kelompokkan per", "Group by"))}</span>
+        <select class="form-select form-select-sm" data-fsum="kelompok">${pilihan}</select>
+      </label>
+    </div>
     <div class="fsum-wrap">
       <table class="fsum-tabel fsum-pivot">
         <thead><tr>
-          <th>${escapeHtml(def.label())}</th>
+          <th>${escapeHtml(judul)}</th>
           <th class="fsum-angka">${escapeHtml(tt("Jml", "Count"))}</th>
           ${kolomUang.map((m) => `<th class="fsum-angka">Total ${escapeHtml(m)}</th>`).join("")}
         </tr></thead>
@@ -455,78 +451,72 @@ function fsumPivotHtml(pivot, kelompok) {
     </div>`;
 }
 
-function fsumRinciHtml(kolom, totalSemua, mataUang) {
-  const urut = kolom.slice().sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || "") ||
-    String(b.nomorSurat).localeCompare(String(a.nomorSurat)));
-  const tgl = (k) =>
-    k.adaTglInvoice
-      ? escapeHtml(fmtDate(k.tanggal))
-      : k.tanggal
-        ? `<span class="fsum-redup" title="${escapeAttr(tt("Tanggal surat (Tanggal Invoice belum diisi)", "Letter date (Invoice Date not filled in)"))}">${escapeHtml(fmtDate(k.tanggal))}</span>`
-        : "—";
-  const baris = urut.map((k, i) => `
-    <tr>
-      <td class="fsum-angka">${i + 1}</td>
-      <td class="fsum-nowrap">${tgl(k)}</td>
-      <td class="fsum-nowrap fsum-mono">${escapeHtml(k.nomor || "—")}</td>
-      <td class="fsum-nowrap fsum-mono">${escapeHtml(k.blAwb || "—")}</td>
-      <td class="fsum-nowrap">${escapeHtml(k.company || "—")}</td>
-      <td class="fsum-angka">${fsumUang(k.nilai, k.mataUang)}</td>
-      <td class="fsum-nowrap">${escapeHtml(k.customer || "—")}</td>
-      <td class="fsum-detail">${escapeHtml(k.detail || "—")}</td>
-      <td class="fsum-nowrap">${k.jatuhTempo ? escapeHtml(fmtDate(k.jatuhTempo)) : "—"}</td>
-      <td class="fsum-nowrap">${k.lunas
-        ? `<span class="dn-bayar dn-bayar--lunas">${escapeHtml(tt("Lunas", "Paid"))}<span class="dn-bayar-tgl">${escapeHtml(fmtDate(k.tglBayar))}</span></span>`
-        : `<span class="dn-bayar dn-bayar--belum">${escapeHtml(tt("Belum Lunas", "Unpaid"))}</span>`}</td>
-    </tr>`).join("");
+/* Rincian: baris dua tingkat yang sama dengan riwayat (dnTabelHtml,
+   docnum-view.js); di layar lebar satu tingkat dengan urutan kolom lembar
+   Invoice Summary (docnum.css). Tanggal yang redup = tanggal suratnya, dipakai
+   selama Tanggal Invoice belum diisi. */
+const FSUM_KOLOM_RINCI = [
+  { kelas: "dn-col-no", judul: () => "No", isi: (k, p, urut) => String(urut) },
+  { kelas: "dn-col-nomor dn-num", judul: () => "Invoice/Bill Number", isi: (k) => dnIsiNomor(k.nomor) },
+  { kelas: "dn-col-tglinv", bawah: true, judul: () => "Invoice Date",
+    isi: (k) => (k.adaTglInvoice || !k.tanggal ? dnTgl(k.tanggal) : `<span class="fsum-redup" title="${escapeAttr(tt("Tanggal surat (Tanggal Invoice belum diisi)", "Letter date (Invoice Date not filled in)"))}">${dnTgl(k.tanggal)}</span>`) },
+  { kelas: "dn-col-blawb dn-num", judul: () => "BL/AWB", isi: (k) => dnIsiNomor(k.blAwb) },
+  { kelas: "dn-col-ket", bawah: true, judul: () => "Details", atribut: (k) => ` title="${escapeAttr(k.detail || "")}"`, isi: (k) => `<div class="dn-ket-isi">${dnIsi(k.detail)}</div>` },
+  { kelas: "dn-col-vendor", judul: () => "Company", isi: (k) => dnIsi(k.company) },
+  { kelas: "dn-col-customer", bawah: true, judul: () => "Customer", isi: (k) => dnIsi(k.customer) },
+  { kelas: "dn-col-nilai", judul: () => "Cost", isi: (k) => fsumUang(k.nilai, k.mataUang) },
+  { kelas: "dn-col-jatuh", bawah: true, judul: () => "Due Date", isi: (k) => dnTgl(k.jatuhTempo) },
+  { kelas: "dn-col-bayar", judul: () => tt("Status Bayar", "Payment"),
+    isi: (k) => (k.lunas
+      ? `<span class="dn-bayar dn-bayar--lunas">${escapeHtml(tt("Lunas", "Paid"))}<span class="dn-bayar-tgl">${dnTgl(k.tglBayar)}</span></span>`
+      : `<span class="dn-bayar dn-bayar--belum">${escapeHtml(tt("Belum Lunas", "Unpaid"))}</span>`) },
+];
+const FSUM_SEKALI = 200; // baris rincian yang digambar seketika; sisanya menyusul per potongan (genap: belang barisnya sambung)
+function fsumRinciHtml(urut, totalSemua, mataUang) {
   return `
-    <div class="fsum-judul">${escapeHtml(tt(`Rincian · ${kolom.length} pengajuan`, `Details · ${kolom.length} request${kolom.length === 1 ? "" : "s"}`))}</div>
-    <div class="fsum-wrap fsum-wrap--rinci">
-      <table class="fsum-tabel fsum-rinci">
-        <thead><tr>
-          <th class="fsum-angka">No</th>
-          <th>Invoice Date</th>
-          <th>Invoice/Bill Number</th>
-          <th>BL/AWB</th>
-          <th>Company</th>
-          <th class="fsum-angka">Cost</th>
-          <th>Customer</th>
-          <th>Details</th>
-          <th>Due Date</th>
-          <th>${escapeHtml(tt("Status Bayar", "Payment"))}</th>
-        </tr></thead>
-        <tbody>${baris}</tbody>
-        <tfoot><tr>
-          <td colspan="5">TOTAL</td>
-          <td class="fsum-angka">${fsumTotalSel(totalSemua, mataUang)}</td>
-          <td colspan="4"></td>
-        </tr></tfoot>
-      </table>
-    </div>`;
+    <div class="fsum-judul">${escapeHtml(tt(`Rincian · ${urut.length} pengajuan`, `Details · ${urut.length} request${urut.length === 1 ? "" : "s"}`))}</div>
+    <div class="fsum-wrap fsum-wrap--rinci">${dnTabelHtml("summary", FSUM_KOLOM_RINCI, urut.slice(0, FSUM_SEKALI), {
+      kaki: `<tfoot><tr><td>TOTAL</td><td class="dn-col-nilai">${fsumTotalSel(totalSemua, mataUang)}</td></tr></tfoot>`,
+    })}</div>`;
+}
+/* Sisa barisnya menyusul sesudah layar tergambar, satu <tbody> per potongan,
+   supaya ribuan pengajuan tidak menahan tab yang baru dibuka. Hasil yang
+   digambar ulang menghentikan susulan yang lama. */
+let fsumGiliran = 0;
+function fsumSusulkan(urut) {
+  const giliran = ++fsumGiliran;
+  let dari = FSUM_SEKALI;
+  const lanjut = () => {
+    const kaki = $("#fsumHasil .docnum-table--summary > tfoot");
+    if (giliran !== fsumGiliran || !kaki) return;
+    kaki.insertAdjacentHTML("beforebegin", dnIsiTabelHtml(FSUM_KOLOM_RINCI, urut.slice(dari, dari + FSUM_SEKALI), { awal: dari + 1 }));
+    dari += FSUM_SEKALI;
+    if (dari < urut.length) setTimeout(lanjut, 0);
+  };
+  if (dari < urut.length) requestAnimationFrame(() => setTimeout(lanjut, 0));
 }
 
-function fsumGambarHasil() {
+// `semua`: seluruh pengajuan sebagai kolom Summary, bila pemanggilnya sudah menghitungnya
+function fsumGambarHasil(semua) {
   const box = $("#fsumHasil");
   if (!box || !fsumBaris) return;
-  const semua = fsumBaris.map(fsumKolom);
+  semua = semua || fsumBaris.map(fsumKolom);
   const saringan = Object.assign({}, fsumSaringan, { q: typeof docNumCari === "string" ? docNumCari : "" });
-  const tersaring = fsumSaring(semua, saringan);
+  const tersaring = fsumSaring(semua, saringan)
+    .sort((a, b) => (b.tanggal || "").localeCompare(a.tanggal || "") || String(b.nomorSurat).localeCompare(String(a.nomorSurat)));
   let html;
   if (!tersaring.length) {
     html = `<div class="panel-empty"><i class="bi bi-inbox"></i> ${escapeHtml(
       tt("Tidak ada pengajuan dana yang cocok dengan penyaring ini.", "No fund requests match these filters."),
     )}</div>`;
   } else {
-    const mataUang = urutMataUang(tersaring.map((k) => k.mataUang));
-    const totalSemua = {};
-    tersaring.forEach((k) => { totalSemua[k.mataUang] = (totalSemua[k.mataUang] || 0) + k.nilai; });
-    html =
-      (fsumSaringan.kelompok ? fsumPivotHtml(fsumPivot(tersaring, fsumSaringan.kelompok), fsumSaringan.kelompok) : "") +
-      fsumRinciHtml(tersaring, totalSemua, mataUang);
+    const pivot = fsumPivot(tersaring, fsumSaringan.kelompok);
+    html = fsumPivotHtml(pivot, fsumSaringan.kelompok) + fsumRinciHtml(tersaring, pivot.totalSemua, pivot.mataUang);
   }
   /* Rekap bulanan SELALU tampil, juga saat rentang tanggal di atas tidak
      memuat apa pun -- ia tidak memakai rentang itu. */
   box.innerHTML = html + fsumRekapHtml(semua, saringan);
+  fsumSusulkan(tersaring);
 }
 
 /* Pembaruan realtime (docnum-view.js): pengajuan yang baru disimpan /
@@ -560,6 +550,18 @@ function fsumAmbilBersama() {
     fsumJanji = janji;
   }
   return fsumJanji;
+}
+// Salinan yang masih segar, atau dibaca ulang (tab Satu Mobil, Banding Quotation)
+async function fsumBaca() {
+  const mati = typeof dnSimpananMati !== "undefined" && dnSimpananMati;
+  if (fsumBaris && !mati && Date.now() - fsumWaktu < FSUM_SEGAR_MS) return fsumBaris;
+  const versi = fsumVersi;
+  const baris = await fsumAmbilBersama();
+  if (versi === fsumVersi) {
+    fsumBaris = baris;
+    fsumWaktu = Date.now();
+  }
+  return baris;
 }
 const fsumTampil = () =>
   typeof docNumActiveTab !== "undefined" && docNumActiveTab === "fund" && typeof docNumHistorySub !== "undefined" && docNumHistorySub === FSUM_TAB;
@@ -617,13 +619,18 @@ async function renderRingkasanDana(box, bar) {
   if (!sama) fsumGambarPanel(box);
 }
 
+DN_TAB_KHUSUS.set(FSUM_TAB, { ikon: "bi-table", nama: () => "Summary", gambar: renderRingkasanDana, gambarUlang: fsumGambarUlangDiam });
+
 /* Satu pendengar untuk seluruh panel -- isinya digambar ulang terus,
    jadi pendengar per elemen akan hilang bersama elemennya. */
 document.addEventListener("change", (e) => {
   const el = e.target.closest && e.target.closest("[data-fsum]");
   if (!el) return;
-  fsumSaringan[el.dataset.fsum] = el.value;
+  const kunci = el.dataset.fsum, diHasil = !!el.closest("#fsumHasil");
+  fsumSaringan[kunci] = el.value;
   fsumGambarHasil();
+  // Pilihan di dalam hasilnya ikut digambar ulang: kursor papan ketik dikembalikan
+  if (diHasil) $(`#fsumHasil [data-fsum="${kunci}"]`)?.focus();
 });
 document.addEventListener("click", (e) => {
   if (e.target.closest && e.target.closest("[data-fsum-reset]")) {
@@ -645,22 +652,18 @@ document.addEventListener("click", (e) => {
    harus ikut digambar ulang, bukan cuma hasilnya. */
 function fsumGambarPanel(box) {
   if (fsumPemilih) fsumPemilih.lepas();
-  box.innerHTML = fsumPanelHtml(fsumBaris.map(fsumKolom));
+  const semua = fsumBaris.map(fsumKolom);
+  box.innerHTML = fsumPanelHtml(semua);
   fsumPemilih = buatRentangTanggal($("#fsumRentang"), {
-    pintas: [
-      { label: () => t("u.minggu.ini"), rentang: RENTANG_PINTAS.mingguIni },
-      { label: () => t("u.bulan.ini"), rentang: RENTANG_PINTAS.bulanIni },
-      { label: () => t("u.bulan.lalu"), rentang: RENTANG_PINTAS.bulanLalu },
-      { label: () => t("u.tahun.ini"), rentang: RENTANG_PINTAS.tahunIni },
-    ],
-    awal: [fsumSaringan.dari, fsumSaringan.sampai],
-    onApply: (a, b) => {
-      fsumSaringan.dari = a;
-      fsumSaringan.sampai = b;
+    jenis: dnPilihanTanggal("invoice", "jatuhTempo", "bayar", "terbit"),
+    pintas: RENTANG_PINTAS_DANA,
+    awal: [fsumSaringan.dari, fsumSaringan.sampai, fsumSaringan.dasar],
+    onApply: (dari, sampai, dasar) => {
+      Object.assign(fsumSaringan, { dari, sampai, dasar });
       fsumGambarHasil();
     },
   });
-  fsumGambarHasil();
+  fsumGambarHasil(semua);
 }
 
 /* Daftar saran untuk isian Customer: customer yang pernah diisi di

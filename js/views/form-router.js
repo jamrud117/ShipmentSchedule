@@ -5,6 +5,7 @@
 const PAGE_VIEWS = {
   accounts: "#viewAccounts",
   hscode: "#viewHsCode",
+  master: "#viewMaster",
   masterlist: "#viewMasterlist",
   banding: "#viewBanding",
   checker: "#viewChecker",
@@ -12,6 +13,7 @@ const PAGE_VIEWS = {
   schedule: "#viewList",
   docnum: "#viewDocNum",
   nameplate: "#viewNamePlate",
+  panduan: "#viewPanduan",
   form: "#viewForm",
 };
 
@@ -82,6 +84,8 @@ function showDocNumView() {
   if (typeof ttdBawaanMuat === "function") ttdBawaanMuat();
   // Daftar customer invoice & data pengisiannya (invoice-pihak.js)
   if (typeof invCustomerMuat === "function") invCustomerMuat();
+  // Master Data Customer & Supplier (master-data.js; sekali saja, sesudahnya realtime)
+  if (typeof masterMuat === "function") masterMuat();
   // Daftar PPJK Surat Kuasa (surat-bc.js)
   if (typeof suratPpjkMuat === "function") suratPpjkMuat();
   // Pengaturan Cetak CIPL tersimpan (cipl-atur.js)
@@ -101,6 +105,35 @@ function showFormView() {
 /* Form dibuka dari halaman lain untuk mengisi satu isian (Cek PIB/PEB ->
    bukaIsianJadwal, modal-fields.js): Kembali / sesudah Simpan pulang ke
    halaman itu, bukan ke daftar jadwal. */
+/* TAMBAH JADWAL -- tombol, pintasan N, Cari Cepat & Ringkasan. Di buku
+   Export ditanyakan dulu: Export atau Local Sale (24 Des 2026), karena
+   form & daftar jadwal tertautnya (CIPL, surat jalan) berbeda. */
+const ALAMAT_BARU_LOKAL = "#/new/lokal";
+function tambahJadwalBaru() {
+  if (activeMode !== "export" || !bolehBuka("form")) {
+    location.hash = "#/new";
+    return;
+  }
+  showPrompt({
+    title: tt("Tambah Jadwal", "Add Schedule"),
+    icon: "bi-calendar2-plus",
+    fields: [
+      {
+        key: "jenis",
+        type: "kartu",
+        label: tt("Barangnya dijual ke mana?", "Where are the goods sold?"),
+        options: [
+          { value: "export", label: "Export", icon: "bi-globe2", hint: tt("Ke luar negeri, memakai PEB serta B/L atau AWB.", "Abroad, with a PEB and a B/L or AWB.") },
+          { value: "lokal", label: "Local Sale", icon: "bi-truck", hint: tt("Domestik, dikirim dengan surat jalan tanpa PEB.", "Within Indonesia, sent with a delivery note and no PEB.") },
+        ],
+      },
+    ],
+    onSubmit: (v) => {
+      location.hash = v.jenis === "lokal" ? ALAMAT_BARU_LOKAL : "#/new";
+    },
+  });
+}
+
 let kembaliSesudahForm = "";
 function goBackToList() {
   const tujuan = kembaliSesudahForm || "#/";
@@ -115,16 +148,19 @@ const HALAMAN_HASH = {
   "#/ringkasan": "overview",
   "#/akun": "accounts",
   "#/hscode": "hscode",
+  "#/master": "master",
   "#/masterlist": "masterlist",
   "#/banding": "banding",
   "#/banding/biaya": "banding",
   "#/cek": "checker",
   "#/docnum": "docnum",
   "#/new": "form",
+  "#/new/lokal": "form",
 };
 function halamanDariHash(hash) {
   if (/^#\/edit\/.+/.test(hash)) return "form";
   if (/^#\/nameplate\/.+/.test(hash)) return "nameplate";
+  if (/^#\/panduan(\/|$)/.test(hash)) return "panduan";
   return HALAMAN_HASH[hash] || "schedule";
 }
 
@@ -165,11 +201,13 @@ function router() {
   }
 
   /* Halaman dari MODUL TUNDA (js/core/modul.js) menunggu modulnya --
-     biasanya sudah siap: dimuat di latar sejak aplikasi dibuka. Halaman
+     biasanya sudah siap: dimuat di latar sejak aplikasi dibuka (User Manual:
+     begitu halamannya dibuka pertama kali). Halaman
      yang sedang tampil dibiarkan sampai siap; router dijalankan ulang
      untuk alamat yang BERLAKU saat itu (pengguna bisa sudah pindah). */
-  if (MODUL_TUNDA_HALAMAN.has(halaman) && !modulTundaTermuat()) {
-    muatModulTunda().then(
+  const muatModul = pemuatModulHalaman(halaman);
+  if (muatModul) {
+    muatModul().then(
       () => {
         if (halamanDariHash(location.hash || "#/") === halaman) router();
       },
@@ -203,6 +241,12 @@ function router() {
     return;
   }
 
+  // Master Data: Customer & Supplier
+  if (hash === "#/master") {
+    showMasterView();
+    return;
+  }
+
   // Masterlist: kuota fasilitas & realisasinya
   if (hash === "#/masterlist") {
     showMasterlistView();
@@ -212,6 +256,12 @@ function router() {
   // Banding Quotation: invoice vendor vs semua invoice yang sudah diinput, & tab Hitung Biaya (khusus EXIM)
   if (halaman === "banding") {
     showBandingView(hash === "#/banding/biaya" ? "biaya" : "banding");
+    return;
+  }
+
+  // User Manual: terbuka untuk semua peran
+  if (halaman === "panduan") {
+    showPanduanView(hash);
     return;
   }
 
@@ -236,9 +286,11 @@ function router() {
     return;
   }
 
-  // Tambah Jadwal
-  if (hash === "#/new") {
-    renderFormPage(null);
+  // Tambah Jadwal; "/lokal" = jadwal Local Sale di buku Export (tambahJadwalBaru)
+  if (hash === "#/new" || hash === ALAMAT_BARU_LOKAL) {
+    const lokal = hash === ALAMAT_BARU_LOKAL;
+    if (lokal && activeMode !== "export") switchMode("export");
+    renderFormPage(null, lokal);
     return;
   }
 
@@ -337,6 +389,7 @@ function joinPackageFields() {
 function terapkanLabelForm() {
   const lbl = ML();
   $("#lblDocNo").textContent = lbl.docNo;
+  $("#fDocNo").placeholder = activeMode === "export" ? tt("Nomor PEB", "PEB number") : t("ph.nomor.sppb");
   $("#lblDocDate").textContent = lbl.docDate;
   $("#lblParty").textContent = lbl.party;
   $("#lblFactoryDate").textContent = lbl.factoryDate;
@@ -345,6 +398,15 @@ function terapkanLabelForm() {
   $("#lblDestination").textContent = lbl.destination;
   $("#lblActual").textContent = lbl.actual;
   $("#dutySection").classList.toggle("d-none", !lbl.showDuty);
+  // Label & isian menurut Export / Local Sale (jenis-jual.js), berikut judul formnya
+  terapkanJenisJualForm();
+}
+function tulisJudulForm() {
+  const lbl = ML();
+  const lokal = formLokal();
+  $("#modalTitle").textContent = $("#fId").value
+    ? lokal ? tt("Edit Jadwal Local Sale", "Edit Local Sale Schedule") : lbl.modalTitleEdit
+    : lokal ? tt("Tambah Jadwal Local Sale", "Add Local Sale Schedule") : lbl.modalTitleNew;
 }
 
 /* JADWAL YANG SEDANG DIUBAH, DIUBAH JUGA OLEH PENGGUNA LAIN (pembaruan
@@ -591,11 +653,11 @@ $("#btnFormRemoteMuat")?.addEventListener("click", () => {
   showToast(tt("Form dimuat ulang dengan versi terbaru jadwal ini.", "The form was reloaded with the latest version of this schedule."), "success");
 });
 
-function renderFormPage(id) {
-  const lbl = ML();
+function renderFormPage(id, lokal) {
   lepasTandaFormDiubahLain();
   // Riwayat "field ini diisi oleh sumber mana" direset tiap form dibuka (pembaca dokumen = modul tunda)
   if (typeof resetImportFieldOrigins === "function") resetImportFieldOrigins();
+  if (typeof masterMuat === "function") masterMuat(); // nama perusahaan & datanya (master-data.js)
   // Dropdown status hanya menampilkan status yang berlaku di section ini (requirement D)
   const curStatus = id
     ? (currentList().find((x) => x.id === id) || {}).status || "process"
@@ -611,7 +673,7 @@ function renderFormPage(id) {
   /* Import: terjumlah otomatis dari kolom Kemasan tiap barang, jadi
      dikunci. Export: diisi manual. */
   $("#fPackage").readOnly = isImport;
-  $("#fPackage").placeholder = isImport ? tt("Terjumlah otomatis", "Summed automatically") : tt("Cth: 4 BOX", "e.g. 4 BOX");
+  $("#fPackage").placeholder = isImport ? tt("Terjumlah otomatis", "Summed automatically") : tt("mis. 4 BOX", "e.g. 4 BOX");
   $("#fPackage").title = isImport
     ? t("v.otomatis.dari.total.jumlah.kemasan.semua.baran")
     : "";
@@ -636,7 +698,6 @@ function renderFormPage(id) {
     const s = currentList().find((x) => x.id === id);
     dokInvoiceDibuka = dokInvoiceJadwal(s);
     const invoice1 = dokInvoiceDibuka[0] || {};
-    $("#modalTitle").textContent = lbl.modalTitleEdit;
     $("#fId").value = s.id;
     $("#fDocNo").value = s.docNo || "";
     $("#fDocDate").value = s.docDate || "";
@@ -713,8 +774,8 @@ function renderFormPage(id) {
     if (s.mode !== "export") siapkanTarifBarangForm(draftItems, s.tarif);
     draftStops = JSON.parse(JSON.stringify(s.routeStops || []));
     sidikAsalForm = sidikIsiJadwal(s.items, s.routeStops, s.id);
+    isiJenisJualForm(s);
   } else {
-    $("#modalTitle").textContent = lbl.modalTitleNew;
     $("#fId").value = "";
     [
       "fDocNo",
@@ -766,6 +827,7 @@ function renderFormPage(id) {
     sidikAsalForm = null;
     draftDokPelengkap = dokPelengkapKosong();
     draftDataPabean = {};
+    isiJenisJualForm(null, lokal);
   }
   /* Bea & Pajak Impor otomatis atau manual -- ditentukan SEBELUM apa pun
      menghitung ulang (renderItemTable di bawah memanggil recalcCustoms).
@@ -775,7 +837,7 @@ function renderFormPage(id) {
   // Lampiran yang dilepas & progres hasil impor milik form sebelumnya dibuang
   berkasDilepasForm = [];
   resetProgresImporForm();
-  applyTransportLabels();
+  terapkanJenisJualForm(); // termasuk label moda (applyTransportLabels)
   applyDelayFieldVisibility();
   resetSelarasTiba();
   tandaiTanggalBlTersimpan();
@@ -798,10 +860,9 @@ function renderFormPage(id) {
   renderDokPelengkapForm();
   // Invoice & Packing List ke-2 dst. + barang tiap invoice (invoice-form.js)
   bukaInvoiceForm(dokInvoiceDibuka);
-  // Nama Shipper/Buyer: daftarnya tertutup, keterangan "nama baru" mengikuti isinya (pilih-pihak.js)
-  if (typeof siapkanPilihPihak === "function") siapkanPilihPihak();
   // Data PIB/PEB: nilai bawaan diisikan sesudah moda & Supplier/Customer terpasang
   bukaDataPabeanForm();
+  siapkanPihakJadwal();
   // SKB PPh bawaan terbaru (pengguna lain bisa saja sudah menggantinya) -- tidak ditunggu (skb-bawaan.js)
   if (typeof skbBawaanMuat === "function") skbBawaanMuat();
   // No. & Tanggal Packing List baru terisi di atas: pasangan Invoice / Packing List ditandai sekarang
@@ -1004,7 +1065,8 @@ function etdIkutTanggalBl() {
 
 /* PENANDA LANGKAH & KELENGKAPAN */
 function syncFormStep() {
-  const tabs = $$("#detailTabs .nav-link");
+  // Local Sale: tanpa tab Kepabeanan & Data PEB (jenis-jual.js)
+  const tabs = $$("#detailTabs li:not(.d-none) .nav-link");
   const idx = Math.max(
     0,
     tabs.findIndex((b) => b.classList.contains("active")),
@@ -1014,11 +1076,32 @@ function syncFormStep() {
   $$("#formStepDots .form-progress-dot").forEach((d, i) => {
     d.classList.toggle("is-done", i < idx);
     d.classList.toggle("is-current", i === idx);
+    d.classList.toggle("d-none", i >= tabs.length);
   });
+}
+
+/* ETA yang lebih awal dari ETD (tanggal revisinya, kalau ada) hampir pasti
+   salah tanggal -- dokumennya sendiri bisa salah tulis -- dan membuat Est.
+   Delivery terhitung dari tanggal yang keliru. Udara: selisih sehari
+   dibiarkan, penerbangan yang melewati garis tanggal memang tiba di
+   tanggal sebelumnya. */
+function tandaiEtaSebelumEtd() {
+  const ket = $("#etaBedaKet");
+  if (!ket) return;
+  const kotak = (id) => ($("#" + id + "Update").value ? $("#" + id + "Update") : $("#" + id));
+  const etd = kotak("fEtd"), eta = kotak("fEta");
+  const batas = etd.value && ($("#fTransport").value === "udara" ? addDaysISO(etd.value, -1) : etd.value);
+  const salah = !!eta.value && eta.value < batas;
+  ket.hidden = !salah;
+  ket.textContent = salah
+    ? tt(`ETA (${fmtDate(eta.value)}) lebih awal dari ETD (${fmtDate(etd.value)}). Periksa lagi tanggalnya.`, `The ETA (${fmtDate(eta.value)}) is earlier than the ETD (${fmtDate(etd.value)}). Check the dates.`)
+    : "";
+  ["fEta", "fEtaUpdate"].forEach((id) => $("#" + id).classList.toggle("is-beda", salah && eta.id === id));
 }
 
 // Syarat yang dipakai di sini SAMA PERSIS dengan yang diperiksa btnSaveShipment sebelum menyimpan
 function syncFormValidity() {
+  tandaiEtaSebelumEtd();
   const el = $("#formValidity");
   if (!el) return;
   const kurang = [];
@@ -1040,7 +1123,7 @@ function syncFormValidity() {
 }
 
 // Dipantau terus supaya penandanya tidak pernah basi.
-["fEtd", "fEta", "fRouteType"].forEach((idf) => {
+["fEtd", "fEta", "fEtdUpdate", "fEtaUpdate", "fTransport", "fRouteType"].forEach((idf) => {
   const el = $("#" + idf);
   if (el) el.addEventListener("change", syncFormValidity);
 });

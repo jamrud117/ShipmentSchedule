@@ -351,7 +351,7 @@
   gap: var(--sp-3);
   padding: 4px 0;
   font-size: var(--t-sm);
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
 }
 .pred-step-src {
   margin-left: 6px;

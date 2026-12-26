@@ -268,7 +268,7 @@
    jaraknya lebih lega daripada bawaan Bootstrap. */
 .modal-header {
   padding: var(--sp-5) var(--sp-6) var(--sp-3);
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
 }
 .modal-title {
   font-size: var(--t-lg);
@@ -650,110 +650,6 @@ body:not(.punya-kerangka) .toast-stack {
   }
 }
 
-/* Menu "Samakan ke Bawah" (kepala Daftar Barang & tombol ⤓ tiap baris):
-   Seluruh Baris, lalu tiap kolom yang berbeda di baris-baris bawahnya --
-   namanya, nilai baris sumber, jumlah baris yang berubah. */
-.samakan-menu {
-  min-width: 0;
-  max-width: min(360px, calc(100vw - 32px));
-  max-height: min(70vh, 520px);
-  overflow-y: auto;
-}
-.samakan-menu .samakan-menu-butir {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 12px;
-  align-items: center;
-  white-space: normal;
-}
-.samakan-menu-kolom {
-  font-weight: 600;
-  color: var(--ink);
-}
-.samakan-menu-penuh .samakan-menu-kolom {
-  color: var(--tp-700);
-}
-/* Lebar menu = tulisan terpanjangnya: nama isian, nilainya, atau baris
-   pintasan. Daftar kolom di bawah "Seluruh Baris" dan keterangan di kaki
-   menu mengikuti lebar itu, tidak ikut melebarkannya (width: 0) -- jadi
-   dibungkus, bukan dipotong. */
-.samakan-menu-nilai {
-  grid-column: 1;
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--t-xs);
-  color: var(--n-500);
-}
-.samakan-menu-penuh .samakan-menu-nilai,
-.samakan-menu-tip {
-  width: 0;
-  min-width: 100%;
-  white-space: normal;
-}
-.samakan-menu-jumlah {
-  grid-column: 2;
-  grid-row: 1 / span 2;
-  font-size: var(--t-xs);
-  color: var(--n-500);
-  white-space: nowrap;
-}
-.samakan-menu-kosong,
-.samakan-menu-kaki {
-  margin: 0;
-  padding: var(--sp-2) var(--sp-3);
-  font-size: var(--t-xs);
-  color: var(--n-500);
-}
-.samakan-menu-tip {
-  margin: 0;
-}
-/* Pintasan: satu per baris, tombolnya rata di kiri */
-.samakan-menu-pintasan {
-  display: grid;
-  grid-template-columns: auto minmax(max-content, 1fr);
-  gap: 4px 8px;
-  align-items: center;
-  margin: 6px 0 0;
-}
-.samakan-menu-pintasan dt,
-.samakan-menu-pintasan dd {
-  margin: 0;
-  font-weight: 400;
-}
-.samakan-menu-pintasan kbd {
-  padding: 1px 4px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  background: var(--n-50);
-  color: var(--n-600);
-  font-size: 0.65rem;
-}
-@media (pointer: coarse) {
-  .samakan-menu-pintasan {
-    display: none;
-  }
-}
-/* Menu tombol ⤓ (salin-baris.js): sebuah jangkar tak terlihat tepat di atas
-   tombol yang ditekan -- satu menu untuk semua daftar */
-.salin-menu {
-  position: fixed;
-  z-index: 1047;
-  pointer-events: none;
-}
-.salin-menu > .dropdown-menu {
-  pointer-events: auto;
-}
-.salin-menu-jangkar {
-  position: absolute;
-  inset: 0;
-  padding: 0;
-  border: 0;
-  background: none;
-  opacity: 0;
-}
-
 /* Sel yang baru disamakan / dikembalikan berkedip sebentar */
 .is-disamakan {
   animation: samakan-sorot 1.4s var(--ease);
@@ -952,8 +848,8 @@ body:not(.punya-kerangka) .toast-stack {
                     laptop 1366px yang diskalakan 125% (bawaan Windows)
                     lebarnya 1093px -- dengan ambang 1200 laptop itu
                     jatuh ke dua kolom dan tiap isian melebar 500px.
-     768 - 1079px   dua per baris; .s6/.s9 jadi selebar baris.
-     < 768px        satu per baris.
+     560 - 1079px   dua per baris; .s6/.s9 jadi selebar baris.
+     < 560px        satu per baris (ponsel).
    Aturan pelebar khusus (mis. Forwarder saat Kontainer disembunyikan)
    hanya berlaku di layar lebar -- lihat blok min-width: 1080px.
 ================================================================== */
@@ -1012,7 +908,7 @@ body:not(.punya-kerangka) .toast-stack {
     grid-row: auto;
   }
 }
-@media (max-width: 767.98px) {
+@media (max-width: 559.98px) {
   .fgrid > *,
   .fgrid > .s2,
   .fgrid > .s4 {
@@ -1126,6 +1022,26 @@ body:not(.punya-kerangka) .toast-stack {
   flex: 0 1 auto;
   column-gap: 18px;
 }
+/* Tablet & jendela sempit: keempat tanggal Import tidak muat sebaris, jadi
+   dua-dua dan sejajar -- bukan tiga lalu satu. Lebih sempit lagi (< 720px)
+   begitu juga isian rutenya. */
+@media (min-width: 560px) and (max-width: 919.98px) {
+  body.mode-import .fl-rute > .fl-tanggal {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (min-width: 560px) and (max-width: 719.98px) {
+  body.mode-export .fl-rute > .fl-tanggal {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #viewForm:not(.is-lokal) .fl-rute-isian > * {
+    flex: 1 1 calc(50% - 9px);
+  }
+}
 
 /* PENGALIH AUTO / MANUAL (.fl-mode) -- di bawah kotak ETA & Estimated
    Delivery. Dulu dua tombol 26px di samping label: kepala kelompoknya
@@ -1193,14 +1109,22 @@ body:not(.punya-kerangka) .toast-stack {
 .fl-bertanggal > :has(> input[data-kotak-tanggal], > input[type="date"]) {
   flex: 0 0 auto;
 }
-/* Pasangan di sel sempit (Nomor + Tanggal Transaksi PIB; Tgl. Barang Masuk +
-   Tgl. Pengiriman + Tenggat PR): isiannya boleh menyempit sampai 100px
-   sebelum tanggalnya turun ke bawah. */
+/* Pasangan di sel sempit (Nomor + Tanggal Transaksi PIB): isiannya boleh
+   menyempit sampai 100px sebelum tanggalnya turun ke bawah. */
 .fl-bertanggal--rapat > * {
   flex-basis: 100px;
 }
+/* Isian utama + sekelompok tanggal (PR: Tujuan | Barang Masuk, Pengiriman,
+   Tenggat): sisa baris untuk isian utamanya; tidak muat -> kelompoknya turun
+   utuh, tidak tercecer satu per satu */
+.fl-berkelompok > :first-child {
+  flex-grow: 100;
+}
+.fl-berkelompok > .fl-bertanggal {
+  flex-basis: 384px;
+}
 
-/* PONSEL (< 768px): TANGGAL SELEBAR BARIS. Di layar ini semua isian
+/* PONSEL (< 560px): TANGGAL SELEBAR BARIS. Di layar ini semua isian
    bertumpuk satu per baris dan selebar baris; kotak tanggal yang selebar
    isinya menyisakan separuh layar kosong di kanannya -- di baris tanggal
    (ETD, ETA, Estimated Delivery, In Factory, Update ETA/ETD, terminal
@@ -1217,7 +1141,7 @@ body:not(.punya-kerangka) .toast-stack {
        dan baris label itulah ruang kosongnya.
    Sesudah aturan .fl-bertanggal di atas dengan sengaja: kekhususannya
    sama, yang belakangan menang. */
-@media (max-width: 767.98px) {
+@media (max-width: 559.98px) {
   .fl-tanggal > *,
   .fl-bertanggal > *,
   .fl-rute > :is(.fl-rute-isian, .fl-tanggal),
@@ -1284,8 +1208,7 @@ body:not(.punya-kerangka) .toast-stack {
    menempel ke table.item-table, jadi di tempat lain tombol ini tampil
    sebagai tombol bawaan peramban -- kotak abu-abu bergaris hitam.
 ================================================================== */
-.rm-row,
-.baris-salin {
+.rm-row {
   flex: 0 0 auto;
   display: inline-grid;
   place-items: center;
@@ -1305,42 +1228,6 @@ body:not(.punya-kerangka) .toast-stack {
 .rm-row:hover {
   background: var(--w-bg-fdeaea);
   border-color: var(--s-danger-line);
-}
-
-/* SALIN BARIS KE BAWAH (⤓, js/features/salin-baris.js): tanpa bingkai, di
-   kiri tombol hapus tiap baris yang masih punya baris di bawahnya. Begitu
-   barisnya lebih dari satu (.ada-salin) lajur tombolnya melebar di SEMUA
-   baris -- [⤓][x] -- jadi kolom isian & tombolnya tetap lurus. */
-.baris-salin {
-  border-color: transparent;
-  background: transparent;
-  color: var(--n-500);
-  font-size: 0.95rem;
-}
-.baris-salin:is(:hover, :focus-visible, [aria-expanded="true"]) {
-  border-color: var(--border);
-  background: var(--p-50);
-  color: var(--tp-700);
-}
-.baris-aksi {
-  display: inline-grid;
-  grid-template-columns: repeat(2, 30px);
-  gap: 4px;
-  align-items: center;
-  vertical-align: middle;
-}
-.baris-aksi > .baris-salin {
-  grid-area: 1 / 1;
-}
-.baris-aksi > :not(.baris-salin) {
-  grid-area: 1 / 2;
-}
-/* Deret tombol yang sudah ada (terminal transit, foto lampiran): paling kiri */
-:is(.route-stop-actions, .sl-aksi) > .baris-salin {
-  order: -1;
-}
-.ada-salin {
-  --lajur-aksi: 64px;
 }
 
 /* ==================================================================
@@ -2001,9 +1888,18 @@ body:not(.punya-kerangka) .toast-stack {
   font-size: 0.72rem;
 }
 /* Di kepala panel (judul + tombol di kanan) & baris tombol aksi */
-.panel-head > .ck {
+.panel-head > :is(.ck, .ck-wadah) {
   margin-left: calc(6px - var(--sp-3));
   margin-right: auto;
+}
+.panel-head > .ck-wadah > .ck {
+  margin-left: 0;
+}
+.panel-head h2 > :is(.ck, .ck-wadah) {
+  margin-left: -2px;
+}
+.panel-head h2 > .ck-wadah > .ck {
+  margin-left: 0;
 }
 .fl-aksi > .ck {
   align-self: center;

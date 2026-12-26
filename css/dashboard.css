@@ -189,11 +189,8 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   flex: 0 0 auto;
 }
 
-/* Dropdown basis tanggal (ETA/ETD/Estimasi Delivery) dengan ikon di
-   kirinya, dibungkus supaya jadi SATU kotak (ikon + select) — sama
-   seperti pola .search-box (ikon + input) di sebelahnya, bukan select
-   polos seperti #filterStatus, karena kotak ini butuh ikon truk untuk
-   membedakan dirinya dari saringan status yang bentuknya mirip. */
+/* Dropdown berikon (jenis penjualan): SATU kotak (ikon + select), sama
+   seperti pola .search-box (ikon + input). */
 .basis-select-wrap {
   position: relative;
   flex: 0 0 auto;
@@ -222,21 +219,14 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   background-size: 15px;
 }
 
-/* Rentang tanggal — ikon + dua tanggal + tombol hapus dalam satu
-   kotak. Basis ETA/ETD/Estimasi Delivery sengaja dropdown TERPISAH di
-   sebelahnya, supaya bisa dipilih tanpa membuka kotak tanggal dulu.
-   Tinggi & radius disamakan dengan .control-select di sebelahnya
-   supaya sejajar rapi di baris yang sama. */
-/* PEMILIH RENTANG TANGGAL — kalender dua bulan (lihat
-   date-range-picker.js). #filterDateFrom/To yang sesungguhnya
-   dipakai getFiltered() disembunyikan di sini (.d-none pada elemen
-   itu sendiri) — yang tampil cuma tombol pemicu & panel kalendernya. */
+/* PEMILIH RENTANG TANGGAL (js/features/date-range-picker.js), sama di papan
+   jadwal, riwayat Pengajuan Dana, Summary & Export Excel: pemicu berisi
+   saringan yang berlaku, × di ujungnya untuk melepasnya, dan panel kalender
+   yang juga memuat pilihan tanggal mana yang disaring (.drp-jenis). */
 .date-range-picker {
   position: relative;
   flex: 0 0 auto;
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  min-width: 0;
 }
 .date-range-trigger {
   display: flex;
@@ -264,6 +254,17 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
 .date-range-trigger:not(.has-value) {
   color: var(--n-500);
 }
+/* Rentang terisi: panahnya berganti × (.date-range-clear, di atas pemicu) */
+.date-range-trigger.has-value {
+  padding-right: 34px;
+}
+.date-range-trigger.has-value .date-range-trigger-caret {
+  display: none;
+}
+.date-range-trigger-teks {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .date-range-trigger-icon {
   width: 26px;
   height: 26px;
@@ -290,30 +291,31 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   transform: rotate(180deg);
 }
 .date-range-clear {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  translate: 0 -50%;
   width: 24px;
   height: 24px;
   padding: 0;
   border: 0;
-  border-radius: var(--r-xs);
+  border-radius: 999px;
   background: transparent;
   display: grid;
   place-items: center;
-  line-height: 1;
   color: var(--n-500);
   font-size: 0.72rem;
-  flex: 0 0 auto;
 }
-.date-range-clear i {
-  display: block;
-  line-height: 1;
+.date-range-clear:hover {
+  background: var(--n-100);
+  color: var(--ink);
 }
 
-/* Panel kalender. z-index disamakan dengan .dropdown-menu Bootstrap
-   (1000-an) supaya tidak ketiban elemen lain di halaman. */
+/* Panel kalender; tempatnya dihitung posisikan() di date-range-picker.js.
+   z-index disamakan dengan .dropdown-menu Bootstrap (1000-an) supaya tidak
+   ketiban elemen lain di halaman. */
 .drp-popover {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 0;
+  position: fixed;
   z-index: 1030;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -337,11 +339,10 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
    diketik langsung (format apa pun), tidak harus diklik satu per satu.
    Kotaknya bertipe teks ber-data-kotak-tanggal (js/ui/date-input.js);
    tanpa ikon kalender karena kalendernya terbuka tepat di bawahnya. */
-/* Kotak Dari & Sampai SELEBAR KALENDERNYA (190px, .drp-grid) dan
-   berjarak sama (--sp-5): Dari tepat di atas bulan pertama, Sampai di
-   atas bulan kedua, tanda "–" di tengah celahnya. Dulu lebar alami
-   kotak isian (±240px) yang menentukan lebar panel -- panelnya melebar
-   & tumpah keluar layar. */
+/* DUA LAJUR SAMA LEBAR dari atas ke bawah: kotak Dari & Sampai, nama
+   bulan, dan kalendernya memakai lebar dasar (190px) & celah (--sp-5) yang
+   sama, lalu melebar bersama bila jalan pintasnya lebih panjang. Tanda "–"
+   selalu di tengah celahnya. */
 .drp-typed {
   position: relative;
   display: flex;
@@ -350,7 +351,7 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   margin-bottom: var(--sp-3);
 }
 .drp-typed-field {
-  flex: 0 0 190px;
+  flex: 1 1 190px;
   min-width: 0;
   display: flex;
   flex-direction: column;
@@ -388,11 +389,8 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   transform: translateX(-50%);
   color: var(--n-400);
 }
-/* Nama bulan TEPAT DI TENGAH KALENDERNYA: deret label bersusun sama
-   persis dengan deret kalender (190px + celah --sp-5); tombol bulan
-   sebelum / sesudah menempel di ujung kiri & kanan baris (absolut), di
-   ruang kosong samping nama bulan -- bukan lagi kotak sendiri yang
-   mendorong label menjauh dari kalendernya. */
+/* Nama bulan di tengah kalendernya; tombol bulan sebelum / sesudah
+   menempel di ujung baris (absolut), jadi tidak mendorong namanya. */
 .drp-header {
   position: relative;
   margin-bottom: var(--sp-3);
@@ -427,7 +425,7 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   gap: var(--sp-5);
 }
 .drp-month-label {
-  flex: 0 0 190px;
+  flex: 1 1 190px;
   font-weight: 700;
   color: var(--ink);
   line-height: 30px;
@@ -438,7 +436,7 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   gap: var(--sp-5);
 }
 .drp-grid {
-  width: 190px;
+  flex: 1 1 190px;
 }
 .drp-dow-row {
   display: grid;
@@ -475,7 +473,9 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
     height: 36px;
   }
 }
-.drp-day:hover {
+/* Tanggal terpilih tidak ikut: angkanya putih, hilang di atas biru muda --
+   di layar sentuh sorotan ini menetap sesudah tanggalnya ditekan */
+.drp-day:not(.drp-day--endpoint):hover {
   background: var(--p-50);
 }
 .drp-day--muted {
@@ -490,6 +490,16 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   background: var(--p-50);
   border-radius: 0;
 }
+/* Dua kalender berdampingan: tanggal pengisi yang ada di kalender sebelahnya
+   (28 Des di kalender Januari) tidak ikut ditandai */
+@media (min-width: 768px) {
+  .drp-grid:not(.drp-grid--second) .drp-week:not(:nth-child(2)) > .drp-day--muted:not(:hover),
+  .drp-grid--second .drp-week:nth-child(2) > .drp-day--muted:not(:hover) {
+    background: transparent;
+    color: var(--text-placeholder);
+    font-weight: 400;
+  }
+}
 .drp-footer {
   display: flex;
   align-items: center;
@@ -498,6 +508,14 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   margin-top: var(--sp-4);
   padding-top: var(--sp-3);
   border-top: 1px solid var(--border);
+}
+/* Tanggal yang disaring (Est. Delivery, Jatuh Tempo, ...) di ujung kiri, Reset & Terapkan di kanan */
+.drp-jenis {
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-right: auto;
+  border-radius: var(--r-sm);
+  color: var(--ink);
 }
 .drp-reset {
   border: 0;
@@ -511,27 +529,12 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   color: var(--ink);
 }
 .drp-apply {
-  border: 0;
-  border-radius: var(--r-sm);
-  background: var(--p-600);
-  color: #fff;
-  font-size: var(--t-sm);
-  font-weight: 700;
-  padding: 9px 20px;
-}
-.drp-apply:hover {
-  background: var(--p-700);
+  height: 36px;
+  padding: 0 18px;
 }
 
-/* Tombol cepat "Hari Ini" / "Minggu Ini" / "Minggu Depan" — cuma jalan
-   pintas mengisi filterDateFrom/To (lihat quick-filters.js), BUKAN
-   saringan sendiri.
-
-   Sengaja begitu: saringan yang jadi kondisi AND tersendiri gampang
-   diam-diam bentrok dengan saringan lain sampai menghasilkan daftar
-   kosong tanpa keterangan. Tombol yang cuma mengisi kotak tanggal yang
-   SAMA dengan yang bisa diketik manual tidak punya celah itu sama
-   sekali. Wadahnya .drp-quick-row, di dalam panel kalender. */
+/* Jalan pintas (Hari Ini, Bulan Ini, ...): mengisi rentang yang SAMA dengan
+   yang bisa diketik, bukan saringan sendiri yang bisa diam-diam bentrok. */
 .quick-date-btn {
   height: 32px;
   padding: 0 12px;
@@ -642,7 +645,7 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
     max-width: none;
     flex: 1 1 160px;
   }
-  /* Saringan status & basis tanggal menyusut ikut ruang; teksnya
+  /* Saringan status & jenis penjualan menyusut ikut ruang; teksnya
      terpotong masih terbaca, tombol yang terpotong tidak. */
   .control-select,
   .basis-select-wrap select {
@@ -654,13 +657,15 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
      terbaca walau terpotong. Dropdown status tidak boleh — isinya cuma
      satu kata, sekali terpotong jadi tidak berarti. */
   .date-range-trigger {
-    flex: 0 1 auto;
     min-width: 0;
+    max-width: 100%;
   }
-  .date-range-trigger span:not(.date-range-trigger-icon) {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+  /* "In Factory: 01 – 22 Des 2026" turun ke baris kedua, bukan "..." */
+  .date-range-trigger-teks {
+    line-height: 1.2;
+    text-align: left;
+    text-wrap: balance;
+    white-space: normal;
   }
   /* Label tombol disembunyikan — ia memakan lebih dari sepertiga
      bilah, dan ikon plus sudah dikenali. Judulnya tetap lewat tooltip. */
@@ -681,49 +686,15 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
 }
 
 /* ==================================================================
-   MOBILE  (<= 767px)
-
-   Di lebar ini menjejalkan dua kendali dalam satu baris selalu
-   berakhir sempit di kedua-duanya. Jadi tiap baris diberi SATU tugas:
-
-     [    IMPORT    |    EXPORT    ]
-     [ rentang tanggal ................... ]
-     [ basis tanggal ...................... ]
-     [ cari .............................. ]
-     [ status ............................ ]
-     [ ⋯ |      + Tambah Jadwal           ]
-
-   (Hari Ini/Minggu Ini/Minggu Depan tidak perlu diatur di sini —
-   sudah pindah ke DALAM panel kalender, .drp-quick-row, yang urusan
-   lebarnya sendiri ada di bawah.)
-
-   Lebih tinggi, tapi tiap sasaran cukup besar untuk ujung jari dan
-   tidak ada yang terpotong.
-
-   BARIS TOMBOL DULU HAMPIR KOSONG. Dua tombol kecil didorong ke
-   kanan oleh `margin-left: auto`, menyisakan sekitar 70% baris itu
-   melompong — satu baris penuh terpakai untuk dua ikon. Sekarang
-   tombol utamanya melebar mengisi baris tersebut, dan karena melebar
-   ia sanggup membawa tulisannya lagi: "+" sendirian tidak menjelaskan
-   apa yang akan ditambahkan.
+   MOBILE  (<= 767px): sakelar buku selebar baris; kotak cari jadi ikon di
+   samping judul dan melebar saat dipakai; rentang tanggal, jenis penjualan
+   & menu "..." sebaris di papannya (peta-laut.css).
 ================================================================== */
 @media (max-width: 767px) {
   .controlbar {
     position: static;
   }
 
-  /* MOBILE — PADAT, bukan satu kendali per baris.
-
-     Menumpuk tiap kendali jadi barisnya sendiri membuat bilah ini
-     setinggi enam baris sebelum satu kartu pun terlihat. Di sini yang
-     jarang diubah dikecilkan jadi ikon, dan yang sering dibaca
-     (saringan status, basis tanggal) tetap bertulisan:
-
-       [    IMPORT     |     EXPORT     ]
-       [ 🔍 ] [ status ........................ ]
-       [ 📅 ] [ basis ......................... ]
-       [ ⋯  ] [ + Tambah Jadwal ............... ]
-  */
   .controlbar-box {
     gap: 10px;
     padding: 12px;
@@ -779,44 +750,12 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
     min-width: 0;
   }
 
-  /* RENTANG TANGGAL — ikon saja SELAMA BELUM ADA rentang dipilih.
-     Begitu dipilih, tanggalnya muncul (kelas .has-value dari
-     drpSyncTriggerFromFilter) — rentang yang sedang aktif terlalu
-     penting untuk disembunyikan di balik ikon. */
-  /* Aturan pemicu-jadi-ikon di bawah ini DIBATASI ke .controlbar
-     (halaman Jadwal). Ditulis dengan kelas umum, ia ikut mengecilkan
-     pemilih rentang di tempat lain (tab Summary Pengajuan Dana) jadi
-     kotak ikon 44px -- sementara teksnya, yang di sini disembunyikan
-     lewat ID khusus Jadwal, meluber keluar kotak itu. */
-  .controlbar .date-range-picker {
-    margin-left: 0;
-  }
-  .controlbar .date-range-trigger:not(.has-value) #dateRangeTriggerText,
-  .controlbar .date-range-trigger:not(.has-value) .date-range-trigger-caret {
-    display: none;
-  }
-  /* Begitu isinya tinggal ikon, latar abu-abu di balik ikonnya jadi
-     "tombol di dalam tombol" -- dilepas supaya yang terlihat cuma satu
-     kotak. */
-  .controlbar .date-range-trigger:not(.has-value) .date-range-trigger-icon {
-    background: transparent;
-    width: auto;
-    height: auto;
-  }
-
-  /* SATU RAIL IKON DI KIRI.
-
-     Cari, rentang tanggal, dan "aksi lain" bertumpuk sekolom di tepi
-     kiri. Ketiganya datang dari komponen yang berbeda dan bawaannya
-     beda-beda -- pil, kotak membulat, dan tombol ikon -- jadi kalau
-     tidak disamakan di sini, kolomnya terlihat seperti tiga tombol
-     asing yang kebetulan bertumpuk. Ukuran & radiusnya dikunci sama. */
-  .controlbar .search-box,
-  .controlbar .date-range-picker {
+  /* Cari & "aksi lain" jadi tombol ikon berukuran & beradius sama
+     (rentang tanggal: peta-laut.css, menurut lebar papannya) */
+  .controlbar .search-box {
     flex: 0 0 44px;
   }
   .controlbar .search-box input[type="text"],
-  .controlbar .date-range-trigger:not(.has-value),
   .controlbar-tail .btn-more {
     width: 44px;
     min-width: 44px;
@@ -824,6 +763,9 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
     min-height: 44px;
     padding: 0;
     border-radius: var(--r-sm);
+  }
+  /* Tombolnya saja: di kotak cari, grid memusatkan juga ketikannya */
+  .controlbar-tail .btn-more {
     display: grid;
     place-items: center;
   }
@@ -857,7 +799,7 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
     padding: 0 34px 0 32px;
     display: block;
   }
-  /* Basis tanggal mengisi sisa baris di sebelah ikon kalender. */
+  /* Dropdown saringan mengisi sisa barisnya */
   .basis-select-wrap {
     flex: 1 1 0;
     min-width: 0;
@@ -865,25 +807,10 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   .basis-select-wrap select {
     width: 100%;
   }
-  /* Panel kalender: satu bulan saja (dua bulan berdampingan seperti di
-     layar besar tidak akan muat di lebar ini), dan lebarnya mengikuti
-     tombol pemicu alih-alih lebar tetap dua kolom. Dibuka sebagai
-     lembar yang menempel di bawah tombolnya sendiri (masih di dalam
-     alur halaman via position: absolute yang sama), bukan modal layar
-     penuh — cukup untuk satu bulan dan tetap terasa seperti bagian
-     dari bilah kendali, bukan halaman terpisah. */
-  /* Lebarnya diikat ke LAYAR, bukan ke pembungkusnya.
-
-     Di lebar ini .date-range-picker menyusut jadi tombol ikon 44px.
-     Popover yang position: absolute mengambil lebar dari pembungkus
-     itu, jadi `left:0; right:0` menghasilkan panel selebar 44px dan
-     seluruh isinya (kalender 280px) tumpah keluar kotak putihnya.
-
+  /* Panel kalender: satu bulan, selebar layar (paling lebar 340px).
      max-height + .drp-grids yang menggulir menjaga panel tetap muat di
      layar pendek tanpa membuat Reset/Terapkan ikut terdorong keluar. */
   .drp-popover {
-    left: 0;
-    right: auto;
     width: calc(100vw - 32px);
     max-width: 340px;
     max-height: 78vh;
@@ -906,18 +833,11 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   .drp-grids {
     justify-content: center;
   }
-  /* Satu bulan saja di layar sempit -- berlaku untuk SEMUA pemilih
-     rentang: label bulan kedua disembunyikan lewat kelas (pemilih
-     buatan buatRentangTanggal tidak punya #drpMonthLabel1). */
   .drp-grid--second,
-  #drpMonthLabel1,
   .drp-month-label--second {
     display: none;
   }
-  /* Satu bulan: namanya di tengah panel (= di tengah kalendernya),
-     kotak Dari & Sampai berbagi lebar panel. */
   .drp-month-label {
-    flex: 1 1 auto;
     line-height: 44px;
   }
   .drp-typed-field {
@@ -928,7 +848,6 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
     bottom: 12px;
   }
   .drp-grid {
-    width: 100%;
     max-width: 280px;
   }
   .drp-day {
@@ -938,15 +857,6 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
     font-size: var(--t-base);
   }
 
-  /* Baris tombol dipakai penuh, bukan didorong ke kanan. */
-  .controlbar-tail {
-    width: 100%;
-    margin-left: 0;
-  }
-  .controlbar-tail #btnAdd {
-    flex: 1 1 auto;
-    justify-content: center;
-  }
   /* Labelnya kembali: di 991px ia disembunyikan karena memakan
      sepertiga bilah yang sempit — di sini bilahnya justru kelebihan
      ruang, dan alasan itu tidak berlaku lagi. Ditulis dengan pemilih
@@ -971,12 +881,14 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   .date-range-trigger,
   .drp-nav,
   .drp-typed-input,
-  .btn-primary-navy {
+  .btn-primary-navy,
+  .modal-footer > .btn,
+  .dialog-foot > .btn-quiet {
     min-height: 44px;
   }
   .icon-btn,
   .btn-more,
-  .controlbar-tail .btn-primary-navy {
+  .drp-nav {
     min-width: 44px;
   }
   .drp-apply,
@@ -1256,11 +1168,14 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
   flex-wrap: wrap;
 }
 
+/* Di layar sempit kedua tautannya turun ke baris berikutnya, bukan menjepit
+   kalimatnya jadi satu kata per baris */
 .filter-note {
   color: var(--n-500);
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: 4px 8px;
 }
 /* Tombol berwujud tautan: area tekannya diperbesar ke 25px (padding)
    tanpa menggeser baris (margin negatif yang sama). */

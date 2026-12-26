@@ -34,11 +34,13 @@
   let bahasa = "id";
   let ingat = true;
   let namaIngat = "";
+  let pesan = "";
   try {
     adaSesi = Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
     bahasa = localStorage.getItem("exim.lang") === "en" ? "en" : "id";
     ingat = localStorage.getItem("exim.remember") !== "0";
     namaIngat = ingat ? localStorage.getItem("exim.remember.user") || "" : "";
+    pesan = sessionStorage.getItem("exim.pesan-login") || ""; // titipPesanLogin (session.js): kenapa sesinya berakhir
   } catch (e) {
     /* Penyimpanan ditolak (mode privat ketat): biarkan initAuth() memutuskan. */
     return;
@@ -104,6 +106,11 @@
   if (boot) {
     boot.classList.add("is-done");
     boot.style.display = "none";
+  }
+  if (pesan) {
+    const kotak = document.getElementById("loginError");
+    kotak.textContent = pesan;
+    kotak.classList.remove("d-none");
   }
   login.classList.remove("d-none");
   document.body.classList.add("is-locked");

@@ -112,10 +112,9 @@ function fundDocNoPeriksa(teks) {
    tersimpan untuk semua pengajuan (bisa dicari, tampil di Detail). Yang
    mengikuti "Dibayarkan Kepada" hanya dua hal:
 
-   - Keterangan di bawah kotak Doc No: "tercetak di bawah No Surat" atau,
-     untuk vendor di daftar Aturan Doc No (PRIME & WIDE), "tersimpan
-     saja, tidak dicetak" -- supaya yang mengetik tahu kenapa baris Doc
-     No tidak ada di suratnya.
+   - Tanda "tidak dicetak" di bawah kotak Doc No untuk vendor di daftar
+     Aturan Doc No (PRIME & WIDE) -- supaya yang mengetik tahu kenapa
+     baris Doc No tidak ada di suratnya.
    - Isian penanda tangan keempat (CFO): disembunyikan sekaligus
      dinonaktifkan untuk vendor di daftar. readDocNumForm() melewati
      isian nonaktif, jadi isiannya tidak tersimpan untuk mereka. */
@@ -124,13 +123,7 @@ function fundSelaraskanDocNo(panel) {
   if (!wadah) return;
   const kotakPayee = panel.querySelector('[data-dn="payee"]');
   const pakai = fundPakaiDocNo(kotakPayee && kotakPayee.value);
-  [
-    [".fund-docno-cetak", pakai],
-    [".fund-docno-tak-cetak", !pakai],
-  ].forEach(([kelas, tampil]) => {
-    const ket = wadah.querySelector(kelas);
-    if (ket) ket.classList.toggle("d-none", !tampil);
-  });
+  wadah.querySelector(".fund-docno-tak-cetak").classList.toggle("d-none", pakai);
   panel.querySelectorAll(".fund-ttd-cfo").forEach((el) => {
     el.classList.toggle("d-none", !pakai);
     el.querySelectorAll("[data-dn]").forEach((f) => {
@@ -162,8 +155,8 @@ function fundSelaraskanDocNo(panel) {
 
    Bawaan bukan nomor sungguhan. Doc No tidak wajib, jadi bawaan yang
    dibiarkan TIDAK ikut tersimpan (fundDocNoTanpaBawaan, dipanggil
-   readDocNumForm) dan tidak tercetak; keterangan di bawah kotak
-   mengatakannya selama belum diganti. Yang dianggap bawaan: isian menurut
+   readDocNumForm) dan tidak tercetak (disebut di tanda tanya kotaknya).
+   Yang dianggap bawaan: isian menurut
    pola yang berlaku untuk BULAN MANA PUN -- juga milik bulan lalu yang
    tersisa di draf -- dan menurut pola-pola SEBELUMNYA (riwayat `lama` di
    pengaturannya, pola bawaan kode, dan EI-{YYMM}-0000). Selama masih
@@ -328,28 +321,6 @@ function fundDocNoTanpaBawaan(v) {
   return fundDocNoAdalahBawaan(v) ? "" : String(v == null ? "" : v).trim();
 }
 
-/* Keterangan di bawah kotak selama isinya bawaan. Teksnya dirakit di
-   sini, bukan data-en tetap: angka yang harus diganti mengikuti polanya
-   ("0000", "000", atau tidak ada). */
-function fundDocNoKeterangan(panel) {
-  const ket = panel && panel.querySelector ? panel.querySelector("#fundDocNoBawaanKet") : null;
-  const kotak = panel && panel.querySelector ? panel.querySelector('[data-dn="docNo"]') : null;
-  if (!ket) return;
-  const pengenal = kotak && !kotak.disabled ? fundDocNoPolaIsian(kotak.value) : null;
-  ket.classList.toggle("d-none", !pengenal);
-  if (!pengenal) return;
-  const urut = pengenal.urut;
-  ket.textContent = urut
-    ? tt(
-        `Ganti ${urut} dengan nomor urut Doc No. Kalau tetap ${urut}, Doc No tidak ikut tersimpan.`,
-        `Replace ${urut} with the Doc No sequence number. If it stays ${urut}, no Doc No is saved.`,
-      )
-    : tt(
-        "Lengkapi Doc No bawaan ini. Kalau dibiarkan begini, Doc No tidak ikut tersimpan.",
-        "Complete this default Doc No. If it stays like this, no Doc No is saved.",
-      );
-}
-
 /* `baru` = form baru saja dikosongkan / pertama dibuka: kotak kosong
    diisi bawaan. Tanpa itu (penyelarasan biasa) hanya bawaan yang masih
    utuh yang diperbarui ke bulan berjalan & pola terbaru -- kotak yang
@@ -368,7 +339,6 @@ function fundIsiDocNoBawaan(panel, baru, tadinyaBawaan) {
     const bawaan = fundDocNoBawaan();
     if (kotak.value !== bawaan) kotak.value = bawaan;
   }
-  fundDocNoKeterangan(panel);
 }
 
 /* Klik / fokus ke kotak yang masih bawaan: nomor urut di ujungnya
@@ -395,10 +365,6 @@ document.addEventListener("focusin", (e) => {
   const kotak = e.target && e.target.closest ? e.target.closest('[data-docnum-panel="fund"] [data-dn="docNo"]') : null;
   if (kotak) fundDocNoPilihUrut(kotak);
 });
-document.addEventListener("input", (e) => {
-  const kotak = e.target && e.target.closest ? e.target.closest('[data-docnum-panel="fund"] [data-dn="docNo"]') : null;
-  if (kotak) fundDocNoKeterangan(kotak.closest("[data-docnum-panel]"));
-});
 
 /* ---------- mengatur pola Doc No bawaan ---------- */
 
@@ -412,21 +378,17 @@ function fundDocNoBulanDepan(iso) {
   return `${y}-${String(m).padStart(2, "0")}-01`;
 }
 
-/* Pratinjau pola untuk kotak Ubah: isinya bulan ini & bulan depan, atau
-   galatnya. */
+// Hasil pola di kotak Ubah: [[label, nilai], ...] bulan ini & bulan depan, atau galatnya
 function fundDocNoPolaPratinjau(pola) {
   const galat = fundDocNoPolaPeriksa(pola);
-  if (galat) return galat;
-  if (!pola) return tt("Kosong: form baru tidak diisi Doc No.", "Empty: new forms get no Doc No.");
+  if (galat) return [[tt("Belum bisa dipakai", "Not usable yet"), galat]];
+  if (!pola) return [[tt("Form baru", "New forms"), tt("Tidak diisi Doc No", "Get no Doc No")]];
   const iso = todayISO();
   const kini = fundDocNoIsiPola(pola, iso);
   const nanti = fundDocNoIsiPola(pola, fundDocNoBulanDepan(iso));
   return kini === nanti
-    ? tt(
-        `Form baru: ${kini}, sama setiap bulan. Pakai kode {YYMM}, {YYYY}, atau {MM} supaya berganti tiap bulan.`,
-        `New forms: ${kini}, the same every month. Use the codes {YYMM}, {YYYY} or {MM} to have it change monthly.`,
-      )
-    : tt(`Bulan ini: ${kini} · bulan depan: ${nanti}`, `This month: ${kini} · next month: ${nanti}`);
+    ? [[tt("Setiap bulan", "Every month"), kini]]
+    : [[tt("Bulan ini", "This month"), kini], [tt("Bulan depan", "Next month"), nanti]];
 }
 
 // Baris "Doc No bawaan" di kotak Aturan Doc No: contoh bulan berjalan
@@ -467,19 +429,13 @@ let fundDocNoPolaJanji = null;
 let fundDocNoPolaUbahan = 0;
 
 function fundDocNoPolaMuat() {
-  if (typeof supabaseClient === "undefined" || !supabaseClient) return Promise.resolve();
   const ubahanAwal = fundDocNoPolaUbahan;
   fundDocNoPolaJanji = (async () => {
     try {
-      const { data, error } = await supabaseClient
-        .from("report_settings")
-        .select("key, value")
-        .eq("key", FUND_DOCNO_POLA_KUNCI)
-        .maybeSingle();
-      if (error) throw error;
+      const nilai = await setelanBaca(FUND_DOCNO_POLA_KUNCI);
       if (fundDocNoPolaSibuk || ubahanAwal !== fundDocNoPolaUbahan) return;
       // Belum pernah disimpan -> bawaan kode
-      fundDocNoPolaTerapkan(fundDocNoPolaNilai(data && data.value));
+      fundDocNoPolaTerapkan(fundDocNoPolaNilai(nilai));
     } catch (e) {
       console.error(e); // tidak terbaca: salinan di peramban / bawaan kode tetap dipakai
       fundDocNoPolaGambar();
@@ -503,12 +459,7 @@ async function fundDocNoPolaSimpan(polaBaru) {
   fundDocNoPolaTerapkan(nilai); // langsung terlihat; dibatalkan kalau gagal disimpan
   let galat = null;
   try {
-    const { error } = await supabaseClient.from("report_settings").upsert({
-      key: FUND_DOCNO_POLA_KUNCI,
-      value: nilai,
-      updated_by: authState && authState.user ? authState.user.id : null,
-    });
-    galat = error;
+    await setelanSimpan(FUND_DOCNO_POLA_KUNCI, nilai);
   } catch (e) {
     galat = e;
   }
@@ -518,8 +469,8 @@ async function fundDocNoPolaSimpan(polaBaru) {
     fundDocNoPolaTerapkan(sebelum);
     showToast(
       tt(
-        "Doc No bawaan gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
-        "The default Doc No could not be saved. Make sure migration-report-settings.sql has been run in Supabase.",
+        "Doc No bawaan gagal disimpan. Periksa koneksi, lalu coba lagi.",
+        "The default Doc No could not be saved. Check your connection, then try again.",
       ),
       "danger",
     );
@@ -545,10 +496,13 @@ function fundDocNoPolaBukaUbah() {
   const teladan = fundDocNoIsiPola(FUND_DOCNO_POLA_BAWAAN);
   showPrompt({
     title: tt("Doc No bawaan", "Default Doc No"),
-    desc: tt(
-      `Terisi di setiap pengajuan baru; angka di ujungnya tinggal Anda ganti. Ketik Doc No bulan ini, mis. ${teladan}. Tahun dan bulannya berganti sendiri. Kosongkan kalau tidak perlu.`,
-      `Filled in on every new request; you only replace the last digits. Type this month's Doc No, e.g. ${teladan}. Its year and month change by themselves. Leave it empty if you don't need it.`,
-    ),
+    ck: [
+      tt("Terisi di setiap pengajuan baru; tinggal ganti angka di ujungnya.", "Filled in on every new request; you only replace the last digits."),
+      ckDaftar([
+        tt(`Ketik Doc No bulan ini, mis. <b>${escapeHtml(teladan)}</b>. Tahun dan bulannya berganti sendiri.`, `Type this month's Doc No, e.g. <b>${escapeHtml(teladan)}</b>. Its year and month change by themselves.`),
+        tt("Kosongkan kalau tidak perlu.", "Leave it empty if you don't need it."),
+      ]),
+    ],
     icon: "bi-input-cursor-text",
     okText: tt("Simpan", "Save"),
     fields: [
@@ -557,8 +511,8 @@ function fundDocNoPolaBukaUbah() {
         label: tt("Doc No bawaan", "Default Doc No"),
         value: isiAwal,
         placeholder: teladan,
-        hint: fundDocNoPolaPratinjau(fundDocNoPolaBerlaku),
       },
+      { key: "hasil", type: "luaran", label: tt("Hasilnya", "Result") },
     ],
     onSubmit: (v) => {
       const pola = fundDocNoPolaDariContoh(v.pola);
@@ -567,11 +521,11 @@ function fundDocNoPolaBukaUbah() {
       return fundDocNoPolaSimpan(pola).then((ok) => (ok ? true : tt("Gagal disimpan. Coba lagi.", "Could not be saved. Try again.")));
     },
   });
-  // Pratinjau langsung di bawah isian: bulan ini & bulan depan
+  // Hasilnya langsung terlihat selagi diketik
   const isian = $("#prompt_pola");
-  const wadah = isian && isian.closest(".prompt-field");
-  const petunjuk = wadah && wadah.querySelector(".prompt-hint");
-  if (petunjuk) isian.addEventListener("input", () => (petunjuk.textContent = fundDocNoPolaPratinjau(fundDocNoPolaDariContoh(isian.value))));
+  const segarkan = () => isiLuaranPrompt("hasil", fundDocNoPolaPratinjau(fundDocNoPolaDariContoh(isian.value)));
+  segarkan();
+  isian.addEventListener("input", segarkan);
 }
 
 /* ---------- kotak "Aturan Doc No" ---------- */
@@ -625,17 +579,11 @@ function fundDocNoMuat() {
 function fundDocNoMuatDaftar() {
   fundDocNoJanjiMuat = (async () => {
     try {
-      const { data, error } = await supabaseClient
-        .from("report_settings")
-        .select("key, value")
-        .eq("key", FUND_DOCNO_KUNCI)
-        .maybeSingle();
-      if (error) throw error;
+      const { vendor } = (await setelanBaca(FUND_DOCNO_KUNCI)) || {};
       /* Belum pernah disimpan -> bawaan. Daftar KOSONG yang tersimpan
          tetap kosong: itu pilihan ("Doc No dicetak untuk semua vendor"),
          bukan data yang hilang. */
-      const tersimpan = data && data.value && Array.isArray(data.value.vendor) ? data.value.vendor : null;
-      if (!fundDocNoSibuk) fundDocNoTanpa = tersimpan ? fundDocNoBersihkan(tersimpan) : FUND_DOCNO_BAWAAN.slice();
+      if (!fundDocNoSibuk) fundDocNoTanpa = Array.isArray(vendor) ? fundDocNoBersihkan(vendor) : FUND_DOCNO_BAWAAN.slice();
     } catch (e) {
       console.error(e);
     }
@@ -662,12 +610,7 @@ async function fundDocNoSimpan(daftarBaru) {
   fundDocNoTerapkan(); // langsung terlihat; dibatalkan kalau gagal disimpan
   let galat = null;
   try {
-    const { error } = await supabaseClient.from("report_settings").upsert({
-      key: FUND_DOCNO_KUNCI,
-      value: { vendor: fundDocNoTanpa },
-      updated_by: authState && authState.user ? authState.user.id : null,
-    });
-    galat = error;
+    await setelanSimpan(FUND_DOCNO_KUNCI, { vendor: fundDocNoTanpa });
   } catch (e) {
     galat = e;
   }
@@ -678,8 +621,8 @@ async function fundDocNoSimpan(daftarBaru) {
     fundDocNoTerapkan();
     showToast(
       tt(
-        "Aturan Doc No gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
-        "The Doc No rule could not be saved. Make sure migration-report-settings.sql has been run in Supabase.",
+        "Aturan Doc No gagal disimpan. Periksa koneksi, lalu coba lagi.",
+        "The Doc No rule could not be saved. Check your connection, then try again.",
       ),
       "danger",
     );

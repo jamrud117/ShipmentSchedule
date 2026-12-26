@@ -94,6 +94,16 @@
 .sheet-sub:empty {
   display: none;
 }
+/* Ponsel: rute, kapal & invoice turun baris, bukan terpotong "..." */
+@media (max-width: 767.98px) {
+  .sheet-sub {
+    white-space: normal;
+  }
+  .sheet-sub > span {
+    display: inline-block;
+    max-width: 100%;
+  }
+}
 .sheet-nav {
   display: inline-flex;
   gap: 2px;

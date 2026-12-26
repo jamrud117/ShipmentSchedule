@@ -8,6 +8,10 @@
    Zona unggah memakai .cek-drop (checker.css), tabel rinciannya .sb-tabel
    (docnum.css: jadi kartu di layar sempit).
 ================================================================== */
+/* Daftar invoice yang sudah diinput menjulur ke luar panelnya (banding-saran.js) */
+#bqPanelInvoice {
+  overflow: visible;
+}
 .bq-invoice {
   display: grid;
   gap: var(--sp-4);
@@ -198,12 +202,13 @@
     grid-column: 3 / -1;
   }
 }
+/* Ponsel: kelompok (atau tipe mobil + ritnya) dan nilainya masing-masing sebaris */
 @container tabel-isian (max-width: 559.98px) {
-  .tabel-isian table.bq-baris-tabel > tbody > tr[data-bq-baris] {
-    grid-template-columns: 22px minmax(0, 1.6fr) minmax(0, 0.4fr) var(--lajur-aksi, 30px);
+  .bq-baris-tabel td:is(.bq-k-kelompok, .bq-k-nilai) {
+    grid-column: 2 / -1;
   }
 }
-@container tabel-isian (min-width: 560px) and (max-width: 859.98px) {
+@container tabel-isian (min-width: 480px) and (max-width: 859.98px) {
   .bq-baris-tabel td.bq-k-kelompok {
     grid-column: 2 / 4;
   }
@@ -221,11 +226,12 @@
   border-bottom: 1px solid var(--border);
   background: var(--n-50);
 }
+.bq-saring > * {
+  flex: 1 1 128px;
+  min-width: 0;
+}
 .bq-saring:empty {
   display: none;
-}
-.bq-saring > .bq-isian {
-  flex: 1 1 auto;
 }
 .bq-hasil {
   container: bq-hasil / inline-size;
@@ -341,6 +347,7 @@
   font-weight: 650;
   font-size: 12px;
   vertical-align: bottom;
+  white-space: normal;
 }
 .bq-tabel small {
   display: block;
@@ -740,12 +747,7 @@
 }
 @media (max-width: 575.98px) {
   .bq-saring {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     padding: var(--sp-4);
-  }
-  .bq-saring:empty {
-    display: none;
   }
   .bq-hasil {
     padding: var(--sp-4);

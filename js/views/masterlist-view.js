@@ -991,13 +991,7 @@ function mstGambarBelumDicatat() {
   if (!daftar.length) {
     box.innerHTML = `<div class="mst-perlu-kosong">
         <p><i class="bi bi-check2-circle" aria-hidden="true"></i> ${escapeHtml(
-          tt("Semua jadwal Import dengan fasilitas Masterlist sudah dicatat.", "Every Import schedule with the Masterlist facility has been recorded."),
-        )}</p>
-        <p class="mst-redup">${escapeHtml(
-          tt(
-            "Jadwal Import yang barangnya memakai fasilitas Masterlist muncul di sini sampai nomor ajunya dicatat sebagai realisasi.",
-            "Import schedules with items under the Masterlist facility show here until their aju number is recorded as a realization.",
-          ),
+          tt("Semua sudah dicatat.", "Everything is recorded."),
         )}</p>
       </div>`;
     return;
@@ -1412,14 +1406,7 @@ function mstGambarDaftar(baris) {
   const box = $("#mstDaftar");
   if (!box) return;
   if (!baris.length) {
-    /* Petunjuk "Tambah baris" hanya bagi yang memang punya tombolnya --
-       peran baca-saja tidak melihatnya (.mst-ubah). */
-    box.innerHTML = mstKosongHtml(
-      "bi-card-checklist",
-      canEdit()
-        ? tt("Belum ada baris. Tambahkan lewat tombol Tambah Baris di atas.", "No lines yet. Add one with the Add Line button above.")
-        : tt("Belum ada baris masterlist.", "No masterlist lines yet."),
-    );
+    box.innerHTML = mstKosongHtml("bi-card-checklist", tt("Belum ada baris masterlist.", "No masterlist lines yet."));
     mstGambarPaginasi(0);
     return;
   }
@@ -2333,15 +2320,13 @@ function mstAturDokumen(id, i) {
   const j = otomatis.jadwal;
   showPrompt({
     title: tt(`Dokumen PIB ${mstAjuRingkas(p.aju)}`, `PIB ${mstAjuRingkas(p.aju)} documents`),
-    desc: j
-      ? tt(
-          `Baris ${baris}. Kotak yang dikosongkan memakai dokumen dari jadwal ${dispVal(j.party)} (${dispVal(j.invoice)}), yang tampil redup di kotaknya.`,
-          `Line ${baris}. Empty boxes use the documents from schedule ${dispVal(j.party)} (${dispVal(j.invoice)}), shown faded in each box.`,
-        )
-      : tt(
-          `Baris ${baris}. Belum ada jadwal dengan nomor aju ini, jadi isi dokumennya di sini. Kalau Masterlist (912) dikosongkan, dipakai No. SK masterlist-nya.`,
-          `Line ${baris}. No schedule has this aju number yet, so fill in the documents here. If Masterlist (912) is empty, the masterlist's SK number is used.`,
-        ),
+    rincian: [
+      [tt("Baris", "Line"), baris],
+      [tt("Jadwal", "Schedule"), j ? [dispVal(j.party), dispVal(j.invoice)] : tt("Belum ada jadwal dengan nomor aju ini", "No schedule has this aju number yet")],
+    ],
+    ck: j
+      ? tt("Kotak yang dikosongkan memakai dokumen dari jadwalnya, yang tampil redup di kotak itu.", "Empty boxes use the documents of the schedule, shown faded in the box.")
+      : tt("Isi dokumennya di sini. Kalau Masterlist (912) dikosongkan, dipakai No. SK masterlist-nya.", "Fill in the documents here. If Masterlist (912) is empty, the masterlist's SK number is used."),
     icon: "bi-file-earmark-text",
     okText: tt("Simpan", "Save"),
     fields,
@@ -2395,10 +2380,8 @@ function mstAturTanggalPib(kunci) {
   const label = mstAjuRingkas(g.jadwal ? g.jadwal.noAju : g.aju);
   showPrompt({
     title: tt(`Tanggal PIB ${label}`, `PIB ${label} date`),
-    desc: tt(
-      `Dipasang ke ${mstFmt(n)} catatan PIB ini. Satu PIB hanya punya satu tanggal.`,
-      `Applied to this PIB's ${mstFmt(n)} ${n === 1 ? "record" : "records"}. A PIB has just one date.`,
-    ),
+    rincian: [[tt("Dipasang ke", "Applied to"), tt(`${mstFmt(n)} catatan PIB ini`, `${mstFmt(n)} ${n === 1 ? "record" : "records"} of this PIB`)]],
+    ck: tt("Satu PIB hanya punya satu tanggal, jadi semua catatannya disamakan.", "A PIB has just one date, so all of its records get the same one."),
     icon: "bi-calendar-event",
     okText: tt("Simpan", "Save"),
     fields: [
@@ -2407,7 +2390,7 @@ function mstAturTanggalPib(kunci) {
         label: tt("Tanggal PIB", "PIB date"),
         type: "date",
         value: tanggal.length ? tanggal[tanggal.length - 1] : "",
-        hint: g.tanggalBeda ? tt(`Sekarang tercatat: ${sekarang}. Semuanya disamakan.`, `Currently recorded: ${sekarang}. All of them are aligned.`) : "",
+        hint: g.tanggalBeda ? tt(`Sekarang tercatat: ${sekarang}.`, `Currently recorded: ${sekarang}.`) : "",
       },
     ],
     onSubmit: (v) => {
@@ -2465,15 +2448,15 @@ function mstIsianBaris(b) {
     { key: "no", label: "No.", inputmode: "numeric", value: String(b ? b.no : berikut), filter: (v) => v.replace(/\D/g, ""), lebar: "setengah" },
     { key: "satuan", label: tt("Satuan", "Unit"), value: b ? b.uom || "" : "NIU", placeholder: "NIU", lebar: "setengah" },
     // HS Code di samping uraian barang -- seperti di unduhan Excel
-    { key: "nama", label: tt("Uraian barang", "Item description"), value: b ? b.description || "" : "", placeholder: tt("Cth: HYDRAULIC PRESS", "e.g. HYDRAULIC PRESS"), lebar: "setengah" },
+    { key: "nama", label: tt("Uraian barang", "Item description"), value: b ? b.description || "" : "", placeholder: tt("mis. HYDRAULIC PRESS", "e.g. HYDRAULIC PRESS"), lebar: "setengah" },
     {
       key: "hs",
       label: "HS Code",
       value: b ? b.hs_code || "" : "",
-      placeholder: tt("Cth: 8477.80.10", "e.g. 8477.80.10"),
+      placeholder: tt("mis. 8477.80.10", "e.g. 8477.80.10"),
       inputmode: "numeric",
       filter: batasiHsCode,
-      hint: tt("Boleh kosong. Ikut di unduhan Excel, tidak di cetakan.", "May stay empty. Included in the Excel download, not in the printout."),
+      ck: tt("Boleh kosong. Ikut di unduhan Excel, tidak di cetakan.", "May stay empty. Included in the Excel download, not in the printout."),
       lebar: "setengah",
     },
     {
@@ -2481,7 +2464,7 @@ function mstIsianBaris(b) {
       label: tt("Spesifikasi", "Specification"),
       type: "textarea",
       value: b ? b.specification || "" : "",
-      hint: tt(
+      ck: tt(
         "Salin dari dokumen masterlist. Tulisan \"FOR FLOW PROSES MANUFAKTUR …\" di ujungnya menjadi lini prosesnya.",
         "Copy it from the masterlist document. The \"FOR FLOW PROSES MANUFAKTUR …\" at its end becomes the process line.",
       ),
@@ -2502,6 +2485,7 @@ function mstIsianBaris(b) {
       value: b ? mstTeksNilai(b.value_quota) : "",
       placeholder: tt("Nilai total baris ini", "This line's total value"),
       filter: formatNumberTyping,
+      ck: tt("Boleh kosong. Kalau diisi, sisa nilai invoicenya ikut dihitung.", "May stay empty. If filled in, the remaining invoice value is tracked too."),
       hint: mstKetNilaiKuota(b),
       lebar: "setengah",
     },
@@ -2540,7 +2524,7 @@ function mstKetNilaiKuota(b) {
   const terpakai = b ? mstTerpakaiNilai(b.id) : 0;
   return terpakai > 0
     ? tt(`Nilai invoice yang sudah terpakai: ${mstFmtUang(terpakai)}.`, `Invoice value already used: ${mstFmtUang(terpakai)}.`)
-    : tt("Boleh kosong. Nilai total baris ini di masterlist. Kalau diisi, sisa nilai invoicenya ikut dihitung.", "May stay empty. This line's total value in the masterlist. If filled in, the remaining invoice value is tracked too.");
+    : "";
 }
 
 function mstTerpakai(idBaris) {
@@ -2683,10 +2667,6 @@ function mstUbahDokumen() {
   if (!requireEdit() || !mstDok) return;
   showPrompt({
     title: tt("Dokumen masterlist", "Masterlist document"),
-    desc: tt(
-      "Nomor dan tanggal SK serta masa berlakunya. Anda diingatkan sebelum masa berlakunya habis.",
-      "The decree number, its date and the validity period. You are reminded before it expires.",
-    ),
     icon: "bi-file-earmark-text",
     okText: tt("Simpan", "Save"),
     fields: [
@@ -2696,7 +2676,8 @@ function mstUbahDokumen() {
          jadi di dua lajur setengah yang kedua tertinggal jauh di tengah
          kotak. Sepertiga-sepertiga -- keduanya rapat di kiri. */
       { key: "tglSk", label: tt("Tanggal SK", "Decree date"), type: "date", value: mstDok.sk_date || "", lebar: "sepertiga" },
-      { key: "berlaku", label: tt("Berlaku sampai", "Valid until"), type: "date", value: mstDok.valid_until || "", lebar: "sepertiga" },
+      { key: "berlaku", label: tt("Berlaku sampai", "Valid until"), type: "date", value: mstDok.valid_until || "", lebar: "sepertiga",
+        ck: tt("Anda diingatkan di lonceng notifikasi sejak 2 bulan sebelum masa berlakunya habis.", "The notification bell reminds you from 2 months before it expires.") },
       { key: "catatan", label: tt("Catatan (opsional)", "Notes (optional)"), type: "textarea", value: mstDok.notes || "" },
     ],
     onSubmit: (v) => {

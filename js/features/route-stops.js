@@ -59,11 +59,6 @@ function stopCardHtml(st, idx, total) {
           <input type="text" class="form-control form-control-sm" id="${idIsian("voyage")}" data-f="voyage" value="${escapeAttr(st.voyage)}">
         </div>
       </div>
-      ${
-        isLast
-          ? `<div class="form-text-note mt-1"><i class="bi bi-arrow-return-right"></i> ${tt("Perjalanan berikutnya, ke Pelabuhan Tujuan, memakai isian Moda Transportasi, Vessel, dan Voyage di atas.", "The next trip, to the Destination Port, uses the Transport Mode, Vessel and Voyage fields above.")}</div>`
-          : ""
-      }
     </div>`;
 }
 

@@ -224,12 +224,6 @@ function cetakHsCode() {
 
 /* ---------- unduh Excel ---------- */
 
-const HSC_BULAN_EN = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
-function hscNamaBerkas(iso) {
-  const d = parseLocalDate(iso) || new Date();
-  return `HS CODE DDI ${String(d.getDate()).padStart(2, "0")} ${HSC_BULAN_EN[d.getMonth()]} ${d.getFullYear()}.xlsx`;
-}
-
 /* Buku Excel dari data hscData() -- dipisah dari unduhannya supaya isinya
    bisa diuji (qa/hscode-coo-test.js). */
 function hscWorkbook(data) {
@@ -280,15 +274,7 @@ async function unduhExcelHsCode() {
   }
   try {
     await ensureExcelJS();
-    const buf = await hscWorkbook(data).xlsx.writeBuffer();
-    const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
-    const tautan = document.createElement("a");
-    tautan.href = URL.createObjectURL(blob);
-    tautan.download = hscNamaBerkas(data.tanggal);
-    document.body.appendChild(tautan);
-    tautan.click();
-    document.body.removeChild(tautan);
-    setTimeout(() => URL.revokeObjectURL(tautan.href), 1000);
+    unduhBerkas(await hscWorkbook(data).xlsx.writeBuffer(), namaBerkasDdi("HS CODE", data.tanggal));
     showToast(tt(`Berkas Excel diunduh: ${formatNumberValue(data.baris.length)} HS Code.`, `Excel file downloaded: ${formatNumberValue(data.baris.length)} HS Codes.`), "success");
   } catch (e) {
     console.error(e);

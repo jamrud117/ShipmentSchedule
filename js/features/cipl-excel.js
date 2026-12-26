@@ -817,7 +817,7 @@ async function unduhCiplExcel(rowId) {
     /* Sebabnya ikut ditulis. Pesan generik menyembunyikan satu-satunya
        petunjuk yang dimiliki pengguna — dan juga yang memperbaikinya. */
     showToast(
-      t("x.gagal.menyusun.excel", { err: err && err.message ? err.message : t("s.kesalahan.tidak.diketahui") }),
+      t("x.gagal.menyusun.excel", { err: sebabGalat(err) }),
       "danger",
     );
   } finally {

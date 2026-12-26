@@ -352,7 +352,8 @@ function sampelKiriman(s) {
 
   // Transit: ETD berlaku -> kedatangan nyata (lihat hitungTransitDariRiwayat)
   const tiba = tibaNyata || (etaModeOf(s) === "manual" ? s.etaUpdate || s.eta : "");
-  if (etdNyata && tiba) {
+  // Local Sale diangkut truk: bukan sampel lama pelayaran / penerbangan
+  if (etdNyata && tiba && !jadwalLokal(s)) {
     const n = selisihKalender(etdNyata, tiba);
     if (n != null && n >= 0 && n <= 200) out.transit = n;
   }

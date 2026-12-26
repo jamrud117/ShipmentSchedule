@@ -125,7 +125,7 @@ function cooPilihBarang(coo, namaBerkas) {
     showPrompt({
       title: tt("COO dari PDF", "COO from PDF"),
       icon: "bi-patch-check",
-      desc: [namaBerkas, ringkas].filter(Boolean).join(" — "),
+      rincian: [[tt("Berkas", "File"), namaBerkas], ["COO", ringkas]],
       okText: tt("Pasang", "Apply"),
       fields: [
         { key: "nomor", label: tt("Nomor COO", "COO Number"), value: coo.nomor, lebar: "setengah" },
@@ -135,14 +135,15 @@ function cooPilihBarang(coo, namaBerkas) {
               {
                 key: "skema",
                 label: tt("Jenis COO", "COO Type"),
+                ck: tt("Jenis ini menentukan tarif bea masuk barangnya.", "This type sets the import duty rate of the items."),
                 type: "select",
                 value: skemaAwal,
                 options: [{ value: "", label: tt("Pilih jenis COO…", "Select COO type…") }].concat(SKEMA_COO.map((s) => ({ value: s.kode, label: labelSkemaCoo(s.kode, true) }))),
                 hint: terbaca
-                  ? tt("Terbaca dari COO-nya. Jenis ini menentukan tarif bea masuk barangnya.", "Read from the COO. This type sets the import duty rate of its items.")
+                  ? tt("Terbaca dari COO-nya.", "Read from the COO.")
                   : skemaAwal
-                    ? tt("Tidak terbaca dari COO-nya, jadi mengikuti negara asalnya. Periksa dulu sebelum dipasang.", "It could not be read from the COO, so it follows the country of origin. Check it before applying.")
-                    : tt("Tidak terbaca dari COO-nya. Pilih jenisnya supaya tarif bea masuknya bisa dicari.", "It could not be read from the COO. Choose the type so the duty rate can be looked up."),
+                    ? tt("Tidak terbaca, jadi mengikuti negara asalnya. Periksa dulu.", "Not read, so it follows the country of origin. Please check.")
+                    : tt("Tidak terbaca dari COO-nya. Pilih jenisnya.", "Not read from the COO. Choose the type."),
               },
             ]
           : []),

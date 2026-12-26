@@ -105,11 +105,11 @@ const DOC_STEP_MANIFEST = {
   label: "Manifest",
   full: "Manifest (BC 1.1)",
   bisaDraft: true,
-  keteranganDraft: (nama) =>
-    tt(
-      `${nama}. Masih draft dari forwarder: pilih Draft. BC 1.1 sudah terbit: ubah ke Asli / Final dan isi tanggal BC 1.1-nya, karena Est. Delivery dihitung dari tanggal itu.`,
-      `${nama}. Still the forwarder's draft: choose Draft. BC 1.1 issued: change it to Original / Final and enter the BC 1.1 date, because Est. Delivery is worked out from it.`,
-    ),
+  caraKerja: () => [
+    tt("<b>Draft</b>: masih draft dari forwarder.", "<b>Draft</b>: still the forwarder's draft."),
+    tt("<b>Asli / Final</b>: BC 1.1 sudah terbit. Isi tanggal BC 1.1-nya, karena Est. Delivery dihitung dari tanggal itu.",
+      "<b>Original / Final</b>: BC 1.1 has been issued. Enter its date, because Est. Delivery is worked out from it."),
+  ],
 };
 
 /* BILLING — billing diterima belum tentu langsung dibayar.
@@ -146,12 +146,11 @@ const DOC_STEP_BILLING = {
     draftSaat: tt("billing diterima", "billing received"),
     asliSaat: tt("dibayar", "paid"),
     menunggu: tt("menunggu pembayaran", "awaiting payment"),
-    begitu: tt("Begitu billingnya dibayar", "Once the billing is paid"),
-    baru: (nama) =>
-      tt(
-        `${nama}. Billing baru diterima: pilih Belum Dibayar. Setelah dibayar: ubah ke Sudah Dibayar dan isi tanggal bayarnya, karena Est. Delivery dihitung dari tanggal itu.`,
-        `${nama}. Billing just received: choose Unpaid. Once paid: change it to Paid and enter the payment date, because Est. Delivery is worked out from it.`,
-      ),
+    caraKerja: [
+      tt("<b>Belum dibayar</b>: billingnya baru diterima.", "<b>Not paid yet</b>: the billing has just been received."),
+      tt("<b>Sudah dibayar</b>: isi tanggal bayarnya, karena Est. Delivery dihitung dari tanggal itu.",
+        "<b>Paid</b>: enter the payment date, because Est. Delivery is worked out from it."),
+    ],
   }),
 };
 
@@ -227,7 +226,7 @@ const DOC_STEPS_IMPORT = [
      halaman dimuat. Teks biasa -- termasuk hasil t() -- akan terkunci
      di bahasa saat itu, dan ganti bahasa tidak lagi mengubahnya.
      stepText() memanggil fungsinya saat ditampilkan. */
-  { key: "pib", label: "PIB", full: () => t("c.pemberitahuan.impor.barang"), bisaDraft: true, labelDraft: labelDraftPabean, labelAsli: labelAsliPabean, keteranganDraft: keteranganDraftPabean },
+  { key: "pib", label: "PIB", full: () => t("c.pemberitahuan.impor.barang"), bisaDraft: true, labelDraft: labelDraftPabean, labelAsli: labelAsliPabean },
   DOC_STEP_BILLING,
   DOC_STEP_SPJM,
   { key: "sppb", label: "SPPB", full: () => tt("Surat Persetujuan Pengeluaran Barang", "Goods Release Approval (SPPB)") },
@@ -266,6 +265,14 @@ const DOC_STEPS_EXPORT = [
      (hitung fisik saat muat, kiriman laut) mendahuluinya: barang
      dihitung dulu, baru kapalnya berangkat. */
   { key: "sailing", label: sailingLabel, full: sailingFull, peristiwa: true },
+];
+
+/* LOCAL SALE: dijual di dalam negeri, jadi tanpa PEB, NPE, B/L & Manifest --
+   dokumennya CI/PL dan surat jalan, selesai begitu barangnya diterima. */
+const DOC_STEPS_LOKAL = [
+  DOC_STEPS_EXPORT[0],
+  { key: "sj", label: "DO", full: () => tt("Surat Jalan (Delivery Order)", "Delivery Order") },
+  { key: "terima", label: () => tt("Diterima", "Received"), full: () => tt("Barang diterima customer", "Goods received by the customer"), peristiwa: true },
 ];
 
 /* Keberangkatan alat angkut. Istilahnya berbeda per moda, sama
@@ -325,25 +332,20 @@ function kataBerth(s) {
     draftSaat: tt("estimasi", "estimated"),
     asliSaat: "",
     menunggu: tt("menunggu aktual", "awaiting the actual date"),
-    begitu: udara
-      ? tt("Begitu pesawat benar-benar tiba", "Once the aircraft has actually arrived")
-      : tt("Begitu kapal benar-benar sandar", "Once the vessel has actually berthed"),
     masaDepan: true,
     bawaan: (status) => (status === "draft" && s ? s.etaUpdate || s.eta || "" : ""),
     hint: (status, dariBawaan) =>
       status !== "draft"
         ? ""
         : dariBawaan
-          ? tt(
-              "Ini masih perkiraan, jadi tanggalnya boleh ke depan. Ubah sesuai kabar terakhir dari forwarder.",
-              "This is still an estimate, so a future date is fine. Update it with the forwarder's latest news.",
-            )
-          : tt("Ini masih perkiraan, jadi tanggalnya boleh ke depan.", "This is still an estimate, so a future date is fine."),
-    baru: (nama) =>
-      tt(
-        `${nama}. Jadwal dari forwarder: pilih Estimasi, tanggalnya boleh ke depan. Setelah benar-benar tiba: ubah ke Aktual dan isi tanggalnya. Est. Delivery hanya memakai yang Aktual.`,
-        `${nama}. The forwarder's schedule: choose Estimated, a future date is fine. Once it has really arrived: change it to Actual and enter the date. Est. Delivery only uses the Actual date.`,
-      ),
+          ? tt("Diambil dari ETA. Boleh tanggal ke depan.", "Taken from the ETA. A future date is fine.")
+          : tt("Boleh tanggal ke depan.", "A future date is fine."),
+    caraKerja: [
+      tt("<b>Estimasi</b>: jadwal dari forwarder. Tanggalnya boleh ke depan.", "<b>Estimated</b>: the forwarder's schedule. A future date is fine."),
+      udara
+        ? tt("<b>Aktual</b>: pesawatnya sudah benar-benar tiba. Est. Delivery hanya memakai tanggal ini.", "<b>Actual</b>: the aircraft has really arrived. Est. Delivery only uses this date.")
+        : tt("<b>Aktual</b>: kapalnya sudah benar-benar sandar. Est. Delivery hanya memakai tanggal ini.", "<b>Actual</b>: the vessel has really berthed. Est. Delivery only uses this date."),
+    ],
   };
 }
 
@@ -365,13 +367,12 @@ function labelDraftPabean() {
 function labelAsliPabean() {
   return tt("Terdaftar: sudah ada nomor pendaftaran", "Registered: has a registration number");
 }
-// Keterangan kotak PIB (milestone prediksi yang mengenal draft) yang belum dicatat
-function keteranganDraftPabean(nama) {
-  return tt(
-    `${nama}. Draft yang sudah dicek: pilih Draft. Setelah terdaftar: isi tanggal pendaftarannya, karena Est. Delivery dihitung dari tanggal itu.`,
-    `${nama}. A checked draft: choose Draft. Once registered: enter the registration date, because Est. Delivery is worked out from it.`,
-  );
-}
+// Tanda tanya kotak PIB (milestone prediksi yang mengenal draft)
+const caraKerjaDraftPabean = () => [
+  tt("<b>Draft</b>: sudah dicek, belum terdaftar.", "<b>Draft</b>: checked, not registered yet."),
+  tt("<b>Terdaftar</b>: isi tanggal pendaftarannya, karena Est. Delivery dihitung dari tanggal itu.",
+    "<b>Registered</b>: enter the registration date, because Est. Delivery is worked out from it."),
+];
 
 /* FUMIGASI MENGIKUTI KEMASAN. Sertifikat fumigasi / cap ISPM-15 diminta
    negara tujuan untuk kemasan KAYU (palet, peti, krat, wooden case);
@@ -405,14 +406,14 @@ function petunjukFumigasi(s) {
   const kayu = bahan.filter((x) => x.b === "kayu").map((x) => x.j);
   if (kayu.length) {
     return tt(
-      `Kemasan ${kayu.join(", ")} termasuk kayu, jadi biasanya wajib fumigasi atau cap ISPM-15 di negara tujuan.`,
-      `${kayu.join(", ")} packaging is wood, so the destination country usually requires fumigation or an ISPM-15 mark.`,
+      `Kemasan ${kayu.join(", ")} termasuk kayu, jadi biasanya wajib fumigasi atau cap ISPM-15.`,
+      `${kayu.join(", ")} packaging is wood, so fumigation or an ISPM-15 mark is usually required.`,
     );
   }
   if (bahan.every((x) => x.b === "bukan")) {
     return tt(
-      `Kemasan ${jenis.join(", ")} bukan kayu, jadi biasanya tidak perlu fumigasi. Tandai "Tidak dipakai" kalau memang tidak ada.`,
-      `${jenis.join(", ")} packaging is not wood, so fumigation is usually not needed. Mark it "Not used" if there is none.`,
+      `Kemasan ${jenis.join(", ")} bukan kayu, jadi biasanya tidak perlu fumigasi.`,
+      `${jenis.join(", ")} packaging is not wood, so fumigation is usually not needed.`,
     );
   }
   return "";
@@ -434,7 +435,7 @@ function petunjukFumigasi(s) {
    prediksi tidak membaca posisi ini sama sekali: kedatangan
    diperlakukan sebagai GERBANG, bukan anak tangga. */
 function docStepsForDasar(s) {
-  if ((s && s.mode) === "export") return DOC_STEPS_EXPORT;
+  if ((s && s.mode) === "export") return jadwalLokal(s) ? DOC_STEPS_LOKAL : DOC_STEPS_EXPORT;
 
   const tanpaAta = DOC_STEPS_IMPORT.filter((x) => x.key !== "berth");
   const ata = DOC_STEPS_IMPORT.find((x) => x.key === "berth");
@@ -473,7 +474,6 @@ function stepText(nilai, s) {
 function kataTahap(st, s) {
   return st && typeof st.kata === "function" ? st.kata(s) : null;
 }
-const kapitalAwal = (teks) => String(teks || "").charAt(0).toUpperCase() + String(teks || "").slice(1);
 
 /* Entri sebuah tahap SEPERTI YANG BERLAKU -- satu-satunya tempat yang
    menimbang aturan induk, dipakai stepper, hitungan, saran berikutnya,
@@ -832,7 +832,7 @@ function docIsianJalur(s) {
       { value: "", label: tt("Belum diketahui", "Not known yet") },
       ...(PREDICTION_CONFIG.customsLanes || []).map((l) => ({ value: l.key, label: l.label })),
     ],
-    hint: tt(
+    ck: tt(
       "Dipakai untuk memperkirakan lama proses sampai SPPB. Di Jalur Merah ada tahap SPJM sebelum SPPB.",
       "Used to estimate how long it takes until SPPB. The Red Lane has an SPJM step before SPPB.",
     ),
@@ -886,34 +886,6 @@ function opsiStatusTahap(st, s) {
 
 // Folder lampiran satu tahap di bucket: <id jadwal>/<tahap>
 const folderLampiranTahap = (s, st) => `${s.id}/${st.key}`;
-
-// Kalimat keadaan tahap yang sudah dicatat -- keterangan kotak tahapnya
-function ringkasanEntriTahap(s, st, entri) {
-  if (!entri) return "";
-  if (entri.skipped) return tt("Ditandai tidak dipakai untuk pengiriman ini.", "Marked as not used for this shipment.");
-  const tgl = entri.date ? fmtDate(entri.date) : "";
-  const oleh = entri.by ? tt(` · dicatat oleh ${entri.by}`, ` · recorded by ${entri.by}`) : "";
-  const k = kataTahap(st, s);
-  if (entri.draft) {
-    const asli = (opsiStatusTahap(st, s).find((o) => o.value === "ada") || {}).label || tt("Asli / final", "Original / final");
-    if (k) {
-      return tt(
-        `${kapitalAwal(k.draftSaat)} ${tgl}${oleh}. ${k.begitu}, ubah statusnya ke "${asli}".`,
-        `${kapitalAwal(k.draftSaat)} ${tgl}${oleh}. ${k.begitu}, change its status to "${asli}".`,
-      );
-    }
-    return tt(
-      `Draft diterima ${tgl}${oleh}. Setelah yang asli datang, ubah statusnya ke "${asli}".`,
-      `Draft received ${tgl}${oleh}. When the original arrives, change its status to "${asli}".`,
-    );
-  }
-  const draft = entri.tglDraft ? ` (${k ? k.draftSaat : "draft"} ${fmtDate(entri.tglDraft)})` : "";
-  if (st.peristiwa) return `${stepText(st.full, s)}: ${tgl}${k ? draft : ""}${oleh}.`;
-  if (k && tgl) return `${kapitalAwal(k.asliSaat)} ${tgl}${draft}${oleh}.`;
-  return tgl
-    ? tt(`Diterima ${tgl}${draft}${oleh}.`, `Received ${tgl}${draft}${oleh}.`)
-    : tt(`Sudah dikonfirmasi${oleh}.`, `Already confirmed${oleh}.`);
-}
 
 async function toggleDocStep(id, stepKey) {
   if (!requireEdit()) return;
@@ -1039,22 +1011,25 @@ function bukaTahapDokumen(s, st) {
   }
 
   const petunjuk = st.petunjuk ? st.petunjuk(s) : "";
-  // Keterangan kotak: keadaan tersimpan, atau apa yang ditanyakan untuk tahap ini
-  const keteranganBaru = () => {
-    // Billing / Berths: kalimat dua keadaannya sendiri
-    if (kata && kata.baru) return kata.baru(nama);
-    // Milestone prediksi yang mengenal draft (PIB, Manifest buku Import): kalimatnya milik tahapnya
-    if (milestone && st.bisaDraft) return (st.keteranganDraft || keteranganDraftPabean)(nama);
-    if (milestone) return t("x.isi.tanggal.dokumen", { x: nama });
-    if (st.optional) return t("x.tandai.sudah.diterima", { x: nama });
-    if (st.peristiwa) return tt(`${nama}? Isi tanggalnya.`, `${nama}? Enter the date.`);
-    return t("x.konfirmasi.berkas.diterima", { x: nama });
-  };
-  const keterangan = lama ? ringkasanEntriTahap(s, st, lama) : keteranganBaru();
+  if (petunjuk) fields.unshift({ key: "petunjuk", type: "teks", value: petunjuk });
+  // Tanda tanya di judulnya: arti tiap pilihan status, atau tanggal mana yang diisi
+  const caraKerja = kata ? kata.caraKerja : milestone && st.bisaDraft ? (st.caraKerja || caraKerjaDraftPabean)() : null;
+  const ck = caraKerja
+    ? [ckDaftar(caraKerja)]
+    : milestone
+      ? tt("Isi tanggal yang tertulis di dokumennya, karena Est. Delivery dihitung dari tanggal itu.", "Enter the date written on the document, because Est. Delivery is worked out from it.")
+      : st.optional
+        ? tt("Pilih Tidak Dipakai kalau kiriman ini tidak membutuhkannya.", "Choose Not Used if this shipment does not need it.")
+        : "";
 
   showPrompt({
     title: lama || st.optional ? tt(`Tahap ${label}`, `Step: ${label}`) : t("x.konfirmasi.tahap", { x: label }),
-    desc: keterangan + (petunjuk ? "\n" + petunjuk : ""),
+    ck,
+    rincian: [
+      [tt("Dokumen", "Document"), nama === label ? "" : nama],
+      [tt("Dicatat oleh", "Recorded by"), lama && lama.by],
+      [kata ? kata.tglDraft : tt("Draft diterima", "Draft received"), lama && !lama.draft && lama.tglDraft ? fmtDate(lama.tglDraft) : ""],
+    ],
     icon: lama ? "bi-pencil-square" : milestone ? "bi-calendar-check" : st.optional ? "bi-patch-question" : "bi-check2-circle",
     okText: lama || opsiStatus.length || st.peristiwa || milestone ? tt("Simpan", "Save") : tt("Ya, Sudah Ada", "Yes, it's here"),
     busyText: tt("Mengunggah…", "Uploading…"),

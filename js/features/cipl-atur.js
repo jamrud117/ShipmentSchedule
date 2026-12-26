@@ -20,7 +20,7 @@
                      Plate; selama kosong tidak ada yang tercetak
      ciplNamePlate2  Name Plate 2 (label karton, otomatis dari jadwal) --
                      tercetak juga selama tabel berat Name Plate kosong
-     ciplSi          Shipping Instruction ikut tercetak
+     ciplSi          Shipping Instruction ikut tercetak (Export saja)
      ciplStempel     stempel perusahaan di tanda tangan CI, PL & SI
                      (cipl-stempel.js, 21 Des 2026) -- CI & PL hanya bila
                      nama PT tanda tangannya PT. DYNAMIC DESIGN INDONESIA
@@ -84,7 +84,7 @@ function ciplAtur(row) {
     ref: on(p.ciplRef),
     namePlate: on(p.ciplNamePlate),
     namePlate2: on(p.ciplNamePlate2),
-    si: on(p.ciplSi),
+    si: on(p.ciplSi) && !invoiceLokal(p),
     // Stempel: hanya bila dinyalakan -- pengajuan lama (tanpa isian ini) tetap tanpa stempel
     stempel: p.ciplStempel === "ya",
     warnaNp2: /^#[0-9a-f]{6}$/i.test(warna) ? warna.toUpperCase() : CIPL_NP2_WARNA,
@@ -227,9 +227,7 @@ const ciplAturCariPreset = (nama) => {
 };
 
 async function ciplAturBacaDb() {
-  const { data: baris, error } = await supabaseClient.from("report_settings").select("key, value").eq("key", CIPL_ATUR_KUNCI).maybeSingle();
-  if (error) throw error;
-  const v = (baris && baris.value) || {};
+  const v = (await setelanBaca(CIPL_ATUR_KUNCI)) || {};
   return {
     preset: (Array.isArray(v.preset) ? v.preset : []).map(ciplAturRapiPreset).filter((x) => x.nama),
     bawaan: String(v.bawaan || ""),
@@ -237,19 +235,14 @@ async function ciplAturBacaDb() {
 }
 
 async function ciplAturTulisDb(nilai) {
-  const { error } = await supabaseClient.from("report_settings").upsert({
-    key: CIPL_ATUR_KUNCI,
-    value: nilai,
-    updated_by: typeof authState !== "undefined" && authState && authState.user ? authState.user.id : null,
-  });
-  if (error) throw error;
+  await setelanSimpan(CIPL_ATUR_KUNCI, nilai);
   ciplAturTersimpan = nilai;
 }
 
 // Dibaca tiap halaman Nomor Dokumen dibuka & saat pengguna lain mengubahnya (realtime)
 async function ciplAturMuat() {
   try {
-    if (typeof supabaseClient !== "undefined" && supabaseClient) ciplAturTersimpan = await ciplAturBacaDb();
+    ciplAturTersimpan = await ciplAturBacaDb();
   } catch (e) {
     console.warn("Pengaturan cetak CIPL tidak termuat:", e);
   }
@@ -325,13 +318,13 @@ function ciplAturSimpanPreset() {
   showPrompt({
     title: tt("Simpan Pengaturan Cetak CIPL", "Save CIPL Print Setting"),
     icon: "bi-bookmark-plus",
-    desc: tt(
-      "Semua pengaturan cetak di form ini disimpan untuk semua pengguna. Beri nama sesuai customer supaya terpilih sendiri saat customer itu dipilih.",
-      "All print settings in this form are saved for everyone. Name it after a customer to have it chosen with that customer.",
-    ),
+    ck: [
+      tt("Semua pengaturan cetak di form ini disimpan untuk semua pengguna.", "All print settings in this form are saved for everyone."),
+      tt("Beri nama sesuai customer supaya terpilih sendiri saat customer itu dipilih.", "Name it after a customer to have it chosen with that customer."),
+    ],
     okText: tt("Simpan", "Save"),
     fields: [
-      { key: "nama", label: tt("Nama pengaturan", "Setting name"), value: awal, placeholder: tt("Cth: KUMHO TIRE (VIETNAM) CO., LTD", "e.g. KUMHO TIRE (VIETNAM) CO., LTD") },
+      { key: "nama", label: tt("Nama pengaturan", "Setting name"), value: awal, placeholder: tt("mis. KUMHO TIRE (VIETNAM) CO., LTD", "e.g. KUMHO TIRE (VIETNAM) CO., LTD") },
       {
         key: "bawaan",
         type: "checks",
@@ -359,8 +352,8 @@ function ciplAturSimpanPreset() {
       } catch (e) {
         console.error(e);
         return tt(
-          "Pengaturan belum tersimpan. Periksa koneksi internet, dan pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
-          "The setting was not saved. Check your connection, and make sure migration-report-settings.sql has been run in Supabase.",
+          "Pengaturan belum tersimpan. Periksa koneksi, lalu coba lagi.",
+          "The setting was not saved. Check your connection, then try again.",
         );
       }
       return null;

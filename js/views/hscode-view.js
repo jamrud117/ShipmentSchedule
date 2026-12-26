@@ -171,12 +171,12 @@ function isianTarifHs(nilai) {
   const n = angkaTarifPersen(nilai);
   return {
     key: "tarif",
-    label: tt("Tarif BM (%), boleh kosong", "Duty rate (%), may stay empty"),
-    placeholder: tt("Cth: 5", "e.g. 5"),
+    label: tt("Tarif BM (%)", "Duty rate (%)"),
+    ck: tt("Boleh kosong. Kalau diisi, Tarif BM barang ber-HS ini terisi sendiri di Daftar Barang.", "May stay empty. If set, items with this HS get this BM Rate in the Item List."),
+    placeholder: tt("mis. 5", "e.g. 5"),
     value: n == null ? "" : String(n),
     inputmode: "decimal",
     lebar: "sepertiga",
-    hint: tt("Mengisi Tarif BM barang ber-HS ini di Daftar Barang.", "Fills in the BM Rate of items with this HS in the Item List."),
   };
 }
 // Kosong = null; selain angka 0-100 = pesan galat
@@ -208,12 +208,12 @@ function isianCooHs(nilai) {
   return {
     key: "coo",
     label: "COO",
+    ck: tt("Bisa tidaknya barang ber-HS ini memakai COO. Tarif tiap jenis COO ada di tab Tarif COO.", "Whether items with this HS can use a COO. The rate of each COO type is in the COO Rates tab."),
     type: "select",
     value: cooHs(nilai),
     lebar: "sepertiga",
     placeholder: tt("Pilih…", "Select…"),
     options: Object.keys(HS_COO).map((k) => ({ value: k, label: HS_COO[k] })),
-    hint: tt("Tarif tiap jenis COO ada di tab Tarif COO.", "The rate of each COO type is in the COO Rates tab."),
   };
 }
 /* GOODS CATEGORY PER HS CODE (23 Des 2026): Jenis Barang yang otomatis
@@ -227,12 +227,12 @@ const kategoriHs = (v) => {
 function isianKategoriHs(nilai) {
   return {
     key: "kategori",
-    label: tt("Goods Category, boleh kosong", "Goods Category, may stay empty"),
+    label: "Goods Category",
+    ck: tt("Boleh kosong. Kalau diisi, Goods Category barang ber-HS ini terisi sendiri di Daftar Barang.", "May stay empty. If set, items with this HS get this Goods Category in the Item List."),
     type: "select",
     value: kategoriHs(nilai),
     lebar: "sepertiga",
     options: [{ value: "", label: tt("Belum diisi", "Not set") }].concat(JENIS_OPTIONS.map((k) => ({ value: k, label: labelJenisBarang(k) }))),
-    hint: tt("Mengisi Goods Category barang ber-HS ini di Daftar Barang.", "Fills in the Goods Category of items with this HS in the Item List."),
   };
 }
 function chipCooHs(v) {
@@ -482,7 +482,7 @@ function renderHsCodes() {
           <th class="hs-kol-coo">COO</th>
           <th class="hs-kol-lartas">${tt("Lartas", "Restrictions")}</th>
           <th class="hs-kol-catatan">${tt("Catatan", "Notes")}</th>
-          <th class="hs-kol-aksi"></th>
+          <th class="hs-kol-aksi"><span class="visually-hidden">${escapeHtml(tt("Aksi", "Actions"))}</span></th>
         </tr></thead>
         <tbody>${rows
           .map(
@@ -687,21 +687,20 @@ function bukaKotakHsCode(r, tabAwal) {
     ],
     tabAwal,
     fields: [
-      { key: "nama", label: tt("Nama barang", "Item name"), value: lama.item_name || "", placeholder: tt("Cth: Sole Material", "e.g. Sole Material"), lebar: "setengah" },
+      { key: "nama", label: tt("Nama barang", "Item name"), value: lama.item_name || "", placeholder: tt("mis. Sole Material", "e.g. Sole Material"), lebar: "setengah" },
       {
         key: "kode",
         label: "HS Code",
         value: lama.hs_code || "",
-        placeholder: tt("Cth: 6404.19.00", "e.g. 6404.19.00"),
+        placeholder: tt("mis. 6404.19.00", "e.g. 6404.19.00"),
         lebar: "setengah",
-        hint: tt("Maksimal 8 angka (titik hanya pemisah).", "At most 8 digits (dots are only separators)."),
         inputmode: "numeric",
         filter: batasiHsCode,
       },
       isianKategoriHs(lama.goods_category),
       isianTarifHs(lama.tarif_bm),
       isianCooHs(lama.coo),
-      { key: "catatan", label: tt("Catatan (opsional)", "Notes (optional)"), value: lama.notes || "", placeholder: tt("Cth: EVA Sole", "e.g. EVA Sole") },
+      { key: "catatan", label: tt("Catatan (opsional)", "Notes (optional)"), value: lama.notes || "", placeholder: tt("mis. EVA Sole", "e.g. EVA Sole") },
       ...isianLartasHs(lama.lartas),
       ...isianTarifCooHs(),
     ],
@@ -866,14 +865,17 @@ if (hsCodeSearchEl) {
     renderHsCodes();
   });
 }
+const renderHsCodePagination = (total) =>
+  gambarPaginasi($("#hsCodePagination"), { total, hal: hsCodePage, per: hsCodePageSize, awalan: "hs", idPer: "hsCodePageSize", sebutan: tt("HS Code", "HS Codes") });
 /* Paginasi bentuk yang SAMA dengan daftar jadwal (renderPaginationBar
    di render/list.js): keterangan jumlah di kiri, nomor halaman di
    tengah, pemilih "per halaman" di kanan. Ditulis ulang di sini, bukan
    dipakai bersama, karena yang di sana terikat pada currentPage &
-   pageSize milik daftar jadwal. */
-function renderHsCodePagination(totalItems) {
-  const bar = $("#hsCodePagination");
+   pageSize milik daftar jadwal. Juga dipakai halaman Master Data.
+   opsi: { total, hal, per, awalan (data-<awalan>page / nav), sebutan, idPer } */
+function gambarPaginasi(bar, opsi) {
   if (!bar) return;
+  const { total: totalItems, hal, per, awalan, sebutan } = opsi;
   /* Kelas hs-halaman DIPERTAHANKAN: ia yang memberi jarak kiri-kanan
      (panel HS Code tidak berpadding). Dulu className ditimpa jadi
      "pagination-bar" saja, dan teks "Showing ..." / "Per page" menempel
@@ -883,14 +885,15 @@ function renderHsCodePagination(totalItems) {
     bar.innerHTML = "";
     return;
   }
-  const totalPages = Math.max(1, Math.ceil(totalItems / hsCodePageSize));
-  const awal = (hsCodePage - 1) * hsCodePageSize + 1;
-  const akhir = Math.min(hsCodePage * hsCodePageSize, totalItems);
-  const tombol = paginationRange(hsCodePage, totalPages)
+  const idPer = opsi.idPer || `${awalan}PageSize`;
+  const totalPages = Math.max(1, Math.ceil(totalItems / per));
+  const awal = (hal - 1) * per + 1;
+  const akhir = Math.min(hal * per, totalItems);
+  const tombol = paginationRange(hal, totalPages)
     .map((p) =>
       p === "..."
         ? `<span class="page-ellipsis">\u2026</span>`
-        : `<button type="button" class="page-btn ${p === hsCodePage ? "active" : ""}" data-hspage="${p}">${p}</button>`,
+        : `<button type="button" class="page-btn ${p === hal ? "active" : ""}" data-${awalan}page="${p}">${p}</button>`,
     )
     .join("");
 
@@ -899,17 +902,18 @@ function renderHsCodePagination(totalItems) {
     <div class="pagination-info">${t("hscode.pager.showing", {
       awal: `<b>${awal}\u2013${akhir}</b>`,
       total: `<b>${totalItems}</b>`,
+      sebutan: escapeHtml(sebutan),
     })}</div>
     <div class="pagination-controls">
-      <button type="button" class="page-nav" data-hsnav="prev" ${hsCodePage <= 1 ? "disabled" : ""} title="${tt("Halaman sebelumnya", "Previous page")}" aria-label="${tt("Halaman sebelumnya", "Previous page")}"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
+      <button type="button" class="page-nav" data-${awalan}nav="prev" ${hal <= 1 ? "disabled" : ""} title="${tt("Halaman sebelumnya", "Previous page")}" aria-label="${tt("Halaman sebelumnya", "Previous page")}"><i class="bi bi-chevron-left" aria-hidden="true"></i></button>
       <div class="page-numbers">${tombol}</div>
-      <button type="button" class="page-nav" data-hsnav="next" ${hsCodePage >= totalPages ? "disabled" : ""} title="${tt("Halaman berikutnya", "Next page")}" aria-label="${tt("Halaman berikutnya", "Next page")}"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
+      <button type="button" class="page-nav" data-${awalan}nav="next" ${hal >= totalPages ? "disabled" : ""} title="${tt("Halaman berikutnya", "Next page")}" aria-label="${tt("Halaman berikutnya", "Next page")}"><i class="bi bi-chevron-right" aria-hidden="true"></i></button>
     </div>
     <div class="pagination-size">
-      <label for="hsCodePageSize">${t("hscode.pager.perPage")}</label>
-      <select id="hsCodePageSize">
+      <label for="${idPer}">${t("hscode.pager.perPage")}</label>
+      <select id="${idPer}">
         ${[5, 10, 20, 50]
-          .map((n) => `<option value="${n}" ${n === hsCodePageSize ? "selected" : ""}>${n}</option>`)
+          .map((n) => `<option value="${n}" ${n === per ? "selected" : ""}>${n}</option>`)
           .join("")}
       </select>
     </div>`;

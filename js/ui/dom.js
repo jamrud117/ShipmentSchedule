@@ -85,6 +85,31 @@ function ensureXLSX() {
   return xlsxPromise;
 }
 
+/* BERKAS YANG TIDAK BISA DIBUKA: galat SheetJS & pdf.js berbahasa Inggris dan
+   bernada mesin ("Unsupported ZIP encryption", "Invalid PDF structure."), jadi
+   diganti kalimat yang menyebut sebabnya dan apa yang perlu dilakukan. Bertanda
+   `berkasRusak`: pemanggil boleh menampilkan pesannya apa adanya. */
+const galatBerkas = (pesan, asal) => Object.assign(new Error(pesan), { berkasRusak: true, cause: asal });
+
+/* Excel berkata sandi bukan arsip ZIP melainkan wadah CFB (D0 CF 11 E0): SheetJS
+   menyebutnya "password-protected", ExcelJS hanya "end of central directory". */
+function galatExcel(e, buf) {
+  const pesan = String(e && e.message);
+  const cfb = [0xd0, 0xcf, 0x11, 0xe0].every((x, i) => new Uint8Array(buf)[i] === x);
+  return galatBerkas(/password/i.test(pesan) || (cfb && /central directory/i.test(pesan))
+    ? tt("Berkas Excel ini terkunci kata sandi. Simpan salinan tanpa kata sandi, lalu pilih lagi.", "This Excel file is password-protected. Save a copy without the password, then choose it again.")
+    : tt("Berkas Excel ini rusak atau tidak bisa dibuka. Buka di Excel, simpan ulang, lalu pilih lagi.", "This Excel file is damaged or can't be opened. Open it in Excel, save it again, then choose it again."), e);
+}
+
+// Buku kerja SheetJS dari berkas pilihan pengguna (sesudah ensureXLSX)
+function bacaExcel(buf, opsi) {
+  try {
+    return XLSX.read(buf, opsi);
+  } catch (e) {
+    throw galatExcel(e, buf);
+  }
+}
+
 /* ExcelJS — hanya untuk MENULIS berkas.
 
    SheetJS versi komunitas mengabaikan gaya sel saat menulis (font,
@@ -114,6 +139,22 @@ function ensureExcelJS() {
     });
   }
   return exceljsPromise;
+}
+
+// Menyimpan berkas buatan aplikasi ke komputer pengguna (bawaan: Excel)
+function unduhBerkas(isi, nama, jenis) {
+  const tautan = document.createElement("a");
+  tautan.href = URL.createObjectURL(new Blob([isi], { type: jenis || "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
+  tautan.download = nama;
+  document.body.append(tautan);
+  tautan.click();
+  tautan.remove();
+  setTimeout(() => URL.revokeObjectURL(tautan.href), 1000);
+}
+// "HS CODE DDI 24 DEC 2026.xlsx": nama berkas dalam bahasa Inggris, seperti isinya
+function namaBerkasDdi(judul, iso) {
+  const [tahun, bulan, tanggal] = iso.split("-");
+  return `${judul} DDI ${tanggal} ${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][bulan - 1]} ${tahun}.xlsx`;
 }
 
 /* KOTAK JAM / BULAN: klik di mana saja membuka pemilih. <input type="date">

@@ -51,7 +51,8 @@ const authState = { user: null, profile: null, siap: false };
    (Cek PIB/PEB -- memeriksa draft CEISA sebelum diajukan) dan "banding"
    (Banding Quotation -- harga semua vendor) adalah pekerjaan EXIM: tidak
    pernah masuk daftar peran hanya-baca. "schedule" ada di SEMUA peran:
-   ke sanalah router melempar balik alamat yang tertutup.
+   ke sanalah router melempar balik alamat yang tertutup. User Manual
+   terbuka untuk semua peran tanpa ditulis di sini (HALAMAN_SEMUA_PERAN).
 
    `ket` = keterangan di pemilih peran halaman Akun.
 
@@ -71,18 +72,18 @@ const PERAN = {
     label: "Marketing",
     ubah: false,
     sj: true,
-    halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
+    halaman: ["overview", "schedule", "docnum", "hscode", "master", "masterlist"],
     get ket() { return tt("hanya melihat, termasuk No. Dokumen; bisa membuat Surat Jalan", "view only, including Doc. Number; can create Delivery Notes"); },
   },
   finance: {
     label: "Finance",
     ubah: false,
     tandaiBayar: true,
-    halaman: ["schedule", "docnum", "masterlist"],
+    halaman: ["schedule", "docnum", "master", "masterlist"],
     sj: true,
     docnum: ["invoice", "fund", "do"],
     get ket() {
-      return tt("hanya melihat Jadwal, No. Dokumen, dan Masterlist; bisa menandai Paid/Unpaid dan membuat Surat Jalan", "view only for Schedule, Doc. Number and Masterlist; can mark Paid/Unpaid and create Delivery Notes");
+      return tt("hanya melihat Jadwal, No. Dokumen, Master Data, dan Masterlist; bisa menandai Paid/Unpaid dan membuat Surat Jalan", "view only for Schedule, Doc. Number, Master Data and Masterlist; can mark Paid/Unpaid and create Delivery Notes");
     },
   },
   purchasing: {
@@ -90,7 +91,7 @@ const PERAN = {
     ubah: false,
     poPr: true,
     sj: true,
-    halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
+    halaman: ["overview", "schedule", "docnum", "hscode", "master", "masterlist"],
     docnum: ["pr", "po", "do"],
     get ket() { return tt("hanya melihat; bisa membuat dan mengubah PR/PO dan Surat Jalan", "view only; can create and edit PR/PO and Delivery Notes"); },
   },
@@ -99,7 +100,7 @@ const PERAN = {
     ubah: false,
     poPr: true,
     sj: true,
-    halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
+    halaman: ["overview", "schedule", "docnum", "hscode", "master", "masterlist"],
     docnum: ["pr", "po", "do"],
     get ket() { return tt("hanya melihat; bisa membuat dan mengubah PR/PO dan Surat Jalan", "view only; can create and edit PR/PO and Delivery Notes"); },
   },
@@ -111,7 +112,7 @@ const PERAN = {
     pr: true,
     sj: true,
     aturTanggalPabrik: true,
-    halaman: ["overview", "schedule", "docnum", "hscode", "masterlist"],
+    halaman: ["overview", "schedule", "docnum", "hscode", "master", "masterlist"],
     docnum: ["pr", "po", "do"],
     get ket() { return tt("seperti Viewer, ditambah membuka PR/PO serta membuat PR dan Surat Jalan", "like Viewer, plus opening PR/PO and creating PRs and Delivery Notes"); },
   },
@@ -195,8 +196,12 @@ function bolehBukaTabDocNum(tab) {
   const daftar = aturanPeran().docnum;
   return !Array.isArray(daftar) || daftar.indexOf(tab) >= 0;
 }
+/* Terbuka untuk SEMUA peran, juga peran baru nanti -- tidak perlu ditulis di
+   daftar `halaman` tiap peran (User Manual, 26 Des 2026). */
+const HALAMAN_SEMUA_PERAN = ["panduan"];
 /* Boleh MEMBUKA sebuah halaman? (membuka, bukan mengubah) */
 function bolehBuka(halaman) {
+  if (HALAMAN_SEMUA_PERAN.includes(halaman)) return true;
   const daftar = aturanPeran().halaman;
   // Sub-halaman ikut izin induknya (HALAMAN_INDUK, form-router.js): Name Plate = Nomor Dokumen
   const kunci = (typeof HALAMAN_INDUK !== "undefined" && HALAMAN_INDUK[halaman]) || halaman;
@@ -340,22 +345,20 @@ async function signIn(masukan, password) {
    sebelumnya (jadwal, riwayat nomor, akun, draf) dibuang dari memori
    seluruhnya, bukan dibersihkan satu per satu.
 
-   Layar masuk tampil SEKETIKA, sebelum server menjawab; sesudah dimuat
-   ulang pun langsung tampil lagi (login-awal.js), tidak menunggu ±130
-   skrip. Server yang tidak menjawab tidak menahan siapa pun: paling lama
-   BATAS_KELUAR_MS, lalu sesi di peramban ini tetap dibuang (supabase-js
-   menghapusnya sesudah server menjawab -- termasuk saat galat). */
-const BATAS_KELUAR_MS = 4000;
+   Layar masuk hanya tampil SEKALI, sesudah dimuat ulang (login-awal.js,
+   seketika). Dulu ditampilkan juga sebelum server menjawab: begitu
+   jawabannya datang halaman dimuat ulang, jadi layarnya berkedip, animasi
+   petanya mulai dari awal, dan yang sudah diketik hilang. Server lambat
+   tidak ditunggu: permintaannya keepalive (ambilLewatAwal, config.js),
+   tetap terkirim walau halamannya berganti. Sesi di peramban ini dibuang
+   sendiri -- supabase-js baru menghapusnya sesudah server menjawab. */
+const TUNGGU_KELUAR_MS = 300;
 async function signOut() {
   if (typeof hentikanTimerSesi === "function") hentikanTimerSesi();
-  /* Bukan "siap" lagi: Masuk yang ditekan selama menunggu server tidak
-     balapan dengan muat ulang di bawah (handleLoginSubmit menampungnya),
-     dan penangan SIGNED_OUT tidak menggambar layar masuk dua kali. */
-  authState.siap = false;
-  showLoginView();
+  authState.siap = false; // penangan SIGNED_OUT tidak menggambar layar masuk
   await Promise.race([
     supabaseClient.auth.signOut().catch((e) => console.error(e)),
-    new Promise((selesai) => setTimeout(selesai, BATAS_KELUAR_MS)),
+    new Promise((selesai) => setTimeout(selesai, TUNGGU_KELUAR_MS)),
   ]);
   try {
     Object.keys(localStorage)
@@ -366,8 +369,6 @@ async function signOut() {
   } catch (e) {
     /* penyimpanan ditolak: tidak ada yang tersimpan untuk dibuang */
   }
-  authState.user = null;
-  authState.profile = null;
   // Halaman dimuat ulang sesudah keluar: form yang terbuka tidak ditanyakan lagi
   if (typeof lepasPenjagaForm === "function") lepasPenjagaForm();
   location.hash = "#/";
@@ -385,7 +386,8 @@ function pesanLogin(error) {
     return t("s.akun.belum.aktif.minta.admin.menjalankan.ulang");
   if (asli.includes("rate limit") || asli.includes("too many"))
     return tt("Terlalu banyak percobaan. Coba lagi beberapa menit.", "Too many attempts. Try again in a few minutes.");
-  if (asli.includes("failed to fetch") || asli.includes("network"))
+  // Chrome / Firefox / Safari menyebut koneksi yang putus dengan kalimat berbeda
+  if (/failed to fetch|network|load failed/.test(asli))
     return t("s.tidak.bisa.menghubungi.server.periksa.koneksi");
   return error && error.message ? error.message : tt("Login gagal.", "Sign-in failed.");
 }
@@ -461,7 +463,7 @@ function lockInputs() {
     .querySelectorAll(
       "#cardContainer input, #cardContainer select, #cardContainer textarea," +
         ` #viewDocNum ${panel} input, #viewDocNum ${panel} select,` +
-        ` #viewDocNum ${panel} textarea, #viewDocNum .counter-box input`,
+        ` #viewDocNum ${panel} textarea, #dnPengaturan input`,
     )
     .forEach((el) => {
       if (el.dataset.viewerLocked) return;
@@ -523,13 +525,7 @@ function showLoginView() {
    #/cek, ... dibuka langsung / dimuat ulang): router() baru menggambarnya
    sesudah modulnya siap (form-router.js). */
 function halamanMenungguModul() {
-  return (
-    typeof MODUL_TUNDA_HALAMAN !== "undefined" &&
-    typeof halamanDariHash === "function" &&
-    typeof modulTundaTermuat === "function" &&
-    MODUL_TUNDA_HALAMAN.has(halamanDariHash(location.hash || "#/")) &&
-    !modulTundaTermuat()
-  );
+  return typeof pemuatModulHalaman === "function" && typeof halamanDariHash === "function" && !!pemuatModulHalaman(halamanDariHash(location.hash || "#/"));
 }
 
 function hideLoginView() {
@@ -696,11 +692,17 @@ if (userChipEl) {
      (.user-menu::before di auth.css) menutup celah itu secara visual;
      jeda ini menjaganya saat kursor bergerak cepat. */
   let tundaTutup = null;
-  userChipEl.addEventListener("mouseenter", () => {
+  let dibuka = -1e9; // saat kursor membukanya
+  /* Hanya TETIKUS: ketukan jari ikut memicu "kursor masuk" sesaat sebelum
+     kliknya, jadi menunya terbuka lalu langsung tertutup lagi. */
+  userChipEl.addEventListener("pointerenter", (e) => {
+    if (e.pointerType !== "mouse") return;
     clearTimeout(tundaTutup);
+    if ($("#userMenu").classList.contains("d-none")) dibuka = performance.now();
     bukaUserMenu();
   });
-  userChipEl.addEventListener("mouseleave", () => {
+  userChipEl.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
     clearTimeout(tundaTutup);
     /* Pergantian tema terang / gelap dari menu ini (core/tema.js): lapisan
        View Transitions sesaat menutupi halaman dan terbaca sebagai kursor
@@ -717,7 +719,8 @@ if (userChipEl) {
     clearTimeout(tundaTutup);
     const menu = $("#userMenu");
     if (!menu) return;
-    const akanBuka = menu.classList.contains("d-none");
+    // Klik yang menyusul kursornya: baru saja terbuka, jangan ditutup lagi
+    const akanBuka = menu.classList.contains("d-none") || performance.now() - dibuka < 500;
     menu.classList.toggle("d-none", !akanBuka);
     userChipEl.classList.toggle("is-open", akanBuka);
     if (akanBuka) isiUserMenu();

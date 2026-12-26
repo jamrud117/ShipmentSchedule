@@ -119,7 +119,7 @@
   width: 100%;
   padding: 9px var(--sp-5) 9px calc(var(--sp-5) - 3px);
   border: 0;
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
   border-left: 3px solid transparent;
   background: transparent;
   text-align: left;
@@ -290,7 +290,7 @@
 .mst-dok-catatan {
   margin: var(--sp-3) 0 0;
   padding-top: var(--sp-3);
-  border-top: 1px solid var(--n-100);
+  border-top: 1px solid var(--pl-garis-tipis);
   font-size: var(--t-xs);
   line-height: 1.55;
   color: var(--n-600);
@@ -374,7 +374,7 @@
   align-items: center;
   gap: 8px;
   padding: 12px var(--sp-5);
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
 }
 .mst-saring .mst-cari {
   flex: 1 1 260px;
@@ -453,7 +453,7 @@
 }
 .mst-tabel th {
   padding: 10px var(--sp-4);
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
   color: var(--n-500);
   font-size: var(--t-xs);
   text-align: left;
@@ -461,10 +461,14 @@
 }
 .mst-tabel td {
   padding: 10px var(--sp-4);
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
   vertical-align: top;
   font-size: var(--t-sm);
   color: var(--n-700);
+}
+/* Per PIB: isinya sebaris, jadi sejajar tombolnya (Per Baris: nama & tipe dua baris, rata atas) */
+.mst-tabel--pib td {
+  vertical-align: middle;
 }
 .mst-tabel th:first-child,
 .mst-tabel td:first-child {
@@ -690,7 +694,7 @@
 }
 .mst-rinci-tabel td {
   padding: 7px 10px;
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
   vertical-align: top;
   font-size: var(--t-sm);
   color: var(--n-700);
@@ -895,7 +899,7 @@
 .mst-form-lebar {
   grid-column: 1 / -1;
 }
-/* Satu baris pilihan: baris masterlist | jumlah | nilai invoice (| ⤓ hapus),
+/* Satu baris pilihan: baris masterlist | jumlah | nilai invoice (| hapus),
    keterangan sisa kuota & nilainya di bawah. Kepala kolomnya memakai kisi
    yang sama; kolom hapus hanya ada kalau barisnya lebih dari satu. */
 .mst-pilih {
@@ -906,7 +910,7 @@
   margin-bottom: 10px;
 }
 .mst-pilih-daftar.is-banyak .mst-pilih {
-  grid-template-columns: minmax(0, 1fr) 76px 128px 64px;
+  grid-template-columns: minmax(0, 1fr) 76px 128px 30px;
 }
 .mst-pilih-daftar .mst-pilih-kepala {
   align-items: end;
@@ -955,7 +959,7 @@
   color: var(--n-500);
 }
 
-/* PIB realisasi: nomor aju | tanggal (| ⤓ hapus), keterangan di bawahnya.
+/* PIB realisasi: nomor aju | tanggal (| hapus), keterangan di bawahnya.
    Kepala kolomnya memakai kisi yang sama supaya lurus dengan kotaknya;
    kolom hapus hanya ada kalau PIB-nya lebih dari satu. */
 .mst-pib-daftar .mst-pib {
@@ -966,7 +970,7 @@
   margin-bottom: 10px;
 }
 .mst-pib-daftar.is-banyak .mst-pib {
-  grid-template-columns: minmax(0, 1fr) 130px 64px;
+  grid-template-columns: minmax(0, 1fr) 130px 30px;
 }
 /* Tanggalnya mengisi kolomnya: tepi kanannya lurus dengan isian lain */
 .mst-pib-daftar .mst-pib > input.kt-nilai {
@@ -1069,7 +1073,7 @@
     grid-template-columns: 76px minmax(0, 1fr);
   }
   .mst-pilih-daftar.is-banyak .mst-pilih {
-    grid-template-columns: 76px minmax(0, 1fr) 64px;
+    grid-template-columns: 76px minmax(0, 1fr) 30px;
   }
   .mst-pilih .mst-pilih-baris {
     grid-column: 1 / -1;
@@ -1090,7 +1094,7 @@
   .mst-pib-daftar.is-banyak .mst-pib-kepala .prompt-label + .prompt-label {
     display: none;
   }
-  .mst-pib > .baris-aksi {
+  .mst-pib > .rm-row {
     justify-self: end;
   }
 }
@@ -1121,6 +1125,20 @@
   .mst-seg button {
     flex: 1 1 0;
   }
+  /* Dua-dua: cari | Per baris / Per PIB, lalu kedua pilihannya */
+  @container mst-daftar (min-width: 480px) {
+    .mst-saring {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .mst-seg {
+      grid-area: 1 / 2;
+    }
+    .mst-cip-saring {
+      grid-column: 1 / -1;
+      justify-self: start;
+    }
+  }
 
   .mst-tabel > thead {
     display: none;
@@ -1135,7 +1153,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 10px 12px;
     padding: 14px var(--sp-4);
-    border-bottom: 1px solid var(--n-100);
+    border-bottom: 1px solid var(--pl-garis-tipis);
   }
   .mst-tabel > tbody > tr > td {
     width: auto;
@@ -1182,11 +1200,14 @@
     grid-row: 1;
     padding-right: 96px;
   }
+  /* width: auto -- 1% milik tabelnya menyisakan sel 3px, dan tombolnya
+     keluar dari tepi kanan kartu (terpotong di ponsel & tablet). */
   .mst-tabel td.mst-kol-aksi {
     grid-column: 1 / -1;
     grid-row: 1;
     justify-self: end;
     align-self: start;
+    width: auto;
   }
   .mst-tabel td.mst-kol-jadwal {
     grid-column: 1 / -1;
@@ -1245,7 +1266,7 @@
   }
   .mst-rinci-tabel > tbody {
     padding: 10px 0;
-    border-bottom: 1px solid var(--n-100);
+    border-bottom: 1px solid var(--pl-garis-tipis);
   }
   .mst-rinci-tabel > tbody:last-child {
     border-bottom: 0;
@@ -1260,7 +1281,7 @@
   .mst-rinci-tabel > tbody > tr + tr {
     margin-top: 6px;
     padding-top: 10px;
-    border-top: 1px solid var(--n-100);
+    border-top: 1px solid var(--pl-garis-tipis);
   }
   .mst-rinci-tabel > tbody.mst-rinci-parsial > tr + tr {
     border-top-color: var(--n-50);

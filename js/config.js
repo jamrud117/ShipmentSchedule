@@ -25,6 +25,8 @@ const supabaseClient = window.supabase.createClient(
 const RESEP_AWAL = "exim.permintaan-awal";
 const resepAwal = [];
 function ambilLewatAwal(alamat, opsi) {
+  // Pencabutan sesi (signOut, js/auth/session.js) tetap terkirim walau halamannya langsung dimuat ulang
+  if (String(alamat).startsWith(SUPABASE_URL + "/auth/v1/logout")) return fetch(alamat, { ...opsi, keepalive: true });
   const minta = () => fetch(alamat, opsi);
   const saatBuka = typeof authState !== "undefined" && !authState.siap;
   if (!saatBuka || typeof alamat !== "string" || !alamat.startsWith(SUPABASE_URL + "/rest/v1/") || (opsi && opsi.method && opsi.method !== "GET")) return minta();

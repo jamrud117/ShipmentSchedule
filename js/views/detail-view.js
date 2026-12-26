@@ -13,10 +13,15 @@ function detailBaris(label, nilai) {
 // satuLajur: daftar dokumen -- satu baris selebar kotak per dokumen
 const detailDaftar = (baris, satuLajur) => `<dl class="detail-kv${satuLajur ? " detail-kv--satu" : ""}">${baris.filter(Boolean).join("")}</dl>`;
 
+/* Satu baris fasilitas. Kolomnya yang mengalah di tabel (isinya turun baris):
+   nomor & tanggalnya tetap utuh, tidak terpotong di tanda hubung, dan
+   titik pemisahnya ikut bagian di depannya -- tidak berdiri sebaris sendiri. */
+const barisFasilitasHtml = (ikon, bagian) =>
+  `<div class="detail-fac-line"><i class="bi ${ikon}"></i> <span>${bagian.map((x, i) => `<span class="text-nowrap">${escapeHtml(x)}${i < bagian.length - 1 ? " ·" : ""}</span>`).join(" ")}</span></div>`;
 // Ringkasan fasilitas 1 barang: PI barang ini (buku Import), lalu SKB & COO (bisa banyak)
 function itemFacilitiesCellHtml(it, mode) {
   const pi = mode !== "export" && String(it.piNomor || "").trim()
-    ? `<div class="detail-fac-line"><i class="bi bi-file-earmark-check"></i> ${escapeHtml(["PI", it.piNomor.trim(), it.piNoItem ? tt(`No. item ${it.piNoItem}`, `Item no. ${it.piNoItem}`) : ""].filter(Boolean).join(" · "))}</div>`
+    ? barisFasilitasHtml("bi-file-earmark-check", ["PI", it.piNomor.trim(), it.piNoItem ? tt(`No. item ${it.piNoItem}`, `Item no. ${it.piNoItem}`) : ""].filter(Boolean))
     : "";
   const lines = (it.skb || []).map((sk) => {
     const isEcoo = sk.jenis === "E-COO";
@@ -27,8 +32,7 @@ function itemFacilitiesCellHtml(it, mode) {
     if (sk.tanggal) bits.push(fmtDate(sk.tanggal));
     if (isEcoo && mode !== "export" && typeof angkaTarifPersen === "function" && angkaTarifPersen(sk.tarif) != null)
       bits.push(`BM ${formatNumberValue(angkaTarifPersen(sk.tarif)) || "0"}%`);
-    const icon = isEcoo ? "bi-patch-check-fill" : "bi-shield-check";
-    return `<div class="detail-fac-line"><i class="bi ${icon}"></i> ${escapeHtml(bits.join(" · "))}</div>`;
+    return barisFasilitasHtml(isEcoo ? "bi-patch-check-fill" : "bi-shield-check", bits);
   });
   return pi + lines.join("") || `<span class="text-muted">—</span>`;
 }
@@ -134,6 +138,10 @@ function buildDetailHtml(s) {
      menunjuk jadwal di buku lain. */
   const mode = s.mode === "export" ? "export" : s.mode === "import" ? "import" : activeMode;
   const lbl = MODE_LABELS[mode];
+  const lokal = jadwalLokal(s);
+  const uang = (n) => fmtMata(n, mataJadwal(s));
+  // Baris khusus export di jadwal Local Sale: hanya bila terisi
+  const barisEkspor = (nilai, label, isi) => (!lokal || hasMeaningfulValue(nilai)) && detailBaris(label, isi || escapeHtml(dispVal(nilai)));
   const calc = computeCustoms(s);
   const dok = dokPelengkapJadwal(s);
   /* Status yang BERLAKU, dengan nama per buku (Export: Delivered), sama
@@ -160,17 +168,21 @@ function buildDetailHtml(s) {
      (form.css, order). */
   const kolomBarang = [
     { judul: "HS Code", kelas: "db-hs", isi: (it) => escapeHtml(it.hsCode || "—") },
-    { judul: tt("Nama Barang", "Item Name"), kelas: "db-nama", isi: (it) => escapeHtml(itemDisplayName(it)) },
-    { judul: tt("Jenis Barang", "Goods Type"), isi: (it) => escapeHtml(it.jenisBarang || "—") },
-    { judul: tt("Fasilitas", "Facility"), kelas: "db-fasilitas", isi: (it) => itemFacilitiesCellHtml(it, mode) },
+    { judul: tt("Nama Barang", "Item Name"), kelas: "db-nama", isi: (it) => {
+      const nama = itemDisplayName(it);
+      return nama.length > 60 ? `<span class="db-nama-panjang">${escapeHtml(nama)}</span>` : escapeHtml(nama);
+    } },
+    { judul: tt("Jenis Barang", "Goods Category"), isi: (it) => escapeHtml(it.jenisBarang ? labelJenisBarang(normalisasiJenisBarang(it.jenisBarang)) : "—") },
+    // Local Sale: tanpa fasilitas kepabeanan (sama dengan form-nya, item-table.js)
+    (!lokal || (s.items || []).some((it) => (it.skb || []).length)) && { judul: tt("Fasilitas", "Facility"), kelas: "db-fasilitas", isi: (it) => itemFacilitiesCellHtml(it, mode) },
     { judul: "Qty", isi: (it) => fmtNum(it.qty) },
     { judul: tt("Satuan", "Unit"), isi: (it) => escapeHtml(it.satuan || "—") },
-    { judul: tt("Harga/Unit", "Unit Price"), isi: (it) => fmtUSD(it.harga) },
+    { judul: tt("Harga/Unit", "Unit Price"), isi: (it) => uang(it.harga) },
     { judul: tt("Netto", "Net Wt."), isi: (it) => `${fmtNum(it.netto)} Kg` },
     { judul: tt("Bruto", "Gross Wt."), isi: (it) => `${fmtNum(it.bruto)} Kg` },
     { judul: tt("Kemasan", "Packaging"), isi: (it) => escapeHtml(dispVal(it.package)) },
     mode === "export" && { judul: "CBM (m³)", isi: (it) => computeItemCbm(it) },
-    { judul: "Subtotal", kelas: "db-subtotal", isi: (it) => fmtUSD((Number(it.qty) || 0) * (Number(it.harga) || 0)) },
+    { judul: "Subtotal", kelas: "db-subtotal", isi: (it) => uang((Number(it.qty) || 0) * (Number(it.harga) || 0)) },
   ].filter(Boolean);
   const kelasKolom = (k) => (k.kelas ? ` class="${k.kelas}"` : "");
   const itemRows = (s.items || [])
@@ -183,16 +195,20 @@ function buildDetailHtml(s) {
     <div class="subsection-title"><i class="bi bi-cash-coin"></i> ${tt("Incoterm &amp; Nilai Barang", "Incoterm &amp; Goods Value")}</div>
     ${detailDaftar([
       detailBaris("Incoterms", escapeHtml(s.incoterm || "—")),
-      detailBaris("Freight (USD)", fmtUSD(s.freight)),
-      detailBaris("Insurance (USD)", fmtUSD(s.insurance)),
-      detailBaris("NDPBM", fmtRp(s.ndpbm)),
-      detailBaris(tt("Total Nilai Barang (USD)", "Total Goods Value (USD)"), fmtUSD(calc.totalUSD)),
-      cif && detailBaris("CIF (USD)", fmtUSD(calc.cifUsd)),
-      cif && detailBaris(tt("CIF Rupiah", "CIF (IDR)"), fmtRp(calc.cifRupiah)),
-      fob && detailBaris(tt("FOB Rupiah", "FOB (IDR)"), fmtRp(calc.fobRupiah)),
+      ...(lokal
+        ? [detailBaris(tt("Total Nilai Barang", "Total Goods Value"), uang(calc.totalUSD))]
+        : [
+            detailBaris("Freight (USD)", fmtUSD(s.freight)),
+            detailBaris("Insurance (USD)", fmtUSD(s.insurance)),
+            detailBaris("NDPBM", fmtRp(s.ndpbm)),
+            detailBaris(tt("Total Nilai Barang (USD)", "Total Goods Value (USD)"), fmtUSD(calc.totalUSD)),
+            cif && detailBaris("CIF (USD)", fmtUSD(calc.cifUsd)),
+            cif && detailBaris(tt("CIF Rupiah", "CIF (IDR)"), fmtRp(calc.cifRupiah)),
+            fob && detailBaris(tt("FOB Rupiah", "FOB (IDR)"), fmtRp(calc.fobRupiah)),
+          ]),
     ])}`;
 
-  if (!cif && !fob) {
+  if (!cif && !fob && !lokal) {
     customsHtml += `<div class="form-text-note detail-kv-catatan">${tt("Incoterm ini bukan CIF maupun FOB, jadi nilai CIF, CIF Rupiah, dan FOB Rupiah dianggap 0.", "This incoterm is neither CIF nor FOB, so CIF, CIF Rupiah and FOB Rupiah count as 0.")}</div>`;
   }
 
@@ -257,9 +273,9 @@ function buildDetailHtml(s) {
   const pita = `
     <div class="detail-header dv-pita">
       <div class="dv-pita-tanda">
-        <span class="detail-badge-mode">${mode === "import" ? "Import" : "Export"}</span>
+        <span class="detail-badge-mode">${mode === "import" ? "Import" : lokal ? "Local Sale" : "Export"}</span>
         <span class="status-select ${statusClass(statusBerlaku)} detail-status">${escapeHtml(statusLabel(statusBerlaku, s.mode))}</span>
-        <span class="po-code">${lbl.docNo}: ${escapeHtml(dispVal(s.docNo))} · ${lbl.docDate}: ${fmtDate(s.docDate)}</span>
+        ${lokal && !hasMeaningfulValue(s.docNo) ? "" : `<span class="po-code"><span class="po-ref">${lbl.docNo}: ${escapeHtml(dispVal(s.docNo))}</span><span class="po-ref">${lbl.docDate}: ${fmtDate(s.docDate)}</span></span>`}
       </div>
       <div class="dv-petak-baris">
         ${petakTanggal("ETD", s.etd, s.etdUpdate, s.etdTime)}
@@ -302,17 +318,17 @@ function buildDetailHtml(s) {
         <div>Total Qty: <b>${escapeHtml(fmtQtyBySatuan(calc.qtyBySatuan))}</b></div>
         <div>${t("f.total.netto")}: <b>${fmtNum(calc.totalNetto)}</b> Kg</div>
         <div>${t("f.total.bruto")}: <b>${fmtNum(calc.totalBruto)}</b> Kg</div>
-        <div>${tt("Total Nilai", "Total Value")}: <b>${fmtUSD(calc.totalUSD)}</b></div>
+        <div>${tt("Total Nilai", "Total Value")}: <b>${uang(calc.totalUSD)}</b></div>
         ${mode === "export" ? `<div>Total CBM: <b>${fmtNum(calc.totalCbm)}</b> m³</div>` : ""}
       </div>
     </div>`, true)}
     ${kartu(`
     <div class="subsection-title"><i class="bi bi-file-earmark-text"></i> ${tt("Dokumen &amp; Umum", "Documents &amp; General")}</div>
     ${detailDaftar([
-      detailBaris("No. Aju", escapeHtml(dispVal(s.noAju))),
+      barisEkspor(s.noAju, "No. Aju"),
       ...detailBarisInvoice(s),
-      detailBaris(udara ? "Master AWB" : "Master B/L", detailNomorTanggal(s.masterBL, s.masterBLDate)),
-      detailBaris(udara ? "House AWB" : "House B/L", detailNomorTanggal(s.houseBL, s.houseBLDate)),
+      barisEkspor(s.masterBL, udara ? "Master AWB" : "Master B/L", detailNomorTanggal(s.masterBL, s.masterBLDate)),
+      barisEkspor(s.houseBL, udara ? "House AWB" : "House B/L", detailNomorTanggal(s.houseBL, s.houseBLDate)),
       /* Hanya Import. Di Export kolom ini tidak dipakai lagi — muatan
          dicatat lewat kolom Stuffing (s.actual), dan menampilkan
          keduanya membuat orang menebak-nebak mana yang berlaku. */
@@ -325,19 +341,19 @@ function buildDetailHtml(s) {
     ${kartu(`
     <div class="subsection-title"><i class="bi bi-compass"></i> ${tt("Transportasi &amp; Rute", "Transport &amp; Route")}</div>
     ${detailDaftar([
-      detailBaris(tt("Moda Transportasi", "Transport Mode"), udara ? tt("Udara", "Air") : tt("Laut", "Sea")),
-      detailBaris(vesselNoun(s.transport) + (isTransitRoute(s) ? tt(" (Leg Terakhir)", " (Last Leg)") : ""), escapeHtml(dispVal(carrierNameFromShipment(s)))),
+      !lokal && detailBaris(tt("Moda Transportasi", "Transport Mode"), udara ? tt("Udara", "Air") : tt("Laut", "Sea")),
+      barisEkspor(carrierNameFromShipment(s), vesselNoun(s.transport) + (isTransitRoute(s) ? tt(" (Leg Terakhir)", " (Last Leg)") : "")),
       // Peti kemas, segel, tipe & jenis muatan hanya kiriman laut
-      !udara && detailBaris(tt("No. Kontainer", "Container No."), escapeHtml(dispVal(s.container))),
-      !udara && detailBaris(tt("No. Seal", "Seal No."), escapeHtml(dispVal(s.seal))),
-      !udara && detailBaris(tt("Tipe Kontainer", "Container Type"), escapeHtml(dispVal(teksTipeKontainer(s.containerType)))),
-      !udara && detailBaris(tt("Jenis Muatan", "Load Type"), escapeHtml(s.muatan === "EMPTY" ? "Empty" : s.muatan || "—")),
+      !udara && barisEkspor(s.container, tt("No. Kontainer", "Container No.")),
+      !udara && barisEkspor(s.seal, tt("No. Seal", "Seal No.")),
+      !udara && barisEkspor(teksTipeKontainer(s.containerType), tt("Tipe Kontainer", "Container Type")),
+      !udara && barisEkspor(s.muatan === "EMPTY" ? "Empty" : s.muatan, tt("Jenis Muatan", "Load Type")),
       detailBaris(tt("No. Kendaraan", "Vehicle No."), escapeHtml(dispVal(s.vehicleNo))),
-      detailBaris(tt("Tipe Rute", "Route Type"), isTransitRoute(s)
+      !lokal && detailBaris(tt("Tipe Rute", "Route Type"), isTransitRoute(s)
         ? tt(`Transit (${jumlahSinggah} Terminal Singgah)`, `Transit (${jumlahSinggah} stopover terminal${jumlahSinggah === 1 ? "" : "s"})`)
         : "Direct"),
-      detailBaris(portNoun("origin", s.transport, mode), escapeHtml(dispVal(portCodeLabel(s.origin)))),
-      detailBaris(portNoun("destination", s.transport, mode), escapeHtml(dispVal(portCodeLabel(s.destination)))),
+      detailBaris(lokal ? tt("Kota Asal", "Origin City") : portNoun("origin", s.transport, mode), escapeHtml(dispVal(portCodeLabel(s.origin)))),
+      detailBaris(lokal ? tt("Kota Tujuan", "Destination City") : portNoun("destination", s.transport, mode), escapeHtml(dispVal(portCodeLabel(s.destination)))),
       detailBaris("ETD", tanggalBerlaku(s.etd, s.etdUpdate, s.etdTime)),
       detailBaris("ETA", tanggalBerlaku(s.eta, s.etaUpdate, s.etaTime)),
       detailBaris(lbl.actual, fmtDate(s.actual)),
@@ -421,7 +437,7 @@ function kirimanDenganId(id) {
 let detailPemicu = null;
 /* Baris kedua kepala pop-up: rute (kota, seperti di papan), kapal /
    penerbangan, nomor invoice -- cukup untuk mengenali kiriman tanpa
-   menggulir. */
+   menggulir. Di ponsel tiap bagiannya turun baris utuh (.sheet-sub > span). */
 function detailSubJudul(s) {
   const kota = (kode) => (typeof pelabuhanPapan === "function" ? pelabuhanPapan(kode, s.transport).teks : dispVal(portCodeLabel(kode)));
   const kapal = carrierNameFromShipment(s);
@@ -429,13 +445,13 @@ function detailSubJudul(s) {
     `${kota(s.origin)} → ${kota(s.destination)}`,
     hasMeaningfulValue(kapal) ? kapal : "",
     hasMeaningfulValue(s.invoice) ? `Inv ${s.invoice}` : "",
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).map((x, i, semua) => `<span>${escapeHtml(x)}${i < semua.length - 1 ? " ·" : ""}</span>`).join(" ");
 }
 // Kepala pop-up: pihak, baris kedua, posisi & tombol pindah
 function detailIsiKepala(s) {
   $("#detailSheetTitle").textContent = dispVal(s.party);
   const sub = $("#detailSheetSub");
-  if (sub) sub.textContent = detailSubJudul(s);
+  if (sub) sub.innerHTML = detailSubJudul(s);
   const list = detailNavList();
   const idx = list.findIndex((x) => x.id === s.id);
   $("#detailSheetPos").textContent = idx >= 0 ? `${idx + 1} / ${list.length}` : "";
@@ -548,7 +564,10 @@ function aturTanggalPabrik(id) {
   const barang = (s.items || []).map((it) => itemDisplayName(it)).filter(Boolean);
   showPrompt({
     title: tt("Dibutuhkan di Pabrik", "Needed at Factory"),
-    desc: [dispVal(s.party), barang.length ? barang[0] + (barang.length > 1 ? tt(` +${barang.length - 1} lainnya`, ` +${barang.length - 1} more`) : "") : ""].filter(Boolean).join(" · "),
+    rincian: [
+      [tt("Shipper", "Shipper"), s.party],
+      [tt("Barang", "Item"), barang.length ? barang[0] + (barang.length > 1 ? tt(` +${barang.length - 1} lainnya`, ` +${barang.length - 1} more`) : "") : ""],
+    ],
     icon: "bi-alarm",
     fields: [
       {
@@ -569,7 +588,7 @@ function aturTanggalPabrik(id) {
           s.neededDate = await simpanTanggalPabrik(s.id, baru);
         } catch (err) {
           console.error(err);
-          return t("x.gagal.menyimpan.perubahan.err", { err: (err && err.message) || t("s.kesalahan.tidak.diketahui") });
+          return t("x.gagal.menyimpan.perubahan.err", { err: sebabGalat(err) });
         }
         if (typeof render === "function") render();
         segarkanDetailView();

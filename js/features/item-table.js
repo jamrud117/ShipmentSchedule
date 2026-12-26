@@ -448,10 +448,10 @@ function bakukanIsianNegara(el, idx) {
    Tabel disembunyikan (tidak ada kolomnya di kepala tabel). Tulisannya
    digambar CSS dari data-label, di luar jangkauan judul-kata.js: ditulis
    Title Case di sini. */
-function grupKartuHtml(k) {
+function grupKartuHtml(k, tanpaFasilitas) {
   const judul = {
     identitas: tt("Identitas Barang", "Item Identity"),
-    klasifikasi: tt("Klasifikasi & Fasilitas", "Classification & Facilities"),
+    klasifikasi: tanpaFasilitas ? tt("Klasifikasi", "Classification") : tt("Klasifikasi & Fasilitas", "Classification & Facilities"),
     jumlah: tt("Jumlah, Nilai & Kemasan", "Quantity, Value & Packaging"),
   }[k];
   return `<td class="kartu-grup kartu-grup--${k}" data-k="grup-${k}" data-label="${escapeAttr(judul)}" aria-hidden="true"></td>`;
@@ -478,6 +478,11 @@ function renderItemTable() {
   // Tabel Tarif Preferensi dimuat sekali begitu ada barang ber-COO berjenis (lalu dicari ulang)
   muatTarifPrefUntukForm();
   const kolom = kolomIsianBarang();
+  /* Local Sale tidak memakai fasilitas kepabeanan (SKB, COO): kolomnya
+     hilang -- kecuali masih berisi (jadwal Export yang diganti jadi Local
+     Sale), supaya bisa dilihat & dikosongkan. */
+  const tanpaFasilitas = formLokal() && !draftItems.some((it) => (it.skb || []).length);
+  $(".item-table--form").classList.toggle("tanpa-fasilitas", tanpaFasilitas);
   const tbody = $("#itemTableBody");
   tbody.innerHTML = draftItems
     .map((it, idx) => {
@@ -497,7 +502,7 @@ function renderItemTable() {
       </td>
       ${isianTarifBmHtml(it)}
       ${kolom.map(([field, label]) => isianBarangHtml(it, field, label, "", KELAS_KARTU_BARANG[field])).join("")}
-      ${grupKartuHtml("klasifikasi")}
+      ${grupKartuHtml("klasifikasi", tanpaFasilitas)}
       ${isianKondisiHtml(it)}
       ${isianNegaraHtml(it)}
       ${isianBarangHtml(it, "marks", "Marks", tt("otomatis", "auto"), "export-col")}
@@ -516,7 +521,7 @@ function renderItemTable() {
       ${grupKartuHtml("jumlah")}
       <td data-k="qty" data-label="Qty"><input type="text" data-f="qty" value="${formatNumberValue(it.qty)}" inputmode="decimal" aria-label="Qty"></td>
       <td data-k="satuan" data-label="${escapeAttr(t("f.satuan"))}"><input type="text" data-f="satuan" value="${escapeAttr(it.satuan)}" placeholder="${tt("Satuan", "Unit")}" list="satuanList" aria-label="${escapeAttr(t("f.satuan"))}"></td>
-      <td data-k="harga" data-label="${escapeAttr(t("f.harga.unit.usd"))}"><div class="input-affix input-affix--tight" data-affix="$"><input type="text" data-f="harga" value="${formatNumberValue(it.harga)}" inputmode="decimal" aria-label="${escapeAttr(t("f.harga.unit.usd"))}"></div></td>
+      <td data-k="harga" data-label="${escapeAttr(judulHargaBarang("f.harga.unit.usd"))}"><div class="input-affix input-affix--tight" data-affix="${{ USD: "$", IDR: "Rp" }[mataForm()] || mataForm()}"><input type="text" data-f="harga" value="${formatNumberValue(it.harga)}" inputmode="decimal" aria-label="${escapeAttr(judulHargaBarang("f.harga.unit.usd"))}"></div></td>
       <td data-k="netto" data-label="${escapeAttr(t("f.netto.kg"))}"><input type="text" data-f="netto" value="${formatNumberValue(it.netto)}" inputmode="decimal" aria-label="${escapeAttr(t("f.netto.kg"))}"></td>
       <td data-k="bruto" data-label="${escapeAttr(t("f.bruto.kg"))}"><input type="text" data-f="bruto" value="${formatNumberValue(it.bruto)}" inputmode="decimal" aria-label="${escapeAttr(t("f.bruto.kg"))}"></td>
       <td class="pkg-cell dim-col" data-k="package" data-label="${escapeAttr(t("f.dimensi"))}">
@@ -541,10 +546,10 @@ function renderItemTable() {
       <td data-k="cbm" class="cbm-col${activeMode === "import" ? " d-none" : ""}" data-label="CBM (m³)">
         <input type="text" class="cbm-readonly" readonly value="${computeItemCbm(it)}" aria-label="CBM (m³)">
       </td>
-      <td class="subtotal-col" data-k="subtotal" data-label="${escapeAttr(t("f.subtotal.usd"))}"><input type="text" class="subtotal" readonly value="${fmtUSD(parseLooseNumber(it.qty) * parseLooseNumber(it.harga))}" aria-label="${escapeAttr(t("f.subtotal.usd"))}"></td>
-      <td class="hapus-col" data-k="hapus"><span class="baris-aksi"><button type="button" class="rm-row" data-idx="${idx}" title="${tt("Hapus barang ini", "Remove this item")}" aria-label="${tt("Hapus barang ini", "Remove this item")}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>${idx < draftItems.length - 1 ? tombolSalinHtml() : ""}</span></td>
+      <td class="subtotal-col" data-k="subtotal" data-label="${escapeAttr(judulHargaBarang("f.subtotal.usd"))}"><input type="text" class="subtotal" readonly value="${fmtMata(parseLooseNumber(it.qty) * parseLooseNumber(it.harga), mataForm())}" aria-label="${escapeAttr(judulHargaBarang("f.subtotal.usd"))}"></td>
+      <td class="hapus-col" data-k="hapus"><button type="button" class="rm-row" data-idx="${idx}" title="${tt("Hapus barang ini", "Remove this item")}" aria-label="${tt("Hapus barang ini", "Remove this item")}"><i class="bi bi-x-lg" aria-hidden="true"></i></button></td>
     </tr>`;
-      return mainRow + (it._facOpen ? facilitiesPanelHtml(it, idx) : "");
+      return mainRow + (it._facOpen && !tanpaFasilitas ? facilitiesPanelHtml(it, idx) : "");
     })
     .join("");
   // Berkelompok (satu kali tata letak), bukan autoGrowTextarea per kotak: 60 barang x 6 kotak
@@ -663,9 +668,7 @@ $("#itemTableBody").addEventListener("input", (e) => {
       e.target.classList.toggle("pkg-invalid", !!warn);
     }
     const subtotalInput = tr.querySelector(".subtotal");
-    subtotalInput.value = fmtUSD(
-      parseInputNumber(draftItems[idx].qty) * parseInputNumber(draftItems[idx].harga),
-    );
+    subtotalInput.value = fmtMata(parseInputNumber(draftItems[idx].qty) * parseInputNumber(draftItems[idx].harga), mataForm());
     // CBM dipengaruhi package (dimensi) MAUPUN qty
     const cbmInput = tr.querySelector(".cbm-readonly");
     if (cbmInput) cbmInput.value = computeItemCbm(draftItems[idx]);

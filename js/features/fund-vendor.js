@@ -60,37 +60,22 @@ function fundVendorPilih(el, nama) {
   pilihanPilih(el, nama);
 }
 
+async function fundVendorBaca() {
+  const { vendor } = (await setelanBaca(FUND_VENDOR_KUNCI)) || {};
+  return Array.isArray(vendor) ? vendor : [];
+}
 /* Dimuat tiap halaman Nomor Dokumen dibuka (bersama Aturan Doc No).
    Gagal -> pilihan yang ada tetap dipakai; isiannya tetap bisa diisi. */
 async function fundVendorMuat() {
-  const [tersimpan, riwayat] = await Promise.all([
-    (async () => {
-      try {
-        const { data, error } = await supabaseClient
-          .from("report_settings")
-          .select("key, value")
-          .eq("key", FUND_VENDOR_KUNCI)
-          .maybeSingle();
-        if (error) throw error;
-        return data && data.value && Array.isArray(data.value.vendor) ? data.value.vendor : [];
-      } catch (e) {
-        console.warn("Daftar vendor tidak termuat:", e);
-        return null;
-      }
-    })(),
-    (async () => {
-      try {
-        const rows = typeof bkAmbilDana === "function" ? await bkAmbilDana() : [];
-        // Tipe mobil Trucking yang pernah dipakai ikut jadi pilihan (fund-lines.js)
-        (rows || []).forEach((r) => ((r && r.payload && r.payload.lines) || []).forEach((l) => l && l.mobil && fundMobilCatat(l.mobil)));
-        return (rows || []).map((r) => (r && r.payload && r.payload.payee) || "");
-      } catch (e) {
-        return null;
-      }
-    })(),
-  ]);
-  if (tersimpan) fundVendorTersimpan = tersimpan;
-  if (riwayat) fundVendorRiwayat = riwayat;
+  const [tersimpan, dana] = await Promise.allSettled([fundVendorBaca(), bkAmbilDana()]);
+  if (tersimpan.status === "fulfilled") fundVendorTersimpan = tersimpan.value;
+  else console.warn("Daftar vendor tidak termuat:", tersimpan.reason);
+  if (dana.status === "fulfilled") {
+    const isi = dana.value.map((r) => r.payload || {});
+    // Tipe mobil Trucking yang pernah dipakai ikut jadi pilihan (fund-lines.js)
+    isi.forEach((p) => (p.lines || []).forEach((l) => l && l.mobil && fundMobilCatat(l.mobil)));
+    fundVendorRiwayat = isi.map((p) => p.payee || "");
+  }
   fundVendorGambar();
 }
 
@@ -101,20 +86,9 @@ async function fundVendorMuat() {
 async function fundVendorSimpan(nama) {
   let galat = null;
   try {
-    const { data, error: e1 } = await supabaseClient
-      .from("report_settings")
-      .select("key, value")
-      .eq("key", FUND_VENDOR_KUNCI)
-      .maybeSingle();
-    if (e1) throw e1;
-    const lama = data && data.value && Array.isArray(data.value.vendor) ? data.value.vendor : [];
+    const lama = await fundVendorBaca();
     const daftar = lama.some((v) => fundVendorKunci(v) === fundVendorKunci(nama)) ? lama : lama.concat([nama]);
-    const { error } = await supabaseClient.from("report_settings").upsert({
-      key: FUND_VENDOR_KUNCI,
-      value: { vendor: daftar },
-      updated_by: authState && authState.user ? authState.user.id : null,
-    });
-    if (error) throw error;
+    await setelanSimpan(FUND_VENDOR_KUNCI, { vendor: daftar });
     fundVendorTersimpan = daftar;
   } catch (e) {
     galat = e;
@@ -123,8 +97,8 @@ async function fundVendorSimpan(nama) {
     console.error(galat);
     showToast(
       tt(
-        `${nama} dipakai untuk pengajuan ini, tetapi belum masuk daftar vendor. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.`,
-        `${nama} is used for this request, but was not added to the vendor list. Make sure migration-report-settings.sql has been run in Supabase.`,
+        `${nama} dipakai untuk pengajuan ini, tetapi belum masuk daftar vendor. Periksa koneksi, lalu coba lagi.`,
+        `${nama} is used for this request, but was not added to the vendor list. Check your connection, then try again.`,
       ),
       "warning",
     );
@@ -138,16 +112,12 @@ function fundVendorTambah(el) {
   showPrompt({
     title: tt("Tambah vendor baru", "Add a new vendor"),
     icon: "bi-building-add",
-    desc: tt(
-      "Nama ini langsung terpilih dan masuk daftar vendor untuk pengajuan berikutnya.",
-      "This name is selected right away and added to the vendor list for later requests.",
-    ),
     okText: tt("Tambah", "Add"),
     fields: [
       {
         key: "nama",
         label: tt("Nama vendor", "Vendor name"),
-        placeholder: tt("Cth: PT DSV SOLUTIONS INDONESIA", "e.g. PT DSV SOLUTIONS INDONESIA"),
+        placeholder: tt("mis. PT DSV SOLUTIONS INDONESIA", "e.g. PT DSV SOLUTIONS INDONESIA"),
       },
     ],
     onSubmit: (v) => {

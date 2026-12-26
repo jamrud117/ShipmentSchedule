@@ -23,7 +23,7 @@
    created_at, jadwal baru di belakang).
 
    Dipilih dengan klik, atau panah lalu Enter; Esc / Tab menutup. Yang
-   dipilih menulis label unik jadwalnya (dnPetaJadwal, docnum-view.js) ke
+   dipilih menulis label unik jadwalnya (dnLabelUntuk, docnum-view.js) ke
    kotak lalu memicu input + change -- id jadwal di kotak tersembunyi
    terisi lewat pendengar yang sudah ada (dnPasangPemilihJadwal), begitu
    pula isian otomatis dari jadwal. Selagi diketik TIDAK ADA yang
@@ -41,6 +41,8 @@
 const SARAN_JADWAL_MAKS = 5; // baris saran paling banyak
 // px yang dibutuhkan daftar penuh (5 baris dua tingkat + bingkai + jarak 4px dari kotak), sedikit longgar
 const SARAN_JADWAL_RUANG = 290;
+/* Kotak Invoice & Surat Jalan bermode "export" atau "lokal" (24 Des 2026):
+   jadwal Export dan jadwal Local Sale tidak pernah ditawarkan bersama. */
 const SELEKTOR_JADWAL_CARI = "#dnShipmentSearch, #dnInvoiceShipmentSearch, #dnSuratShipmentSearch, #dnSuratEksporSearch";
 // Kotak jadwal di form Surat (impor & export Temporary Export) berjudul AWB / B/L, bukan No. Invoice
 const saranModeAwb = (mode) => mode === "import" || mode === "export-awb";
@@ -59,7 +61,8 @@ function modeSaranJadwal(el) {
 function saranJadwalDaftar(mode) {
   const impor = mode === "import";
   const awbMode = saranModeAwb(mode);
-  const daftar = (typeof data !== "undefined" && data && (impor ? data.import : data.export)) || [];
+  const buku = (typeof data !== "undefined" && data && (impor ? data.import : data.export)) || [];
+  const daftar = impor ? buku : buku.filter((s) => jadwalLokal(s) === (mode === "lokal"));
   const labelPerId = dnLabelUntuk(mode);
   return daftar
     .map((s, urut) => {
@@ -78,7 +81,7 @@ function saranJadwalDaftar(mode) {
         // Import: tanggal TIBA (yang dipegang saat mengurus PIB); Export: berangkat
         tgl: String(impor ? effectiveEta(s) || effectiveEtd(s) || "" : effectiveEtd(s) || effectiveEta(s) || ""),
         labelTgl: impor ? "ETA" : "ETD",
-        jenis: `${s.transport === "udara" ? "Air" : "Sea"} ${impor ? "Import" : "Export"}`,
+        jenis: jadwalLokal(s) ? "Local Sale" : `${s.transport === "udara" ? "Air" : "Sea"} ${impor ? "Import" : "Export"}`,
         // Form Surat: ketikan juga dicocokkan dengan Master / House AWB-BL & nomor aju; export juga invoice
         lain: awbMode ? [s.masterBL, s.houseBL, s.noAju, impor ? "" : s.invoice].map(teksIsi).filter(Boolean).map(kunciAlnum) : [],
         // Nomor-nomornya satu per satu (kotak B/L & invoice boleh memuat beberapa): dicocokkan UTUH
@@ -99,10 +102,11 @@ const saranJadwalKata = (teks) => String(teks == null ? "" : teks).split(/[\s·,
    Master AWB-nya, atau nomor ajunya. Nomor milik beberapa jadwal tidak
    ditebak (""): dipilih dari daftarnya. */
 function saranJadwalId(mode, teks) {
-  const id = dnPetaUntuk(mode).get(teks);
-  if (id) return id;
+  const daftar = saranJadwalDaftar(mode);
+  const persis = daftar.find((n) => n.label === teks);
+  if (persis) return persis.id;
   const k = kunciAlnum(teks);
-  const cocok = k ? saranJadwalDaftar(mode).filter((n) => n.nomor.includes(k)) : [];
+  const cocok = k ? daftar.filter((n) => n.nomor.includes(k)) : [];
   return cocok.length === 1 ? cocok[0].id : "";
 }
 
@@ -222,8 +226,8 @@ function segarkanSaranJadwal(el) {
   }
   const idTertaut = idTertautJadwal(el);
   const hasil = saranJadwal(el.value, saranJadwalSesi.daftar, idTertaut);
-  // Belum ada jadwal Export sama sekali: tak ada yang ditawarkan
-  if (!hasil.saran.length && hasil.semua) {
+  // Belum ada jadwal sama sekali: tak ada yang ditawarkan -- kecuali Local Sale, disebut cara membuatnya
+  if (!hasil.saran.length && hasil.semua && mode !== "lokal") {
     tutupSaranJadwal(el);
     return;
   }
@@ -249,7 +253,12 @@ function segarkanSaranJadwal(el) {
     : `<div class="saran-jadwal-kosong" role="presentation">${escapeHtml(
         mode === "import"
           ? tt("Tidak ada jadwal Import yang cocok dengan ketikan ini.", "No Import schedule matches what you typed.")
-          : tt("Tidak ada jadwal Export yang cocok dengan ketikan ini.", "No Export schedule matches what you typed."),
+          : mode !== "lokal"
+          ? tt("Tidak ada jadwal Export yang cocok dengan ketikan ini.", "No Export schedule matches what you typed.")
+          : hasil.semua
+          ? tt("Belum ada jadwal Local Sale. Buat dulu di halaman Jadwal: Tambah Jadwal Export, lalu pilih Local Sale.",
+              "There is no Local Sale schedule yet. Create one on the Schedule page: Add Export Schedule, then choose Local Sale.")
+          : tt("Tidak ada jadwal Local Sale yang cocok dengan ketikan ini.", "No Local Sale schedule matches what you typed."),
       )}</div>`;
   dl.classList.remove("d-none");
   /* Dibuka ke atas bila ruang di bawah kotak tak cukup untuk lima baris

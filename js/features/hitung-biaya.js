@@ -49,8 +49,8 @@ const HB_ISIAN_AWAL = {
 };
 
 const HB_MODA = {
-  udara: { nama: ["Udara (Forwarder)", "Air (Forwarder)"], cara: "udara", transaksi: "Air" },
-  kurir: { nama: ["Udara (Kurir)", "Air (Courier)"], cara: "udara", transaksi: "Air" },
+  udara: { nama: ["Udara", "Air"], cara: "udara", transaksi: "Air" },
+  kurir: { nama: ["Kurir Udara", "Air Courier"], cara: "udara", transaksi: "Air" },
   lcl: { nama: ["Laut LCL", "Sea LCL"], cara: "lcl", transaksi: "Sea" },
   fcl: { nama: ["Laut FCL", "Sea FCL"], cara: "fcl", transaksi: "Sea" },
 };

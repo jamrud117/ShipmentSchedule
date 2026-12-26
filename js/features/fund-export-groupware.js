@@ -1,15 +1,15 @@
 "use strict";
 
 /* ------------------------------------------------------------------
-   SALIN GROUPWARE -- INVOICE PAYMENT REPORT (dialog Export Pengajuan Dana)
+   LAPORAN GROUPWARE -- INVOICE PAYMENT REPORT (dialog Export Pengajuan Dana)
 
    Format Groupware di dialog Export (fund-export.js) punya dua hasil:
      1. berkas Excel ringkasan tagihan (fexSusunGroupware) -- dilampirkan
         di Groupware, dan
-     2. tombol "Salin Groupware": KODE HTML laporan permohonan pembayaran
-        (Invoice Payment Report, desain contoh pengguna) untuk ditempel di
-        mode HTML editor Groupware -- disalin sebagai teks, sama dengan
-        "Salin Groupware" satu pengajuan (fund-invoice-summary.js).
+     2. tombol "Groupware": menyalin KODE HTML laporan permohonan
+        pembayaran (Invoice Payment Report, desain contoh pengguna) untuk
+        ditempel di mode HTML editor Groupware -- sama dengan "Salin
+        Groupware" satu pengajuan (fund-invoice-summary.js).
 
    Isi laporan = pengajuan yang TERCENTANG di dialog (fexDipilih):
      - kepala: Logistics Department, Invoice Payment Report, Invoice Period
@@ -32,9 +32,7 @@
 
    Disalin dua bentuk sekaligus (fexGwTulisPapan): teks KODE HTML (mode
    HTML editor Groupware, seperti biasa) dan HTML jadi (ditempel di mode
-   biasa). Tombol gambar di sebelahnya menyalin gambar tabelnya saja
-   (image/png) -- untuk editor yang membuang gambar di dalam kode HTML;
-   peramban yang tidak bisa menyalin gambar mengunduhnya sebagai PNG.
+   biasa).
 
    REKENING BAWAAN PER VENDOR. Panel "Rekening Pembayaran" (hanya Format
    Groupware) terisi otomatis begitu laporannya untuk SATU vendor -- vendor
@@ -147,14 +145,14 @@ function fexBankUntuk(namaVendor, tersimpan) {
   return { sumber: "", nama: namaVendor || "", atasNama: "", rekening: [] };
 }
 
+const fexBankBaca = async () => fexBankBersihkan(((await setelanBaca(FEX_BANK_KUNCI)) || {}).vendor);
 /* Dimuat saat dialog Export dibuka, dan lagi tiap ada yang menyimpan
    (realtime, RT_PENGATURAN). Gagal -> yang sedang berlaku tetap dipakai. */
 function fexBankMuat() {
   fexBankJanji = (async () => {
     try {
-      const { data, error } = await supabaseClient.from("report_settings").select("key, value").eq("key", FEX_BANK_KUNCI).maybeSingle();
-      if (error) throw error;
-      if (!fexBankSibuk) fexBankTersimpan = fexBankBersihkan(data && data.value && data.value.vendor);
+      const tersimpan = await fexBankBaca();
+      if (!fexBankSibuk) fexBankTersimpan = tersimpan;
       fexBankDimuat = true;
     } catch (e) {
       console.warn("Rekening bawaan vendor tidak termuat:", e);
@@ -174,18 +172,11 @@ async function fexBankSimpan(namaVendor, isian) {
   fexBankSibuk = true;
   let galat = null;
   try {
-    const { data, error: e1 } = await supabaseClient.from("report_settings").select("key, value").eq("key", FEX_BANK_KUNCI).maybeSingle();
-    if (e1) throw e1;
     const kunci = fexKunciVendor(namaVendor);
-    const lama = fexBankBersihkan(data && data.value && data.value.vendor).filter((v) => fexKunciVendor(v.nama) !== kunci);
+    const lama = (await fexBankBaca()).filter((v) => fexKunciVendor(v.nama) !== kunci);
     const baru = { nama: fexBankTeks(namaVendor, 120), atasNama: fexBankTeks(isian.atasNama, FEX_BANK_PANJANG.atasNama), rekening: fexBankRekeningBersih(isian.rekening) };
     const daftar = fexBankBersihkan(baru.rekening.length ? lama.concat([baru]) : lama);
-    const { error } = await supabaseClient.from("report_settings").upsert({
-      key: FEX_BANK_KUNCI,
-      value: { vendor: daftar },
-      updated_by: typeof authState !== "undefined" && authState && authState.user ? authState.user.id : null,
-    });
-    if (error) throw error;
+    await setelanSimpan(FEX_BANK_KUNCI, { vendor: daftar });
     fexBankTersimpan = daftar;
     fexBankDimuat = true;
   } catch (e) {
@@ -936,12 +927,10 @@ function fexGwGambarPanel() {
         ]),
         ckJudul(tt("Menyalin ke Groupware", "Copying to Groupware")),
         ckLangkah([
-          tt("Klik <b>Salin Groupware</b>.", "Click <b>Copy Groupware</b>."),
+          tt("Klik <b>Groupware</b>. Kode laporannya tersalin.", "Click <b>Groupware</b> to copy the report code."),
           tt("Di Groupware, buka editornya dalam mode HTML, lalu tempel.", "In Groupware, switch the editor to HTML mode and paste."),
           tt("Lampirkan Excel Groupware-nya.", "Attach the Groupware Excel."),
         ]),
-        ckCatatan(tt("Gambar tabelnya tidak muncul? Klik tombol <b>gambar</b> di sebelahnya, lalu tempel langsung di Groupware.",
-          "Table image missing? Click the <b>image</b> button next to it, then paste it straight into Groupware.")),
       ])
     : "";
   const kepala = (ket) => `
@@ -973,7 +962,7 @@ function fexGwGambarPanel() {
     <div class="fex-gw-aksi">
       <button type="button" class="btn-quiet" data-gw-tambah${penuh ? " disabled" : ""}><i class="bi bi-plus-lg" aria-hidden="true"></i> ${escapeHtml(tt("Tambah Rekening", "Add Account"))}</button>
       ${bisaPulih ? `<button type="button" class="btn-quiet" data-gw-pulih><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> ${escapeHtml(tt("Kembalikan Bawaan", "Restore Default"))}</button>` : ""}
-      ${bolehSimpan ? `<button type="button" class="btn-quiet fex-gw-simpan" data-gw-simpan${fexBankSibuk ? " disabled" : ""}><i class="bi bi-bookmark-check" aria-hidden="true"></i> ${escapeHtml(tt("Simpan Sebagai Bawaan", "Save As Default"))}</button>` : ""}
+      ${bolehSimpan ? `<button type="button" class="btn-quiet fex-gw-simpan" data-gw-simpan data-pintasan="Mod+S" data-pintasan-wadah="#fexGwPanel"${fexBankSibuk ? " disabled" : ""}><i class="bi bi-bookmark-check" aria-hidden="true"></i> ${escapeHtml(tt("Simpan Sebagai Bawaan", "Save As Default"))}</button>` : ""}
     </div>`;
 }
 
@@ -1003,15 +992,16 @@ function fexGwTandaiUbah() {
 
 /* Dipanggil dialog Export (fund-export.js) tiap format, saringan atau
    centangnya berubah: vendor laporan berganti -> panel diisi bawaannya;
-   tombol Salin Groupware tampil hanya untuk Format Groupware. */
+   tombol Groupware tampil hanya untuk Format Groupware. */
 function fexGwSegarkan() {
   const aktif = fexGwAktif();
   const dialog = document.querySelector("#danaEksporModal .fex-dialog");
   if (dialog) dialog.classList.toggle("is-gw", aktif);
-  const kosong = !fexSemua || !fexDipilih().length;
-  const grup = document.querySelector("#danaEksporModal .fex-salin-grup");
-  if (grup) grup.classList.toggle("d-none", !aktif);
-  document.querySelectorAll("#danaEksporModal [data-fex-salin-gw], #danaEksporModal [data-fex-salin-gambar]").forEach((tombol) => (tombol.disabled = kosong));
+  const salin = document.querySelector("#danaEksporModal [data-fex-salin-gw]");
+  if (salin) {
+    salin.classList.toggle("d-none", !aktif);
+    salin.disabled = !fexSemua || !fexDipilih().length;
+  }
   const el = fexGwPanel();
   if (!el) return;
   el.classList.toggle("d-none", !aktif);
@@ -1110,45 +1100,6 @@ async function fexGwSalin() {
   return ok;
 }
 
-/* Gambar tabel Price Details saja: disalin sebagai gambar (image/png) --
-   untuk ditempel langsung di Groupware bila editornya membuang gambar di
-   dalam kode HTML. Tidak bisa menyalin gambar (peramban lama / izin) ->
-   diunduh sebagai PNG. */
-async function fexGwSalinGambar() {
-  const hasil = fexDipilih();
-  if (!hasil.length) return false;
-  const gambar = typeof fexGbGambar === "function" ? fexGbGambar(hasil) : null;
-  if (!gambar) {
-    showToast(tt("Browser ini tidak bisa membuat gambar tabelnya.", "This browser can't create the table image."), "danger");
-    return false;
-  }
-  const blob = new Promise((ok, gagal) => gambar.kanvas.toBlob((b) => (b ? ok(b) : gagal(new Error("toBlob"))), "image/png"));
-  const papan = typeof navigator !== "undefined" && navigator.clipboard;
-  if (papan && typeof papan.write === "function" && typeof ClipboardItem === "function") {
-    try {
-      await papan.write([new ClipboardItem({ "image/png": blob })]);
-      showToast(tt(
-        "Gambar tabelnya disalin. Tempel (Ctrl+V) di Groupware.",
-        "Table image copied. Paste it (Ctrl+V) into Groupware."), "success");
-      return true;
-    } catch (e) {
-      console.warn("Gambar tidak bisa disalin, diunduh:", e);
-    }
-  }
-  try {
-    const vendor = fexGwNamaVendor(fexDaftarVendor(hasil).length === 1 ? fexDaftarVendor(hasil)[0].nama : "");
-    fexSimpanBerkas(await blob, `Price Details${vendor ? ` ${vendor}` : ""}.png`);
-    showToast(tt(
-      "Gambar tabelnya diunduh, karena browser ini tidak bisa menyalin gambar.",
-      "The table image was downloaded, because this browser can't copy images."), "dark");
-    return true;
-  } catch (e) {
-    console.error(e);
-    showToast(tt("Gambar gagal dibuat. Coba lagi.", "The image could not be made. Try again."), "danger");
-    return false;
-  }
-}
-
 async function fexGwSimpanBawaan() {
   if (!fexGwBank.kunci || (typeof requireEdit === "function" && !requireEdit())) return;
   const nama = fexGwBank.nama;
@@ -1159,8 +1110,8 @@ async function fexGwSimpanBawaan() {
   const label = fexGwNamaVendor(nama) || nama;
   if (!ok) {
     showToast(tt(
-      "Rekening bawaan gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
-      "The default accounts could not be saved. Make sure migration-report-settings.sql has been run in Supabase."), "danger");
+      "Rekening bawaan gagal disimpan. Periksa koneksi, lalu coba lagi.",
+      "The default accounts could not be saved. Check your connection, then try again."), "danger");
     if (tombol && tombol.isConnected) tombol.disabled = false;
     return;
   }
@@ -1187,10 +1138,6 @@ document.addEventListener("click", (e) => {
   if (!el || !el.closest("#danaEksporModal")) return;
   if (el.closest("[data-fex-salin-gw]")) {
     fexGwSalin();
-    return;
-  }
-  if (el.closest("[data-fex-salin-gambar]")) {
-    fexGwSalinGambar();
     return;
   }
   if (!el.closest("#fexGwPanel")) return;

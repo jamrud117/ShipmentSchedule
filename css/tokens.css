@@ -228,7 +228,6 @@ body {
   --w-bg-f3c6c6: #f3c6c6;
   --w-bg-f3eefe: #f3eefe;
   --w-bg-f7fafd: #f7fafd;
-  --w-bg-f8fafc: #f8fafc;
   --w-bg-fbfcfe: #fbfcfe;
   --w-bg-fbfdff: #fbfdff;
   --w-bg-fde7e4: #fde7e4;
@@ -334,7 +333,7 @@ body {
     --ts-info: #a3b5f0;
     --ts-ok: #a9cbf1;
 
-    --text-placeholder: #7d8b9d;
+    --text-placeholder: #8694a6;
     --border-control: #5f7186;
     --kerangka: var(--n-200);
     --peran-abu: var(--n-200);
@@ -357,7 +356,6 @@ body {
     --w-bg-f3c6c6: #482424;
     --w-bg-f3eefe: #251c38;
     --w-bg-f7fafd: #1b2836;
-    --w-bg-f8fafc: #202831;
     --w-bg-fbfcfe: #1a2334;
     --w-bg-fbfdff: #1a2734;
     --w-bg-fde7e4: #3c221e;

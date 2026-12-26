@@ -100,10 +100,10 @@ function cdvDetailCipl() {
 
 function cdvInfoSlot(slot) {
   return {
-    cipl: { judul: "CIPL", nama: "Commercial Invoice & Packing List", ket: tt("Excel atau PDF. Dipakai juga di tab PIB/PEB.", "Excel or PDF. Also used on the PIB/PEB tab."), ikon: "bi-receipt", terima: ".xlsx,.xls,.xlsm,.pdf" },
-    angkut: { judul: "B/L / AWB", nama: tt("Draft B/L atau AWB", "Draft B/L or AWB"), ket: tt("PDF. Dipakai juga di tab Manifes, COO, dan Asuransi.", "PDF. Also used on the Manifest, COO and Insurance tabs."), ikon: "bi-file-earmark-text", terima: ".pdf" },
+    cipl: { judul: "CIPL", nama: "Commercial Invoice & Packing List", ket: tt("Excel atau PDF", "Excel or PDF"), ikon: "bi-receipt", terima: ".xlsx,.xls,.xlsm,.pdf" },
+    angkut: { judul: "B/L / AWB", nama: tt("Draft B/L atau AWB", "Draft B/L or AWB"), ket: "PDF", ikon: "bi-file-earmark-text", terima: ".pdf" },
     manifest: { judul: tt("Manifes", "Manifest"), nama: tt("Inward / Outward Manifes BC 1.1", "Inward / Outward Manifest BC 1.1"), ket: "PDF", ikon: "bi-list-columns-reverse", terima: ".pdf" },
-    coo: { judul: "COO", nama: "Certificate of Origin", ket: tt("PDF: Form D, E, AK, AI, AANZ, IJEPA, …", "PDF: Form D, E, AK, AI, AANZ, IJEPA, …"), ikon: "bi-patch-check", terima: ".pdf" },
+    coo: { judul: "COO", nama: "Certificate of Origin", ket: "PDF", ikon: "bi-patch-check", terima: ".pdf" },
     polis: { judul: tt("Polis Asuransi", "Insurance Policy"), nama: tt("Polis / Sertifikat Asuransi Kargo", "Cargo Insurance Policy / Certificate"), ket: "PDF", ikon: "bi-shield-check", terima: ".pdf" },
   }[slot];
 }
@@ -375,26 +375,18 @@ function cdvStatus(tab) {
   const gagal = semua.filter((s) => (s === "cipl" ? typeof cekKeadaan !== "undefined" && cekKeadaan.galatCipl : cdvKeadaan.galat[s]));
   if (gagal.length) return { teks: tt(`${gagal.map(cdvNamaSlot).join(" & ")} belum terbaca. Lihat keterangan di kotaknya.`, `${gagal.map(cdvNamaSlot).join(" & ")} could not be read. See the note in its box.`), kelas: "is-galat" };
   if (!cdvAda(T.diperiksa)) {
-    return { teks: tt(`Pilih ${cdvNamaSlot(T.diperiksa)} yang diperiksa. Dokumen acuannya boleh diseret sekaligus.`, `Choose the ${cdvNamaSlot(T.diperiksa)} to check. You can drag in its reference documents too.`), kelas: "" };
+    return { teks: tt(`Pilih ${cdvNamaSlot(T.diperiksa)} yang diperiksa.`, `Choose the ${cdvNamaSlot(T.diperiksa)} to check.`), kelas: "" };
   }
   const kurang = T.acuan.filter((s) => !cdvAda(s));
   if (!cdvSiap(tab)) return { teks: tt(`Tambahkan ${kurang.map(cdvNamaSlot).join(" & ")} sebagai acuan, atau pilih jadwal terkait di tab PIB/PEB.`, `Add the ${kurang.map(cdvNamaSlot).join(" & ")} as a reference, or choose the linked schedule on the PIB/PEB tab.`), kelas: "" };
   const jadwal = cdvJadwal();
   if (kurang.length && jadwal && (!T.cukupSatuAcuan || kurang.length === T.acuan.length)) return { teks: tt(`Diperiksa tanpa ${kurang.map(cdvNamaSlot).join(" & ")}. Acuannya jadwal terkait (${cdvNamaJadwal(jadwal)}).`, `Checked without the ${kurang.map(cdvNamaSlot).join(" & ")}. The linked schedule (${cdvNamaJadwal(jadwal)}) is the reference.`), kelas: "is-siap" };
   if (kurang.length) return { teks: tt(`Diperiksa tanpa ${kurang.map(cdvNamaSlot).join(" & ")}. Data yang hanya ada di sana tampil Tidak Berlaku${jadwal ? ` bila jadwal terkait (${cdvNamaJadwal(jadwal)}) juga tidak mencatatnya` : ""}.`, `Checked without the ${kurang.map(cdvNamaSlot).join(" & ")}. Data found only there shows N/A${jadwal ? ` unless the linked schedule (${cdvNamaJadwal(jadwal)}) records them` : ""}.`), kelas: "is-siap" };
-  if (jadwal) return { teks: tt(`Pemeriksaan selesai. Data yang tidak ada di dokumen acuan diambil dari jadwal terkait (${cdvNamaJadwal(jadwal)}). Hasilnya berubah sendiri kalau berkas atau koreksinya diganti.`, `Check complete. Data missing from the reference documents comes from the linked schedule (${cdvNamaJadwal(jadwal)}). The result updates when a file or correction changes.`), kelas: "is-siap" };
-  return { teks: tt("Pemeriksaan selesai. Hasilnya berubah sendiri kalau berkas atau koreksinya diganti.", "Check complete. The result updates when a file or correction changes."), kelas: "is-siap" };
+  if (jadwal) return { teks: tt(`Pemeriksaan selesai. Data yang tidak ada di dokumen acuan diambil dari jadwal terkait (${cdvNamaJadwal(jadwal)}).`, `Check complete. Data missing from the reference documents comes from the linked schedule (${cdvNamaJadwal(jadwal)}).`), kelas: "is-siap" };
+  return { teks: tt("Pemeriksaan selesai.", "Check complete."), kelas: "is-siap" };
 }
 
 /* ---------------- tab ---------------- */
-
-const CDV_SUB = {
-  pabean: ["CIPL dibandingkan dengan draft CEISA, dibantu data jadwal, Database HS Code & masterlist", "The CIPL against the CEISA draft, backed by the schedule, the HS Code database & the masterlist"],
-  angkut: ["Draft B/L atau AWB dibandingkan dengan CIPL", "The draft B/L or AWB against the CIPL"],
-  manifest: ["Manifes BC 1.1 (inward / outward) dibandingkan dengan B/L atau AWB", "The BC 1.1 manifest (inward / outward) against the B/L or AWB"],
-  coo: ["Certificate of Origin dibandingkan dengan B/L-AWB dan CIPL", "The Certificate of Origin against the B/L-AWB and the CIPL"],
-  asuransi: ["Polis asuransi dibandingkan dengan B/L-AWB dan CIPL", "The insurance policy against the B/L-AWB and the CIPL"],
-};
 
 function cdvPilihTab(tab, fokus) {
   if (tab !== "pabean" && !CDV_TAB[tab]) return;
@@ -450,14 +442,6 @@ function cdvGambarTab() {
   if (dok) {
     dok.hidden = tab === "pabean";
     if (tab !== "pabean") dok.setAttribute("aria-labelledby", `cekTab-${tab}`);
-  }
-  // Kalimat di bawah judul halaman ikut tab (data-en & teks Indonesia aslinya dijaga untuk applyLang)
-  const sub = $("#cekSub");
-  const [id, en] = CDV_SUB[tab] || CDV_SUB.pabean;
-  if (sub && sub.dataset.en !== escapeHtml(en)) {
-    sub.dataset.en = escapeHtml(en);
-    sub.dataset.idEn = escapeHtml(id);
-    sub.innerHTML = escapeHtml(tt(id, en));
   }
 }
 
@@ -797,7 +781,7 @@ function cdvBarisHtml(x, kiriLabel, kananLabel) {
         <td class="cek-kol-nilai" data-label="${escapeAttr(kiriLabel)}">${isian("kiri", x.kiri.mentah, kiriLabel)}</td>
         <td class="cek-kol-nilai" data-label="${escapeAttr(kananLabel)}">${isian("kanan", x.kanan.mentah, kananLabel)}</td>
         <td class="cek-kol-hasil"><span class="cdv-ubah-aksi">
-          <button type="button" class="btn btn-sm btn-teal" data-cdv-simpan><i class="bi bi-check-lg"></i> <span>${escapeHtml(tt("Simpan", "Save"))}</span></button>
+          <button type="button" class="btn btn-sm btn-teal" data-cdv-simpan data-pintasan="Mod+S"><i class="bi bi-check-lg"></i> <span>${escapeHtml(tt("Simpan", "Save"))}</span></button>
           <button type="button" class="btn btn-sm btn-form-cancel" data-cdv-batal>${escapeHtml(tt("Batal", "Cancel"))}</button>
           ${x.manual ? `<button type="button" class="btn btn-sm btn-form-cancel" data-cdv-kembalikan title="${escapeAttr(tt("Kembali ke hasil baca", "Back to what was read"))}"><i class="bi bi-arrow-counterclockwise"></i></button>` : ""}
         </span></td>

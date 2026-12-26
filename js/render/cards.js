@@ -110,13 +110,14 @@ function isDepartingToday(s) {
 function departingTodayHtml(s) {
   if (!isDepartingToday(s)) return "";
   const air = s.transport === "udara";
+  const ikon = jadwalLokal(s) ? ICON_MOBIL : air ? ICON_PESAWAT : ICON_KAPAL;
   return `
     <div class="depart-strip depart-strip--${air ? "air" : "sea"}">
       <span class="depart-label">
         <i class="bi bi-broadcast"></i> ${tt("Berangkat hari ini", "Departs today")}
       </span>
       <span class="depart-track" aria-hidden="true">
-        <span class="depart-mover">${air ? ICON_PESAWAT : ICON_KAPAL}</span>
+        <span class="depart-mover">${ikon}</span>
       </span>
     </div>`;
 }
@@ -252,25 +253,31 @@ function infoKontainerHtml(s) {
    ada yang berniat membedakannya. */
 function cardBodySplitHtml(s, totals) {
   const lbl = ML();
+  // Local Sale diangkut truk: No. Kendaraan (& bruto) di tempat kapal, tanpa kontainer & B/L
+  const lokal = jadwalLokal(s);
+  const bruto = `${fmtNum(totals.totalBruto)} Kg`;
+  const kendaraan = infoItemHtml("bi-truck-front", escapeHtml(tt("No. Kendaraan", "Vehicle No.")),
+    escapeHtml(dispVal(s.vehicleNo)) + (lokal ? `<br><span class="muted-value">${t("f.total.bruto")}: ${bruto}</span>` : ""));
   return `
     <div class="ship-body-split">
     <div class="info-grid">
       <div class="info-item"><div class="info-label"><i class="bi bi-geo-alt"></i> ${t("f.rute")}</div><div class="info-value">${escapeHtml(routeChainText(s))}</div></div>
       <div class="info-item"><div class="info-label"><i class="bi bi-person-badge"></i> Forwarder</div><div class="info-value">${escapeHtml(dispVal(s.forwarder))}<br><span class="muted-value">PIC: ${escapeHtml(dispVal(s.forwarderPic))}</span></div></div>
-      <div class="info-item"><div class="info-label"><i class="bi ${s.transport === "udara" ? "bi-airplane" : "bi-water"}"></i> ${vesselNoun(s.transport)}</div><div class="info-value">${
+      ${
         /* Nama + nomor sarana angkut dalam satu teks, sama dengan templat
            salin & CIPL (carrierNameFromShipment). */
-        escapeHtml(dispVal(carrierNameFromShipment(s)))
-      }</div></div>
-      ${infoKontainerHtml(s)}
+        lokal
+          ? kendaraan
+          : infoItemHtml(s.transport === "udara" ? "bi-airplane" : "bi-water", vesselNoun(s.transport), escapeHtml(dispVal(carrierNameFromShipment(s)))) + infoKontainerHtml(s)
+      }
       <div class="info-item"><div class="info-label"><i class="bi bi-receipt-cutoff"></i> Invoice</div><div class="info-value">${escapeHtml(dispVal(s.invoice))}${
         /* Incoterm & nilai invoice di bawah nomornya: "CIF · $34,740". */
         (() => {
-          const ket = [s.incoterm ? escapeHtml(s.incoterm) : "", totals.totalUSD ? fmtUSD(totals.totalUSD) : ""].filter(Boolean).join(" · ");
+          const ket = [s.incoterm ? escapeHtml(s.incoterm) : "", totals.totalUSD ? fmtMata(totals.totalUSD, mataJadwal(s)) : ""].filter(Boolean).join(" · ");
           return ket ? `<br><span class="muted-value info-nilai-invoice">${ket}</span>` : "";
         })()
       }</div></div>
-      <div class="info-item"><div class="info-label"><i class="bi bi-file-earmark-text"></i> ${s.transport === "udara" ? "House AWB" : "House B/L"}</div><div class="info-value">${escapeHtml(dispVal(s.houseBL))}</div></div>
+      ${lokal ? "" : infoItemHtml("bi-file-earmark-text", s.transport === "udara" ? "House AWB" : "House B/L", escapeHtml(dispVal(s.houseBL)))}
       ${
         /* Import: No. Kendaraan menumpang di sel In Factory (truk yang
            mengantar barang ke pabrik), seperti PIC di bawah Forwarder --
@@ -284,11 +291,9 @@ function cardBodySplitHtml(s, totals) {
               hasMeaningfulValue(s.vehicleNo) ? `<br><span class="muted-value">${escapeHtml(tt("Kendaraan", "Vehicle"))}: ${escapeHtml(s.vehicleNo)}</span>` : ""
             }</div></div>`
       }
-      <div class="info-item"><div class="info-label"><i class="bi bi-box-seam"></i> ${t("f.total.bruto")}</div><div class="info-value">${fmtNum(totals.totalBruto)} Kg</div></div>
+      ${lokal ? "" : infoItemHtml("bi-box-seam", t("f.total.bruto"), bruto)}
       ${
-        activeMode === "export"
-          ? `<div class="info-item"><div class="info-label"><i class="bi bi-truck-front"></i> ${escapeHtml(tt("No. Kendaraan", "Vehicle No."))}</div><div class="info-value">${escapeHtml(dispVal(s.vehicleNo))}</div></div>`
-          : ""
+        activeMode === "export" && !lokal ? kendaraan : ""
       }
     </div>
     ${namaBarangInfoHtml(s)}
@@ -373,6 +378,7 @@ function etaKartuHtml(s, diganti) {
   if (mode === "manual") return { lencana, keterangan: "" };
   const e = predictEta(s);
   if (!e.ok) return { lencana, keterangan: butirKeteranganHtml(escapeHtml(e.reason), "date-butir--alasan") };
+  if (jadwalLokal(s)) return { lencana, keterangan: butirKeteranganHtml(escapeHtml(tt("sama dengan ETD", "same as ETD"))) };
   /* ETA ikut kiriman lain di kapal yang sama (etaSekapal): disebut, dan
      dari kiriman mana, supaya angka yang "beda dari tabel" bisa
      ditelusuri. */
@@ -491,6 +497,7 @@ function cardDokumenHtml(s, lencana, kelasLencana) {
 /* Nomor dokumen & No. Aju: label huruf biasa, nomornya monospace. */
 function cardRefsHtml(s) {
   const lbl = ML();
+  if (jadwalLokal(s) && !hasMeaningfulValue(s.docNo) && !hasMeaningfulValue(s.noAju)) return ""; // tanpa PEB
   return `<div class="po-code"><span class="po-ref"><span class="po-ref-label">${lbl.docNo}:</span> ${escapeHtml(dispVal(s.docNo))}</span><span class="po-ref"><span class="po-ref-label">No. Aju:</span> ${escapeHtml(dispVal(s.noAju))}</span></div>`;
 }
 
@@ -499,7 +506,7 @@ function cardRefsHtml(s) {
 
    Baris ringkas selalu tampil dan dibaca dari kiri: NAMA BARANG dulu --
    orang mencari "SBR 1502 tiba kapan", bukan "yang KUMHO" -- lalu rute &
-   kapal, ETD, ETA, Est. Delivery / Stuffing, progres dokumen, status.
+   kapal, Est. Delivery / Stuffing, progres dokumen, status.
    Garis rute berwarna menurut keadaannya: biru = sesuai jadwal, merah =
    delay, hijau = sudah tiba.
 
@@ -516,16 +523,27 @@ function cardRefsHtml(s) {
    menggambar ulang (ubah status, simpan tanggal, pindah halaman). */
 const papanTerbuka = new Set();
 
-/* KEPALA KOLOM PAPAN (Supplier & Barang, Rute, ETD, ETA, Est. Delivery,
-   Dokumen, Status) DISEMBUNYIKAN selama ada baris yang dibuka: baris
+/* KEPALA KOLOM PAPAN (Supplier & Barang, Rute, Est. Delivery, Dokumen,
+   Status) DISEMBUNYIKAN selama ada baris yang dibuka: baris
    yang dibuka tidak memakai kolom-kolom itu -- rute, tanggal & dokumennya
    ada di rinciannya sendiri -- jadi kepalanya hanya membingungkan.
    Semua baris tertutup lagi -> kepalanya kembali (.ada-buka,
    peta-laut.css). Dipanggil sesudah daftar digambar (render) & tiap
-   baris dibuka / ditutup (card-events.js). */
+   baris dibuka / ditutup (card-events.js).
+
+   Tombol #btnBukaSemua ikut: semua baris di halaman ini terbuka ->
+   menutup semuanya, selain itu -> membuka semuanya. */
+const papanSemuaTerbuka = () => !cardContainer.querySelector(".papan-baris:not(.is-buka)");
 function papanSegarkanKepala() {
   const papan = document.getElementById("papan");
-  if (papan) papan.classList.toggle("ada-buka", !!papan.querySelector(".papan-baris.is-buka"));
+  if (!papan) return;
+  papan.classList.toggle("ada-buka", !!papan.querySelector(".papan-baris.is-buka"));
+  const tombol = document.getElementById("btnBukaSemua");
+  const tutup = papanSemuaTerbuka();
+  tombol.classList.toggle("d-none", !papan.querySelector(".papan-baris"));
+  tombol.firstElementChild.className = `bi ${tutup ? "bi-arrows-collapse" : "bi-arrows-expand"}`;
+  tombol.title = tutup ? tt("Tutup Semua Rincian", "Collapse All") : tt("Buka Semua Rincian", "Expand All");
+  tombol.setAttribute("aria-label", tombol.title);
 }
 
 const idRincianPapan = (s) => "rincian-" + String(s.id).replace(/[^\w-]/g, "");
@@ -560,28 +578,10 @@ function ketTanggalPapan(s, iso) {
   return hariTanggalKartu(iso);
 }
 
-/* Satu sel tanggal. Labelnya hanya terlihat di tata letak ponsel; di
-   layar lebar kepala kolom yang menyebutnya (bagi pembaca layar label
-   tetap dibacakan). `asal` = rencana awal yang sudah diganti tanggal
-   revisi delay. Di baris tertutup ia TIDAK ditulis lagi: "5 Des / 4 Hari
-   Lagi / Dari 3 Des" terbaca seolah "4 hari dari 3 Des". Yang tampil
-   hanya tanggal revisinya + jaraknya dari hari ini (ketTanggalPapan
-   menghitung dari tanggal revisi itu, effectiveEta / effectiveEtd);
-   rencana awalnya di tooltip tanggal, dan dicoret di rincian yang dibuka. */
-function selTanggalPapan(kelas, label, iso, ket, ketKelas, asal, judul) {
-  const teksJudul = asal ? tt(`Delay · rencana awal ${fmtDate(asal)}`, `Delayed · original plan ${fmtDate(asal)}`) : judul || "";
-  const judulAsal = teksJudul ? ` title="${escapeAttr(teksJudul)}"` : "";
-  return `<div class="pr-tgl ${kelas}">
-        <span class="pr-label">${label}</span>
-        <b class="pr-tgl-nilai"${judulAsal}>${iso ? escapeHtml(tglPapan(iso)) : "—"}</b>${
-          ket ? `<span class="pr-ket${ketKelas ? " " + ketKelas : ""}">${escapeHtml(ket)}</span>` : ""
-        }
-      </div>`;
-}
-
-const asalRevisiPapan = (s, kolom, revisi) => (s[kolom] && s[revisi] && s[revisi] !== s[kolom] ? s[kolom] : "");
-
-/* Est. Delivery (Import) / Stuffing (Export). Di bawah tanggalnya NAMA
+/* Est. Delivery (Import) / Stuffing (Export) -- satu-satunya tanggal di baris
+   tertutup (24 Des 2026); ETD & ETA di rincian yang dibuka, dan di judul
+   mengambang rutenya. Labelnya hanya terlihat di kartu ponsel; di layar
+   lebar kepala kolom yang menyebutnya. Di bawah tanggalnya NAMA
    HARI ("Kamis") -- asal angkanya (Auto · 68% keyakinan mesin prediksi /
    Manual) cukup di tooltip tanggalnya. Perkiraan yang sudah terlewat tetap
    "Telat 3 Hari" (merah). Yang sudah tiba menyebut In Factory. */
@@ -591,7 +591,8 @@ function selActualPapan(s, d) {
   let kelas = "";
   let judul = "";
   if (s.mode !== "export" && isArrived(s)) {
-    ket = "In Factory" + (s.factoryDate && s.factoryDate !== s.actual ? " " + tglPapan(s.factoryDate) : "");
+    // Spasi tak terputus: tanggalnya tidak patah saat keterangannya dua baris (papan sedang)
+    ket = "In Factory" + (s.factoryDate && s.factoryDate !== s.actual ? " " + tglPapan(s.factoryDate).replace(/ /g, "\u00a0") : "");
   } else if (d) {
     if (d.ok && d.shifted) {
       ket = tt(`Telat ${d.overdueDays} Hari`, `${d.overdueDays} Day(s) Late`);
@@ -601,7 +602,12 @@ function selActualPapan(s, d) {
       ? `Auto${d.ok && d.confidence && d.confidence.percent != null ? ` · ${d.confidence.percent}%` : ""}`
       : "Manual";
   } else ket = ketTanggalPapan(s, s.actual);
-  return selTanggalPapan("pr-actual", lbl.actual, s.actual, ket, kelas, "", judul);
+  return `<div class="pr-actual">
+        <span class="pr-label">${lbl.actual}</span>
+        <b class="pr-tgl-nilai"${judul ? ` title="${escapeAttr(judul)}"` : ""}>${s.actual ? escapeHtml(tglPapan(s.actual)) : "—"}</b>${
+          ket ? `<span class="pr-ket${kelas ? " " + kelas : ""}">${escapeHtml(ket)}</span>` : ""
+        }
+      </div>`;
 }
 
 /* Nama pelabuhan pendek untuk ujung garis rute: "Busan", "Tanjung
@@ -610,9 +616,11 @@ function selActualPapan(s, d) {
 function pelabuhanPapan(raw, moda) {
   const kode = portCodeLabel(raw) || String(raw || "").trim();
   const e = typeof resolvePortEntryMode === "function" ? resolvePortEntryMode(raw, moda) : null;
+  /* Di luar daftar (kota tujuan Local Sale, mis. "TANGERANG"): ditulis seperti
+     nama di ujung satunya, bukan huruf besar semua. Kode pendek dibiarkan. */
   const nama = e && e.name
     ? e.name.split(",")[0].replace(/\s+(Intl\.?|International)?\s*Airport$/i, "").trim()
-    : "";
+    : /^[A-Z][A-Z '-]{5,}$/.test(kode) ? judulKata(kode.toLowerCase()) : "";
   return { teks: nama || kode || "—", judul: [kode, e && e.name].filter(Boolean).join(" · ") };
 }
 
@@ -622,11 +630,12 @@ function papanRuteHtml(s) {
   const maju = Math.round(Math.max(0, Math.min(1, laneProgress(s))) * 1000) / 10;
   const keadaan = isArrived(s) ? "tiba" : effectiveStatus(s) === "delayed" ? "delay" : "tepat";
   const transit = isTransitRoute(s) ? routeStopList(s).length : 0;
-  const kapal = carrierNameFromShipment(s);
+  const kapal = jadwalLokal(s) ? s.vehicleNo : carrierNameFromShipment(s);
   const ketGaris = isArrived(s)
     ? tt("Sudah tiba", "Arrived")
     : tt(`Perjalanan ${Math.round(maju)}%`, `Journey ${Math.round(maju)}%`);
-  return `<div class="pr-rute pr-rute--${keadaan}" style="--maju:${maju}%;--maju-n:${maju / 100}">
+  const tanggal = [["ETD", effectiveEtd(s)], ["ETA", effectiveEta(s)]].filter(([, iso]) => iso).map(([nama, iso]) => `${nama} ${fmtDate(iso)}`).join(" · ");
+  return `<div class="pr-rute pr-rute--${keadaan}" style="--maju:${maju}%;--maju-n:${maju / 100}"${tanggal ? ` title="${tanggal}"` : ""}>
         <div class="pr-rute-ujung"><span title="${escapeAttr(asal.judul)}">${escapeHtml(asal.teks)}</span><span title="${escapeAttr(tujuan.judul)}">${escapeHtml(tujuan.teks)}</span></div>
         <div class="pr-rute-garis" role="img" aria-label="${escapeAttr(ketGaris)}"><span class="pr-rute-isi"></span><span class="pr-rute-penanda"><span class="pr-rute-titik"></span></span></div>
         <div class="pr-sub">${transit ? `<span class="pr-transit">Transit ${transit} Stop</span>` : ""}${
@@ -635,7 +644,7 @@ function papanRuteHtml(s) {
       </div>`;
 }
 
-/* TANDA BARIS PAPAN, di bawah nomor invoice: mundur dari jadwalnya, telat
+/* TANDA BARIS PAPAN, di bawah nomor invoice: Local Sale, mundur dari jadwalnya, telat
    atau mepet dari kebutuhan pabrik, PI / LS lartas yang belum ada.
    SATU TEMPAT, baris tertutup maupun dibuka (24 Des 2026): dulu tanda ini
    disembunyikan begitu baris dibuka dan digambar lagi sebagai lencana lain
@@ -646,6 +655,7 @@ function papanTandaHtml(s) {
   const tanda = (jenis, warna, ikon, teks, judul, ket) =>
     `<span class="pr-tanda pr-tanda--${warna}" data-tanda="${jenis}" title="${escapeAttr(judul)}"><i class="bi ${ikon}" aria-hidden="true"></i>${escapeHtml(teks)}${ket ? `<span class="pr-tanda-ket">${escapeHtml(ket)}</span>` : ""}</span>`;
   const isi = [];
+  if (jadwalLokal(s)) isi.push(tanda("lokal", "biru", "bi-truck", "Local Sale", tt("Dijual di Indonesia", "Sold within Indonesia")));
   const mundur = s.status === "delayed" ? shipmentDelayInfo(s) : null;
   if (mundur && mundur.days > 0)
     isi.push(tanda("mundur", "merah", "bi-clock-history", tt(`Mundur ${mundur.days} hari dari ${mundur.basis}`, `Delayed ${mundur.days} day(s) from ${mundur.basis}`), `${mundur.basis} ${fmtDate(mundur.from)} → ${fmtDate(mundur.to)}`));
@@ -715,8 +725,7 @@ function papanBarangHtml(s) {
   const inv = hasMeaningfulValue(s.invoice) ? `<div class="pr-sub"><span class="pr-inv">${escapeHtml(s.invoice)}</span>${dobel}</div>` : "";
   return `<div class="pr-barang${adaPihak ? "" : " pr-barang--tanpa-pihak"}"${sisa > 0 ? ` title="${escapeAttr(semua.join("\n"))}"` : ""}>
         ${pihak}
-        ${nama ? `<div class="pr-nama-wadah">${nama}</div>` : ""}
-        ${inv}
+        <div class="pr-isi">${nama ? `<div class="pr-nama-wadah">${nama}</div>` : ""}${inv}</div>
         ${papanTandaHtml(s)}
       </div>`;
 }
@@ -746,14 +755,9 @@ function papanRingkasHtml(s, d) {
   const terbuka = papanTerbuka.has(String(s.id));
   const namaUtama = itemNamesSummary(s, 1)[0];
   const buka = terbuka ? tt("Tutup Rincian", "Hide Details") : tt("Buka Rincian", "Show Details");
-  const etd = effectiveEtd(s);
-  const eta = effectiveEta(s);
-  const etdKet = ketTanggalPapan(s, etd);
   return `<div class="papan-ringkas">
       ${papanBarangHtml(s)}
       ${papanRuteHtml(s)}
-      ${selTanggalPapan("pr-etd", "ETD", etd, etdKet, !isArrived(s) && etd === todayISO() ? "pr-ket--status" : "", asalRevisiPapan(s, "etd", "etdUpdate"))}
-      ${selTanggalPapan("pr-eta", "ETA", eta, ketTanggalPapan(s, eta), isArrived(s) ? "" : "pr-ket--status", asalRevisiPapan(s, "eta", "etaUpdate"))}
       ${selActualPapan(s, d)}
       ${papanDokHtml(s)}
       <div class="pr-status pr-status--${effectiveStatus(s)}">${statusSelectHtml(s)}
@@ -875,19 +879,19 @@ function renderExpandedCard(s, lipat) {
 
    HANYA BISA DIBACA. Kartu terkuncup adalah ringkasan; mengubah
    tanggal di sini terlalu mudah dilakukan tanpa sengaja pada kiriman
-   yang sudah dianggap beres. Yang mau membetulkan masuk lewat tombol
-   pensil, dan di sana perubahannya disengaja.
+   yang sudah dianggap beres. Yang mau membetulkan masuk lewat Ubah
+   Jadwal, dan di sana perubahannya disengaja.
 
    Yang ditampilkan tanggal TERBARU (effectiveEtd/Eta): kalau jadwalnya
    pernah dimundurkan, angka yang berlaku adalah tanggal update delay,
    bukan rencana awal yang sudah diketahui meleset. Rencana awalnya
-   tetap bisa dilihat lewat tombol pensil. */
+   tetap bisa dilihat lewat Ubah Jadwal (menu ⋯). */
 function collapsedDatesHtml(s) {
   const mundur =
     (s.etdUpdate && s.etdUpdate !== s.etd) || (s.etaUpdate && s.etaUpdate !== s.eta);
   const catatan = mundur
-    ? tt(" Jadwal ini pernah diundur. Lihat Tanggal Update Delay lewat tombol pensil.",
-        " This schedule was postponed. See the Delay Update Dates with the pencil button.")
+    ? tt(" Jadwal ini pernah diundur. Tanggal Update Delay ada di sana.",
+        " This schedule was postponed. The Delay Update Dates are there.")
     : "";
   /* Nilai biasa (kt-nilai), bukan kotak isian: tanpa bingkai & tanpa
      ikon kalender -- tidak ada yang bisa diubah di sini. */
@@ -895,7 +899,7 @@ function collapsedDatesHtml(s) {
       <div class="date-field date-field--locked">
         <label for="${idTglKartu(s, "kunci-" + label)}">${label}</label>
         <input ${atributKotakTanggal(nilai)} class="kt-nilai" id="${idTglKartu(s, "kunci-" + label)}" readonly tabindex="-1"
-               title="${tt("Hanya bisa dilihat. Tekan tombol pensil untuk mengubahnya.", "View only. Press the pencil button to change it.")}${catatan}">
+               title="${tt("Hanya bisa dilihat. Ubah lewat menu ⋯, Ubah Jadwal.", "View only. Change it from the ⋯ menu, Edit Schedule.")}${catatan}">
       </div>`;
 
   return `
@@ -914,7 +918,7 @@ function collapsedDatesHtml(s) {
 
 /* Jadwal yang sudah Arrived / Delivered: baris ringkas yang sama; di
    rinciannya tanggal HANYA BISA DIBACA (collapsedDatesHtml) -- mengubah
-   tanggal kiriman yang sudah beres harus disengaja, lewat tombol pensil. */
+   tanggal kiriman yang sudah beres harus disengaja, lewat Ubah Jadwal. */
 function isiRincianSelesai(s) {
   /* Tanggal yang MEMBUATNYA selesai (kolomPenyebabTiba): Export = ETD
      yang berlaku (kapal berangkat), bukan Stuffing; Import = In Factory. */

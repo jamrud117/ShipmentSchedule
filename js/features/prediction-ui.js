@@ -106,6 +106,8 @@ function predictionFormSource() {
     factoryDate: $("#fFactoryDate").value,
     deliveryMode: formDeliveryMode,
     docProgress: formDocProgress,
+    // Export / Local Sale (jadwalLokal): ETA Local Sale = hari ETD-nya
+    dataPabean: draftDataPabean,
   };
 }
 /* ==================================================================
@@ -356,8 +358,8 @@ function renderRencanaMundurForm() {
   const butuh = $("#fNeededDate").value;
   if (!butuh) {
     box.innerHTML = `<div class="rm-kosong"><i class="bi bi-calendar2-range" aria-hidden="true"></i> ${tt(
-      "Isi kapan barang ini dibutuhkan produksi. ETA dan ETD paling lambat dihitung mundur dari tanggal itu.",
-      "Enter when production needs these goods. The latest ETA and ETD are worked out backwards from that date.",
+      "Isi tanggalnya untuk melihat ETA dan ETD paling lambat.",
+      "Enter the date to see the latest ETA and ETD.",
     )}</div>`;
     return;
   }

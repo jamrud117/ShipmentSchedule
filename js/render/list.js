@@ -2,10 +2,10 @@
 
 /* GROUPING BY DATE + FILTER/SORT + MAIN RENDER */
 /* Urutan & pengelompokan SELALU memakai sortBasis() di bawah — tidak
-   ada pemilih ETA/ETD untuk itu. Saringan rentang tanggal (#filterDateBasis dkk., di bawah dekat
-   getFiltered()) sengaja dibuat LEPAS dari urutan/pengelompokan ini —
-   filter boleh menyaring ETD sementara daftar tetap terurut menurut
-   sortBasis() mode aktif; keduanya operasi yang berbeda. */
+   ada pemilih ETA/ETD untuk itu. Saringan rentang tanggal (papanRentang)
+   sengaja dibuat LEPAS dari urutan/pengelompokan ini — filter boleh
+   menyaring ETD sementara daftar tetap terurut menurut sortBasis() mode
+   aktif; keduanya operasi yang berbeda. */
 /* Label dasar urutan yang ditampilkan di pemisah tanggal.
 
    Import diurutkan menurut ESTIMATED DELIVERY — itulah tanggal yang
@@ -31,17 +31,40 @@ function tanpaPemisah(teks) {
   return String(teks || "").replace(/[\s./_-]+/g, "");
 }
 
-/* SARINGAN RENTANG TANGGAL (#filterDateBasis + #filterDateFrom/To)
+/* SARINGAN RENTANG TANGGAL papan (js/features/date-range-picker.js):
+   ambil() -> [dari, sampai, jenis]. Jenisnya "actual" (Est. Delivery di
+   Import, Stuffing di Export -- bawaan), "etd", "eta", atau "factory" (In
+   Factory, buku Import saja: Export tidak punya tanggal itu).
 
-   Independen dari sortBasis() di atas — lihat komentar di sana. Basis
-   ETA/ETD memakai versi EFEKTIF (effectiveEta/effectiveEtd dari
-   core/status.js) supaya jadwal yang tanggalnya sudah dimundurkan ikut
-   tersaring menurut tanggal BARUNYA, bukan rencana lama. "Estimasi
-   Delivery" memakai `actual` apa adanya — kolom itu sendiri sudah
-   berarti "Stuffing" di buku Export (lihat MODE_LABELS di config.js). */
+   Jalan pintasnya hanya mengisi rentangnya, bukan saringan tersendiri yang
+   bisa diam-diam bentrok dengan saringan lain; Minggu Ini = 7 hari mulai hari
+   ini, Minggu Depan = 7 hari berikutnya. addCalendarDaysISO, bukan
+   toISOString(): yang itu mundur sehari di WIB. */
+const papanJenisTanggal = () => [["actual", ML().actual], ["etd", "ETD"], ["eta", "ETA"]].concat(activeMode === "export" ? [] : [["factory", "In Factory"]]);
+const papanHari = (dari, sampai) => () => [addCalendarDaysISO(todayISO(), dari), addCalendarDaysISO(todayISO(), sampai)];
+const papanRentang = buatRentangTanggal($("#dateRangePicker"), {
+  jenis: papanJenisTanggal,
+  pintas: [
+    { label: () => t("u.hari.ini"), rentang: papanHari(0, 0) },
+    { label: () => t("u.minggu.ini"), rentang: papanHari(0, 6) },
+    { label: () => tt("Minggu Depan", "Next Week"), rentang: papanHari(7, 13) },
+  ],
+  onApply: (dari, sampai, jenis) => {
+    /* Tanggal In Factory milik kiriman yang sudah masuk pabrik (Arrived):
+       di tab lain hasilnya nyaris selalu kosong, jadi tabnya pindah ke Semua. */
+    if (dari && jenis === "factory" && $("#filterStatus").value !== "arrived") $("#filterStatus").value = "";
+    currentPage = 1;
+    render();
+  },
+});
+
+/* Tanggal jadwal menurut jenis yang disaring. ETA/ETD memakai versi EFEKTIF
+   (core/status.js): jadwal yang dimundurkan ikut tersaring menurut tanggal
+   BARUNYA. */
 function dateRangeBasisValue(s, basis) {
   if (basis === "etd") return effectiveEtd(s);
   if (basis === "actual") return s.actual || "";
+  if (basis === "factory") return s.factoryDate || "";
   return effectiveEta(s);
 }
 
@@ -51,7 +74,8 @@ function dateRangeBasisValue(s, basis) {
    dipakai mencari, entah dari e-mail forwarder atau dari dokumen di
    tangan. Seluruh kolom barang CEISA ikut dicari (teksCariBarang):
    orang gudang menelusuri kiriman lewat kode barang, tipe, ukuran, atau
-   nomor cetakan (Spesifikasi Lain), bukan cuma uraiannya. */
+   nomor cetakan (Spesifikasi Lain), bukan cuma uraiannya. Nomor mobilnya
+   ikut: dengan atau tanpa spasi ("B9123KXT" = "B 9123 KXT", getFiltered). */
 function teksCariJadwal(s) {
   return [
     s.party,
@@ -64,6 +88,7 @@ function teksCariJadwal(s) {
     s.voyage,
     s.container,
     s.seal,
+    s.vehicleNo,
     s.forwarder,
     s.forwarderPic,
     s.origin,
@@ -93,13 +118,17 @@ function teksCariIngatan(s) {
   return x;
 }
 
-function getFiltered() {
+// Saringan Jenis Penjualan (buku Export): "" = semua, "ekspor", "lokal"
+function cocokJual(s) {
+  const jual = activeMode === "export" ? $("#filterJual").value : "";
+  return !jual || jadwalLokal(s) === (jual === "lokal");
+}
+
+// statusFilter: tab status yang dipilih; "" = semua status (cocokDiTabLain, quick-filters.js)
+function getFiltered(statusFilter = $("#filterStatus").value) {
   const q = $("#searchInput").value.trim().toLowerCase();
   const qRapat = tanpaPemisah(q);
-  const statusFilter = $("#filterStatus").value;
-  const dateBasis = $("#filterDateBasis").value || "actual";
-  const dateFrom = $("#filterDateFrom").value;
-  const dateTo = $("#filterDateTo").value;
+  const [dateFrom, dateTo, dateBasis] = papanRentang.ambil();
   return currentList().filter((s) => {
     /* Nomor B/L, kontainer, dan HS Code kerap ditulis dengan tanda
        pisah yang berbeda-beda ("PFSX-260480" vs "PFSX260480"), jadi
@@ -134,41 +163,23 @@ function getFiltered() {
        daftar yang sama dengan layar. */
     if (onlyNeedsAction && !needsAction(s)) return false;
     if (onlyInvoiceDobel && !invoiceDobelBuku().has(s)) return false;
+    if (!cocokJual(s)) return false;
 
     return matchQ && matchStatus && matchRange;
   });
 }
 
-/* Label opsi dropdown basis, dipakai juga oleh catatan saringan di
-   bawah — supaya teksnya PERSIS sama dengan yang tertulis di
-   dropdown-nya sendiri (termasuk "Est. Delivery" vs "Stuffing"
-   yang berbeda per mode lewat ML().actual). */
-function dateRangeBasisLabel(basis) {
-  if (basis === "etd") return "ETD";
-  if (basis === "actual") return ML().actual;
-  return "ETA";
-}
-
+// Catatan saringan di bawah papan: "ETD 01-08-2026 – 31-08-2026"
 function dateRangeSummaryBit() {
-  const dateFrom = ($("#filterDateFrom") || {}).value || "";
-  const dateTo = ($("#filterDateTo") || {}).value || "";
-  if (!dateFrom && !dateTo) return "";
-  const basis = ($("#filterDateBasis") || {}).value || "actual";
-  const rentang = [dateFrom, dateTo].filter(Boolean).map(fmtDate).join(" s/d ");
-  return `${dateRangeBasisLabel(basis)} ${rentang}`;
+  const [dari, sampai, jenis] = papanRentang.ambil();
+  if (!dari) return "";
+  return `${papanJenisTanggal().find(([k]) => k === jenis)[1]} ${fmtDate(dari)}${sampai === dari ? "" : ` – ${fmtDate(sampai)}`}`;
 }
 
-function applyDateRangeClearVisibility() {
-  const ada = $("#filterDateFrom").value || $("#filterDateTo").value;
-  $("#btnClearDateRange").classList.toggle("d-none", !ada);
-}
-
-// Dipakai resetAllFilters() (quick-filters.js) & switchMode() di bawah.
+// Dipakai resetAllFilters() (quick-filters.js) & switchMode() di bawah; saringan Jenis Penjualan ikut dilepas.
 function resetDateRangeFilter() {
-  $("#filterDateBasis").value = "actual";
-  $("#filterDateFrom").value = "";
-  $("#filterDateTo").value = "";
-  applyDateRangeClearVisibility();
+  $("#filterJual").value = "";
+  papanRentang.setel("", "", "actual");
 }
 
 /* Dipakai halaman Ringkasan (klik satu hari di agenda 7 hari) untuk
@@ -197,11 +208,9 @@ function jumpToSearch(kataKunci) {
 }
 
 function jumpToDateFilter(basis, iso) {
-  $("#filterDateBasis").value = basis;
-  $("#filterDateFrom").value = iso;
-  $("#filterDateTo").value = iso;
+  papanRentang.setel(iso, iso, basis);
   $("#filterStatus").value = "";
-  applyDateRangeClearVisibility();
+  $("#filterJual").value = "";
   currentPage = 1;
   render();
 }
@@ -667,6 +676,7 @@ function applyModeLabels() {
   const lbl = ML();
   document.body.classList.toggle("mode-export", activeMode === "export");
   document.body.classList.toggle("mode-import", activeMode !== "export");
+  $("#filterJualWrap").classList.toggle("d-none", activeMode !== "export");
   $("#lblAddBtn").textContent = lbl.addBtn;
   /* Tooltip ikut berubah: di layar sempit labelnya disembunyikan dan
      tooltip jadi satu-satunya keterangan tombol itu. */
@@ -695,11 +705,7 @@ function applyModeLabels() {
     ? cur
     : nilaiFilterStatusBawaan();
   filterStatusPernahDisetel = true;
-  /* Opsi ke-3 dropdown rentang tanggal mengikuti label `actual` per
-     mode: "Est. Delivery" (Import) / "Stuffing" (Export). ETA/ETD
-     tidak berubah nama antar mode, jadi cukup opsi ini saja. */
-  const optActual = $('#filterDateBasis option[value="actual"]');
-  if (optActual) optActual.textContent = lbl.actual;
+  papanRentang.gambar(); // Est. Delivery (Import) / Stuffing (Export), bahasa, jalan pintas yang menyala
   const kolomActual = $("#papanKolomActual");
   if (kolomActual) kolomActual.textContent = lbl.actual;
   const kolomPihak = $("#papanKolomPihak");
@@ -773,20 +779,20 @@ document.addEventListener("click", (e) => {
 /* SAKELAR BUKU DI BILAH PAPAN (layar besar). Papan selebar AMBANG ke
    atas: bilah papannya sebaris dan cukup lega, jadi sakelar Export /
    Import dipindah dari samping judul ke bilah itu -- di TENGAH antara
-   tab status & rentang tanggal (margin auto, peta-laut.css
+   tab status & alat saringan (margin auto, peta-laut.css
    .ada-sakelar). Lebih sempit: kembali tepat sesudah judul. Satu elemen
    yang dipindah (bukan dua salinan): klik & syncModeTabs tetap satu
    jalur, pembaca layar hanya menemukan satu sakelar. Papan tersembunyi
    (lebar 0, halaman lain) tidak memindahkan apa pun. */
-const SAKELAR_BUKU_AMBANG = 1120;
+const SAKELAR_BUKU_AMBANG = 1020;
 function aturSakelarBukuPapan(lebarPapan) {
   const sakelar = document.getElementById("sakelarBuku");
   const baris = document.querySelector("#papan .controlbar-row--bottom");
   const judul = document.getElementById("papanJudul");
-  const rentang = document.getElementById("dateRangePicker");
-  if (!sakelar || !baris || !judul || !rentang || !(lebarPapan > 0)) return;
+  const alat = document.querySelector("#papan .papan-alat");
+  if (!sakelar || !baris || !judul || !alat || !(lebarPapan > 0)) return;
   const diPapan = lebarPapan >= SAKELAR_BUKU_AMBANG;
-  if (diPapan && sakelar.parentElement !== baris) baris.insertBefore(sakelar, rentang);
+  if (diPapan && sakelar.parentElement !== baris) baris.insertBefore(sakelar, alat);
   else if (!diPapan && sakelar.parentElement === baris) judul.after(sakelar);
   baris.classList.toggle("ada-sakelar", diPapan);
 }
@@ -877,19 +883,7 @@ if (tabStatus)
     st.dispatchEvent(new Event("change"));
   });
 
-// Rentang tanggal: ganti basis atau tanggal -> saring ulang dari halaman 1
-["filterDateBasis", "filterDateFrom", "filterDateTo"].forEach((id) => {
-  $("#" + id).addEventListener("change", () => {
-    currentPage = 1;
-    applyDateRangeClearVisibility();
-    render();
-  });
-});
-$("#btnClearDateRange").addEventListener("click", () => {
-  $("#filterDateFrom").value = "";
-  $("#filterDateTo").value = "";
+$("#filterJual").addEventListener("change", () => {
   currentPage = 1;
-  applyDateRangeClearVisibility();
   render();
 });
-

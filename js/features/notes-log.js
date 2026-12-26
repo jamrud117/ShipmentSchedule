@@ -145,7 +145,6 @@ function editDraftNote(noteId) {
 
   showPrompt({
     title: t("c.ubah.kronologi"),
-    desc: t("s.perbaiki.tanggal.atau.isi.catatan"),
     icon: "bi-clock-history",
     okText: tt("Simpan", "Save"),
     fields: [

@@ -560,7 +560,7 @@ function gwDokAngkut(p) {
      BILL NUMBER  | <invoice>     | DO/SJ DATE | <tanggal DO>
      INVOICE DATE | <tanggal>     | DUE DATE   | <jatuh tempo>
    Tanggal DO/SJ = tanggal nomor DO / Surat Jalan yang dibuat di tab DO
-   (document_numbers doc_type "do") bernomor sama. Diambil saat menu salin
+   (document_numbers, semua deret Surat Jalan) bernomor sama. Diambil saat menu salin
    dibuka (gwSiapkanTanggalDo) supaya salinannya tetap seketika (izin papan
    klip mengikuti klik); belum ada / tidak ketemu -> sel kosong. */
 const GW_TGL_DO = new Map(); // kunciAlnum(nomor DO) -> doc_date
@@ -575,12 +575,12 @@ function gwTanggalDo(p) {
 }
 async function gwSiapkanTanggalDo(r) {
   const p = (r && r.payload) || {};
-  if (!gwTrucking(p) || typeof supabaseClient === "undefined" || !supabaseClient) return;
+  if (!gwTrucking(p)) return;
   const daftar = (typeof fundDaftarAwb === "function" ? fundDaftarAwb(p.blAwb) : []).filter((a) => !GW_TGL_DO.has(a.kunci));
   if (!daftar.length) return;
   try {
     const nomor = [...new Set(daftar.flatMap((a) => [a.teks, a.teks.toUpperCase()]))];
-    const { data, error } = await supabaseClient.from("document_numbers").select("doc_number, doc_date").eq("doc_type", "do").in("doc_number", nomor);
+    const { data, error } = await supabaseClient.from("document_numbers").select("doc_number, doc_date").in("doc_type", dnSemuaDeret("do")).in("doc_number", nomor);
     if (error) throw error;
     (data || []).forEach((x) => x && x.doc_number && GW_TGL_DO.set(kunciAlnum(x.doc_number), x.doc_date || ""));
   } catch (e) {

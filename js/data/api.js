@@ -102,7 +102,7 @@ function ambilSemuaShipments() {
    berikutnya; kalau login ternyata ditolak, initApp membuangnya. */
 let ambilAwalShipments = null;
 function mulaiAmbilShipments() {
-  if (ambilAwalShipments || typeof supabaseClient === "undefined" || !supabaseClient) return;
+  if (ambilAwalShipments) return;
   /* Ambil lebih awal hanya mempercepat: kalau gagal dimulai, loadShipments()
      meminta sendiri seperti biasa -- jangan sampai menggagalkan login. */
   try {
@@ -666,9 +666,11 @@ const barisTransitSimpan = (stops, shipmentId) => (stops || []).map((st, i) => s
    lima. Mengembalikan baris jadwal lengkap (barang + terminal transit)
    untuk terapkanJadwalTersimpan. opsi.tanpaSiaran: Bulk Import menyiarkan
    sekali sesudah semua jadwalnya tersimpan, bukan sekali per jadwal. */
+// opsi.mode = buku tujuannya; tanpa itu buku yang sedang dibuka (Bulk Import berjalan lama: pengguna bisa sudah pindah buku)
 async function createShipment(payload, items, stops, opsi) {
-  const row = shipmentToRow(payload, activeMode);
-  row.mode = activeMode;
+  const mode = (opsi && opsi.mode) || activeMode;
+  const row = shipmentToRow(payload, mode);
+  row.mode = mode;
   if (rpcSimpanJadwalAda !== false) {
     const barang = barisBarangSimpan(items, null);
     const hasil = await rpcSimpanJadwal(null, row, barang, barisTransitSimpan(stops, null), null);

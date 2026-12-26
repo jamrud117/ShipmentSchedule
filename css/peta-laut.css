@@ -47,7 +47,7 @@
   --pl-air-muda: #f1f7f9;
   --pl-pasir: #f3e6b8; /* perhatian, belum bayar, stabilo beda */
   --pl-kuningan: #c79a3e;
-  --pl-kuningan-tua: #8a6524;
+  --pl-kuningan-tua: #7f5c1e; /* teks di atas pasir: 4,9 : 1 */
   /* Oranye logo Dynamic Design Indonesia: sorotan nama pemasok di papan.
      --pl-oranye = warna logonya (ikon, garis); --pl-pemasok = teksnya,
      sedikit lebih tua supaya terbaca (5 : 1 di atas putih). */
@@ -211,7 +211,8 @@ body::-webkit-scrollbar,
 }
 .site-nav-link[data-page="docnum"]::after,
 .site-nav-link[data-page="hscode"]::after,
-.site-nav-link[data-page="accounts"]::after {
+.site-nav-link[data-page="accounts"]::after,
+body.tutup-accounts .site-nav-link[data-page="panduan"]::after {
   background: var(--pl-garis);
 }
 .notif-lencana {
@@ -369,10 +370,12 @@ body::-webkit-scrollbar,
     bottom: calc(136px + env(safe-area-inset-bottom, 0px));
   }
 }
-/* Ponsel & tablet: di atas tiket Nomor Berikutnya yang menempel (Nomor Dokumen) */
-@media (max-width: 991.98px) {
+/* Ponsel & tablet: 12px di atas tiket Nomor Berikutnya yang menempel (Nomor
+   Dokumen), setinggi apa pun tiketnya -- diukur app-init.js. Dulu 184px tetap:
+   sesudah nomor terbit tiketnya memanjang, dan tombol ini menutupi gerigi. */
+@media (max-width: 939.98px) {
   html[data-halaman="docnum"] body.punya-kerangka .fab-top {
-    bottom: calc(184px + env(safe-area-inset-bottom, 0px));
+    bottom: calc(84px + var(--lengket-tiket, 100px) + env(safe-area-inset-bottom, 0px));
   }
 }
 /* Form jadwal (semua lebar): bilah Batal / Simpan Jadwal menempel di dasar
@@ -410,14 +413,6 @@ html[data-halaman="form"] body .fab-top {
 }
 .board-sub b {
   color: var(--pl-navy);
-}
-/* Jumlah akun per peran: satu baris selama layarnya muat */
-#viewAccounts .board-sub {
-  max-width: none;
-}
-#viewDocNum .board-sub,
-#viewChecker .board-sub {
-  display: none;
 }
 /* Ringkasan di ponsel: judul ("11 Hal Perlu Ditindak Hari Ini") SATU
    baris -- hurufnya mengecil mengikuti lebar layar & tidak dilebarkan;
@@ -772,10 +767,11 @@ a:hover {
   letter-spacing: -0.01em;
   color: var(--pl-navy);
 }
+/* Menyempit dulu (sampai 170px) sebelum tombol Tambah turun ke baris kedua */
 #viewList .controlbar-row--top .search-box {
   margin-left: auto;
-  flex: 0 1 300px;
-  max-width: 340px;
+  flex: 1 1 170px;
+  max-width: 300px;
 }
 #viewList #btnAdd {
   height: 40px;
@@ -830,19 +826,53 @@ a:hover {
   gap: 10px;
   padding: 12px 16px;
 }
+/* ALAT SARINGAN (rentang tanggal, jenis penjualan, ⋯) SATU KELOMPOK di ujung
+   kanan: yang tidak muat turun ke baris kedua bersama-sama, bukan tombol ⋯
+   sendirian. Papan sempit (<= 760px): isinya langsung di barisnya. */
+.papan-alat {
+  display: contents;
+}
 .papan .date-range-picker {
   margin-left: auto;
 }
-/* SAKELAR BUKU DI BILAH PAPAN (papan >= 1.120px, js/render/list.js
-   aturSakelarBukuPapan): di TENGAH antara tab status & rentang tanggal
-   -- dua margin auto membagi sisa ruang sama rata, rentang tanggal tidak
-   lagi mendorong dirinya sendiri ke kanan (alat di kanannya tetap
-   menempel di ujung baris). */
+@container papan (min-width: 760.02px) {
+  .papan-alat {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-left: auto;
+  }
+}
+/* SAKELAR BUKU DI BILAH PAPAN (papan >= 1.020px, js/render/list.js
+   aturSakelarBukuPapan): di TENGAH antara tab status & alat saringan --
+   dua margin auto membagi sisa ruang sama rata. Sampai 1.200px bantalan
+   tombolnya dirapatkan supaya buku Export (dengan saringan jenis
+   penjualan & rentang yang terisi) tetap satu baris. */
 .papan .controlbar-row--bottom.ada-sakelar > .mode-tabs {
   margin-inline: auto;
 }
-.papan .controlbar-row--bottom.ada-sakelar > .date-range-picker {
+.papan .controlbar-row--bottom.ada-sakelar > .papan-alat {
   margin-left: 0;
+}
+@container papan (min-width: 1020px) and (max-width: 1199.98px) {
+  .papan .status-tab button {
+    padding-inline: 8px;
+  }
+  .papan .mode-tabs button {
+    padding-inline: 10px;
+  }
+}
+/* Jendela dibelah dua: dirapatkan juga, supaya tab & alatnya tetap satu baris */
+@container papan (min-width: 760.02px) and (max-width: 900px) {
+  .papan .status-tab button {
+    padding-inline: 8px;
+  }
+  #filterJualWrap > i {
+    display: none;
+  }
+  #filterJualWrap select {
+    padding-left: 12px;
+  }
 }
 .papan .controlbar-tail {
   margin-left: 0;
@@ -945,21 +975,32 @@ a:hover {
   border-radius: var(--pl-r-kontrol);
   border-color: var(--pl-garis-tombol);
 }
-/* Selebar pilihan yang terpilih ("Est. Delivery"), bukan selebar
-   pilihan terpanjang ("ETD (Estimasi Berangkat)") */
+/* Selebar pilihan yang terpilih ("Export"), bukan selebar pilihan terpanjang */
 .papan .basis-select-wrap select {
   field-sizing: content;
 }
-/* Kalau tab & alatnya tidak muat sebaris: alat turun SEMUA ke baris
-   kedua (rata kanan), bukan tombol ⋯ sendirian */
-@container papan (max-width: 1000px) {
+/* Buku Export di papan sedang: tab & alatnya tidak muat sebaris, jadi
+   masing-masing selebar baris -- bukan tab di kiri atas, alat di kanan bawah */
+@container papan (min-width: 760.02px) and (max-width: 900px) {
+  .mode-export .papan :is(.status-tab, .papan-alat, .date-range-picker, .status-tab button) {
+    flex: 1 1 auto;
+  }
+  .mode-export .papan .date-range-trigger {
+    width: 100%;
+  }
+  .mode-export .papan .status-tab button {
+    justify-content: center;
+  }
+}
+/* Papan sempit: tab status selebar baris, semua alat di baris kedua */
+@container papan (max-width: 760px) {
   .papan .controlbar-row--bottom::after {
     content: "";
     order: 1;
     flex-basis: 100%;
     height: 0;
   }
-  .papan .controlbar-row--bottom > :not(.status-tab) {
+  .papan-alat > * {
     order: 2;
   }
 }
@@ -967,10 +1008,9 @@ a:hover {
 /* ---- Kepala kolom & kisi baris ---- */
 .papan {
   /* Kolom terakhir SEBARIS: kapsul status, menu aksi "..." & panah buka */
-  --papan-kolom: minmax(190px, 1.45fr) minmax(170px, 1fr) 72px 92px 98px 128px
-    162px;
-  --papan-area: "barang rute etd eta actual dok status";
-  --papan-celah: 14px;
+  --papan-kolom: minmax(230px, 1.45fr) minmax(170px, 1.1fr) 106px 132px 162px;
+  --papan-area: "barang rute actual dok status";
+  --papan-celah: 16px;
   --papan-tepi: 18px;
 }
 .papan-kepala,
@@ -989,7 +1029,7 @@ a:hover {
 @container papan (width > 1500px) {
   .papan-kepala,
   .papan-ringkas {
-    --papan-kolom: minmax(190px, 460px) minmax(170px, 1.5fr) minmax(72px, 0.4fr) minmax(92px, 0.42fr) minmax(98px, 0.44fr) minmax(128px, 0.55fr) 162px;
+    --papan-kolom: minmax(230px, 460px) minmax(170px, 1.5fr) minmax(106px, 0.6fr) minmax(132px, 0.7fr) 162px;
     --papan-celah: 20px;
   }
 }
@@ -1022,22 +1062,16 @@ a:hover {
   grid-area: rute;
 }
 .papan-kepala > span:nth-child(3) {
-  grid-area: etd;
-}
-.papan-kepala > span:nth-child(4) {
-  grid-area: eta;
-}
-.papan-kepala > span:nth-child(5) {
   grid-area: actual;
 }
-.papan-kepala > span:nth-child(6) {
+.papan-kepala > span:nth-child(4) {
   grid-area: dok;
 }
-.papan-kepala > span:nth-child(7) {
+.papan-kepala > span:nth-child(5) {
   grid-area: status;
 }
-/* SEMUA judul kolom rata tengah di atas kolomnya. Isinya: ETD, ETA,
-   Est. Delivery / Stuffing & Status rata tengah (.pr-tgl, .pr-status);
+/* SEMUA judul kolom rata tengah di atas kolomnya. Isinya:
+   Est. Delivery / Stuffing & Status rata tengah (.pr-actual, .pr-status);
    Dokumen -- balok progres + hitungannya di tengah, keterangan "Next: ..."
    sejajar ujung kiri baloknya (papan lebar, lihat .pr-dok di bawah);
    Supplier & Barang dan Rute tetap rata kiri. Kartu ponsel (papan
@@ -1055,12 +1089,6 @@ a:hover {
 }
 .pr-rute {
   grid-area: rute;
-}
-.pr-etd {
-  grid-area: etd;
-}
-.pr-eta {
-  grid-area: eta;
 }
 .pr-actual {
   grid-area: actual;
@@ -1121,7 +1149,7 @@ a:hover {
 .papan-baris.is-buka > .papan-ringkas {
   background: transparent;
 }
-/* BARIS DIBUKA: rute, ETD, ETA, Est. Delivery & Dokumen di baris ringkas
+/* BARIS DIBUKA: rute, Est. Delivery & Dokumen di baris ringkas
    disembunyikan -- semuanya ada di rincian tepat di bawahnya (jalur
    selebar baris, kotak tanggal, balok dokumen di kepala Progres
    Dokumen). Tinggal pemasok & invoice yang mengisi sisa baris (namanya
@@ -1132,7 +1160,7 @@ a:hover {
   --papan-area: "barang status";
   grid-template-rows: auto;
 }
-.papan-baris.is-buka > .papan-ringkas > :is(.pr-rute, .pr-tgl, .pr-dok) {
+.papan-baris.is-buka > .papan-ringkas > :is(.pr-rute, .pr-actual, .pr-dok) {
   display: none;
 }
 .papan-baris.is-buka .pr-pihak-nama {
@@ -1161,19 +1189,22 @@ a:hover {
   font-size: 12.5px;
   color: var(--pl-oranye);
 }
+/* Nama panjang dilipat di dalam kolomnya, barisnya sama panjang:
+   "QINGDAO JIASONG MACHINERY / TECHNOLOGY CO., LTD." */
 .pr-pihak-nama {
   display: -webkit-box;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 3;
   overflow: hidden;
   overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 /* Nama barang: di bawah pemasok, selama baris TERTUTUP saja -- dibuka,
    namanya ada di kolom Nama Barang rincian (.info-names) */
 .pr-nama-wadah {
   margin-top: 4px;
 }
-.pr-barang--tanpa-pihak > .pr-nama-wadah {
+.pr-barang--tanpa-pihak .pr-nama-wadah {
   margin-top: 0;
 }
 .papan-baris.is-buka .pr-nama-wadah {
@@ -1253,6 +1284,10 @@ a:hover {
 .pr-tanda--merah {
   background: var(--pl-merah-muda);
   color: var(--pl-merah);
+}
+.pr-tanda--biru {
+  background: var(--p-50);
+  color: var(--tp-600);
 }
 .pr-tanda--kuning {
   background: var(--pl-pasir);
@@ -1355,8 +1390,8 @@ a:hover {
   color: var(--pl-navy);
 }
 
-/* Tanggal */
-.pr-tgl,
+/* Est. Delivery / Stuffing & dokumen */
+.pr-actual,
 .pr-dok {
   display: flex;
   flex-direction: column;
@@ -1364,7 +1399,7 @@ a:hover {
 }
 /* Tanggal & keterangannya rata tengah di bawah kepala kolomnya (anaknya
    tetap direntang selebar sel, jadi "…" keterangan panjang tetap jalan) */
-.pr-tgl {
+.pr-actual {
   text-align: center;
 }
 .pr-tgl-nilai {
@@ -1382,10 +1417,6 @@ a:hover {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.pr-ket--status {
-  color: var(--status-warna);
-  font-weight: 650;
 }
 .pr-ket--merah {
   color: var(--pl-merah);
@@ -1405,22 +1436,26 @@ a:hover {
   white-space: nowrap;
 }
 
-/* Dokumen: balok per tahap */
+/* Dokumen: balok per tahap, lalu hitungannya. Deretnya selebar
+   balok-baloknya sendiri (8px + celah 2px per tahap), jadi hitungannya
+   selalu menempel; ruang sempit: baloknya menyempit. 8px-nya ditulis
+   sebagai `width` juga, bukan flex-basis saja: lebar isi dihitung dari
+   lebar baloknya, dan <i> kosong tanpa `width` dihitung 0 -- hilang. */
 .pr-dok-baris {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 .pr-blok {
   display: flex;
-  flex: 1 1 auto;
+  flex: 0 1 auto;
   gap: 2px;
   min-width: 0;
-  max-width: 96px;
 }
 .pr-blok > i {
-  flex: 1 1 0;
-  max-width: 8px;
+  flex: 0 1 8px;
+  width: 8px;
   height: 12px;
   border-radius: 2px;
   background: var(--pl-garis);
@@ -1438,21 +1473,16 @@ a:hover {
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-/* PAPAN LEBAR (> 1060px, Dokumen berkolom sendiri di bawah kepalanya):
+/* PAPAN LEBAR (> 1000px, Dokumen berkolom sendiri di bawah kepalanya):
    balok + hitungan "2/9" satu kesatuan di TENGAH kolom -- kolom tengah
-   kisi 1fr | isi | 1fr. Tanpa celah 8px di antara keduanya, dan baloknya
-   selebar balok-baloknya sendiri (8px + celah 2px per tahap; tidak melar
-   ke 96px), jadi titik tengahnya memang tengah balok + hitungan. Lebar
-   8px-nya ditulis sebagai `width` juga, bukan flex-basis saja: lebar isi
-   balok dihitung dari lebar baloknya, dan <i> kosong tanpa `width`
-   dihitung 0 -- baloknya hilang. 10-11 tahap ("10/11") lebih lebar dari
+   kisi 1fr | isi | 1fr. 10-11 tahap ("10/11") lebih lebar dari
    kolomnya: kolom tengah minmax(0, isi) lalu memenuhi sel dan baloknya
    menyempit (flex-shrink), tidak meluber ke kolom Status.
    Keterangan "Next: COO" / "Complete" mulai dari ujung KIRI balok (kolom
    tengah sampai tepi kanan), rata kiri, "…" bila lebih panjang dari itu.
    Tanpa balok (kurir tanpa PIB): keterangannya di tengah kolom. Papan
    sedang & kartu ponsel memakai aturan @container di bawah, tidak ini. */
-@container papan (width > 1060px) {
+@container papan (width > 1000px) {
   .pr-dok {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, auto) minmax(0, 1fr);
@@ -1460,8 +1490,6 @@ a:hover {
   }
   .pr-dok > .pr-dok-baris {
     grid-column: 2;
-    gap: 0;
-    min-width: 0;
   }
   .pr-dok > .pr-ket {
     grid-column: 2 / -1;
@@ -1470,15 +1498,6 @@ a:hover {
   .pr-dok > .pr-ket:first-child {
     grid-column: 1 / -1;
     text-align: center;
-  }
-  .pr-dok .pr-blok {
-    flex: 0 1 auto;
-    max-width: none;
-    margin-right: 5px;
-  }
-  .pr-dok .pr-blok > i {
-    flex: 0 1 8px;
-    width: 8px;
   }
 }
 
@@ -1640,6 +1659,10 @@ body.is-viewer .status-select.status-arrived {
 .papan-baris.is-buka .papan-rincian-isi {
   content-visibility: visible;
 }
+/* Semua baris dibuka / ditutup sekaligus (bukaTutupSemuaPapan): seketika */
+.is-serentak :is(.papan-rincian, .papan-rincian-isi) {
+  transition: none;
+}
 .papan-rincian-isi > :first-child {
   margin-top: 2px;
 }
@@ -1694,23 +1717,10 @@ body.is-viewer .status-select.status-arrived {
 /* Balok progres dokumen di kepala "Progres Dokumen" (baris dibuka --
    sel Dokumen baris ringkas pindah ke sini, dekat tahapnya):
    ▮▮▮▮▮▯▯▯▯ 5 / 9 · Berikutnya: PIB, atau 9 / 9 Lengkap (hijau).
-   Baloknya SELEBAR BALOK-BALOKNYA (8px + celah 2px per tahap), bukan
-   kotak tetap 112px: 9 tahap = 88px, dan sisa 24px kotak lama ditambah
-   celah 10px membuat "8 / 9" terpisah jauh dari baloknya. Hitungannya
-   rapat 6px di kanan balok (celah kepala 10px dikurangi margin -4px).
-   Lebar 8px ditulis sebagai `width` juga: <i> kosong tanpa lebar = 0.
-   Selektor berawalan .docsteps-hitung supaya lebar .pr-blok papan
-   sedang / ponsel (72px / 96px, aturan @container di bawah) tidak ikut. */
+   Hitungannya rapat 6px di kanan balok (celah kepala 10px dikurangi
+   margin -4px). */
 .docsteps-hitung > .docsteps-blok {
-  flex: 0 0 auto;
-  width: auto;
-  max-width: none;
   margin-right: -4px;
-}
-.docsteps-hitung > .docsteps-blok > i {
-  flex: 0 0 8px;
-  width: 8px;
-  max-width: none;
 }
 .docsteps-lengkap {
   font-size: var(--t-xs);
@@ -1824,40 +1834,8 @@ body.is-viewer .status-select.status-arrived {
   background: transparent;
 }
 
-/* ---- Lebar papan sedang: Dokumen turun ke bawah nama barang ---- */
+/* ---- Lebar papan sedang (jendela dibelah dua, tablet) ---- */
 @container papan (max-width: 1060px) {
-  .papan-kepala,
-  .papan-ringkas {
-    --papan-kolom: minmax(130px, 1.4fr) minmax(116px, 1fr) 66px 86px 90px 158px;
-    --papan-celah: 12px;
-  }
-  .papan-kepala {
-    --papan-area: "barang rute etd eta actual status";
-  }
-  /* Dokumen di bawah nama barang; sel lain di tengah tinggi baris */
-  .papan-ringkas {
-    --papan-area: "barang rute etd eta actual status"
-      "dok rute etd eta actual status";
-    grid-template-rows: 1fr auto;
-    align-items: start;
-  }
-  .papan-ringkas > .pr-tgl,
-  .papan-ringkas > .pr-rute,
-  .papan-ringkas > .pr-status {
-    align-self: center;
-  }
-  .papan-kepala > .papan-kepala-dok {
-    display: none;
-  }
-  .pr-dok {
-    flex-flow: row wrap;
-    align-items: center;
-    gap: 2px 8px;
-  }
-  .pr-blok {
-    flex: 0 0 auto;
-    width: 72px;
-  }
   /* Rincian: nama barang turun ke bawah kisi rincian (bergaris atas) */
   .papan-rincian .ship-body-split {
     flex-direction: column;
@@ -1878,6 +1856,53 @@ body.is-viewer .status-select.status-arrived {
     padding: 14px 0 0;
     border-left: 0;
     border-top: 1px solid var(--pl-garis);
+  }
+}
+
+/* PAPAN <= 1000px, BARIS TERTUTUP: tanpa kolom Dokumen.
+     Pemasok     | tanda (mundur, lartas, ...), rata kanan
+     nama barang | rute | Est. Delivery | status
+     No. invoice | balok dokumen, hitungan & tahap berikutnya
+   Isi sel pertama (.pr-barang) dilepas ke kisi barisnya, jadi tandanya
+   di atas kapsul status dan barisnya tidak meninggi. */
+@container papan (min-width: 760.02px) and (max-width: 1000px) {
+  .papan-kepala,
+  .papan-ringkas {
+    --papan-kolom: minmax(0, 1.2fr) minmax(0, 1fr) 98px 158px;
+    --papan-area: "barang rute actual status";
+  }
+  .papan-kepala > .papan-kepala-dok {
+    display: none;
+  }
+  .papan-baris:not(.is-buka) > .papan-ringkas {
+    --papan-area: "pihak tanda tanda tanda" "isi rute actual status"
+      "isi dok dok dok";
+    grid-template-rows: auto 1fr auto;
+    row-gap: 4px;
+  }
+  .pr-dok {
+    flex-flow: row wrap;
+    align-items: center;
+    gap: 2px 8px;
+  }
+  .papan-baris:not(.is-buka) .pr-barang {
+    display: contents;
+  }
+  .papan-baris:not(.is-buka) .pr-pihak {
+    grid-area: pihak;
+  }
+  .papan-baris:not(.is-buka) .pr-isi {
+    grid-area: isi;
+    align-self: start;
+  }
+  .papan-baris:not(.is-buka) .pr-nama-wadah {
+    margin-top: 0;
+  }
+  .papan-baris:not(.is-buka) .pr-tandaan {
+    grid-area: tanda;
+    align-self: center;
+    justify-content: flex-end;
+    margin: 0;
   }
 }
 
@@ -1905,13 +1930,12 @@ body.is-viewer .status-select.status-arrived {
     display: none;
   }
   /* Kapsul status di kanan ATAS (sejajar nama pemasok), menu aksi & panah
-     buka TEPAT di bawahnya. Ketiga tanggal berbagi rata selebar kartu --
-     tidak menyempit karena lajur statusnya. Dokumen selebar kartu. */
+     buka TEPAT di bawahnya. Est. Delivery & Dokumen berdampingan di bawah
+     rutenya. */
   .papan-ringkas {
     --papan-kolom: repeat(6, minmax(0, 1fr));
     --papan-area: "barang barang barang barang status status"
-      "rute rute rute rute rute rute" "etd etd eta eta actual actual"
-      "dok dok dok dok dok dok";
+      "rute rute rute rute rute rute" "actual actual dok dok dok dok";
     grid-template-rows: none;
     row-gap: 10px;
     column-gap: 10px;
@@ -1948,7 +1972,7 @@ body.is-viewer .status-select.status-arrived {
     border-color: var(--pl-garis-tombol);
   }
   /* Kartu berlabel: label, tanggal & keterangannya rata kiri */
-  .pr-tgl {
+  .pr-actual {
     text-align: left;
   }
   .pr-label {
@@ -1960,22 +1984,8 @@ body.is-viewer .status-select.status-arrived {
     font-weight: 600;
     color: var(--pl-arus);
   }
-  .pr-dok {
-    display: grid;
-    grid-template-columns: auto 1fr;
-    align-items: center;
-    column-gap: 10px;
-    row-gap: 2px;
-  }
-  .pr-dok > .pr-label {
-    grid-column: 1 / -1;
-  }
   .pr-dok-baris {
-    grid-column: 1;
-  }
-  .pr-blok {
-    width: 96px;
-    flex: 0 0 auto;
+    height: 21px; /* setinggi tanggal Est. Delivery di sampingnya */
   }
   .papan .controlbar-row--bottom {
     padding: 10px 12px;
@@ -1997,39 +2007,57 @@ body.is-viewer .status-select.status-arrived {
     min-width: 20px;
     padding: 1px 5px;
   }
+  /* Export: "Delivered" lebih panjang dari "Arrived" */
+  .mode-export .papan .status-tab button {
+    padding-inline: 5px;
+  }
+  /* Alat sebaris: rentang tanggal mengisi sisa di samping jenis penjualan
+     (buku Export) & tombol ⋯ */
   .papan .date-range-picker {
+    flex: 1 1 0;
     margin-left: 0;
   }
-  /* Alat sebaris: kalender jadi ikon selama belum ada rentang (begitu
-     dipilih, tanggalnya tampil), basis mengisi sisa baris */
-  .papan .date-range-trigger:not(.has-value) #dateRangeTriggerText,
-  .papan .date-range-trigger:not(.has-value) .date-range-trigger-caret {
+  .papan .date-range-trigger {
+    width: 100%;
+  }
+  /* Rentang terisi sebaris dengan tombol ⋯: ruangnya untuk tanggalnya */
+  .mode-import .papan .date-range-trigger.has-value {
+    padding-left: 12px;
+  }
+  .mode-import .papan .date-range-trigger.has-value .date-range-trigger-icon {
     display: none;
   }
-  .papan .date-range-trigger:not(.has-value) {
+}
+/* Ponsel, buku Export: kalender jadi ikon selama belum ada rentang (begitu
+   dipilih, tanggalnya tampil selebar baris) dan jenis penjualan mengisi sisanya */
+@container papan (max-width: 479.98px) {
+  .mode-export .papan .date-range-picker {
+    flex: 0 0 auto;
+  }
+  .mode-export .papan .date-range-picker:has(> .date-range-trigger.has-value) {
+    flex: 1 1 100%;
+  }
+  .mode-export .papan .date-range-trigger:not(.has-value) :is(.date-range-trigger-teks, .date-range-trigger-caret) {
+    display: none;
+  }
+  .mode-export .papan .date-range-trigger:not(.has-value) {
     width: 36px;
     min-width: 36px;
     padding: 0;
     justify-content: center;
   }
-  .papan .date-range-trigger:not(.has-value) .date-range-trigger-icon {
+  .mode-export .papan .date-range-trigger:not(.has-value) .date-range-trigger-icon {
     background: transparent;
     width: auto;
     height: auto;
   }
-  .papan .basis-select-wrap {
+  #filterJualWrap {
     flex: 1 1 0;
     min-width: 0;
   }
-  .papan .basis-select-wrap select {
+  #filterJualWrap select {
     width: 100%;
     field-sizing: fixed;
-  }
-  /* Ekor bilah tinggal tombol ⋯ (Tambah pindah ke kepala / mengambang di
-     ponsel): selebar isinya, sebaris dengan kalender & basis -- bukan
-     selebar baris (aturan lama dashboard.css untuk tombol Tambah). */
-  .papan .controlbar-tail {
-    width: auto;
   }
 }
 
@@ -2043,6 +2071,13 @@ body.is-viewer .status-select.status-arrived {
     min-width: 18px;
     padding: 1px 4px;
     font-size: 11px;
+  }
+  .mode-export .papan .status-tab button {
+    padding-inline: 3px;
+  }
+  .pr-status .status-select {
+    padding-inline: 7px 18px;
+    background-position: right 3px center;
   }
 }
 
@@ -2228,10 +2263,10 @@ body.is-viewer .status-select.status-arrived {
   grid-template-columns: minmax(0, 1fr) 300px;
   grid-template-areas:
     "form rel"
-    "atur atur"
     "riwayat riwayat";
   column-gap: 24px;
   align-items: start;
+  align-content: start; /* sisa tinggi kartu di bawah, bukan dibagi ke sela form & rel */
 }
 .docnum-panels > .docnum-panel,
 .docnum-panels > .dn-edit-ganjal {
@@ -2247,14 +2282,6 @@ body.is-viewer .status-select.status-arrived {
   top: calc(var(--topbar-h, 0px) + 16px);
   min-width: 0;
 }
-.dn-pengaturan {
-  grid-area: atur;
-  display: none;
-  margin-top: 22px;
-}
-#viewDocNum.dn-buka-pengaturan .dn-pengaturan {
-  display: grid;
-}
 .docnum-panels > .docnum-history {
   grid-area: riwayat;
   display: none;
@@ -2267,8 +2294,7 @@ body.is-viewer .status-select.status-arrived {
 }
 #viewDocNum.dn-lihat-riwayat .docnum-panel.active,
 #viewDocNum.dn-lihat-riwayat .dn-edit-ganjal,
-#viewDocNum.dn-lihat-riwayat .dn-rel,
-#viewDocNum.dn-lihat-riwayat .dn-pengaturan {
+#viewDocNum.dn-lihat-riwayat .dn-rel {
   display: none;
 }
 
@@ -2351,12 +2377,6 @@ body.is-viewer .status-select.status-arrived {
 .dn-pengaturan-tombol:focus-visible {
   outline: 2px solid #7fb4ff;
   outline-offset: 2px;
-}
-/* Pengaturannya sedang terbuka: tombol menyala (putih, ikon navy) */
-#viewDocNum.dn-buka-pengaturan .dn-pengaturan-tombol {
-  background: #f8fafc;
-  border-color: #f8fafc;
-  color: #0b1d33;
 }
 .dn-tiket #btnDocNumSubmit {
   background: #f8fafc;
@@ -2520,7 +2540,7 @@ body.is-viewer .status-select.status-arrived {
 @container dn-shell (max-width: 900px) {
   .docnum-panels {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "form" "rel" "atur" "riwayat";
+    grid-template-areas: "form" "rel" "riwayat";
   }
   .dn-rel {
     position: static;
@@ -2565,7 +2585,7 @@ body.is-viewer .status-select.status-arrived {
    dengan rel yang menempel di samping form. */
 @media (max-width: 991.98px) {
   #viewDocNum .page-docnum-body {
-    padding-bottom: 150px;
+    padding-bottom: calc(80px + var(--lengket-tiket, 70px));
   }
   @container dn-shell (max-width: 900px) {
     body.punya-kerangka #viewDocNum .dn-tiket {
@@ -2624,10 +2644,7 @@ body.is-viewer .status-select.status-arrived {
     border: 1px solid #2f5680;
   }
   :root[data-tema="gelap"] .dn-tampilan button.active,
-  :root[data-tema="gelap"] .docnum-tab.active .docnum-tab-text b,
-  :root[data-tema="gelap"]
-    #viewDocNum.dn-buka-pengaturan
-    .dn-pengaturan-tombol {
+  :root[data-tema="gelap"] .docnum-tab.active .docnum-tab-text b {
     color: #0b1d33;
   }
 }
@@ -2900,9 +2917,20 @@ body.is-viewer .status-select.status-arrived {
   background: var(--pl-navy);
   color: #fff;
 }
+/* Ponsel: empat saringan berbagi lebar layar (dulu INFO terpotong) */
+@media (max-width: 575.98px) {
+  .cek-seg {
+    display: flex;
+    width: 100%;
+  }
+  .cek-seg button {
+    flex: 1 1 auto;
+    padding: 6px 4px;
+    font-size: 12.5px;
+  }
+}
 .cek-seg button[data-cek-saring="MISMATCH"] b {
   color: var(--pl-merah);
-  opacity: 1;
 }
 .cek-seg button.active b {
   color: inherit;
@@ -3036,7 +3064,6 @@ body.is-viewer .status-select.status-arrived {
 
 /* Kepala halaman lain: judul + alat di kanan, sebaris */
 #viewOverview .board-head,
-#viewHsCode .board-head,
 #viewMasterlist .board-head,
 #viewBanding .board-head,
 #viewAccounts .board-head,
@@ -3046,7 +3073,6 @@ body.is-viewer .status-select.status-arrived {
 /* Tabel data: kepala tenang, baris bergaris tipis */
 .table > thead > tr > th,
 table.item-table thead th,
-.docnum-table thead th,
 .cek-tabel thead th {
   background: var(--pl-kabut-2);
   color: var(--pl-arus);
@@ -3082,6 +3108,7 @@ table.item-table thead th,
   #viewDocNum,
   #viewChecker,
   #viewHsCode,
+  #viewMaster,
   #viewMasterlist,
   #viewBanding,
   #viewNamePlate,

@@ -242,11 +242,9 @@ async function cekBacaCipl(files) {
   const sumber = [];
   for (const f of files) {
     if (cekPdf(f)) {
-      const lib = await ensurePdfJs();
-      const pdf = await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()) }).promise;
-      sumber.push({ pages: await EximEngine.pdfPagesFromDocument(pdf, lib), name: f.name });
+      sumber.push({ pages: await EximEngine.pdfPagesFromDocument(await bukaPdf(f), await ensurePdfJs()), name: f.name });
     } else {
-      sumber.push({ wb: XLSX.read(await f.arrayBuffer(), EximEngine.XLSX_READ_OPTS), name: f.name });
+      sumber.push({ wb: bacaExcel(await f.arrayBuffer(), EximEngine.XLSX_READ_OPTS), name: f.name });
     }
   }
   /* Sumbernya ikut dibawa (tidak terhitung isi CIPL): tab Cek Dokumen
@@ -362,7 +360,7 @@ async function cekBacaDraft(file) {
     const r = await bacaDraftPdfCeisa(file);
     wb = r.wb;
     catatan = r.catatan || [];
-  } else wb = XLSX.read(await file.arrayBuffer(), EximEngine.XLSX_DECL_READ_OPTS);
+  } else wb = bacaExcel(await file.arrayBuffer(), EximEngine.XLSX_DECL_READ_OPTS);
   if (!wb.Sheets.HEADER) throw new Error(tt("Berkas ini tidak punya lembar HEADER. Pilih Excel draft PIB/PEB dari CEISA, atau PDF-nya.", "This file has no HEADER sheet. Choose the PIB/PEB draft Excel from CEISA, or its PDF."));
   const decl = EximEngine.extractDeclaration(wb);
   if (decl.type !== "PIB" && decl.type !== "PEB") throw new Error(tt("Berkas ini tidak dikenali sebagai PIB atau PEB.", "This file was not recognised as a PIB or PEB."));
@@ -457,6 +455,7 @@ function cekBukuData(mode) {
    Jadwal yang sudah tertaut tetap terbaca lewat cekJadwal(). */
 function cekJadwalTerbuka(s, mode) {
   if (mode !== "export") return effectiveStatus(s) !== "arrived";
+  if (jadwalLokal(s)) return false; // Local Sale tidak ber-PEB
   const etd = effectiveEtd(s);
   return !etd || etd >= todayISO();
 }
@@ -1328,7 +1327,7 @@ function cekBlokBarang(no, it, kd, bc, sumber, isPib) {
    (cek-cetak.js). Keterangan Pembayaran & nomor/tanggal transaksi tidak
    ada di Excel CEISA, jadi tidak dibandingkan. */
 const CEK_DP_SEKSI = { header: "HEADER", angkut: "TRANSPORT", kemasan: "PACKING", transaksi: "VALUE", jaminan: "VALUE", pernyataan: "HEADER", dokumen: "DOCUMENT" };
-const CEK_DP_TANPA = new Set(["keteranganBayar", "transaksiNomor", "transaksiTanggal"]);
+const CEK_DP_TANPA = new Set(["keteranganBayar", "transaksiNomor", "transaksiTanggal", "jenisJual"]);
 
 // Data PIB/PEB draft (jadwal + per Seri Barang), sekali per draft & jenis
 function cekDpDraft(bc, mode) {
@@ -3326,12 +3325,12 @@ async function cekSimpanHs(i) {
   const aju = res.decl && res.decl.aju ? ` ${res.decl.aju}` : "";
   showPrompt({
     title: tt("Simpan ke Database HS Code", "Save to the HS Code database"),
-    desc: tt("HS Code-nya diambil dari draft. Rapikan nama barangnya bila perlu, karena nama ini yang dicari di pemeriksaan berikutnya.", "The HS Code comes from the draft. Tidy up the item name if needed, because later checks look for this name."),
+    ck: tt("HS Code-nya diambil dari draft. Rapikan nama barangnya bila perlu, karena nama ini yang dicari di pemeriksaan berikutnya.", "The HS Code comes from the draft. Tidy up the item name if needed, because later checks look for this name."),
     icon: "bi-upc-scan",
     okText: tt("Simpan", "Save"),
     fields: [
       { key: "nama", label: tt("Nama barang", "Item name"), value: saran.nama },
-      { key: "kode", label: "HS Code", value: EximEngine.fmtHs(saran.kode), inputmode: "numeric", filter: batasiHsCode, hint: tt("Maksimal 8 angka (titik hanya pemisah).", "At most 8 digits (dots are only separators).") },
+      { key: "kode", label: "HS Code", value: EximEngine.fmtHs(saran.kode), inputmode: "numeric", filter: batasiHsCode },
       { key: "catatan", label: tt("Catatan (opsional)", "Notes (optional)"), value: tt(`Dari draft ${res.type}${aju}`, `From ${res.type} draft${aju}`) },
     ],
     onSubmit: (v) => {
@@ -3789,12 +3788,12 @@ function cekGambarJadwal() {
         <span class="cek-jadwal-aksi">${cekSaringJadwalHtml()}${tombol("data-cek-jadwal-lihat", "bi-eye", tt("Lihat", "View"))}${tombol("data-cek-jadwal-ganti", "bi-arrow-left-right", tt("Ganti", "Change"))}${tombol("data-cek-jadwal-lepas", "bi-x-lg", tt("Lepas", "Unlink"))}</span></div>`;
   } else {
     const teks = !siap
-      ? tt("Jadwal terkait dicari sendiri setelah berkas dipilih, dari No. Aju, invoice, B/L-AWB, atau kontainernya.", "The linked schedule is found once files are chosen, by Aju No., invoice, B/L-AWB or container.")
+      ? tt("Otomatis dari berkasnya", "Found from the files")
       : k.kandidat.length
         ? tt("Ada beberapa jadwal yang cocok. Pilih satu.", "Several schedules match. Choose one.")
         : k.jadwalSaring === "semua"
           ? tt("Tidak ada jadwal yang cocok dengan berkas ini.", "No schedule matches these files.")
-          : tt("Tidak ada jadwal Dalam Proses yang cocok. Pilih Semua untuk mencari jadwal yang sudah selesai.", "No In Progress schedule matches. Choose All to search completed schedules too.");
+          : tt("Tidak ada jadwal Dalam Proses yang cocok. Coba pilih Semua.", "No In Progress schedule matches. Try All.");
     isi = `<div class="cek-jadwal-kartu is-kosong"><i class="bi bi-link-45deg cek-jadwal-ikon" aria-hidden="true"></i><span class="cek-jadwal-nama"><b>${escapeHtml(tt("Jadwal terkait", "Linked schedule"))}</b><small>${escapeHtml(teks)}</small></span>
         <span class="cek-jadwal-aksi">${cekSaringJadwalHtml()}${tombol("data-cek-jadwal-ganti", "bi-search", tt("Pilih jadwal", "Pick a schedule"))}</span></div>`;
   }
@@ -3803,7 +3802,7 @@ function cekGambarJadwal() {
     const q = (($("#cekCariJadwal") || {}).value || "").trim();
     pilih = `<div class="cek-pilih">
         <div class="search-box cek-pilih-cari"><i class="bi bi-search"></i><input type="text" id="cekCariJadwal" autocomplete="off" value="${escapeAttr(q)}"
-          placeholder="${escapeAttr(tt("Cari invoice, aju, B/L-AWB, shipper/buyer…", "Search invoice, aju, B/L-AWB, shipper/buyer…"))}" aria-label="${escapeAttr(tt("Cari jadwal", "Search schedules"))}" /></div>
+          placeholder="${escapeAttr(tt("Cari invoice, aju, atau B/L-AWB", "Search invoice, aju or B/L-AWB"))}" aria-label="${escapeAttr(tt("Cari jadwal", "Search schedules"))}" /></div>
         <div class="cek-pilih-daftar" id="cekPilihDaftar">${cekDaftarPilihHtml(q)}</div>
       </div>`;
   }
@@ -3827,11 +3826,10 @@ function cekDaftarPilihHtml(q) {
       .map((s) => ({ s, alasan: [] }));
   }
   if (!daftar.length) {
-    return `<div class="cek-pilih-kosong">${escapeHtml(kunci ? tt("Tidak ada jadwal yang cocok.", "No matching schedule.") : tt("Ketik untuk mencari jadwal di buku ini.", "Type to search the schedules in this book."))}<small>${escapeHtml(
-      k.jadwalSaring === "semua"
-        ? tt("Semua: mencari di seluruh jadwal Import dan Export, termasuk yang sudah selesai.", "All: searches every Import and Export schedule, including completed ones.")
-        : tt("Dalam Proses: hanya Import berstatus Process / Delay, dan Export yang ETD-nya belum lewat.", "In Progress: only Import in Process / Delay, and Export whose ETD has not passed."),
-    )}</small></div>`;
+    const cakupan = k.jadwalSaring === "semua"
+      ? tt("semua jadwal Import dan Export", "all Import and Export schedules")
+      : tt("jadwal yang masih berjalan", "schedules still in progress");
+    return `<div class="cek-pilih-kosong">${escapeHtml(kunci ? tt(`Tidak ada yang cocok di ${cakupan}.`, `No match in ${cakupan}.`) : tt(`Ketik untuk mencari di ${cakupan}.`, `Type to search ${cakupan}.`))}</div>`;
   }
   return daftar
     .map(
@@ -3856,13 +3854,13 @@ function cekGambarStatus() {
   else if (k.galatCek) {
     teks = tt(`Gagal memeriksa: ${k.galatCek}`, `The check failed: ${k.galatCek}`);
     kelas = "is-galat";
-  } else if (!k.berkasDraft) teks = k.berkasCipl.length ? tt("Pilih draft PIB/PEB pembandingnya.", "Choose the PIB/PEB draft to compare with.") : tt("Pilih CIPL dan draft PIB/PEB. Keduanya boleh diseret sekaligus.", "Choose the CIPL and the PIB/PEB draft. You can drag in both at once.");
+  } else if (!k.berkasDraft) teks = k.berkasCipl.length ? tt("Pilih draft PIB/PEB pembandingnya.", "Choose the PIB/PEB draft to compare with.") : tt("Pilih CIPL dan draft PIB/PEB.", "Choose the CIPL and the PIB/PEB draft.");
   else if (!k.decl) {
     teks = tt("Draft belum terbaca.", "The draft has not been read.");
     kelas = "is-galat";
   } else if (!k.cipl && !s) teks = tt("Tambahkan CIPL, atau pilih jadwal untuk membandingkan draft dengan jadwal saja.", "Add the CIPL, or choose a schedule to compare the draft with the schedule only.");
   else if (k.hasil) {
-    teks = !k.cipl ? tt("Tanpa CIPL, draft dibandingkan dengan jadwal terkait.", "Without a CIPL, the draft is compared with the linked schedule.") : tt("Pemeriksaan selesai. Hasilnya berubah sendiri kalau isian di atas diganti.", "Check complete. The result updates when the fields above change.");
+    teks = !k.cipl ? tt("Tanpa CIPL, draft dibandingkan dengan jadwal terkait.", "Without a CIPL, the draft is compared with the linked schedule.") : tt("Pemeriksaan selesai.", "Check complete.");
     kelas = "is-siap";
   } else teks = tt("Siap diperiksa.", "Ready to check.");
   const db = [];
@@ -3951,12 +3949,12 @@ function renderChecker() {
   const k = cekKeadaan;
   cekGambarKotak("#cekDropCipl", k.berkasCipl, cekRingkasCipl(), k.galatCipl, {
     nama: tt("Commercial Invoice & Packing List", "Commercial Invoice & Packing List"),
-    ket: tt("Excel atau PDF. Boleh satu berkas, atau dua (CI dan PL).", "Excel or PDF. One file, or two (CI and PL)."),
+    ket: tt("Excel atau PDF", "Excel or PDF"),
     ikon: "bi-receipt",
   });
   cekGambarKotak("#cekDropDraft", k.berkasDraft ? [k.berkasDraft] : [], cekRingkasDraft(), k.galatDraft, {
     nama: tt("Excel CEISA atau PDF PIB/PEB", "CEISA Excel or PIB/PEB PDF"),
-    ket: tt("PIB atau PEB. Jenisnya dikenali sendiri.", "PIB or PEB. The type is recognised automatically."),
+    ket: tt("Excel atau PDF", "Excel or PDF"),
     ikon: "bi-file-earmark-spreadsheet",
   });
   cekGambarKurs();

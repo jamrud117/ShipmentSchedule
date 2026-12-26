@@ -189,7 +189,6 @@ let notifMasaJanji = null;
 let notifMasaSiap = false;
 
 async function notifMuatMasterlist() {
-  if (typeof supabaseClient === "undefined" || !supabaseClient) return;
   try {
     const { data, error } = await supabaseClient
       .from("masterlists")
@@ -422,7 +421,7 @@ function notifItemHtml(n) {
       <span class="notif-aksi">${escapeHtml(notifAksi(n))}</span>
       <span class="notif-pihak-baris">
         <span class="notif-pihak">${escapeHtml(dispVal(s.party))}</span>
-        <span class="notif-buku">${s.mode === "export" ? "Export" : "Import"}</span>
+        <span class="notif-buku">${sebutanJadwal(s)}</span>
         ${delay ? `<span class="notif-delay">${escapeHtml(delay)}</span>` : ""}
       </span>
       ${barang ? `<span class="notif-barang">${escapeHtml(barang)}</span>` : ""}
@@ -465,10 +464,7 @@ function gambarPanelNotif() {
   }
   if (!notifDaftar.length) {
     isi.innerHTML = `<div class="notif-kosong"><span class="notif-kosong-ikon" aria-hidden="true"><i class="bi bi-bell-slash"></i></span><p>${escapeHtml(
-      tt(
-        "Belum ada notifikasi. Di sini muncul jadwal yang berangkat, tiba, atau dikirim ke pabrik besok, serta SKB PPh dan Masterlist yang masa berlakunya tinggal 2 bulan.",
-        "No notifications yet. This shows schedules that depart, arrive or are delivered to the factory tomorrow, plus SKB PPh and Masterlists with 2 months left.",
-      ),
+      tt("Belum ada notifikasi.", "No notifications yet."),
     )}</p></div>`;
     return;
   }

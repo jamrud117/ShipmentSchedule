@@ -110,6 +110,7 @@ function jkJudulKata(teks, lanjutan) {
       const sesudah = potong[pos + kata.length] || "";
       if (/\p{N}/u.test(sebelum) || /\p{N}/u.test(sesudah)) return kata; // 40HC, 2x, m3
       if (sebelum === "-" && pos > 0 && kata === kata.toLowerCase() && JK_KLITIK.has(kata)) return kata; // supplier-nya
+      if (sebelum === "(" && /\p{L}/u.test(potong[pos - 2] || "")) return kata; // shipment(s)
       if (satuan && pos === 0 && JK_SATUAN.has(kata)) return kata; // 482 mm
       if (kata.length > 1 && kata === kata.toUpperCase()) return kata; // singkatan
       if (/\p{Lu}/u.test(kata.slice(1))) return kata; // eCOO, iPhone
@@ -146,7 +147,7 @@ function jkLanjutan(simpul) {
    ikon. Seluruh isi elemen ini dilewati. */
 const JK_LEWATI = [
   "input", "textarea", "script", "style", "noscript", "code", "kbd", "samp",
-  "pre", "svg", "iframe", "[contenteditable]", ".mono", ".font-monospace", ".card-note-text",
+  "pre", "svg", "iframe", "[contenteditable]", ".mono", ".font-monospace", ".card-note-text", ".note-text",
   ".docnum-result-number", ".dn-tiket-nomor", ".tanpa-judul", "[data-tanpa-judul]", ".notranslate",
   // Panel "Cara kerja" & kalimat di kotak dialog: dibaca sebagai kalimat (subjudulnya sudah Title Case di
   // sumbernya); begitu juga uraian langkah di pop-up Cara kerja name plate (judul langkahnya, <b>, tetap Title Case)

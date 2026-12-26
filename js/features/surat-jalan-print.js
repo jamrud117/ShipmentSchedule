@@ -248,12 +248,9 @@ function sjJenisCadangan(shipment) {
   return m ? m[1].trim() : "";
 }
 
-/* Baris barang untuk surat jalan LOKAL.
-
-   Kiriman lokal tidak punya jadwal maupun CIPL, jadi daftarnya diketik
-   sendiri di form (lihat js/features/do-lines.js). Bentuk keluarannya
-   dibuat sama persis dengan yang dari jadwal supaya bagian pencetak di
-   bawah tidak perlu tahu asal datanya. */
+/* Baris barang yang DIKETIK di form (Input Manual, js/features/do-lines.js).
+   Bentuk keluarannya sama persis dengan yang dari jadwal supaya bagian
+   pencetak di bawah tidak perlu tahu asal datanya. */
 function sjBarisManual(payload) {
   return ((payload && payload.items) || [])
     .filter((it) => String(it.nama || "").trim())
@@ -290,6 +287,11 @@ function sjBarisBarang(shipment) {
             .join(" ")
         : "",
     }));
+}
+// Barang jadwal dalam bentuk baris yang diketik (nama | qty | satuan | keterangan = kemasannya)
+function sjBarisKetik(shipment) {
+  const items = ((shipment && shipment.items) || []).filter((it) => (it.namaBarang || "").trim());
+  return sjBarisBarang(shipment).map((b, i) => ({ nama: b.nama, qty: String(items[i].qty == null ? "" : items[i].qty), satuan: items[i].satuan || "", ket: b.package }));
 }
 
 /* Satu kotak tanda tangan.
@@ -530,24 +532,27 @@ function cetakSuratJalan(rowId) {
      berlogo, dua kotak alamat, tabel bergaris jingga. Percabangan
      ditaruh di SINI, di satu titik masuk, supaya kedua templat tidak
      saling mengetahui isi satu sama lain. */
-  const lokal =
-    (row.payload || {}).doKind === "Lokal" ||
-    String(row.doc_type || "") === "do_lokal";
+  const { doKind } = row.payload || {};
+  const lokal = sjLokal(doKind) || String(row.doc_type || "") === "do_lokal";
 
-  const shipment = lokal ? null : sjCariShipment((row.payload || {}).shipmentId);
-  if (!lokal && (row.payload || {}).shipmentId && !shipment) {
+  const shipment = sjCariShipment((row.payload || {}).shipmentId);
+  if ((row.payload || {}).shipmentId && !shipment) {
     showToast(t("m.jadwal.yang.ditautkan.tidak.ditemukan.daftar.b"),
       "warning",
     );
   }
 
   const nomor = row.doc_number || "";
-  const jenis = lokal ? tt("Surat Jalan Lokal", "Local Delivery Order") : tt("Surat Jalan Export", "Export Delivery Order");
+  const jenis = !lokal
+    ? tt("Surat Jalan Export", "Export Delivery Order")
+    : doKind === "Retur"
+    ? tt("Surat Jalan Lokal Retur", "Local Return Delivery Order")
+    : tt("Surat Jalan Lokal", "Local Delivery Order");
   const dokumen = (ke) => `<!doctype html>
 <html lang="id"><head><meta charset="utf-8">
 <title>Surat Jalan ${escapeHtml(nomor)}</title>
 <style>${lokal ? suratJalanLokalCss() : suratJalanCss()}</style></head>
-<body>${lokal ? buildSuratJalanLokalHtml(row) : buildSuratJalanHtml(row, shipment, ke)}</body></html>`;
+<body>${lokal ? buildSuratJalanLokalHtml(row, shipment) : buildSuratJalanHtml(row, shipment, ke)}</body></html>`;
   /* Surat jalan Export memenuhi kertas A4: ruang kosong tabel dilebarkan
      (daftar yang panjang dirapatkan dulu) sampai tanda tangan jatuh di
      dasar halaman. Harus SESUDAH tata letak jadi -- ia mengukur -- jadi
@@ -861,7 +866,7 @@ ${kopSuratCss()}
   .sj-nopol-sel {
     flex: 1 1 0; min-height: 0;
     display: flex; align-items: center; justify-content: center;
-    white-space: nowrap; overflow: hidden;
+    white-space: normal; overflow: hidden;
   }
   .sj-nopol-sel + .sj-nopol-sel { border-top: var(--sj-line); }
   /* Jumlah per satuan boleh membungkus ("5 SET · 2 PCS"), tidak

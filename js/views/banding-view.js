@@ -69,33 +69,19 @@ const BQ_DASAR_UTAMA = { udara: "kg", lcl: "wm", fcl: "kontainer" };
 function bqKaliTeks(k, b) {
   const [d, hari] = b.dasar.split("|");
   const n = angkaLokal(hari ? b.kali / k.hari : b.kali, "en-US", { maximumFractionDigits: 3 });
-  const satuan = { kg: "kg", wm: "W/M", kontainer: tt("kontainer", "container(s)"), rit: tt("rit", "trip(s)") }[d];
-  return `${n} ${satuan}${hari ? ` × ${bqHariAngka(k)} ${tt("hari", "days")}` : ""}`;
+  const banyak = { kg: `${n} kg`, wm: `${n} W/M`, kontainer: tt(`${n} kontainer`, `${n} container(s)`), rit: tt(`${n} rit`, `${n} trip(s)`) }[d];
+  return hari ? `${banyak} × ${tt(`${bqHariAngka(k)} hari`, `${bqHariAngka(k)} day(s)`)}` : banyak;
 }
 const bqNomor = (k) => k.invoice.map((x) => x.nomor).filter(Boolean).join(" + ") || tt("tanpa nomor", "no number");
 
 /* ---------------- memuat ---------------- */
 
-async function bqAmbilDana() {
-  if (fsumBaris && Date.now() - fsumWaktu < FSUM_SEGAR_MS) return fsumBaris;
-  const versi = fsumVersi;
-  const baris = await fsumAmbilBersama();
-  if (versi === fsumVersi) {
-    fsumBaris = baris;
-    fsumWaktu = Date.now();
-  }
-  return baris;
-}
-
 // Kelompok tagihan yang dibetulkan & vendor yang dikecualikan pengguna; gagal dimuat -> bawaan saja
 async function bqMuatSetelan() {
   try {
-    const { data: baris, error } = await supabaseClient.from("report_settings").select("key, value").in("key", [BQ_KUNCI_KAMUS, BQ_KUNCI_KECUALI]);
-    if (error) throw error;
-    const nilai = (kunci) => ((baris || []).find((b) => b.key === kunci) || {}).value || {};
-    bqKamus = nilai(BQ_KUNCI_KAMUS).kamus || {};
-    const vendor = nilai(BQ_KUNCI_KECUALI).vendor;
-    bqKecuali = Array.isArray(vendor) ? vendor.filter((e) => e && e.nama) : BQ_KECUALI_AWAL;
+    const [kamus, kecuali] = await Promise.all([setelanBaca(BQ_KUNCI_KAMUS), setelanBaca(BQ_KUNCI_KECUALI)]);
+    bqKamus = (kamus && kamus.kamus) || {};
+    bqKecuali = kecuali && Array.isArray(kecuali.vendor) ? kecuali.vendor.filter((e) => e && e.nama) : BQ_KECUALI_AWAL;
     bqIngatan.clear();
   } catch (e) {
     console.error(e);
@@ -113,8 +99,7 @@ async function bqSetelanBerubah() {
 async function bqSimpanSetelan(kunci, value) {
   if (!canEdit()) return false;
   try {
-    const { error } = await supabaseClient.from("report_settings").upsert({ key: kunci, value, updated_by: authState.user ? authState.user.id : null });
-    if (error) throw error;
+    await setelanSimpan(kunci, value);
     return true;
   } catch (e) {
     console.error(e);
@@ -135,7 +120,7 @@ async function bqMuat() {
   bqHal.memuat = !bqHal.semua.length;
   bqGambar();
   try {
-    await Promise.all([bqAmbilDana(), bqMuatSetelan()]);
+    await Promise.all([fsumBaca(), bqMuatSetelan()]);
     bqHal.galat = "";
     bqSusunRiwayat();
   } catch (e) {
@@ -165,7 +150,7 @@ function bqGambarTab() {
     bqEl(b.getAttribute("aria-controls")).hidden = !aktif;
   });
   bqEl("bqJudul").textContent = biaya ? tt("Hitung Biaya Import & Export", "Import & Export Cost Calculator") : tt("Banding Quotation", "Compare Quotations");
-  if (biaya) bqEl("bqSub").textContent = tt("Perkiraan biaya sebuah kiriman, dari freight sampai pajaknya", "Estimate the cost of a shipment, from freight to taxes");
+  if (biaya) bqEl("bqSub").textContent = "";
 }
 
 // Pengajuan Dana berubah (realtime, docnum-view.js): salinan bersamanya sudah dipasangi barisnya
@@ -240,7 +225,8 @@ async function bqBacaBerkas(daftar) {
         if (!tagihan.length) catatan.push(tt(`${f.name}: tidak ada tagihan vendor yang terbaca.`, `${f.name}: no vendor charges could be read.`));
       } catch (e) {
         console.error(e);
-        catatan.push(tt(`${f.name} gagal dibaca.`, `${f.name} could not be read.`));
+        const sebab = e && (e.berkasRusak || e.pembacaGagal) ? ` ${e.message}` : "";
+        catatan.push(tt(`${f.name} gagal dibaca.`, `${f.name} could not be read.`) + sebab);
       }
     }
   } finally {
@@ -342,7 +328,8 @@ const bqKelompokDok = (d) => bqKelompokBaris(d.lines, fundLineValues(d.lines), b
 function bqOpsiKelompok(l, truk, id) {
   const urut = (truk ? [...fundTipeMobil(), ""].map((n) => BQ_TRUK + n) : []).concat(BQ_TAGIHAN.map((x) => x.id).filter((x) => !truk || x !== "trucking").sort(bqUrutTagihan));
   const lain = id.startsWith(BQ_LAIN) ? id : BQ_LAIN + (bqNamaBaku(l.desc) || "TANPA NAMA");
-  return urut.concat(lain, urut.includes(id) || id === lain ? [] : id).map((x) => `<option value="${escapeAttr(x)}"${x === id ? " selected" : ""}>${escapeHtml(x === lain ? tt("Tersendiri", "On its own") + ": " + bqNamaTagihan(x) : bqNamaTagihan(x))}</option>`).join("");
+  const teks = (x) => (x === BQ_TRUK ? tt("Pilih tipe mobil", "Choose truck type") : (x === lain ? tt("Tersendiri", "On its own") + ": " : "") + bqNamaTagihan(x));
+  return urut.concat(lain, urut.includes(id) || id === lain ? [] : id).map((x) => `<option value="${escapeAttr(x)}"${x === id ? " selected" : ""}>${escapeHtml(teks(x))}</option>`).join("");
 }
 function bqRincianHtml(aktif) {
   const boleh = aktif.dok.length > 0;
@@ -404,13 +391,13 @@ function bqSaringHtml(subjek, kelas) {
   const terms = BQ_TERMS.map((x) => [x, milik.filter((k) => k.terms === x).length]).filter(([x, n]) => n || x === a.terms);
   const tujuan = new Map(milik.filter((k) => k.tujuan).map((k) => [pilihanKunci(k.tujuan), k.tujuan]));
   // Trucking: bawaannya mengutamakan tujuan yang sama; boleh satu tujuan saja
-  const utamakan = kelas ? [["kelas:auto", tt(`Utamakan ke ${kelas.teks}`, `Prefer ${kelas.teks}`)], ["kelas:semua", tt("Semua tujuan", "All destinations")]] : [["kelas:auto", tt("Semua tujuan", "All destinations")]];
+  const utamakan = kelas ? [["kelas:auto", tt(`Utamakan ke ${kelas.teks}`, `Prefer ${kelas.teks}`)], ["kelas:semua", tt("Semua", "All")]] : [["kelas:auto", tt("Semua", "All")]];
   return [
     pilih("transaksi", tt("Jenis Transaksi", "Transaction Type"), bqOpsi(a.transaksi, FUND_JENIS_TRANSAKSI.map((x) => [x, x + jumlah(bqHal.semua.filter((k) => k.transaksi === x).length)]))),
     truk ? pilih("tujuan", tt("Tujuan (Customer)", "Destination (Customer)"), bqOpsi(a.tujuan || `kelas:${a.kelas}`, utamakan.concat([...tujuan].sort((x, y) => (x[1] < y[1] ? -1 : 1)))))
-      : pilih("terms", tt("Terms Delivery", "Delivery Terms"), bqOpsi(a.terms, [["", tt("Semua terms", "All terms")]].concat(terms.map(([x, n]) => [x, x + jumlah(n)])))),
+      : pilih("terms", tt("Terms Delivery", "Delivery Terms"), bqOpsi(a.terms, [["", tt("Semua", "All")]].concat(terms.map(([x, n]) => [x, x + jumlah(n)])))),
     /^Sea/.test(a.transaksi) ? pilih("muatan", tt("Muatan", "Load"), bqOpsi(a.muatan, [["", "FCL & LCL"], ["FCL", "FCL"], ["LCL", "LCL"]])) : "",
-    kelas && !truk ? pilih("kelas", tt("Ukuran Kiriman", "Shipment Size"), bqOpsi(a.kelas, [["auto", tt(`Utamakan ${kelas.teks}`, `Prefer ${kelas.teks}`)], ["semua", tt("Semua ukuran", "All sizes")]])) : "",
+    kelas && !truk ? pilih("kelas", tt("Ukuran Kiriman", "Shipment Size"), bqOpsi(a.kelas, [["auto", tt(`Utamakan ${kelas.teks}`, `Prefer ${kelas.teks}`)], ["semua", tt("Semua", "All")]])) : "",
     pilih("bulan", tt("Periode", "Period"), bqOpsi(a.bulan, ["3", "6", "12", "24"].map((n) => [n, tt(`${n} bulan`, `${n} months`)]).concat([["", tt("Semua", "All")]]))),
     !subjek || subjek.kursInvoice ? pilih("mata", tt("Mata Uang", "Currency"), bqOpsi(a.mata, [["IDR", "IDR"], ["USD", tt("USD, kurs tgl invoice", "USD at invoice date")]])) : "",
     pilih("angka", tt("Harga Vendor", "Vendor Price"), bqOpsi(a.angka, [["median", tt("Nilai tengah", "Median")], ["terakhir", tt("Terakhir", "Latest")]])),
@@ -504,7 +491,7 @@ function bqTabelHtml(h) {
   const baris = (b) => {
     const buka = bqHal.buka.has(b.id);
     const murahSendiri = b.subjek != null && b.patokan != null && [...b.sel.values()].every((s) => s.nilai >= b.subjek);
-    const ini = !subjek ? "" : `<td class="bq-ini" data-label="${escapeAttr(tt("Invoice ini", "This invoice"))}">${b.subjek == null
+    const ini = !subjek ? "" : `<td class="bq-ini" data-label="${escapeAttr(tt("Invoice Ini", "This Invoice"))}">${b.subjek == null
       ? `<small>${escapeHtml(!subjek.tagihan.has(b.id) ? tt("tidak ditagih", "not billed") : b.dasar.endsWith("|hari") && !subjek.hari ? tt("isi lama storage", "enter the storage days") : isiDulu[b.dasar.split("|")[0]])}</small>`
       : `<b>${bqAngka(b.subjek)}</b>${b.dasar === "kiriman" || b.kali === 1 ? "" : `<small>× ${escapeHtml(bqKaliTeks(subjek, b))} = ${bqAngka(b.subjek * b.kali)}</small>`}${b.patokan == null ? `<small>${escapeHtml(tt("tanpa pembanding", "no comparison"))}</small>` : murahSendiri && bqArah(b.selisih) !== "setara" ? bqBeda(b.selisih, `${bqPersen(b.selisih)} · ${tt("termurah", "cheapest")}`) : bqBeda(b.selisih)}`}</td>`;
     return `<tr class="bq-baris${b.subjek != null && b.selisih != null ? " is-" + bqArah(b.selisih) : ""}">
@@ -518,7 +505,7 @@ function bqTabelHtml(h) {
     const kunci = dengan ? "dengan" : "tanpa";
     const total = h.total[kunci];
     return `<tr class="bq-total"><th scope="row" class="bq-nama">${escapeHtml(judul)}<small>${escapeHtml(tt("tagihan yang sama saja", "matching charges only"))}</small></th>
-      <td class="bq-ini" data-label="${escapeAttr(tt("Invoice ini", "This invoice"))}"><b>${bqAngka(bqJumlah(subjek, dengan) / h.kurs(subjek))}</b>${total.selisih == null ? "" : bqBeda(total.subjek / total.lain - 1)}</td>
+      <td class="bq-ini" data-label="${escapeAttr(tt("Invoice Ini", "This Invoice"))}"><b>${bqAngka(bqJumlah(subjek, dengan) / h.kurs(subjek))}</b>${total.selisih == null ? "" : bqBeda(total.subjek / total.lain - 1)}</td>
       <td class="bq-tengah" data-label="${escapeAttr(tt("Nilai Tengah", "Median"))}">${total.n ? `<b>${bqAngka(total.lain)}</b><small>${total.n}/${total.dari}</small>` : "—"}</td>
       ${h.vendor.map((v) => {
         const r = v[kunci];
@@ -627,10 +614,7 @@ function bqGambarHasil(aktif) {
   const nHari = lengkapi.filter((x) => x.isian.includes("storageHari")).length;
   const catatan = [
     kiriman && !truk && !kiriman.terms && !a.terms ? tt("Terms delivery invoice ini belum diketahui. Pilih di atas supaya yang dibandingkan setara.", "This invoice's delivery terms are unknown. Choose them above for a like-for-like comparison.") : "",
-    h.utamakan && [...h.baris].some((b) => [...b.sel.values()].some((s) => s.bedaUkuran)) ? (truk
-      ? tt(`Ongkos mobil diambil dari pengiriman ke ${h.kelas.teks}. Vendor yang belum pernah ke sana ditandai “tujuan lain”.`, `Truck prices are taken from deliveries to ${h.kelas.teks}. Vendors that never went there are marked “other destination”.`)
-      : tt(`Harga diambil dari kiriman ${h.kelas.teks} tiap vendor. Vendor yang belum punya kiriman seukuran ini ditandai “ukuran lain”.`, `Prices come from each vendor's ${h.kelas.teks} shipments. Vendors without shipments of this size are marked “other size”.`)) : "",
-    h.tanpaTerms ? tt(`${h.tanpaTerms} kiriman tidak ikut karena terms-nya kosong. Isi Incoterms di Pengajuan Dana-nya, atau di jadwal dengan BL/AWB yang sama.`, `Left out: ${h.tanpaTerms} shipment(s) without terms. Fill in Incoterms on the fund request, or on the schedule with the same BL/AWB.`) : "",
+    h.tanpaTerms ? tt(`${h.tanpaTerms} kiriman tidak ikut karena Incoterms-nya kosong. Isi di Pengajuan Dana atau di jadwalnya.`, `Left out: ${h.tanpaTerms} shipment(s) without Incoterms. Fill it in on the fund request or the schedule.`) : "",
     tanpaPeti ? tt(`${tanpaPeti} kiriman tidak ikut di harga per kontainer, karena jadwalnya belum memuat nomor kontainer.`, `${tanpaPeti} shipment(s) are left out of the per-container price, because their schedule has no container number.`) : "",
     bqHal.tanpaKurs ? tt(`${bqHal.tanpaKurs} invoice tidak ikut karena mata uangnya bukan IDR atau USD.`, `${bqHal.tanpaKurs} invoice(s) are left out because their currency is not IDR or USD.`) : "",
     bqTeksKecuali(a.transaksi),
@@ -665,13 +649,17 @@ function bqSejak(bulan) {
 }
 
 function bqGambarDaftarPilih() {
-  const isi = bqHal.semua.slice(0, 500).map((k) => `<option value="${escapeAttr(bqTeksPilih(k))}"></option>`).join("");
-  bqEl("bqInvoiceList").innerHTML = isi;
+  bqSaranDataBerubah();
   const pilihan = (nama) => [...new Set(nama)].filter(Boolean).sort().map((v) => `<option value="${escapeAttr(v)}"></option>`).join("");
   bqEl("bqVendorList").innerHTML = pilihan(bqHal.semua.map((k) => k.vendor));
   bqEl("bqTujuanList").innerHTML = pilihan(bqHal.semua.map((k) => k.tujuan));
 }
-const bqTeksPilih = (k) => [bqNomor(k), k.vendor, k.tanggal ? fmtDate(k.tanggal) : "", k.blAwb].filter(Boolean).join(" — ");
+// Kiriman dari riwayat ikut dibandingkan (daftar "yang sudah diinput", banding-saran.js)
+function bqTambahPilihan(kunci) {
+  if (!bqHal.pilihan.includes(kunci)) bqHal.pilihan.push(kunci);
+  bqPilihSubjek(kunci);
+  bqGambar();
+}
 
 function bqGambar(paksaRincian) {
   bqGambarTab();
@@ -700,7 +688,7 @@ function bqGambar(paksaRincian) {
     ckJudul(tt("Yang Ikut Dibandingkan", "What Is Compared")),
     ckDaftar([
       tt("Hanya invoice dengan <b>jenis transaksi dan terms yang sama</b>.", "Only invoices with the <b>same transaction type and terms</b>."),
-      tt("Diutamakan kiriman yang <b>ukurannya mirip</b>, karena kiriman besar biasanya lebih murah per kg. Untuk trucking: yang tujuannya sama.", "Shipments of a <b>similar size</b> come first, because larger ones usually cost less per kg. For trucking: the same destination."),
+      tt("Diutamakan kiriman yang <b>ukurannya mirip</b>, karena kiriman besar biasanya lebih murah per kg. Untuk trucking: yang tujuannya sama. Vendor yang belum punya ditandai <b>ukuran lain</b> atau <b>tujuan lain</b>.", "Shipments of a <b>similar size</b> come first, because larger ones usually cost less per kg. For trucking: the same destination. Vendors without any are marked <b>other size</b> or <b>other destination</b>."),
       tt("<b>Storage</b> punya baris sendiri. Totalnya ditampilkan tanpa dan dengan storage.", "<b>Storage</b> has its own row. Totals are shown without and with storage."),
       tt("Vendor yang tidak perlu dibandingkan, misalnya JNE, bisa dikecualikan lewat <b>Atur Vendor</b>.", "Vendors that need no comparison, e.g. JNE, can be left out with <b>Choose Vendors</b>."),
       tt("Semua angka sebelum PPN dan PPh.", "All figures are before VAT and withholding tax."),
@@ -757,7 +745,10 @@ function bqAturVendor() {
   showPrompt({
     title: tt("Vendor yang Dibandingkan", "Vendors to Compare"),
     icon: "bi-funnel",
-    desc: tt("Hapus centang vendor yang tidak perlu dibandingkan, misalnya kurir surat lokal atau vendor yang sudah tidak dipakai. Berlaku untuk semua pengguna.", "Untick the vendors you do not want to compare, e.g. local letter couriers or vendors you no longer use. This applies to all users."),
+    ck: [
+      tt("Hapus centang vendor yang tidak perlu dibandingkan, misalnya kurir surat lokal atau vendor yang sudah tidak dipakai.", "Untick the vendors you do not want to compare, e.g. local letter couriers or vendors you no longer use."),
+      ckCatatan(tt("Berlaku untuk semua pengguna.", "This applies to all users.")),
+    ],
     okText: tt("Simpan", "Save"),
     fields: [
       {
@@ -765,7 +756,7 @@ function bqAturVendor() {
         value: vendor.filter((v) => !bqDikecualikan(v.nama)).map((v) => v.nama),
         options: vendor.map((v) => ({ value: v.nama, label: v.nama, hint: ket(v) })).concat(lama.map((e) => ({ value: e.nama, label: e.nama, hint: tt("belum ada invoicenya", "no invoices yet") }))),
       },
-      { key: "tambah", label: tt("Kecualikan vendor lain", "Exclude another vendor"), placeholder: tt("mis. TIKI", "e.g. TIKI"), hint: tt("Semua vendor yang namanya memuat kata ini tidak dibandingkan. Pisahkan dengan koma jika lebih dari satu.", "Every vendor whose name contains this word is left out. Separate several with commas.") },
+      { key: "tambah", label: tt("Kecualikan vendor lain", "Exclude another vendor"), placeholder: tt("mis. TIKI, POS", "e.g. TIKI, POS"), ck: tt("Semua vendor yang namanya memuat kata ini tidak dibandingkan. Pisahkan dengan koma jika lebih dari satu.", "Every vendor whose name contains this word is left out. Separate several with commas.") },
     ],
     onSubmit: async (isi) => {
       const ikut = new Set(isi.vendor);
@@ -892,13 +883,6 @@ async function bqUnduhExcel() {
       const berkas = [...el.files];
       el.value = "";
       bqBacaBerkas(berkas);
-    } else if (el.id === "bqCari") {
-      const k = bqHal.semua.find((x) => bqTeksPilih(x) === el.value);
-      if (!k) return;
-      el.value = "";
-      if (!bqHal.pilihan.includes(k.kunci)) bqHal.pilihan.push(k.kunci);
-      bqPilihSubjek(k.kunci);
-      bqGambar();
     } else if (el.dataset.bqAtur) {
       const kelas = el.value.startsWith("kelas:");
       if (kelas) Object.assign(bqHal.atur, { tujuan: "", kelas: el.value.slice(6) });

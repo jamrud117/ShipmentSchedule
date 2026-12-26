@@ -122,8 +122,7 @@ async function unduhTemplateBulk(mode) {
   } catch (err) {
     console.error(err);
     showToast(
-      tt("Gagal menyusun template: ", "Failed to build the template: ") +
-        (err && err.message ? err.message : t("s.kesalahan.tidak.diketahui")),
+      tt(`Gagal menyusun template: ${sebabGalat(err)}.`, `Failed to build the template: ${sebabGalat(err)}.`),
       "danger",
     );
   } finally {

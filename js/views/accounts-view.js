@@ -75,22 +75,13 @@ function renderAccounts() {
     ),
   );
 
-  /* Hitungan per peran. Peran yang tidak dikenal (lama/kosong) dihitung
-     sebagai Viewer -- sama dengan cara aplikasi memperlakukannya. */
-  const jumlah = {};
-  accountRows.forEach((r) => {
-    const peran = peranAkun(r);
-    jumlah[peran] = (jumlah[peran] || 0) + 1;
-  });
-  Object.keys(PERAN).forEach((peran) => {
-    const el = $("#accountCount" + peran.charAt(0).toUpperCase() + peran.slice(1));
-    if (el) el.textContent = jumlah[peran] || 0;
-  });
+  $("#accountCount").textContent = accountRows.length;
   /* Akun nonaktif disebut hanya bila ada: akun yang baru dibuat atau
      didaftarkan sendiri dari luar -- yang terakhir patut dicurigai. */
-  const wadahNonaktif = $("#accountNonaktifWrap");
-  if (wadahNonaktif) wadahNonaktif.hidden = !jumlah.nonaktif;
-  renderLegendaPeran();
+  const nonaktif = accountRows.filter((r) => peranAkun(r) === "nonaktif").length;
+  $("#accountNonaktifWrap").hidden = !nonaktif;
+  $("#accountCountNonaktif").textContent = nonaktif;
+  $("#acctPeranCk").innerHTML = caraKerjaPeran();
 
   if (!rows.length) {
     box.innerHTML = `<div class="panel-empty"><i class="bi bi-person-x"></i> ${t("c.tidak.ada.akun.yang.cocok")}</div>`;
@@ -153,26 +144,14 @@ function renderAccounts() {
     .join("");
 }
 
-/* HAK TIAP PERAN di bawah daftar akun. Pemilih peran cukup menyebut
-   namanya (dulu "Finance — lihat saja: Jadwal, …" terpotong di kotak
-   selebar 172px); apa arti tiap peran dibaca di sini, dari tabel PERAN
-   yang sama dengan router & navbar. Urut dari hak paling luas. */
-function renderLegendaPeran() {
-  const box = $("#acctPeranLegend");
-  if (!box) return;
-  box.innerHTML = `
-    <div class="acct-legend-judul">${escapeHtml(tt("Hak tiap peran", "What each role can do"))}</div>
-    ${urutanPilihanPeran()
-      .slice()
-      .reverse()
-      .map(
-        (p) => `<div class="acct-legend-baris">
-          <span class="acct-legend-peran${p === "viewer" ? "" : " is-" + p}">${escapeHtml(PERAN[p].label)}</span>
-          <span>${escapeHtml(PERAN[p].ket)}</span>
-        </div>`,
-      )
-      .join("")}`;
-}
+/* HAK TIAP PERAN di tanda tanya judul Daftar Akun, dari tabel PERAN yang
+   sama dengan router & navbar. Pemilih peran cukup menyebut namanya. Urut
+   dari hak paling luas. */
+const caraKerjaPeran = () =>
+  caraKerjaHtml([
+    ckJudul(tt("Hak Tiap Peran", "What Each Role Can Do")),
+    ckDaftar(urutanPilihanPeran().reverse().map((p) => `<b>${escapeHtml(PERAN[p].label)}</b>: ${escapeHtml(PERAN[p].ket)}.`)),
+  ]);
 
 /* Peran sebuah akun menurut tabel PERAN (session.js); yang tidak
    dikenal -- peran lama atau kolom kosong -- adalah viewer. */
@@ -244,7 +223,6 @@ async function editAccount(id) {
 
   showPrompt({
     title: t("a.ubah.data.akun"),
-    desc: t("s.nama.lengkap.dan.username.yang.dipakai.untuk.m"),
     icon: "bi-person-gear",
     okText: tt("Simpan", "Save"),
     fields: [
@@ -292,7 +270,8 @@ async function resetAccountPassword(id) {
 
   showPrompt({
     title: t("a.setel.kata.sandi"),
-    desc: t("w.kata.sandi.baru.untuk", { x: r.username || r.email }),
+    ck: tt("Sampaikan kata sandi barunya langsung ke orangnya, karena tidak ada email yang dikirim.", "Tell the person the new password directly, because no email is sent."),
+    rincian: [[tt("Akun", "Account"), r.username || r.email]],
     icon: "bi-key",
     okText: t("a.setel.sandi"),
     fields: [
@@ -316,9 +295,9 @@ async function kirimSandiBaru(id, sandi, r) {
   if (error) {
     console.error(error);
     showToast(
-      (error.message || "").includes("could not find")
+      error.code === "PGRST202" || /could not find/i.test(error.message || "")
         ? t("a.fungsi.setel.sandi.belum.ada.jalankan.ulang.au")
-        : error.message || t("z.gagal.menyetel.kata.sandi"),
+        : t("z.gagal.menyetel.kata.sandi", { err: sebabGalat(error) }),
       "danger",
     );
     return;
@@ -380,7 +359,7 @@ function pesanHapusAkun(error) {
   if (asli.includes("tidak ditemukan") || asli.includes("not found")) return t("s.akun.sudah.tidak.ada");
   if (asli.includes("could not find") || asli.includes("does not exist"))
     return t("a.fungsi.hapus.akun.belum.ada.jalankan.ulang.aut");
-  return error.message || t("a.gagal.menghapus.akun");
+  return t("a.gagal.menghapus.akun", { err: sebabGalat(error) });
 }
 
 /* ------------------------------------------------------------------
@@ -471,9 +450,11 @@ async function registerAccount() {
       );
     if (asli.includes("password"))
       return gagal(t("a.kata.sandi.terlalu.lemah.gunakan.minimal.8.kar"));
-    return gagal(error.message || tt("Pendaftaran gagal.", "Registration failed."));
+    return gagal(tt(`Pendaftaran gagal: ${sebabGalat(error)}.`, `Registration failed: ${sebabGalat(error)}.`));
   }
 
+  // Username ditulis persis seperti untuk masuk: tanpa Title Case otomatis ("tesbaru", bukan "Tesbaru")
+  const akun = `<span data-tanpa-judul>${escapeHtml(username)}</span>`;
   /* Akun baru masih 'nonaktif' (lihat di atas): dibuka sebagai Viewer
      oleh sesi EXIM yang sudah dipulihkan. Gagal = tetap nonaktif, dan
      perannya bisa dipilih dari daftar. */
@@ -488,8 +469,8 @@ async function registerAccount() {
     if (galatPeran) {
       console.error(galatPeran);
       info.className = "reg-info is-error";
-      info.textContent = tt(`Akun "${username}" dibuat, tetapi belum aktif. Pilih perannya di daftar akun.`,
-        `Account "${username}" was created, but is not active yet. Choose its role in the account list.`);
+      info.innerHTML = tt(`Akun "${akun}" dibuat, tetapi belum aktif. Pilih perannya di daftar akun.`,
+        `Account "${akun}" was created, but is not active yet. Choose its role in the account list.`);
       ["#regName", "#regUsername", "#regPassword"].forEach((sel) => ($(sel).value = ""));
       await loadAccounts();
       return;
@@ -497,11 +478,11 @@ async function registerAccount() {
   }
 
   info.className = "reg-info is-ok";
-  info.textContent =
+  info.innerHTML =
     data && data.user && !data.session
-      ? tt(`Akun "${username}" dibuat. Kalau belum bisa masuk, jalankan lagi auth-roles-migration.sql di Supabase.`,
-          `Account "${username}" was created. If it can't sign in, run auth-roles-migration.sql in Supabase again.`)
-      : t("x.akun.dibuat.viewer", { nama: username });
+      ? tt(`Akun "${akun}" dibuat. Kalau belum bisa masuk, jalankan lagi auth-roles-migration.sql di Supabase.`,
+          `Account "${akun}" was created. If it can't sign in, run auth-roles-migration.sql in Supabase again.`)
+      : t("x.akun.dibuat.viewer", { nama: akun });
 
   ["#regName", "#regUsername", "#regPassword"].forEach(
     (sel) => ($(sel).value = ""),

@@ -1116,6 +1116,7 @@ function carrierVesselFlight(s) {
 function carrierCipl(p, shipment) {
   const isian = String((p && p.carrier) || "").replace(/\s+/g, " ").trim();
   if (!shipment) return isian;
+  if (jadwalLokal(shipment)) return isian || String(shipment.vehicleNo || "").trim(); // Local Sale: No. Kendaraan
   if (!isian || (shipment.transport === "udara" && isian === carrierNameFromShipment(shipment))) {
     return carrierVesselFlight(shipment);
   }

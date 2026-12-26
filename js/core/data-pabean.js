@@ -34,6 +34,7 @@
    sana dari layar CEISA & panduan portal CEISA 4.0. Kode yang tidak ada
    di daftar tetap diterima & tersimpan apa adanya. */
 const dpRef = (nama) => (typeof REF_CEISA !== "undefined" && REF_CEISA[nama]) || [];
+
 // Nama kantor seperti di pilihan & cetakan CEISA (referensi memakai nama pendek)
 const DP_KANTOR_CEISA = { "040300": "KPU BEA DAN CUKAI TIPE A TJ. PRIOK", "050100": "KPU BEA DAN CUKAI TIPE C SOEKARNO-HATTA" };
 // Pelabuhan: nama seperti di CEISA untuk yang paling sering; lainnya dari daftar UN/LOCODE aplikasi
@@ -82,6 +83,7 @@ const DP_PILIHAN = {
   pembayaran: dpRef("lokasiBayar"),
   jaminan: dpRef("jenisJaminan"),
   ikb: [["ADA", "ADA"], ["TIDAK ADA", "TIDAK ADA"]],
+  jenisJual: [[JUAL_LOKAL, JUAL_LOKAL], ["EXPORT", "EXPORT"]],
 };
 // Daftar saran untuk isian teks bebas
 const DP_SARAN = {
@@ -126,10 +128,21 @@ const DP_PEMASOK = [
   { nama: "QINGDAO SAEHWA MOLD CO., LTD.", negara: "CN", alamat: "MEISHAN ROAD, WENZHOU ROAD LAIXI ECONOMIC DEVELOPMENT ZONE, QINGDAO, CHINA" },
   { nama: "CHANGYOUNG TOOLING CO., LTD.", negara: "KR", alamat: "A-110,992-9 JANGDUCKDONG GWANGSANGU GWANGJU KOREA" },
 ];
-// Shipper yang dikenal menurut namanya, atau null
-function dpPemasok(nama) {
+/* Alamat & negara pihak jadwal yang dikenal -- { nama, alamat, negara },
+   hanya yang terisi -- atau null. Master Data (features/master-data.js)
+   lebih dulu; shipper impor yang belum di sana: DP_PEMASOK. riwayat: juga
+   nama yang baru dikenal dari jadwal & dokumen lain (form jadwal). */
+function dpMaster(jenis, nama, riwayat) {
+  const m = typeof masterCari === "function" ? (riwayat ? masterKenal : masterCari)(jenis, nama) : null;
+  if (!m) return null;
+  const d = { nama: m.nama, alamat: dpAlamatPeb(m.isian.alamat).toUpperCase(), negara: m.isian.negara };
+  Object.keys(d).forEach((k) => d[k] || delete d[k]);
+  return d;
+}
+function dpPemasok(nama, riwayat) {
   const k = kunciAlnum(nama);
-  return (k && DP_PEMASOK.find((p) => kunciAlnum(p.nama) === k)) || null;
+  const ada = [riwayat && dpMaster("supplier", nama, true), k && DP_PEMASOK.find((p) => kunciAlnum(p.nama) === k), dpMaster("supplier", nama)].filter(Boolean);
+  return ada.length ? Object.assign({}, ...ada) : null;
 }
 
 const DP_GRUP = [
@@ -204,8 +217,9 @@ const DP_GRUP = [
     ],
   },
   {
-    // Ditampilkan di tab Dokumen & Umum, di samping Invoice
+    // Ditampilkan di tab Dokumen & Umum: di samping Invoice, jenis penjualan paling depan
     k: "dokumen", tab: "", judul: ["Dokumen", "Documents"], isian: [
+      { k: "jenisJual", label: ["Jenis Penjualan", "Sales Type"], dok: "peb", jenis: "pilihan", pilihan: "jenisJual" },
       { k: "packingListNomor", label: ["No. Packing List", "Packing List No."] },
       { k: "packingListTanggal", label: ["Tanggal Packing List", "Packing List Date"], jenis: "tanggal" },
     ],
@@ -379,6 +393,7 @@ function rapikanDataPabean(dp) {
     const v = dpRapiIsian(d[f.k], f.jenis, f.pilihan);
     if (dpAda(v)) hasil[f.k] = v;
   }));
+  if (hasil.jenisJual !== JUAL_LOKAL) delete hasil.jenisJual; // Export = tanpa isian
   const pihak = {};
   DP_PIHAK.forEach((p) => {
     const sumber = (d.pihak && d.pihak[p.k]) || {};
@@ -461,7 +476,7 @@ function gabungDataPabeanBarang(lama, baru) {
 }
 
 /* ---------------- NILAI BAWAAN ----------------
-   konteks: { mode, transport, party, pihak }. Header per moda (laut /
+   konteks: { mode, transport, party, pihak, lokal, riwayat }. Header per moda (laut /
    udara, impor / ekspor), pihak perusahaan, Transaksi: valuta USD &
    jenis transaksi LAI. Pengirim (impor) & pembeli (ekspor) bernama sama
    dengan Shipper / Buyer jadwal -- shipper impor yang dikenal
@@ -521,10 +536,13 @@ function dpBawaan(konteks) {
   const udara = dpUdara(k.transport);
   const laut = String(k.transport || "").toLowerCase() === "laut";
   const party = dpTeks(k.party).toUpperCase();
-  const d = { valuta: "USD", pihak: {} };
+  const lokal = ekspor && !!k.lokal;
+  const d = { valuta: lokal ? LOKAL_VALUTA : "USD", pihak: {} };
   const ddi = DP_PERUSAHAAN[ekspor ? "peb" : "pib"];
   const perusahaan = Object.assign({ identitas: DP_PERUSAHAAN.npwp, nitku: DP_PERUSAHAAN.nitku }, ddi);
-  if (ekspor) {
+  if (lokal) {
+    // Local Sale: tanpa PEB, jadi tanpa bawaan header & eksportir -- hanya pembeli & penerimanya (di bawah)
+  } else if (ekspor) {
     if (udara || laut) {
       Object.assign(d, udara
         ? { kantorMuat: "050100", pelabuhanEkspor: "IDCGK", kantorEkspor: "050100", jenisEkspor: "4", caraBayar: "14" }
@@ -550,11 +568,12 @@ function dpBawaan(konteks) {
     d.pihak.pembeli = Object.assign({}, pihakKetiga.pembeli);
     d.pihak.penerima = Object.assign({ nama: party }, pihakKetiga.penerima);
   } else if (party) {
-    d.pihak[ekspor ? "pembeli" : "pengirim"] = { nama: party };
-    // Shipper impor yang dikenal: alamat & negaranya (DP_PEMASOK); Penjual ikut lewat DP_PIHAK_PASANGAN
-    const dikenal = !ekspor && dpPemasok(party);
-    if (dikenal) Object.assign(d.pihak.pengirim, { alamat: dikenal.alamat, negara: dikenal.negara });
+    // Shipper / buyer yang dikenal: alamat & negaranya; Penjual / Penerima ikut lewat DP_PIHAK_PASANGAN
+    const dikenal = ekspor ? dpMaster("customer", party, k.riwayat) : dpPemasok(party, k.riwayat);
+    d.pihak[ekspor ? "pembeli" : "pengirim"] = Object.assign({}, dikenal, { nama: party });
   }
+  // Local Sale: pembelinya di Indonesia
+  if (lokal) d.pihak.pembeli = Object.assign({ negara: "ID" }, d.pihak.pembeli);
   const tersimpan = k.pihak || {};
   const isianPihak = (p) => DP_PIHAK.find((x) => x.k === p).isian;
   dpPasanganPihak(k.mode, party).forEach(([sumber, pengikut]) => {
@@ -637,7 +656,7 @@ function terapkanBawaan(dp, bawaanBaru, bawaanLama) {
    jadwal lewat fungsi-fungsi ini. `s` = jadwal, atau bentuk yang sama
    dari isian form (data-pabean-form.js). */
 
-const dpKonteksJadwal = (s) => ({ mode: s.mode, transport: s.transport, party: s.party, pihak: (s.dataPabean || {}).pihak });
+const dpKonteksJadwal = (s) => ({ mode: s.mode, transport: s.transport, party: s.party, pihak: (s.dataPabean || {}).pihak, lokal: jadwalLokal(s) });
 // Data PIB/PEB yang berlaku: yang tersimpan, isian kosongnya diisi nilai bawaan
 const dpEfektif = (s) => terapkanBawaan(s.dataPabean, dpBawaan(dpKonteksJadwal(s)), null);
 

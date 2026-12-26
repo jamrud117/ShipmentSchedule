@@ -32,9 +32,13 @@ const MODUL_TUNDA = [
   "js/core/kurs.js",
   "js/ui/cetak-modal.js",
   "js/ui/pilihan-tambah.js",
+  "js/ui/pilih-pihak.js",
   "js/ui/jarak-pilihan.js",
   "js/features/modal-fields.js",
-  "js/features/pilih-pihak.js",
+  // Nama Shipper / Buyer / Customer & isian yang mengikutinya dari Master Data
+  "js/features/pihak-jadwal.js",
+  // Jadwal Export: jenis penjualan Export | Local Sale & isian formnya
+  "js/features/jenis-jual.js",
   "js/features/item-table.js",
   "js/features/barang-tampilan.js",
   "js/features/item-samakan.js",
@@ -106,7 +110,14 @@ const MODUL_TUNDA = [
   "js/features/po-groupware.js",
   "js/features/pemohon-akun.js",
   "js/views/name-plate-view.js",
+  // Master Data Customer & Supplier: datanya (mengisi CIPL, Surat Jalan, PO & jadwal), lalu halamannya
+  "js/features/master-data.js",
+  "js/views/master-view.js",
+  "js/features/master-excel.js",
+  "js/features/invoice-jual.js",
   "js/features/invoice-pihak.js",
+  // Tab khusus riwayat Pengajuan Dana, urut seperti tombolnya: Satu Mobil, Summary, Report
+  "js/features/fund-satu-mobil.js",
   "js/features/fund-summary.js",
   "js/features/fund-report-ledger.js",
   "js/features/fund-report-blok.js",
@@ -138,9 +149,10 @@ const MODUL_TUNDA = [
   // Banding Quotation: hitungan (memakai pembaca invoice, vendor & kurs Pengajuan Dana) lalu halamannya, dan tab Hitung Biaya-nya
   "js/features/banding-quotation.js",
   "js/views/banding-view.js",
+  "js/features/banding-saran.js",
   "js/features/hitung-biaya.js",
   "js/views/hitung-biaya-view.js",
-  // Tombol ⤓ salin baris ke bawah di semua daftar isian (sesudah modul pemilik daftarnya)
+  // Ctrl+D salin ke baris di bawahnya, di semua daftar isian (sesudah modul pemilik daftarnya)
   "js/features/salin-baris.js",
   "js/features/masterlist-print.js",
   "js/features/hscode-print.js",
@@ -153,9 +165,16 @@ const MODUL_TUNDA = [
   "js/features/cek-cetak.js",
 ];
 // Halaman yang baru boleh digambar sesudah modul tunda siap (router, form-router.js)
-const MODUL_TUNDA_HALAMAN = new Set(["form", "checker", "docnum", "nameplate", "masterlist", "banding", "accounts"]);
+const MODUL_TUNDA_HALAMAN = new Set(["form", "checker", "docnum", "nameplate", "master", "masterlist", "banding", "accounts"]);
+
+/* USER MANUAL (#/panduan, views/panduan-view.js): teks dua bahasa, letak
+   penanda gambarnya & gayanya (css/panduan.css) hanya dipakai di halaman
+   itu, jadi tidak ikut dimuat di latar -- baru diunduh begitu halamannya
+   dibuka. */
+const MODUL_PANDUAN = ["js/features/panduan-gambar.js", "js/features/panduan-isi.js", "js/views/panduan-view.js"];
 
 let modulTundaJanji = null;
+let modulPanduanJanji = null;
 /* Sudah termuat? Penanda: fungsi dari berkas TERAKHIR di daftar (dijalankan
    berurutan, jadi semua sebelumnya juga sudah). Juga benar bila modulnya
    dimuat cara lain (rangkaian uji memuat semuanya sekaligus). */
@@ -170,11 +189,10 @@ const aksiMuatUlangHalaman = () => ({
   onClick: () => location.reload(),
 });
 
-function muatModulTunda() {
-  if (modulTundaTermuat()) return Promise.resolve(true);
-  if (modulTundaJanji) return modulTundaJanji;
-  modulTundaJanji = new Promise((beres, gagal) => {
-    let sisa = MODUL_TUNDA.length;
+/* Memasang skrip ke halaman, dijalankan berurutan seperti di daftarnya. */
+const pasangSkrip = (daftar) =>
+  new Promise((beres, gagal) => {
+    let sisa = daftar.length;
     const pasang = (src) => {
       const el = document.createElement("script");
       el.src = src;
@@ -192,12 +210,33 @@ function muatModulTunda() {
        (klik & ketikan pertama pengguna) sampai semuanya terpasang. Urutan
        jalannya tetap urutan pemasangannya (async = false). */
     const giliran = (dari) => {
-      MODUL_TUNDA.slice(dari, dari + 10).forEach(pasang);
-      if (dari + 10 < MODUL_TUNDA.length) setTimeout(giliran, 0, dari + 10);
+      daftar.slice(dari, dari + 10).forEach(pasang);
+      if (dari + 10 < daftar.length) setTimeout(giliran, 0, dari + 10);
     };
     giliran(0);
   });
-  return modulTundaJanji;
+
+function muatModulTunda() {
+  if (modulTundaTermuat()) return Promise.resolve(true);
+  return (modulTundaJanji = modulTundaJanji || pasangSkrip(MODUL_TUNDA));
+}
+// Lembar gaya milik satu halaman saja: ikut diunduh bersama modulnya, bukan sejak aplikasi dibuka
+const pasangGaya = (href) =>
+  new Promise((beres, gagal) => {
+    const el = document.createElement("link");
+    el.rel = "stylesheet";
+    el.href = href;
+    el.onload = () => beres(true);
+    el.onerror = () => gagal(new Error(href));
+    document.head.appendChild(el);
+  });
+const muatModulPanduan = () => (modulPanduanJanji = modulPanduanJanji || Promise.all([pasangGaya("css/panduan.css"), pasangSkrip(MODUL_PANDUAN)]));
+
+/* Pemuat modul yang masih kurang untuk menggambar sebuah halaman; null =
+   sudah siap (router, form-router.js & layar pembuka, session.js). */
+function pemuatModulHalaman(halaman) {
+  if (halaman === "panduan") return typeof showPanduanView === "function" ? null : muatModulPanduan;
+  return MODUL_TUNDA_HALAMAN.has(halaman) && !modulTundaTermuat() ? muatModulTunda : null;
 }
 
 /* TOMBOL [data-tunda] (Bulk Export / Import, Hapus Semua): ditekan sebelum

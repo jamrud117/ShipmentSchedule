@@ -124,13 +124,6 @@ function bqKelompok(desc) {
 
 /* ---------------- terms & ukuran ---------------- */
 
-// "Freight Collect / FOB", "CNF" -> "FOB", "CFR"; tanpa kode Incoterm -> ""
-function bqTerms(teks) {
-  const m = String(teks || "").toUpperCase().match(/\b(EXW|FCA|FAS|FOB|CFR|CNF|CIF|CPT|CIP|DAP|DPU|DAT|DDP|DDU)\b|\bC ?& ?F\b/);
-  if (!m) return "";
-  return m[1] && m[1] !== "CNF" ? m[1] : "CFR";
-}
-
 // Peti kemas: "2x40HC" / "TGHU1234567 / 40 / FCL, BMOU7654321 / 40" -> { n: 2, ukuran: "40" }
 function bqKontainer(teks) {
   const isi = String(teks || "").toUpperCase();
@@ -234,7 +227,7 @@ function bqUkuranTeks(teks) {
   const k = bqKontainer(kontainer);
   const cbm = bqVolumeTeks(lembar);
   return {
-    terms: lembar.split("\n").filter((l) => /incoterm|terms?\b|delivery/i.test(l)).map(bqTerms).find(Boolean) || "",
+    terms: lembar.split("\n").filter((l) => /incoterm|terms?\b|delivery/i.test(l)).map(kodeIncoterm).find(Boolean) || "",
     kg: bqBeratTeks(lembar, "GROSS\\s*(?:W\\w*IGHT|WT)\\b|\\bG\\.?\\s?W[/I1L]?T?\\b\\.?|BERAT\\s*KOTOR"),
     tagih: bqBeratTeks(lembar, "CHARGE?ABLE\\s*(?:W\\w*IGHT|WT)\\b|\\bC\\.?\\s?W[/I1L]?T?\\b\\.?|BERAT\\s*TAGIH"),
     cbm,
@@ -335,7 +328,7 @@ function bqUkuranJadwal(info) {
       peti: peti.ukuran,
       muatan,
       negara: resolvePortCountry(info.buku === "export" ? s.destination : s.origin), // pemasok / pembelinya
-      terms: bqTerms(s.incoterm),
+      terms: kodeIncoterm(s.incoterm),
       transaksi: `${s.transport === "udara" ? "Air" : "Sea"} ${info.buku === "export" ? "Export" : "Import"}`,
     };
   }
@@ -529,7 +522,7 @@ function bqSusunKiriman(rows, konteks) {
       k.invoice.push(invoice);
       if (tanggal > k.tanggal) k.tanggal = tanggal;
       k.transaksi = k.transaksi || fundJenisTransaksiBaku(p.transactionType) || "";
-      k.terms = k.terms || bqTerms(p.incoterm) || u.terms || "";
+      k.terms = k.terms || kodeIncoterm(p.incoterm) || u.terms || "";
       ["muatan", "kg", "tagih", "cbm", "kontainer", "peti", "hari"].forEach((f) => (k[f] = k[f] || u[f] || k[f]));
       k.kursInvoice = k.kursInvoice || u.kurs || lapKursUntuk(kurs, "USD", tanggal);
       if (truk) k.tujuan = k.tujuan || String(p.customer || "").trim();

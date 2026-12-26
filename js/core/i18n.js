@@ -38,13 +38,12 @@ const I18N = {
     "hscode.list.title": "Daftar HS Code",
     "hscode.reload": "Muat ulang",
     "hscode.add.button": "Tambah HS Code",
-    "hscode.sub": "Nama barang dan HS Code yang pernah dipakai. Dicari lewat tombol cari di kolom HS Code pada Daftar Barang.",
     "hscode.empty.search": "Tidak ada yang cocok dengan pencarian.",
-    "hscode.empty.none": "Belum ada HS Code. Tambahkan lewat tombol Tambah HS Code di atas.",
+    "hscode.empty.none": "Belum ada HS Code.",
     "hscode.loading": "Memuat database HS Code…",
     "hscode.loadFail":
       "Daftar HS Code gagal dimuat. Pastikan migration-hs-code-database.sql sudah dijalankan di Supabase.",
-    "hscode.pager.showing": "Menampilkan {awal} dari {total} HS Code",
+    "hscode.pager.showing": "Menampilkan {awal} dari {total} {sebutan}",
     "hscode.pager.perPage": "Per halaman",
     "hscode.count": "HS Code tersimpan",
 
@@ -56,8 +55,6 @@ const I18N = {
     "f.checked.by.nama": "Checked By — Nama",
     "f.dimensi": "Dimensi",
     "f.direct": "Direct",
-    "f.eta.estimasi.tiba": "ETA (Estimasi Tiba)",
-    "f.etd.estimasi.berangkat": "ETD (Estimasi Berangkat)",
     "f.fasilitas": "Fasilitas",
     "f.freight.usd": "Freight (USD)",
     "f.harga.unit.usd": "Harga/Unit (USD)",
@@ -146,7 +143,7 @@ const I18N = {
     "m.gagal.membaca.file.excel.ini.pastikan.formatny": "Berkas Excel ini tidak bisa dibaca. Pastikan formatnya sama dengan template Bulk.",
     "m.gagal.menghapus": "Gagal dihapus. Coba lagi.",
     "m.gagal.menghapus.data.dari.database": "Data gagal dihapus. Coba lagi.",
-    "m.gagal.mengimpor.data.ke.database": "Data gagal diimpor. Coba lagi.",
+    "m.gagal.mengimpor.data.ke.database": "Data gagal diimpor, jadwal lama tidak berubah. Coba lagi.",
     "m.gagal.mengubah.peran.perubahan.dibatalkan": "Peran gagal diubah. Coba lagi.",
     "m.gagal.menyimpan.hs.code.baru": "HS Code baru gagal disimpan. Coba lagi.",
     "m.gagal.menyimpan.jadwal.ke.database": "Jadwal gagal disimpan. Coba lagi.",
@@ -169,11 +166,11 @@ const I18N = {
     "m.peran.sendiri.tidak.bisa.diubah.dari.halaman.i": "Peran sendiri tidak bisa diubah dari halaman ini.",
     "m.perubahan.tersimpan": "Perubahan tersimpan.",
     "m.pilih.file.excel.dulu": "Pilih berkas Excel dulu.",
-    "m.pintasan.ctrl.k.cari.cepat.pencarian.n.jadwal.": "Pintasan: Ctrl+K cari cepat · / pencarian · N jadwal baru · T kembali ke atas · Ctrl/Alt+PgUp/PgDn pindah tab · Ctrl+H riwayat No. Dokumen",
+    "m.pintasan.ctrl.k.cari.cepat.pencarian.n.jadwal.": "Pintasan: Ctrl+K cari cepat · / pencarian · N jadwal baru · Ctrl+S simpan · T kembali ke atas · Ctrl/Alt+PgUp/PgDn pindah tab · Ctrl+H riwayat No. Dokumen",
     "m.sesi.berakhir.karena.tidak.ada.aktivitas": "Anda keluar otomatis karena tidak ada aktivitas.",
     "m.sesi.dilanjutkan": "Anda tetap masuk.",
     "m.tidak.ada.barang.untuk.disalin": "Tidak ada barang untuk disalin.",
-    "m.tidak.ada.baris.yang.bisa.dikenali.pastikan.ko": "Tidak ada baris yang terbaca. Pastikan kolom AJU terisi di baris pertama tiap jadwal.",
+    "m.tidak.ada.baris.yang.bisa.dikenali.pastikan.ko": "Tidak ada baris yang terbaca. Pastikan kolom NO atau AJU terisi di baris pertama tiap jadwal.",
     "m.tidak.ada.jadwal.dengan.barang.yang.valid.di.f": "Berkas ini tidak berisi jadwal dengan nama barang.",
     "m.tulis.dulu.isi.catatannya": "Tulis catatannya dulu.",
 
@@ -181,7 +178,7 @@ const I18N = {
     "ph.cari": "Cari",
     "ph.cari.no.aju.invoice.shipper.vessel.atau.ketik.": "Cari No. Aju, invoice, shipper, vessel, atau nama halaman…",
     "ph.ketik.nama.barang": "Nama barang atau HS Code…",
-    "ph.ketik.no.invoice.atau.nama.buyer": "Ketik no. invoice atau nama buyer…",
+    "ph.ketik.no.invoice.atau.nama.buyer": "No. invoice atau nama buyer",
     "ph.kode.atau.nama.pelabuhan.asal": "Kode / nama",
     "ph.kode.atau.nama.pelabuhan.tujuan": "Kode / nama",
     "ph.nama.forwarder": "Nama forwarder",
@@ -189,7 +186,7 @@ const I18N = {
     "ph.nama.kapal.atau.pesawat": "Nama kapal atau pesawat",
     "ph.nama.lengkap.pengguna": "Nama lengkap pengguna",
     "ph.nama.penerima": "Nama penerima",
-    "ph.nama.perusahaan": "Pilih atau ketik nama perusahaan",
+    "ph.nama.perusahaan": "Pilih atau ketik nama",
     "ph.nama.pic": "Nama PIC",
     "ph.nomor.aju": "Nomor aju",
     "ph.nomor.house.b.l.atau.awb": "Nomor House B/L atau AWB",
@@ -197,7 +194,7 @@ const I18N = {
     "ph.nomor.kontainer": "FFAU8190213 / 40 / FCL",
     "ph.nomor.seal": "Nomor segel",
     "ph.nomor.master.b.l.atau.awb": "Nomor Master B/L atau AWB",
-    "ph.nomor.po.pembeli": "Nomor PO pembeli",
+    "ph.nomor.po.pembeli": "No. PO",
     "ph.nomor.polisi": "No. polisi",
     "ph.no.si.otomatis": "Otomatis: {n}",
     "ph.nomor.si": "Nomor SI",
@@ -207,11 +204,9 @@ const I18N = {
     "u.atau.isi.otomatis.dari.pdf.pib.peb": "Atau isi otomatis dari PDF PIB / PEB",
     "u.belum.ada.jadwal.di.sini": "Belum Ada Jadwal di Sini",
     "u.cari.cepat": "Cari cepat",
-    "u.daftar.barang.berat.dan.dimensi.diambil.dari.j": "Daftar barang, berat, dan dimensi diambil dari jadwal ini.",
     "u.hapus.semua.import": "Hapus Semua Import",
     "u.hari.ini": "Hari ini",
     "u.isi.otomatis.dari.dokumen": "Isi otomatis dari dokumen",
-    "u.kolomnya.sudah.sesuai.lengkap.dengan.baris.con": "Kolomnya sudah lengkap, dengan contoh pengisian dan lembar petunjuk.",
     "u.langkah.1.dari.4": "Langkah 1 dari 4",
     "u.menyiapkan.papan.jadwal": "Menyiapkan Papan Jadwal…",
     "u.minggu.ini": "Minggu Ini",
@@ -225,13 +220,12 @@ const I18N = {
     "u.permintaan.nomor.invoice": "Permintaan Nomor Invoice",
     "u.permintaan.nomor.permintaan.dana": "Permintaan Nomor Pengajuan Dana",
     "u.permintaan.nomor.surat": "Permintaan Nomor Surat",
-    "u.pilih.rentang.tanggal": "Pilih Rentang Tanggal",
     "u.seluruh.jadwal.pada.buku.yang.aktif": "Seluruh jadwal pada buku yang aktif",
     "u.simpan": "Simpan",
     "u.sistem.pelacakan.jadwal.import.export.internal": "Jadwal import dan export, dokumen kepabeanan, dan daftar barang di satu tempat.",
     "u.tambah.jadwal": "Tambah Jadwal",
     "u.tambah.jadwal.import": "Tambah Jadwal Import",
-    "u.tambahkan.jadwal.pengiriman.pertama.atau.longg": "Tambahkan jadwal pertama. Kalau jadwalnya sudah ada, kurangi saringannya.",
+    "u.tambahkan.jadwal.pengiriman.pertama.atau.longg": "Tambahkan jadwal, atau kurangi saringannya.",
     "u.total.jadwal": "Total Jadwal",
     "u.total.nilai.barang.usd": "Total Nilai Barang (USD)",
     "u.ya.hapus": "Ya, Hapus",
@@ -268,13 +262,11 @@ const I18N = {
     "s.lewat.eta.atau.delay": "Lewat ETA atau delay",
     "s.mode.manual.tanggal.belum.diisi": "Manual, tetapi tanggalnya belum diisi.",
     "s.nama.kapal.belum.diisi": "Nama kapal belum diisi",
-    "s.nama.lengkap.dan.username.yang.dipakai.untuk.m": "Nama lengkap dan username untuk masuk.",
     "s.nama.username.dan.kata.sandi.harus.diisi": "Isi nama, username, dan kata sandi.",
     "s.no.penerbangan.belum.diisi": "No. penerbangan belum diisi",
     "s.panel.form.tidak.ditemukan": "Form ini tidak ditemukan. Muat ulang halaman.",
     "s.pelayaran.tidak.dikenali": "Pelayaran tidak dikenali",
     "s.peran.sendiri.tidak.bisa.diubah.dari.sini": "Peran sendiri tidak bisa diubah dari sini",
-    "s.perbaiki.tanggal.atau.isi.catatan": "Ubah tanggal atau isi catatannya.",
     "s.rute.belum.dikenali": "Rute belum dikenali",
     "s.sesi.anda.akan.ditutup.dan.halaman.kembali.ke.": "Anda kembali ke halaman masuk.",
     "s.tanggal.tidak.diketahui": "Tanggal tidak diketahui",
@@ -307,15 +299,14 @@ const I18N = {
     "ph.pihak.yang.diberi.tahu": "Pihak yang diberi tahu",
     "ti.cari.cepat.lintas.import.export": "Cari Cepat Lintas Import & Export",
     "ti.eta.diisi.manual.dari.forwarder.mesin.tidak.ak": "ETA diisi sendiri, jadi tidak dihitung ulang",
-    "ti.hapus.rentang.tanggal": "Hapus rentang tanggal",
     "ti.tambah.jadwal": "Tambah Jadwal",
     "ti.tanggal.dikunci.dipakai.untuk.laporan.mesin.ti": "Tanggal dikunci untuk laporan, jadi tidak dihitung ulang",
-    "u.etd.rute.tipe.pengiriman.atau.direct.transit.b": "ETD, rute, atau tipe pengiriman berubah, tetapi ETA yang diisi sendiri tidak ikut berubah. Pilih salah satu:",
+    "u.etd.rute.tipe.pengiriman.atau.direct.transit.b": "ETD, rute, atau tipe pengiriman berubah, sedangkan ETA-nya tetap. Pilih salah satu:",
 
     // -- Halaman Kelola Akun
     "a.fungsi.hapus.akun.belum.ada.jalankan.ulang.aut": "Akun belum bisa dihapus. Jalankan lagi auth-roles-migration.sql di Supabase.",
     "a.fungsi.setel.sandi.belum.ada.jalankan.ulang.au": "Kata sandi belum bisa diganti. Jalankan lagi auth-roles-migration.sql di Supabase.",
-    "a.gagal.menghapus.akun": "Akun gagal dihapus. Coba lagi.",
+    "a.gagal.menghapus.akun": "Akun gagal dihapus: {err}.",
     "a.hapus.akun.ini": "Hapus akun ini",
     "a.kata.sandi.minimal.8.karakter": "Kata sandi minimal 8 karakter.",
     "a.kata.sandi.terlalu.lemah.gunakan.minimal.8.kar": "Kata sandi terlalu lemah. Pakai minimal 8 karakter.",
@@ -370,7 +361,7 @@ const I18N = {
     "c.jenis.muatan.belum.diisi.dianggap.fcl": "(Jenis Muatan belum diisi, jadi dianggap FCL)",
     "c.semua.milestone.sudah.dikonfirmasi": "Semua tahap sudah selesai",
     "v.antar.ke.pabrik": "Antar ke pabrik",
-    "v.belum.ada.catatan.tulis.kronologi.pertama.di.k": "Belum ada catatan. Tulis di kotak atas; tanggal dan jamnya dicatat otomatis.",
+    "v.belum.ada.catatan.tulis.kronologi.pertama.di.k": "Belum ada catatan.",
     "v.belum.ada.kronologi": "Belum ada kronologi.",
     "v.belum.ada.pengiriman.aktif": "Belum ada pengiriman aktif.",
     "v.dasar.hitungan.digeser.ke.hari.ini": "Sekarang dihitung dari hari ini",
@@ -414,7 +405,6 @@ const I18N = {
     "w.ditandai.delay.tanpa.tanggal": "Ditandai DELAY, tetapi tanggal barunya belum diisi",
     "w.hs.code.untuk.dihapus": "HS Code untuk \"{x}\" dihapus.",
     "w.hs.code.untuk.tersimpan": "HS Code untuk \"{x}\" tersimpan.",
-    "w.kata.sandi.baru.untuk": "Kata sandi baru untuk \"{x}\". Sampaikan langsung ke orangnya, karena tidak ada email yang dikirim.",
     "w.operator.belum.dipastikan": "Kapal \"… VOYAGER\" (pelayarannya belum pasti)",
     "w.belum.ada.x": "Belum ada {x}",
     "w.reason.delay": "Delay",
@@ -423,11 +413,11 @@ const I18N = {
     "w.reason.hmin": "H-{n}",
     "w.reason.mundur": "Mundur {n}h",
     "w.reason.telat": "Telat {n}h",
-    "w.sudah.lewat.statusnya.masih": "{basis} {tgl} sudah lewat, tetapi statusnya masih {status}",
+    "w.sudah.lewat.statusnya.masih": "{basis} {tgl} lewat, status masih {status}",
     "w.tiba.sebentar.lagi.tapi.belum.ada": "Sebentar lagi tiba, tetapi {x} belum ada",
     "w.belum.cukup": "belum cukup",
     "w.gagal.menerbitkan.nomor": "Nomor gagal diterbitkan: {err}. Periksa dulu daftar Terakhir Terbit sebelum mencoba lagi.",
-    "w.nomor.sudah.pernah.terbit": "Nomor {n} sudah pernah terbit di periode {p}. Pakai {m} atau lebih besar.",
+    "w.nomor.sudah.pernah.terbit": "Nomor {n} sudah pernah terbit di seri {p}. Pakai {m} atau lebih besar.",
     "w.barang.qty.tidak.terbaca": "Barang #{n} (\"{nama}\"): jumlah, satuan, atau beratnya tidak terbaca. Isi sendiri.",
     "w.digabung.otomatis.dari.2.berkas": "Dua berkas digabung: harga dan jumlah dari Commercial Invoice, berat dari Packing List.",
     "w.harga.satuan.dipertahankan": "Harga satuan {n} barang tetap memakai isian sebelumnya{urut}, karena draft CEISA tidak menimpa harga invoice.",
@@ -448,11 +438,10 @@ const I18N = {
     "a.tutup": "Tutup",
     "a.daftarkan.akun": "Daftarkan Akun",
     "a.mendaftarkan": "Mendaftarkan…",
-    "w.gagal.menghapus.err": "Gagal menghapus: {err}",
+    "w.gagal.menghapus.err": "Gagal menghapus: {err}.",
     "w.nomor.dihapus": "Nomor {label} dihapus.",
     "x.akun.dibuat.viewer": "Akun \"{nama}\" dibuat sebagai Viewer. Ubah perannya di Daftar Akun bila perlu.",
     "x.akun.dihapus": "Akun \"{nama}\" dihapus.",
-    "x.berdasarkan.klik.menyaring": "Berdasarkan {basis}. Klik untuk menyaring",
     "x.hari.dari.basis": "+{n} hari dari {basis}",
     "x.hari.lebih.cepat": "{n} hari lebih cepat",
     "x.kata.sandi.berhasil.diganti": "Kata sandi \"{nama}\" sudah diganti.",
@@ -465,10 +454,10 @@ const I18N = {
     "x.asal.tidak.dikenali": "Asal \"{x}\" tidak dikenali",
     "x.berkas.excel.berhasil.diunduh": "Excel berisi {n} jadwal {mode} diunduh.",
     "x.field.barang.terisi.otomatis": "{f} isian dan {b} barang terisi dari {dok} ({sumber}){fac}.",
-    "x.gagal.memulai.ulang": "Gagal memulai ulang: {err}",
-    "x.gagal.menyetel.nomor": "Gagal menyetel nomor: {err}",
-    "x.gagal.menyimpan.perubahan.err": "Gagal menyimpan perubahan: {err}",
-    "x.gagal.menyusun.excel": "Berkas Excel gagal dibuat: {err}",
+    "x.gagal.memulai.ulang": "Gagal memulai ulang: {err}.",
+    "x.gagal.menyetel.nomor": "Gagal menyetel nomor: {err}.",
+    "x.gagal.menyimpan.perubahan.err": "Gagal menyimpan perubahan: {err}.",
+    "x.gagal.menyusun.excel": "Berkas Excel gagal dibuat: {err}.",
     "x.hal.perlu.ditindak": "{n} hal perlu ditindak hari ini",
     "x.hari.lebih.maju": "Tanggal Anda {n} hari lebih awal.",
     "x.hari.lebih.mundur": "Tanggal Anda {n} hari lebih lambat.",
@@ -485,15 +474,11 @@ const I18N = {
     "x.tidak.ada.perubahan.dari": "Tidak ada perubahan dari {basis} ({rentang}).",
     "x.tujuan.tidak.dikenali": "Tujuan \"{x}\" tidak dikenali",
     "x.atau.tandai.tidak.dipakai": " (atau tandai tidak dipakai)",
-    "x.isi.tanggal.dokumen": "{x}. Isi tanggal yang tertulis di dokumennya, karena Est. Delivery dihitung dari tanggal itu.",
     "x.klik.kalau.berkasnya.ada": "{x}: klik kalau dokumennya sudah ada{opsional}",
-    "x.konfirmasi.berkas.diterima": "Dokumen {x} sudah diterima?",
     "x.konfirmasi.tahap": "Konfirmasi {x}",
-    "x.tandai.sudah.diterima": "{x}. Tandai sudah diterima, atau pilih tidak dipakai kalau kiriman ini tidak membutuhkannya.",
-    "z.gagal.membuat.berkas.excel": "Gagal membuat berkas Excel.",
     "z.gagal.memuat.pustaka.excel": "Fitur Excel gagal dimuat. Periksa koneksi internet, lalu coba lagi.",
     "z.gagal.menyalin.nomor": "Gagal menyalin nomor.",
-    "z.gagal.menyetel.kata.sandi": "Gagal menyetel kata sandi.",
+    "z.gagal.menyetel.kata.sandi": "Kata sandi gagal disetel: {err}.",
     "z.gagal.menyimpan.progres.dokumen": "Gagal menyimpan progres dokumen.",
     "z.nomor.disalin": "Nomor disalin.",
     "z.ringkasan.belajar": "Rata-rata {avg} hari, paling cepat {min}, paling lama {maks}. Pengaruhnya pada perkiraan {bobot}%.",
@@ -564,7 +549,6 @@ const I18N = {
     "f.nomor.billing.invoice": "Billing/Invoice",
     "f.daftar.barang": "Daftar Barang",
     "f.qty": "Qty",
-    "f.keterangan.total": "Keterangan Total",
     "f.semua": "Semua",
     "f.po.no.tanggal": "PO No. & Tanggal",
     "f.tambah.po": "Tambah No. PO & Tanggal",
@@ -588,13 +572,12 @@ const I18N = {
     "hscode.list.title": "HS Code List",
     "hscode.reload": "Reload",
     "hscode.add.button": "Add HS Code",
-    "hscode.sub": "Item names and HS Codes used before. Look them up with the search button in the Item List's HS Code column.",
     "hscode.empty.search": "Nothing matches your search.",
-    "hscode.empty.none": "No HS Codes yet. Add one with the Add HS Code button above.",
+    "hscode.empty.none": "No HS Codes yet.",
     "hscode.loading": "Loading HS Code database…",
     "hscode.loadFail":
       "The HS Code list could not be loaded. Make sure migration-hs-code-database.sql has been run in Supabase.",
-    "hscode.pager.showing": "Showing {awal} of {total} HS Codes",
+    "hscode.pager.showing": "Showing {awal} of {total} {sebutan}",
     "hscode.pager.perPage": "Per page",
     "hscode.count": "HS Codes saved",
 
@@ -606,8 +589,6 @@ const I18N = {
     "f.checked.by.nama": "Checked By — Name",
     "f.dimensi": "Dimensions",
     "f.direct": "Direct",
-    "f.eta.estimasi.tiba": "ETA (Estimated Arrival)",
-    "f.etd.estimasi.berangkat": "ETD (Estimated Departure)",
     "f.fasilitas": "Facilities",
     "f.freight.usd": "Freight (USD)",
     "f.harga.unit.usd": "Unit Price (USD)",
@@ -696,7 +677,7 @@ const I18N = {
     "m.gagal.membaca.file.excel.ini.pastikan.formatny": "This Excel file could not be read. Make sure it matches the Bulk template.",
     "m.gagal.menghapus": "Could not be deleted. Try again.",
     "m.gagal.menghapus.data.dari.database": "The data could not be deleted. Try again.",
-    "m.gagal.mengimpor.data.ke.database": "The data could not be imported. Try again.",
+    "m.gagal.mengimpor.data.ke.database": "The data could not be imported, and the old schedules are unchanged. Try again.",
     "m.gagal.mengubah.peran.perubahan.dibatalkan": "The role could not be changed. Try again.",
     "m.gagal.menyimpan.hs.code.baru": "The new HS Code could not be saved. Try again.",
     "m.gagal.menyimpan.jadwal.ke.database": "The schedule could not be saved. Try again.",
@@ -719,11 +700,11 @@ const I18N = {
     "m.peran.sendiri.tidak.bisa.diubah.dari.halaman.i": "You cannot change your own role from this page.",
     "m.perubahan.tersimpan": "Changes saved.",
     "m.pilih.file.excel.dulu": "Choose an Excel file first.",
-    "m.pintasan.ctrl.k.cari.cepat.pencarian.n.jadwal.": "Shortcuts: Ctrl+K quick search · / search · N new schedule · T back to top · Ctrl/Alt+PgUp/PgDn switch tabs · Ctrl+H Doc. Number history",
+    "m.pintasan.ctrl.k.cari.cepat.pencarian.n.jadwal.": "Shortcuts: Ctrl+K quick search · / search · N new schedule · Ctrl+S save · T back to top · Ctrl/Alt+PgUp/PgDn switch tabs · Ctrl+H Doc. Number history",
     "m.sesi.berakhir.karena.tidak.ada.aktivitas": "You were signed out because there was no activity.",
     "m.sesi.dilanjutkan": "You are still signed in.",
     "m.tidak.ada.barang.untuk.disalin": "There are no items to copy.",
-    "m.tidak.ada.baris.yang.bisa.dikenali.pastikan.ko": "No rows could be read. Make sure the AJU column is filled in on each schedule's first row.",
+    "m.tidak.ada.baris.yang.bisa.dikenali.pastikan.ko": "No rows could be read. Make sure the NO or AJU column is filled in on each schedule's first row.",
     "m.tidak.ada.jadwal.dengan.barang.yang.valid.di.f": "This file has no schedule with an item name.",
     "m.tulis.dulu.isi.catatannya": "Write the note first.",
 
@@ -731,7 +712,7 @@ const I18N = {
     "ph.cari": "Search",
     "ph.cari.no.aju.invoice.shipper.vessel.atau.ketik.": "Search Aju No., invoice, shipper, vessel or a page name…",
     "ph.ketik.nama.barang": "Item name or HS Code…",
-    "ph.ketik.no.invoice.atau.nama.buyer": "Type an invoice no. or buyer name…",
+    "ph.ketik.no.invoice.atau.nama.buyer": "Invoice no. or buyer name",
     "ph.kode.atau.nama.pelabuhan.asal": "Code / name",
     "ph.kode.atau.nama.pelabuhan.tujuan": "Code / name",
     "ph.nama.forwarder": "Forwarder name",
@@ -739,7 +720,7 @@ const I18N = {
     "ph.nama.kapal.atau.pesawat": "Vessel or aircraft name",
     "ph.nama.lengkap.pengguna": "User's full name",
     "ph.nama.penerima": "Recipient name",
-    "ph.nama.perusahaan": "Select or type a company name",
+    "ph.nama.perusahaan": "Select or type a name",
     "ph.nama.pic": "PIC name",
     "ph.nomor.aju": "AJU number",
     "ph.nomor.house.b.l.atau.awb": "House B/L or AWB number",
@@ -747,7 +728,7 @@ const I18N = {
     "ph.nomor.kontainer": "FFAU8190213 / 40 / FCL",
     "ph.nomor.seal": "Seal number",
     "ph.nomor.master.b.l.atau.awb": "Master B/L or AWB number",
-    "ph.nomor.po.pembeli": "Buyer's PO number",
+    "ph.nomor.po.pembeli": "PO No.",
     "ph.nomor.polisi": "Plate no.",
     "ph.no.si.otomatis": "Auto: {n}",
     "ph.nomor.si": "SI number",
@@ -757,11 +738,9 @@ const I18N = {
     "u.atau.isi.otomatis.dari.pdf.pib.peb": "Or auto-fill from a PIB / PEB PDF",
     "u.belum.ada.jadwal.di.sini": "No Schedules Here Yet",
     "u.cari.cepat": "Quick search",
-    "u.daftar.barang.berat.dan.dimensi.diambil.dari.j": "The item list, weight, and dimensions are taken from this schedule.",
     "u.hapus.semua.import": "Delete All Imports",
     "u.hari.ini": "Today",
     "u.isi.otomatis.dari.dokumen": "Auto-fill from a document",
-    "u.kolomnya.sudah.sesuai.lengkap.dengan.baris.con": "All columns are there, with a sample row and a how-to sheet.",
     "u.langkah.1.dari.4": "Step 1 of 4",
     "u.menyiapkan.papan.jadwal": "Preparing the schedule board…",
     "u.minggu.ini": "This Week",
@@ -771,17 +750,16 @@ const I18N = {
     "f.tanggal.invoice": "Invoice Date",
     "f.due.date.invoice": "Invoice Due Date",
     "f.customer": "Customer",
-    "u.permintaan.nomor.delivery.order": "Delivery Order Number Request",
-    "u.permintaan.nomor.invoice": "Invoice Number Request",
-    "u.permintaan.nomor.permintaan.dana": "Fund Request Number Request",
-    "u.permintaan.nomor.surat": "Letter Number Request",
-    "u.pilih.rentang.tanggal": "Select Date Range",
+    "u.permintaan.nomor.delivery.order": "New Delivery Order Number",
+    "u.permintaan.nomor.invoice": "New Invoice Number",
+    "u.permintaan.nomor.permintaan.dana": "New Fund Request Number",
+    "u.permintaan.nomor.surat": "New Letter Number",
     "u.seluruh.jadwal.pada.buku.yang.aktif": "All schedules in the active book",
     "u.simpan": "Save",
     "u.sistem.pelacakan.jadwal.import.export.internal": "Import and export schedules, customs documents and item lists in one place.",
     "u.tambah.jadwal": "Add Schedule",
     "u.tambah.jadwal.import": "Add Import Schedule",
-    "u.tambahkan.jadwal.pengiriman.pertama.atau.longg": "Add the first schedule. If it already exists, remove some filters.",
+    "u.tambahkan.jadwal.pengiriman.pertama.atau.longg": "Add a schedule, or remove some filters.",
     "u.total.jadwal": "Total Schedules",
     "u.total.nilai.barang.usd": "Total Goods Value (USD)",
     "u.ya.hapus": "Yes, Delete",
@@ -818,13 +796,11 @@ const I18N = {
     "s.lewat.eta.atau.delay": "Past ETA or delayed",
     "s.mode.manual.tanggal.belum.diisi": "Manual, but the date is missing.",
     "s.nama.kapal.belum.diisi": "Vessel name is missing",
-    "s.nama.lengkap.dan.username.yang.dipakai.untuk.m": "The full name and username for signing in.",
     "s.nama.username.dan.kata.sandi.harus.diisi": "Fill in the name, username and password.",
     "s.no.penerbangan.belum.diisi": "Flight number is missing",
     "s.panel.form.tidak.ditemukan": "This form was not found. Reload the page.",
     "s.pelayaran.tidak.dikenali": "Shipping line not recognised",
     "s.peran.sendiri.tidak.bisa.diubah.dari.sini": "You cannot change your own role from here",
-    "s.perbaiki.tanggal.atau.isi.catatan": "Change the date or the text of the note.",
     "s.rute.belum.dikenali": "Route not recognised yet",
     "s.sesi.anda.akan.ditutup.dan.halaman.kembali.ke.": "You return to the sign-in page.",
     "s.tanggal.tidak.diketahui": "Date unknown",
@@ -853,19 +829,18 @@ const I18N = {
     "ph.opsional": "Optional",
     "ti.kosongkan.bila.diisi.forwarder": "Leave empty if the forwarder fills it in",
     "ph.kota.negara": "City, country",
-    "ph.minimal.8.karakter": "At least 8 characters",
+    "ph.minimal.8.karakter": "Min. 8 characters",
     "ph.pihak.yang.diberi.tahu": "Party to be notified",
     "ti.cari.cepat.lintas.import.export": "Quick search across Import & Export",
     "ti.eta.diisi.manual.dari.forwarder.mesin.tidak.ak": "ETA typed by hand, so it is not recalculated",
-    "ti.hapus.rentang.tanggal": "Clear the date range",
     "ti.tambah.jadwal": "Add Schedule",
     "ti.tanggal.dikunci.dipakai.untuk.laporan.mesin.ti": "Date locked for reports, so it is not recalculated",
-    "u.etd.rute.tipe.pengiriman.atau.direct.transit.b": "The ETD, route or shipment type changed, but the ETA typed by hand did not. Choose one:",
+    "u.etd.rute.tipe.pengiriman.atau.direct.transit.b": "The ETD, route or shipment type changed, but the ETA did not. Choose one:",
 
     // -- Halaman Kelola Akun
     "a.fungsi.hapus.akun.belum.ada.jalankan.ulang.aut": "Accounts can't be deleted yet. Run auth-roles-migration.sql in Supabase again.",
     "a.fungsi.setel.sandi.belum.ada.jalankan.ulang.au": "Passwords can't be changed yet. Run auth-roles-migration.sql in Supabase again.",
-    "a.gagal.menghapus.akun": "The account could not be deleted. Try again.",
+    "a.gagal.menghapus.akun": "The account could not be deleted: {err}.",
     "a.hapus.akun.ini": "Delete this account",
     "a.kata.sandi.minimal.8.karakter": "The password needs at least 8 characters.",
     "a.kata.sandi.terlalu.lemah.gunakan.minimal.8.kar": "That password is too weak. Use at least 8 characters.",
@@ -921,7 +896,7 @@ const I18N = {
     "c.jenis.muatan.belum.diisi.dianggap.fcl": "(Load Type is missing, so FCL is assumed)",
     "c.semua.milestone.sudah.dikonfirmasi": "All steps are done",
     "v.antar.ke.pabrik": "Delivery to the factory",
-    "v.belum.ada.catatan.tulis.kronologi.pertama.di.k": "No notes yet. Write one in the box above; its date and time are recorded automatically.",
+    "v.belum.ada.catatan.tulis.kronologi.pertama.di.k": "No notes yet.",
     "v.belum.ada.kronologi": "No timeline entries yet.",
     "v.belum.ada.pengiriman.aktif": "No active shipments yet.",
     "v.dasar.hitungan.digeser.ke.hari.ini": "Now counted from today",
@@ -965,7 +940,6 @@ const I18N = {
     "w.ditandai.delay.tanpa.tanggal": "Marked DELAY, but the new date is missing",
     "w.hs.code.untuk.dihapus": "The HS Code for \"{x}\" has been deleted.",
     "w.hs.code.untuk.tersimpan": "The HS Code for \"{x}\" has been saved.",
-    "w.kata.sandi.baru.untuk": "New password for \"{x}\". Tell the person directly, because no email is sent.",
     "w.operator.belum.dipastikan": "\"… VOYAGER\" vessels (carrier not certain)",
     "w.belum.ada.x": "Missing {x}",
     "w.reason.delay": "Delayed",
@@ -974,11 +948,11 @@ const I18N = {
     "w.reason.hmin": "D-{n}",
     "w.reason.mundur": "Delayed {n}d",
     "w.reason.telat": "Overdue {n}d",
-    "w.sudah.lewat.statusnya.masih": "{basis} {tgl} has passed, but the status is still {status}",
+    "w.sudah.lewat.statusnya.masih": "{basis} {tgl} passed, status still {status}",
     "w.tiba.sebentar.lagi.tapi.belum.ada": "Arriving soon, but {x} is missing",
     "w.belum.cukup": "not enough data",
     "w.gagal.menerbitkan.nomor": "The number could not be issued: {err}. Check the Recently Issued list before trying again.",
-    "w.nomor.sudah.pernah.terbit": "Number {n} was already issued in period {p}. Use {m} or higher.",
+    "w.nomor.sudah.pernah.terbit": "Number {n} was already issued in series {p}. Use {m} or higher.",
     "w.barang.qty.tidak.terbaca": "Item #{n} (\"{nama}\"): its quantity, unit or weight could not be read. Fill it in yourself.",
     "w.digabung.otomatis.dari.2.berkas": "Two files combined: prices and quantities from the Commercial Invoice, weights from the Packing List.",
     "w.harga.satuan.dipertahankan": "The unit price of {n} item(s) keeps its previous entry{urut}, because the CEISA draft does not overwrite invoice prices.",
@@ -999,11 +973,10 @@ const I18N = {
     "a.tutup": "Close",
     "a.daftarkan.akun": "Register Account",
     "a.mendaftarkan": "Registering…",
-    "w.gagal.menghapus.err": "Delete failed: {err}",
+    "w.gagal.menghapus.err": "Delete failed: {err}.",
     "w.nomor.dihapus": "Number {label} has been deleted.",
     "x.akun.dibuat.viewer": "Account \"{nama}\" was created as a Viewer. Change its role in the Account List if needed.",
     "x.akun.dihapus": "The account \"{nama}\" has been deleted.",
-    "x.berdasarkan.klik.menyaring": "Based on {basis}. Click to filter",
     "x.hari.dari.basis": "+{n} day(s) from {basis}",
     "x.hari.lebih.cepat": "{n} day(s) earlier",
     "x.kata.sandi.berhasil.diganti": "The password for \"{nama}\" was changed.",
@@ -1016,10 +989,10 @@ const I18N = {
     "x.asal.tidak.dikenali": "Origin \"{x}\" not recognised",
     "x.berkas.excel.berhasil.diunduh": "Excel with {n} {mode} schedule(s) downloaded.",
     "x.field.barang.terisi.otomatis": "{f} field(s) and {b} item(s) filled in from the {dok} ({sumber}){fac}.",
-    "x.gagal.memulai.ulang": "Failed to restart: {err}",
-    "x.gagal.menyetel.nomor": "Failed to set the number: {err}",
-    "x.gagal.menyimpan.perubahan.err": "Failed to save the changes: {err}",
-    "x.gagal.menyusun.excel": "The Excel file could not be created: {err}",
+    "x.gagal.memulai.ulang": "Failed to restart: {err}.",
+    "x.gagal.menyetel.nomor": "Failed to set the number: {err}.",
+    "x.gagal.menyimpan.perubahan.err": "Failed to save the changes: {err}.",
+    "x.gagal.menyusun.excel": "The Excel file could not be created: {err}.",
     "x.hal.perlu.ditindak": "{n} item(s) to act on today",
     "x.hari.lebih.maju": "Your date is {n} day(s) earlier.",
     "x.hari.lebih.mundur": "Your date is {n} day(s) later.",
@@ -1036,15 +1009,11 @@ const I18N = {
     "x.tidak.ada.perubahan.dari": "No change from {basis} ({rentang}).",
     "x.tujuan.tidak.dikenali": "Destination \"{x}\" not recognised",
     "x.atau.tandai.tidak.dipakai": " (or mark it as not used)",
-    "x.isi.tanggal.dokumen": "{x}. Enter the date written on the document, because Est. Delivery is worked out from it.",
     "x.klik.kalau.berkasnya.ada": "{x}: click once you have the document{opsional}",
-    "x.konfirmasi.berkas.diterima": "Has the {x} document been received?",
     "x.konfirmasi.tahap": "Confirm {x}",
-    "x.tandai.sudah.diterima": "{x}. Mark it as received, or choose not used if this shipment doesn't need it.",
-    "z.gagal.membuat.berkas.excel": "Failed to create the Excel file.",
     "z.gagal.memuat.pustaka.excel": "The Excel feature could not be loaded. Check your internet connection, then try again.",
     "z.gagal.menyalin.nomor": "Failed to copy the number.",
-    "z.gagal.menyetel.kata.sandi": "Failed to set the password.",
+    "z.gagal.menyetel.kata.sandi": "The password could not be set: {err}.",
     "z.gagal.menyimpan.progres.dokumen": "Failed to save the document progress.",
     "z.nomor.disalin": "Number copied.",
     "z.ringkasan.belajar": "Average {avg} days, shortest {min}, longest {maks}. Its weight in the estimate is {bobot}%.",
@@ -1114,7 +1083,6 @@ const I18N = {
     "f.nomor.billing.invoice": "Billing/Invoice",
     "f.daftar.barang": "Item List",
     "f.qty": "Qty",
-    "f.keterangan.total": "Total Notes",
     "f.semua": "All",
     "f.po.no.tanggal": "PO No. & date",
     "f.tambah.po": "Add PO no. & date",
@@ -1152,14 +1120,14 @@ function t(kunci, ganti) {
 }
 
 /* JAMAK INGGRIS: "5 schedule(s)" -> "5 schedules", "1 schedule(s)" ->
-   "1 schedule". Penentunya angka terdekat di depan kata itu (diselingi
+   "1 schedule"; juga "(es)": "2 box(es)" -> "2 boxes". Penentunya angka terdekat di depan kata itu (diselingi
    paling banyak tiga kata: "2 import schedule(s)", "3 cost line(s)",
    atau penutup tag: "<b>1</b> shipment(s)");
-   tanpa angka di depannya "(s)" dibiarkan. Hanya teks Inggris -- teks
+   tanpa angka di depannya dibiarkan. Hanya teks Inggris -- teks
    Indonesia tidak mengenal bentuk jamak ini. */
 function jamakEn(teks) {
-  if (activeLang !== "en" || typeof teks !== "string" || teks.indexOf("(s)") < 0) return teks;
-  return teks.replace(/(\d[\d.,]*)((?:<\/\w+>)?(?:\s+[A-Za-z][\w-]*){0,3}?)\s+([A-Za-z]+)\(s\)/g, (_, n, antara, kata) => n + antara + " " + kata + (n === "1" ? "" : "s"));
+  if (activeLang !== "en" || typeof teks !== "string" || !/\(e?s\)/.test(teks)) return teks;
+  return teks.replace(/(\d[\d.,]*)((?:<\/\w+>)?(?:\s+[A-Za-z][\w-]*){0,3}?)\s+([A-Za-z]+)\((e?s)\)/g, (_, n, antara, kata, akhiran) => n + antara + " " + kata + (n === "1" ? "" : akhiran));
 }
 
 /* TERJEMAHAN SEBARIS: tt("Simpan", "Save").
@@ -1297,9 +1265,11 @@ function setLang(kode) {
   };
   if (tampil("viewOverview") && typeof renderOverview === "function") renderOverview();
   if (tampil("viewAccounts") && typeof renderAccounts === "function") renderAccounts();
+  if (tampil("viewMaster") && typeof renderMaster === "function") renderMaster();
   if (tampil("viewMasterlist") && typeof renderMasterlist === "function") renderMasterlist();
   if (tampil("viewNamePlate") && typeof npGambar === "function") npGambar();
   if (tampil("viewBanding") && typeof bqGambar === "function") bqGambar();
+  if (tampil("viewPanduan") && typeof renderPanduan === "function") renderPanduan();
   // Cek PIB/PEB: pemeriksaannya dijalankan ulang -- baris dari data jadwal ikut bahasa
   if (tampil("viewChecker") && typeof cekJalankan === "function") cekJalankan();
   // Tab BL/AWB, Manifes, COO & Asuransi: digambar ulang langsung (tanpa menunggu pemeriksaan PIB/PEB)
@@ -1318,21 +1288,17 @@ function setLang(kode) {
     if (typeof refreshDocNumPreview === "function" && typeof docNumActiveTab !== "undefined")
       refreshDocNumPreview(docNumActiveTab);
     // Keterangan skema pihak invoice & tanda "= Penjual/Penerima"
-    if (typeof invSegarkanTanda === "function" && typeof invPanel === "function" && invPanel())
-      invSegarkanTanda(invPanel());
+    if (typeof invSelaraskanJual === "function" && invPanel()) invSelaraskanJual(invPanel());
   }
   /* Tabel isian No. Dokumen yang dirakit JS (placeholder, label kartu di
      layar sempit, judul kelompok & kaki totalnya) -- juga saat halamannya
      tersembunyi: membukanya nanti tidak menggambarnya ulang. */
   if (typeof renderFundDokumen === "function") renderFundDokumen();
   if (typeof renderFundLines === "function") renderFundLines();
-  /* Aturan Doc No (jumlah vendor, keterangan tombol, contoh Doc No
-     bawaan) & keterangan Doc No bawaan di bawah kotak Doc No -- dirakit
-     fund-docno.js; juga saat halamannya tersembunyi. */
+  // Aturan Doc No (jumlah vendor, contoh Doc No bawaan) dirakit fund-docno.js; juga saat halamannya tersembunyi
   if (typeof fundDocNoGambar === "function") fundDocNoGambar();
   // Kotak "Aturan No. Invoice" di sampingnya: jumlah vendor & keterangan tombolnya juga dirakit JS
   if (typeof fundInvoiceGambar === "function") fundInvoiceGambar();
-  if (typeof fundDocNoKeterangan === "function" && typeof docNumPanelEl === "function") fundDocNoKeterangan(docNumPanelEl("fund"));
   if (typeof renderDoLines === "function") renderDoLines();
   // Surat bea cukai: daftar invoice, barang & lampiran foto (surat-bc.js)
   if (typeof suratGambarDaftar === "function") suratGambarDaftar();
@@ -1341,10 +1307,8 @@ function setLang(kode) {
   if (typeof suratPerbaruiLabelAngkut === "function" && typeof docNumPanelEl === "function")
     suratPerbaruiLabelAngkut(docNumPanelEl("letter"));
   else if (typeof renderSuratBarang === "function") renderSuratBarang();
-  /* Tombol rentang tanggal riwayat Pengajuan Dana ("Pilih Rentang
-     Tanggal", nama bulan) -- instansnya hidup terus, jadi ditulis ulang
-     walau halamannya sedang tidak tampil. */
-  if (typeof dnPemilihRentang !== "undefined" && dnPemilihRentang) dnPemilihRentang.setel(docNumRentang[0], docNumRentang[1]);
+  // Rentang tanggal riwayat Pengajuan Dana, juga saat halamannya tersembunyi
+  if (typeof dnPemilihRentang !== "undefined") dnPemilihRentang.gambar();
 
   document.querySelectorAll("[data-lang-pick]").forEach((el) => {
     el.classList.toggle("active", el.dataset.langPick === kode);

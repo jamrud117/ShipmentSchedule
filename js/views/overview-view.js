@@ -203,7 +203,6 @@ function renderAgenda() {
   const box = $("#ovAgenda");
   if (!box) return;
   const list = currentList();
-  const note = $("#ovAgendaNote");
   /* BASISNYA ESTIMATED DELIVERY, bukan ETA/ETD.
 
      Agenda ini menjawab "hari apa barang sampai di pabrik" — itu yang
@@ -213,10 +212,11 @@ function renderAgenda() {
 
      Label kolomnya ikut ML() supaya jadi "Stuffing" di buku Export --
      field yang sama, arti yang berbeda per buku. */
-  const lblBasis = ML().actual;
-  if (note) {
-    note.textContent = t("x.berdasarkan.klik.menyaring", { basis: lblBasis });
-  }
+  const basis = ML().actual;
+  $("#ovAgendaCk").innerHTML = caraKerjaHtml([
+    tt(`Angkanya jumlah pengiriman dengan ${basis} di hari itu.`, `The number is how many shipments have their ${basis} on that day.`),
+    tt("Tekan satu hari untuk melihat jadwalnya.", "Press a day to see its schedules."),
+  ]);
 
   const html = [];
   for (let i = 0; i < 7; i++) {
@@ -284,21 +284,15 @@ function rataDelayKapalHtml() {
   return `
     <div class="ov-delay-rata">
       <div class="ov-delay-judul">
-        <span>${ekspor ? tt("Rata-rata delay keberangkatan", "Average departure delay") : tt("Rata-rata delay kapal", "Average vessel delay")} <small>· ${tt("12 bulan", "12 months")}</small></span>
+        <span>${ekspor ? tt("Rata-rata delay keberangkatan", "Average departure delay") : tt("Rata-rata delay kapal", "Average vessel delay")} <small>· ${tt("12 bulan", "12 months")}</small>${caraKerjaHtml([
+          ekspor
+            ? tt("Selisih antara ETD rencana dan tanggal berangkat sebenarnya, yaitu dari tahap Sailing/ATD atau ETD revisi.", "The gap between the planned ETD and the actual departure date, taken from the Sailing/ATD step or the revised ETD.")
+            : tt("Selisih antara ETA rencana dan tanggal tiba sebenarnya, yaitu dari Berths/ATA, Manifest, atau ETA revisi.", "The gap between the planned ETA and the actual arrival date, taken from Berths/ATA, the Manifest or the revised ETA."),
+          tt("Tanpa revisi, dianggap tepat waktu.", "Without a revision it counts as on time."),
+        ])}</span>
         <span class="acc-head">${tt("Saat telat", "When late")}</span>
       </div>
       ${baris.join("")}
-      <div class="acc-note">${
-        ekspor
-          ? tt(
-              "Dibandingkan dengan ETD rencana. Tanggal sebenarnya diambil dari tahap Sailing/ATD atau ETD revisi. Tanpa revisi, dianggap tepat waktu.",
-              "Compared with the planned ETD. The actual date comes from the Sailing/ATD step or the revised ETD. Without a revision it counts as on time.",
-            )
-          : tt(
-              "Dibandingkan dengan ETA rencana. Tanggal sebenarnya diambil dari Berths/ATA, Manifest, atau ETA revisi. Tanpa revisi, dianggap tepat waktu.",
-              "Compared with the planned ETA. The actual date comes from Berths/ATA, the Manifest or the revised ETA. Without a revision it counts as on time.",
-            )
-      }</div>
     </div>`;
 }
 
@@ -528,11 +522,7 @@ function gambarAkurasi(box, hasil) {
     .join("");
   box.innerHTML = `
     <div class="acc-head">${tt("Tepat ±1 hari", "Within ±1 day")}</div>
-    ${isi}
-    <div class="acc-note">${tt(
-      "Tiap kiriman yang sudah tiba diprediksi ulang dengan data sebelum berangkat, lalu dibandingkan dengan tanggal sebenarnya.",
-      "Every arrived shipment is predicted again with the data known before departure, then compared with the actual date.",
-    )}</div>`;
+    ${isi}`;
 }
 
 /* PENGKABELAN — setiap baris berujung pada tindakan */
@@ -580,7 +570,7 @@ if (ovRoot) {
     if (!act) return;
     const which = act.dataset.ovAction;
     if (which === "new") {
-      location.hash = "#/new";
+      tambahJadwalBaru();
     } else if (which === "late") {
       location.hash = "#/";
       setTimeout(() => setOnlyNeedsAction(true), 60);

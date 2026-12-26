@@ -30,6 +30,9 @@
    (payload.reference), beberapa invoice = satu nomor per baris; DO lama
    yang mengetiknya per barang tercetak dengan semua nomor barangnya di
    atas (dnInvoiceDoDaftar).
+
+   RETUR (24 Des 2026, payload.doKind "Retur"): lembar yang sama, pita
+   judulnya bertanda "(RETURN)".
 ------------------------------------------------------------------ */
 
 /* Kop surat jalan lokal, disalin dari berkas aslinya. Dipotong tepat di ujung
@@ -68,12 +71,12 @@ function sjlBarisBarang(items) {
         <td class="l-desc">${escapeHtml(it.nama)}</td>
         <td class="l-qty">${escapeHtml(String(it.qty || ""))}</td>
         <td class="l-unit">${escapeHtml(String(it.satuan || ""))}</td>
-        <td class="l-note">${escapeHtml(String(it.ket || ""))}</td>
+        <td class="l-pkg">${escapeHtml(String(it.ket || ""))}</td>
       </tr>`,
     )
     .join("");
   // Belum ada barang: satu baris kosong, supaya Total tidak menempel ke kepala tabel
-  return isi || `<tr><td class="l-no">&nbsp;</td><td class="l-desc"></td><td class="l-qty"></td><td class="l-unit"></td><td class="l-note"></td></tr>`;
+  return isi || `<tr><td class="l-no">&nbsp;</td><td class="l-desc"></td><td class="l-qty"></td><td class="l-unit"></td><td class="l-pkg"></td></tr>`;
 }
 
 /* Total qty dijumlahkan HANYA dari baris yang punya satuan.
@@ -106,9 +109,10 @@ function sjlBagian(row) {
   return peran ? `${peran.label} Dept` : "Exim (Logistics Dept)";
 }
 
-function buildSuratJalanLokalHtml(row) {
+// shipment: jadwal Local Sale yang ditautkan -- barangnya dari sana, kecuali diketik sendiri
+function buildSuratJalanLokalHtml(row, shipment) {
   const p = row.payload || {};
-  const items = p.items || [];
+  const items = p.items || (shipment ? sjBarisKetik(shipment) : []);
   const total = sjlTotal(items);
 
   const ket = (label, nilaiHtml) => `
@@ -117,6 +121,9 @@ function buildSuratJalanLokalHtml(row) {
       <span class="l-ket-titik">:</span>
       <span class="l-ket-nilai">${nilaiHtml}</span>
     </div>`;
+  // Nomor DO tidak dipenggal di tanda hubungnya (EXIM-LOG); format sendiri yang sangat panjang tetap boleh
+  const nomor = String(row.doc_number || "");
+  const nomorHtml = nomor.length > 32 ? escapeHtml(nomor) : `<span class="l-ket-nomor">${escapeHtml(nomor)}</span>`;
   // Beberapa No. Invoice: satu nomor per baris
   const invoice = dnInvoiceDoDaftar(p).map((n) => `<div>${escapeHtml(n)}</div>`).join("");
 
@@ -149,9 +156,9 @@ function buildSuratJalanLokalHtml(row) {
         </div>
       </div>
       <div class="l-kanan">
-        <div class="l-judul">DELIVERY ORDER</div>
+        <div class="l-judul">DELIVERY ORDER${p.doKind === "Retur" ? " (RETURN)" : ""}</div>
         <div class="l-ket">
-          ${ket("DO No", escapeHtml(row.doc_number || ""))}
+          ${ket("DO No", nomorHtml)}
           ${ket("Invoice No", invoice)}
           ${ket("PO No", escapeHtml(p.poNo || ""))}
           ${ket("Category Work", escapeHtml(p.categoryWork || ""))}
@@ -166,7 +173,7 @@ function buildSuratJalanLokalHtml(row) {
           <th class="l-desc">DESCRIPTION</th>
           <th class="l-qty">QTY</th>
           <th class="l-unit">UNIT</th>
-          <th class="l-note">NOTES</th>
+          <th class="l-pkg">PACKAGES</th>
         </tr>
       </thead>
       <tbody>
@@ -177,7 +184,7 @@ function buildSuratJalanLokalHtml(row) {
           <td class="l-total-label" colspan="2">Total :</td>
           <td class="l-qty">${total.jumlah ? escapeHtml(fmtNum(total.jumlah)) : ""}</td>
           <td class="l-unit">${escapeHtml(total.satuan)}</td>
-          <td class="l-note">${escapeHtml(String(p.totalNote || ""))}</td>
+          <td class="l-pkg">${escapeHtml(String(p.totalNote || ""))}</td>
         </tr>
       </tfoot>
     </table>
@@ -280,11 +287,11 @@ function suratJalanLokalCss() {
     padding: 1.5mm 0;
   }
 
-  .l-ket { margin-top: 4.5mm; }
-  .l-ket-baris { display: flex; margin-bottom: 2.5mm; font-size: 9pt; color: #000; }
-  .l-ket-label { flex: 0 0 30mm; }
-  .l-ket-titik { flex: 0 0 6mm; }
-  .l-ket-nilai { flex: 1 1 0; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+  /* Kolom label 30 mm menyempit sendiri bila nomornya panjang (kode RETUR) */
+  .l-ket { margin-top: 4.5mm; display: grid; grid-template-columns: minmax(24mm, 30mm) minmax(4mm, 6mm) minmax(min-content, 1fr); row-gap: 2.5mm; font-size: 9pt; color: #000; }
+  .l-ket-baris { display: contents; }
+  .l-ket-nilai { font-weight: 700; overflow-wrap: anywhere; }
+  .l-ket-nomor { white-space: nowrap; }
 
   /* TABEL BARANG -- sebanyak barangnya, Total langsung di bawahnya.
 
@@ -313,7 +320,7 @@ function suratJalanLokalCss() {
   .l-no { width: 10mm; }
   .l-qty { width: 15mm; }
   .l-unit { width: 16mm; }
-  .l-note { width: 34mm; }
+  .l-pkg { width: 34mm; }
   .l-desc { line-height: 1.35; }
   /* Baris Total: berlatar jingga seperti kepala tabel, tebal. SEKALI saja
      di ujung daftar -- kaki tabel bawaan diulang peramban di dasar tiap

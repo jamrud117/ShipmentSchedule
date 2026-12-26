@@ -344,21 +344,27 @@ function tanggalNdpbm(s) {
 }
 
 function kursNdpbm(kiriman) {
-  const hari = (iso) => Date.parse(String(iso).slice(0, 10) + "T00:00:00Z") / 86400000;
+  const hari = (iso) => Date.parse(iso + "T00:00:00Z") / 86400000;
   const titik = (kiriman || [])
     .map((s) => ({ s, n: Number(s.ndpbm) || 0, t: tanggalNdpbm(s) }))
-    .filter((x) => x.n > NDPBM_MINIMAL && x.t && Number.isFinite(hari(x.t)));
+    .filter((x) => x.n > NDPBM_MINIMAL && x.t && Number.isFinite((x.h = hari(x.t))));
+  // Sekali per tanggal: ribuan pengajuan jatuh di beberapa ratus tanggal saja
+  const ingat = new Map();
+  const terdekat = (tanggal) => {
+    const t0 = hari(tanggal);
+    let pilih = null, jarakPilih = 0;
+    for (const x of titik) {
+      const jarak = Number.isFinite(t0) ? Math.abs(x.h - t0) : 0;
+      if (!pilih || jarak < jarakPilih || (jarak === jarakPilih && x.t > pilih.t)) [pilih, jarakPilih] = [x, jarak];
+    }
+    return { nilai: pilih.n, tanggal: pilih.t, jarak: jarakPilih, s: pilih.s };
+  };
   return (mata, tanggal) => {
     const kode = String(mata || "IDR").trim().toUpperCase();
     if (kode === "IDR") return { nilai: 1, jarak: 0 };
     if (kode !== "USD" || !titik.length) return { nilai: 0, jarak: null };
-    const t0 = hari(tanggal);
-    let pilih = null;
-    titik.forEach((x) => {
-      const jarak = Number.isFinite(t0) ? Math.abs(hari(x.t) - t0) : 0;
-      if (!pilih || jarak < pilih.jarak || (jarak === pilih.jarak && x.t > pilih.tanggal))
-        pilih = { nilai: x.n, tanggal: x.t, jarak, s: x.s };
-    });
-    return pilih;
+    const kunci = String(tanggal).slice(0, 10);
+    if (!ingat.has(kunci)) ingat.set(kunci, terdekat(kunci));
+    return ingat.get(kunci);
   };
 }

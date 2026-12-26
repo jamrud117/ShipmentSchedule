@@ -23,9 +23,8 @@
        / Mold No, baru urutan. Tanpa judul: diisi mulai kotak yang dipilih,
        ke kanan & ke bawah (npTerapkanTempelan).
      - Kotak boleh berisi penjumlahan ("126+127", "16.73+16.32+...").
-     - BOX & tanggal produksi biasanya sama untuk semua box: tombol
-       "samakan" di judul kolomnya (di kartu layar sempit: di kartu baris 1)
-       menyalin baris 1 ke semua baris.
+     - Yang sama untuk semua box (BOX, tanggal produksi): Ctrl+D menyalin
+       isi kotaknya ke semua baris di bawahnya (salin-baris.js).
      - Enter = kotak yang sama di baris berikutnya (Shift+Enter: ke atas).
      - Tombol ? di kepala tabel membuka "Cara kerja" (#npPanduanModal,
        index.html) -- pengganti kalimat petunjuk panjang yang dulu di sana.
@@ -48,9 +47,9 @@
 ================================================================== */
 
 let npHal = null;
-// Urutan kotak isian per baris: arah tempelan tanpa judul & tombol samakan
+// Urutan kotak isian per baris: arah tempelan tanpa judul
 const NP_KOLOM_KETIK = ["tread", "side", "br", "box", "tanggal"];
-const NP_LABEL_KOLOM = { tread: "Tread", side: "Side", br: "B/R", box: "BOX", get tanggal() { return tt("Tanggal produksi", "Production date"); } };
+const NP_LABEL_KOLOM = { tread: "Tread", side: "Side", br: "B/R", box: "BOX", get tanggal() { return tt("Tanggal Produksi", "Production Date"); } };
 
 const npEl = (id) => document.getElementById(id);
 const npBolehUbah = () => typeof canEdit !== "function" || canEdit();
@@ -101,7 +100,7 @@ async function bukaHalamanNamePlate(id) {
     console.error(err);
     if (!npHal || npHal.id !== String(id)) return;
     npHal.memuat = false;
-    npHal.galat = tt(`Gagal memuat nomor invoice: ${(err && err.message) || "kesalahan tidak diketahui"}`, `Failed to load the invoice number: ${(err && err.message) || "unknown error"}`);
+    npHal.galat = tt(`Gagal memuat nomor invoice: ${sebabGalat(err)}.`, `Failed to load the invoice number: ${sebabGalat(err)}.`);
   }
   npGambar();
 }
@@ -244,15 +243,6 @@ function npGambarKabar(model) {
 const npSel = (label, isi, kelas) => `<td${kelas ? ` class="${kelas}"` : ""} data-label="${escapeAttr(label)}">${isi}</td>`;
 const npStrip = '<span class="np-redup">—</span>';
 
-/* Deret "Samakan baris 1 ke semua" di atas kartu (BOX & tanggal): di bentuk
-   kartu judul kolom -- tempat tombol samakan tabel -- tidak tampil. CSS-nya
-   hanya menampilkannya di bentuk kartu (container query, docnum.css). */
-function npSamakanBarisHtml(ubah) {
-  if (!ubah || npHal.isian.length < 2) return "";
-  const pil = (k) => `<button type="button" class="np-samakan-pil" data-np-samakan="${k}"><i class="bi bi-arrow-down-square" aria-hidden="true"></i> ${escapeHtml(NP_LABEL_KOLOM[k])}</button>`;
-  return `<div class="np-samakan-baris"><span>${escapeHtml(tt("Samakan baris 1 ke semua:", "Copy row 1 to every row:"))}</span>${pil("box")}${pil("tanggal")}</div>`;
-}
-
 // Kotak isian satu kolom satu baris; rumus yang terbaca menampilkan hasilnya di bawah
 function npKotakHtml(b, i, k, ubah) {
   const label = NP_LABEL_KOLOM[k];
@@ -287,7 +277,7 @@ function npBarisHtml(b, i, pl, ubah) {
     ? `<small class="np-ket">${escapeHtml(tt(`${b.box} box`, `${b.box} boxes`))}</small>`
     : `<small class="np-ket">${escapeHtml(tt("ikut box di atas", "shares the box above"))}</small>`;
   return `<tr data-np-baris="${i}">
-    <td class="np-c-no" data-label="No"><span>${i + 1}</span></td>
+    <td class="np-c-no" data-label="No">${i + 1}</td>
     ${npSel("Carton No.", `<b class="np-marks">${escapeHtml(b.marks)}</b>${boxKet}`, "np-c-marks np-a-carton")}
     ${npSel("Pattern", b.id.pattern ? escapeHtml(b.id.pattern) : npStrip, "np-c-id np-a-pattern")}
     ${npSel("Size", b.id.size ? escapeHtml(b.id.size) : npStrip, "np-c-id np-a-size")}
@@ -298,13 +288,6 @@ function npBarisHtml(b, i, pl, ubah) {
     ${npSel("Net / Gross", npPlHtml(b, pl), "np-c-pl np-a-pl")}
     ${npSel(NP_LABEL_KOLOM.tanggal, npKotakHtml(b, i, "tanggal", ubah), "np-c-tgl np-a-tgl")}
   </tr>`;
-}
-
-function npTombolSamakan(k) {
-  if (!npBolehUbah()) return "";
-  const label = NP_LABEL_KOLOM[k];
-  const judul = tt(`Samakan ${label} baris 1 ke semua baris`, `Copy row 1's ${label} to every row`);
-  return `<button type="button" class="np-samakan" data-np-samakan="${k}" title="${escapeAttr(judul)}" aria-label="${escapeAttr(judul)}"><i class="bi bi-arrow-down-square" aria-hidden="true"></i></button>`;
 }
 
 function npKakiHtml(model, pl) {
@@ -335,7 +318,7 @@ function npGambarTabel(model) {
     : null;
   const ubah = npBolehUbah() && !npHal.sibuk && npHal.diubahLain !== "hapus";
   const pl = npBeratPl(model.row, model.shipment, npSimpanSekarang());
-  wadah.innerHTML = `${npSamakanBarisHtml(ubah)}<table class="np-tabel">
+  wadah.innerHTML = `<table class="np-tabel">
     <thead><tr>
       <th class="np-c-no" scope="col">No</th>
       <th scope="col">Carton No.</th>
@@ -345,11 +328,11 @@ function npGambarTabel(model) {
       <th class="np-c-isi" scope="col">Tread</th>
       <th class="np-c-isi" scope="col">Side</th>
       <th class="np-c-isi" scope="col">B/R</th>
-      <th class="np-c-isi" scope="col"><span class="np-th">BOX ${npTombolSamakan("box")}</span></th>
+      <th class="np-c-isi" scope="col">BOX</th>
       <th class="np-c-hit" scope="col">N/W</th>
       <th class="np-c-hit" scope="col">GW</th>
       <th class="np-c-pl" scope="col" title="${escapeAttr(tt("Berat bersih / kotor di Packing List (kg): berat per set × Qty, dibulatkan per barang", "Net / gross weight on the Packing List (kg): weight per set × Qty, rounded per item"))}">Net / Gross</th>
-      <th class="np-c-tgl" scope="col"><span class="np-th">${escapeHtml(NP_LABEL_KOLOM.tanggal)} ${npTombolSamakan("tanggal")}</span></th>
+      <th class="np-c-tgl" scope="col">${escapeHtml(NP_LABEL_KOLOM.tanggal)}</th>
     </tr></thead>
     <tbody>${model.baris.map((b, i) => npBarisHtml(b, i, pl[i], ubah)).join("")}</tbody>
     <tfoot>${npKakiHtml(model, pl)}</tfoot>
@@ -403,7 +386,7 @@ function npTerapkanCari() {
       kosong.className = "np-cari-kosong";
       wadah.appendChild(kosong);
     }
-    kosong.textContent = tt(`Tidak ada baris yang cocok dengan "${kotak.value.trim()}".`, `No rows match "${kotak.value.trim()}".`);
+    kosong.innerHTML = `${tt("Tidak ada baris yang cocok dengan", "No rows match")} <span data-tanpa-judul>“${escapeHtml(kotak.value.trim())}”</span>.`;
   } else if (kosong) kosong.remove();
   if (jumlah) jumlah.textContent = kata.length ? tt(`${tampil} dari ${baris.length}`, `${tampil} of ${baris.length}`) : "";
 }
@@ -481,10 +464,7 @@ function npContohHtml(model) {
   const kanan = npKolomPlatHtml(isi.kanan);
   return `<div class="np-contoh" aria-label="${escapeAttr(tt("Contoh name plate", "Name plate sample"))}">
       <table class="np-contoh-plat"><tbody>${[0, 1, 2, 3].map((k) => `<tr>${kiri[k]}${kanan[k]}</tr>`).join("")}</tbody></table>
-    </div>
-    <p class="np-contoh-ket">${escapeHtml(tt(
-      `Dicetak di kertas A3 tegak, ${NP_PER_HALAMAN} name plate per lembar. Tiap box dapat ${model.sisi} lembar, satu untuk tiap sisi. Di Excel CIPL, lembar NAME PLATE berisi satu name plate per Carton No.`,
-      `Printed on A3 portrait, ${NP_PER_HALAMAN} name plates per sheet. Each box gets ${model.sisi} copies, one for each side. In the CIPL Excel, the NAME PLATE sheet has one name plate per Carton No.`))}</p>`;
+    </div>`;
 }
 
 /* ---------------- STATUS & TOMBOL ---------------- */
@@ -740,7 +720,7 @@ function npLaporIsi(hasil, asal) {
     `${hasil.takCocok.length} ${asal ? "Excel" : "pasted"} row(s) match no box (${hasil.takCocok.slice(0, 3).join(", ")}${hasil.takCocok.length > 3 ? ", …" : ""}).`));
   if (hasil.beda.length) catatan.push(tt(`N/W dan GW ${asal ? "di Excel" : "tempelan"} berbeda dengan hitungan di ${hasil.beda.join(", ")}. Periksa kolomnya.`,
     `${asal ? "The Excel" : "Pasted"} N/W and GW differ from the calculation at ${hasil.beda.join(", ")}. Check the columns.`));
-  if (hasil.tanggalSalah.length) catatan.push(tt(`Tanggal tidak terbaca: ${hasil.tanggalSalah.slice(0, 3).join(", ")}.`, `Unreadable date(s): ${hasil.tanggalSalah.slice(0, 3).join(", ")}.`));
+  if (hasil.tanggalSalah.length) catatan.push(tt(`Tanggal tidak terbaca: ${hasil.tanggalSalah.slice(0, 3).join(", ")}.`, `Unreadable dates: ${hasil.tanggalSalah.slice(0, 3).join(", ")}.`));
   if (!hasil.terisi) {
     showToast(catatan.join(" ") || (asal
       ? tt(`Tidak ada berat yang bisa diisi ${dari}.`, `No weights could be filled in ${dari}.`)
@@ -857,7 +837,7 @@ async function npUnggahExcel(berkas) {
   }
   if (!npIsiTampil(npModelHalaman())) return;
   if (!/\.(xlsx|xlsm)$/i.test(berkas.name || "")) {
-    showToast(tt(`${berkas.name || "Berkas itu"} bukan berkas Excel .xlsx.`, `${berkas.name || "Berkas itu"} is not an .xlsx Excel file.`), "warning");
+    showToast(tt(`${berkas.name || "Berkas itu"} bukan berkas Excel .xlsx.`, `${berkas.name || "That file"} is not an .xlsx Excel file.`), "warning");
     return;
   }
   npHal.mengunggah = true;
@@ -865,7 +845,10 @@ async function npUnggahExcel(berkas) {
   try {
     await ensureExcelJS(); // pustaka Excel diunduh saat dibutuhkan saja
     const wb = new ExcelJS.Workbook();
-    await wb.xlsx.load(await berkas.arrayBuffer());
+    const isi = await berkas.arrayBuffer();
+    await wb.xlsx.load(isi).catch((e) => {
+      throw galatExcel(e, isi);
+    });
     const tabel = npXlTabelBerat(wb);
     if (!tabel) {
       showToast(tt(`Tidak ada tabel berat di ${berkas.name}. Tabelnya harus punya kolom Carton No., Tread, Side, B/R, dan BOX.`,
@@ -899,7 +882,7 @@ async function npUnggahExcel(berkas) {
     );
   } catch (err) {
     console.error(err);
-    showToast(tt(`Berkas Excel tidak bisa dibaca: ${(err && err.message) || "kesalahan tidak diketahui"}`, `The Excel file could not be read: ${(err && err.message) || "unknown error"}`), "danger");
+    showToast(err && err.berkasRusak ? err.message : tt(`Berkas Excel tidak bisa dibaca: ${sebabGalat(err)}.`, `The Excel file could not be read: ${sebabGalat(err)}.`), "danger");
   } finally {
     npHal.mengunggah = false;
     npGambarAksi(npModelHalaman());
@@ -910,43 +893,6 @@ function npBukaPanduan() {
   const el = npEl("npPanduanModal");
   if (!el || typeof bootstrap === "undefined") return;
   bootstrap.Modal.getOrCreateInstance(el).show();
-}
-
-/* ---------------- SAMAKAN BARIS 1 ---------------- */
-
-function npSamakan(k) {
-  if (!npHal || !npBolehUbah() || npHal.sibuk || npHal.isian.length < 2) return;
-  const label = NP_LABEL_KOLOM[k];
-  const nilai = npTeks(npHal.isian[0][k]);
-  if (!nilai) {
-    showToast(tt(`Isi dulu ${label} baris pertama.`, `Fill in row 1's ${label} first.`), "warning");
-    return;
-  }
-  const tampil = k === "tanggal" ? fmtDate(nilai) : nilai;
-  const timpa = npHal.isian.slice(1).filter((x) => npTeks(x[k]) && npTeks(x[k]) !== nilai).length;
-  const berubah = npHal.isian.slice(1).filter((x) => npTeks(x[k]) !== nilai).length;
-  if (!berubah) {
-    showToast(tt(`${label} semua baris sudah ${tampil}.`, `Every row's ${label} is already ${tampil}.`), "info");
-    return;
-  }
-  const jalankan = () => {
-    npHal.isian.forEach((x, i) => {
-      if (i) x[k] = nilai;
-    });
-    npTandaiKotor();
-    npGambar();
-    showToast(tt(`${label} ${tampil} disamakan ke ${berubah} baris.`, `${label} ${tampil} copied to ${berubah} row(s).`), "success");
-  };
-  if (!timpa) return jalankan();
-  showConfirm(
-    {
-      teks: tt(`Semua baris disamakan dengan ${label} di baris pertama. ${timpa} baris yang berisi nilai lain ikut diganti.`,
-        `Every row takes the ${label} of the first row. ${timpa} row(s) with another value are replaced too.`),
-      rincian: [[label, tampil]],
-    },
-    jalankan,
-    { title: tt(`Samakan ${label}?`, `Copy ${label} to Every Row?`), confirmText: tt("Samakan Semua", "Copy to All"), tone: "warning", icon: "bi-arrow-down-square" },
-  );
 }
 
 /* ---------------- SIMPAN ---------------- */
@@ -1038,13 +984,13 @@ async function npSimpan() {
     } catch (err) {
       console.error(err);
       jenis = "warning";
-      pesan += " " + tt(`Tetapi berat barang di jadwal belum disamakan: ${(err && err.message) || err}. Packing List tetap memakai tabel ini.`,
-        `But the schedule's weights were not updated: ${(err && err.message) || err}. The Packing List still uses this table.`);
+      pesan += " " + tt(`Tetapi berat barang di jadwal belum disamakan: ${sebabGalat(err)}. Packing List tetap memakai tabel ini.`,
+        `But the schedule's weights were not updated: ${sebabGalat(err)}. The Packing List still uses this table.`);
     }
   } catch (err) {
     console.error(err);
     jenis = "danger";
-    pesan = t("x.gagal.menyimpan.perubahan.err", { err: (err && err.message) || t("s.kesalahan.tidak.diketahui") });
+    pesan = t("x.gagal.menyimpan.perubahan.err", { err: sebabGalat(err) });
   } finally {
     npHal.sibuk = false;
     npGambar();
@@ -1115,10 +1061,6 @@ function npJadwalBerubah(berubah, penuh) {
       npPindahBaris(e.target, e.shiftKey ? -1 : 1);
     });
     tabel.addEventListener("paste", npTempel);
-    tabel.addEventListener("click", (e) => {
-      const tombol = e.target.closest && e.target.closest("[data-np-samakan]");
-      if (tombol) npSamakan(tombol.dataset.npSamakan);
-    });
   }
   const atur = [["npMaterial", "material"], ["npEdisi", "edisi"], ["npSisi", "sisi"]];
   atur.forEach(([id, kunci]) => {
@@ -1240,14 +1182,5 @@ function npJadwalBerubah(berubah, penuh) {
     e.preventDefault();
     kotak.focus();
     kotak.select();
-  });
-  // Ctrl/⌘+S di halaman ini = Simpan (seperti form jadwal, modal-fields.js)
-  document.addEventListener("keydown", (e) => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key !== "s" && e.key !== "S")) return;
-    const view = npEl("viewNamePlate");
-    if (!view || view.classList.contains("d-none")) return;
-    e.preventDefault();
-    if (document.querySelector(".modal.show")) return;
-    if (npHal && npBolehUbah()) npSimpan();
   });
 })();

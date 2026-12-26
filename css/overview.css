@@ -43,30 +43,14 @@
   align-items: center;
   gap: 8px;
 }
-.panel-head h2 i {
-  color: var(--tsec-600);
-  font-size: 0.9rem;
-}
-.panel-head h2 .ic {
-  color: var(--tsec-600);
-  width: 17px;
-  height: 17px;
-}
-/* Agenda 7 Hari: tanggal hari ini di kanan judulnya, keterangannya di
-   baris sendiri di bawah */
-.ov-agenda .panel-head {
-  flex-wrap: wrap;
-  row-gap: 3px;
-}
-.ov-agenda .panel-head-note {
-  flex-basis: 100%;
-}
+/* Agenda 7 Hari: tanggal hari ini di kanan judulnya */
 .ov-hari-ini {
   font-size: var(--t-sm);
   font-weight: 600;
+  white-space: nowrap;
   color: var(--n-700);
 }
-@media (max-width: 389.98px) {
+@media (max-width: 479.98px) {
   .ov-nama-hari {
     display: none;
   }
@@ -140,7 +124,8 @@
   pointer-events: none;
 }
 /* Dibungkus, bukan dipotong satu baris: "belum ada CI/PL, AWB, COO…"
-   terpotong tepat di daftar yang perlu dibaca. Paling banyak dua baris. */
+   terpotong tepat di daftar yang perlu dibaca. Paling banyak dua baris,
+   keterangannya tiga (ponsel). */
 .task-party {
   overflow-wrap: anywhere;
 }
@@ -153,6 +138,7 @@
 }
 .task-detail {
   margin-top: 1px;
+  -webkit-line-clamp: 3;
 }
 .task-detail .mono {
   font-family: var(--font-mono);
@@ -226,7 +212,7 @@
   justify-content: space-between;
   gap: var(--sp-3);
   padding: 9px 0;
-  border-bottom: 1px solid var(--n-100);
+  border-bottom: 1px solid var(--pl-garis-tipis);
   font-size: var(--t-base);
 }
 /* Yang diikuti kelompok bergaris atas sendiri: satu garis, bukan dua */
@@ -306,12 +292,6 @@
   padding-left: calc(0.85rem + 7px); /* = ikon + jaraknya */
   font-size: var(--t-xs);
   color: var(--n-500);
-}
-.acc-note {
-  margin-top: 10px;
-  font-size: var(--t-xs);
-  color: var(--n-500);
-  line-height: 1.5;
 }
 .stat-callout {
   display: flex;

@@ -255,8 +255,7 @@ const dkCacheBerkas = new WeakMap();
 function dkBacaPdf(file) {
   if (dkCacheBerkas.has(file)) return dkCacheBerkas.get(file);
   const janji = (async () => {
-    const lib = await ensurePdfJs();
-    const pdf = await lib.getDocument({ data: new Uint8Array(await file.arrayBuffer()), wasmUrl: typeof PDFJS_WASM_URL !== "undefined" ? PDFJS_WASM_URL : undefined }).promise;
+    const pdf = await bukaPdf(file);
     const halaman = [];
     for (let p = 1; p <= pdf.numPages; p++) {
       const page = await pdf.getPage(p);

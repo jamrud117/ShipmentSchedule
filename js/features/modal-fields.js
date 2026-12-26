@@ -101,17 +101,6 @@ $$("#detailTabs .nav-link").forEach((btn) => {
   btn.addEventListener("click", () => fokusLangkahForm(pilihTabForm(btn.dataset.tab)));
 });
 
-/* Ctrl/⌘ + S di form jadwal = Simpan Jadwal -- tanpa ini peramban
-   menawarkan menyimpan halaman web sebagai berkas. */
-document.addEventListener("keydown", (e) => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key !== "s" && e.key !== "S")) return;
-  const form = $("#viewForm");
-  if (!form || form.classList.contains("d-none")) return;
-  e.preventDefault();
-  if (document.querySelector(".modal.show")) return;
-  $("#btnSaveShipment").click();
-});
-
 /* TRANSPORT LABEL TOGGLE (modal) */
 $("#fTransport").addEventListener("change", applyTransportLabels);
 $("#fRouteType").addEventListener("change", () => {
@@ -127,9 +116,10 @@ function applyTransportLabels() {
      supaya urutan katanya bisa berbeda antar bahasa. */
   $("#lblVesselText").textContent = t("c.nama.sarana", { x: vesselNoun(transport) });
   $("#lblVoyageText").textContent = voyageNoun(transport);
-  // Pelabuhan -> Terminal saat moda udara.
-  $("#lblOrigin").textContent = portNoun("origin", transport);
-  $("#lblDestination").textContent = portNoun("destination", transport);
+  // Pelabuhan -> Terminal saat moda udara; Local Sale: kota asal & tujuan
+  const lokal = formLokal();
+  $("#lblOrigin").textContent = lokal ? tt("Kota Asal", "Origin City") : portNoun("origin", transport);
+  $("#lblDestination").textContent = lokal ? tt("Kota Tujuan", "Destination City") : portNoun("destination", transport);
   $("#fVessel").placeholder = air ? "Garuda Cargo" : "MV Ever Given";
   /* Saran carrier ikut moda: pelayaran untuk laut, maskapai untuk
      udara. Tanpa ini kotak Nama Pesawat menawarkan daftar pelayaran —
@@ -344,7 +334,7 @@ function recalcCustoms() {
   $("#footTotalQty").textContent = fmtQtyBySatuan(calc.qtyBySatuan);
   $("#footTotalNetto").textContent = fmtNum(calc.totalNetto);
   $("#footTotalBruto").textContent = fmtNum(calc.totalBruto);
-  $("#footTotalUSD").textContent = fmtUSD(calc.totalUSD);
+  $("#footTotalUSD").textContent = fmtMata(calc.totalUSD, mataForm());
   // Total CBM (mode Export) — beda dari Total Package: ini SELALU hasil hitung otomatis
   $("#footTotalCbm").textContent = fmtNum(calc.totalCbm);
 
@@ -427,16 +417,13 @@ function gambarKetAjuKurir() {
     const isi = $("#fNoAju").value.trim();
     const kosong = !isi || AJU_TANDA_KOSONG.test(isi);
     if ($("#fNoAju").dataset.auto === "cn") {
-      teks = tt(`Terisi sendiri: kiriman kurir senilai ${fmtUSD(nilai)} (di bawah USD 1,500) memakai Consignment Note.`, `Filled in for you: a courier shipment worth ${fmtUSD(nilai)} (under USD 1,500) uses a Consignment Note.`);
+      teks = tt("Terisi sendiri: kiriman kurir di bawah USD 1,500.", "Filled in for you: a courier shipment under USD 1,500.");
     } else if (nilai >= AMBANG_KURIR_TANPA_PIB) {
-      teks = tt(`Kiriman kurir senilai ${fmtUSD(nilai)} (USD 1,500 ke atas) wajib PIB, bukan CONSIGNEE NOTE.`, `A courier shipment worth ${fmtUSD(nilai)} (USD 1,500 or more) needs a PIB, not a CONSIGNEE NOTE.`);
+      teks = tt("Kiriman kurir USD 1,500 ke atas wajib PIB.", "A courier shipment of USD 1,500 or more needs a PIB.");
     } else if (!nilai) {
-      if (kosong) teks = tt("Kiriman kurir: isi harga barangnya dulu. Di bawah USD 1,500, No. Aju terisi CONSIGNEE NOTE sendiri.", "Courier shipment: fill in the item prices first. Under USD 1,500 the Aju No. becomes CONSIGNEE NOTE by itself.");
+      if (kosong) teks = tt("Kiriman kurir: isi harga barangnya dulu.", "Courier shipment: fill in the item prices first.");
     } else if (!kosong && isi.toUpperCase() !== AJU_CONSIGNEE_NOTE) {
-      teks = tt(
-        `Kiriman kurir senilai ${fmtUSD(nilai)} (di bawah USD 1,500) biasanya memakai CONSIGNEE NOTE. Kosongkan No. Aju supaya terisi sendiri.`,
-        `Courier shipments worth ${fmtUSD(nilai)} (under USD 1,500) usually use a CONSIGNEE NOTE. Clear the Aju No. to have it filled in.`,
-      );
+      teks = tt("Kiriman kurir di bawah USD 1,500 biasanya CONSIGNEE NOTE. Kosongkan supaya terisi sendiri.", "A courier shipment under USD 1,500 is usually CONSIGNEE NOTE. Clear it to have it filled in.");
     }
   }
   ket.textContent = teks;

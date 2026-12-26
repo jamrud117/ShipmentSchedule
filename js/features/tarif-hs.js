@@ -867,7 +867,7 @@ function pasangTabTarifCoo() {
     if (!siap) return tt("Memuat tarif…", "Loading rates…");
     if (hs.length !== HSCODE_MAKS_ANGKA) return tt("Isi HS Code 8 angka di tab Detail dulu, atau langsung tempel halaman INSW-nya.", "Fill in the 8-digit HS Code in the Details tab first, or paste its INSW page right away.");
     return (
-      tt(`Tarif BM (%) HS ${formatHsTitik(hs)} kalau barangnya memakai COO itu. Berlaku untuk semua barang dengan HS ini. Yang kosong dihitung 0%.`, `The duty rate (%) of HS ${formatHsTitik(hs)} when the goods use that COO. It applies to every item with this HS. Empty counts as 0%.`) +
+      tt(`Tarif BM (%) HS ${formatHsTitik(hs)} untuk tiap jenis COO. Yang kosong dihitung 0%.`, `Duty rate (%) of HS ${formatHsTitik(hs)} for each COO type. Empty counts as 0%.`) +
       (asal.length ? " " + tt(`Sumber: ${asal.join("; ")}.`, `Source: ${asal.join("; ")}.`) : "")
     );
   };

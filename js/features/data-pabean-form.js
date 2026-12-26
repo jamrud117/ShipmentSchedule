@@ -41,7 +41,7 @@ function dataPabeanForm() {
 
 /* ---------------- nilai bawaan ---------------- */
 
-const dpbKonteksBawaan = () => ({ mode: activeMode, transport: $("#fTransport").value, party: $("#fParty").value, pihak: draftDataPabean.pihak });
+const dpbKonteksBawaan = () => ({ mode: activeMode, transport: $("#fTransport").value, party: $("#fParty").value, pihak: draftDataPabean.pihak, lokal: formLokal(), riwayat: true });
 
 /* awal: form baru dibuka -- isian kosong saja yang diisi. Diulang
    sampai bawaannya tetap: bawaan bersambung (Shipper -> Pengirim ->
@@ -262,8 +262,8 @@ function dpbTabHeader(c) {
   const aju = dpbKotakIsi("#fNoAju");
   const tglAju = typeof tanggalDariAju === "function" ? tanggalDariAju(aju) : "";
   // Pengajuan & Kantor Pabean berdampingan: lebar isiannya dihitung dalam SETENGAH halaman
-  const pengajuan = dpbBacaHtml({ id: "dpbr-aju", label: tt("Nomor Pengajuan", "Submission No."), nilai: aju, ke: "#fNoAju", tab: "umum", lebar: "s8" })
-    + dpbBacaHtml({ id: "dpbr-tglaju", label: tt("Tanggal Pengajuan", "Submission Date"), nilai: tglAju ? fmtDate(tglAju) : "", hitung: true, lebar: "s4" });
+  const pengajuan = dpbBacaHtml({ id: "dpbr-aju", label: tt("Nomor Pengajuan", "Submission No."), nilai: aju, ke: "#fNoAju", tab: "umum", lebar: "s6" })
+    + dpbBacaHtml({ id: "dpbr-tglaju", label: tt("Tanggal Pengajuan", "Submission Date"), nilai: tglAju ? fmtDate(tglAju) : "", hitung: true, lebar: "s6" });
   if (c.pib) {
     return dpbBerdampingan(dpbBagian(tt("Pengajuan", "Submission"), pengajuan), dpbBagian(tt("Kantor Pabean", "Customs Office"), dpbIsian("kodeKantor", "s12")))
       + dpbBagian(tt("Keterangan Lain", "Other Details"), dpbIsian("jenisPib") + dpbIsian("jenisImpor") + dpbIsian("caraBayar", "s6"));
@@ -538,8 +538,8 @@ function renderDataPabeanForm() {
     delete wadah.dataset.enterKirim;
     wadah.dataset.enterAkhir = "#btnSaveShipment";
   }
-  // Kotak Negara tab Dokumen & Umum menampilkan isian yang sama (form dibuka, hasil impor, ganti bahasa)
-  isiNegaraPihakForm();
+  // Kotak Negara & Alamat tab Dokumen & Umum menampilkan isian yang sama (form dibuka, hasil impor, ganti bahasa)
+  isiPihakForm();
 }
 
 function pilihTabDataPabean(k, fokus) {
@@ -560,60 +560,73 @@ function isiPackingListForm() {
   if (el) el.addEventListener("input", () => (draftDataPabean[k] = el.value));
 });
 
-/* ---------------- Negara Shipper / Buyer (tab Dokumen & Umum) ----------------
+/* ---------------- Negara & Alamat Shipper / Buyer (tab Dokumen & Umum) ----------------
 
-   Kotak Negara di samping Nama Shipper (Import) / Buyer (Export) =
-   Negara pihak Pengirim (Import) / Pembeli (Export) Data PIB/PEB: satu
-   isian, dua tempat mengubahnya (kotak ini & tab Entitas). Kodenya
-   tersimpan ("KR"), dibakukan seperti Negara Asal barang (kodeNegara --
-   kode, nama Indonesia, atau nama Inggris), nama negaranya redup di dalam
-   kotak. Yang tampil = isian tersimpan, atau bawaannya (shipper yang
-   dikenal, DP_PEMASOK). Penjual / Penerima mengikutinya selama belum
+   Kotak Negara & Alamat di bawah Nama Shipper (Import) / Buyer (Export) =
+   isian pihak Pengirim (Import) / Pembeli (Export) Data PIB/PEB: satu
+   isian, dua tempat mengubahnya (kotak ini & tab Entitas; Local Sale hanya
+   di sini). Terisi dari Master Data begitu perusahaannya dipilih
+   (pihak-jadwal.js). Kode negara tersimpan ("KR"), dibakukan seperti
+   Negara Asal barang (kodeNegara -- kode, nama Indonesia, atau nama
+   Inggris), nama negaranya redup di dalam kotak. Yang tampil = isian
+   tersimpan, atau bawaannya. Penjual / Penerima mengikutinya selama belum
    diubah sendiri (DP_PIHAK_PASANGAN). */
-const dpbPihakNegara = () => (activeMode === "export" ? "pembeli" : "pengirim");
-function dpbNegaraPihak() {
-  const p = dpbPihakNegara();
-  const tersimpan = ((draftDataPabean.pihak || {})[p] || {}).negara;
-  const v = dpAda(tersimpan) ? tersimpan : ((dpBawaan(dpbKonteksBawaan()).pihak || {})[p] || {}).negara;
-  return String(v == null ? "" : v).trim().toUpperCase();
+const dpbPihakJadwal = () => (activeMode === "export" ? "pembeli" : "pengirim");
+function dpbIsianPihak(f) {
+  const p = dpbPihakJadwal();
+  const tersimpan = ((draftDataPabean.pihak || {})[p] || {})[f];
+  const v = dpAda(tersimpan) ? tersimpan : ((dpBawaan(dpbKonteksBawaan()).pihak || {})[p] || {})[f];
+  return String(v == null ? "" : v).trim();
 }
-function isiNegaraPihakForm() {
-  const el = $("#fNegaraPihak");
-  if (!el) return;
-  const kode = dpbNegaraPihak();
-  // Negara Asal barang ikut negara ini (Import; yang ditimpa sendiri tidak -- item-table.js)
-  if (typeof negaraBarangIkutDokumen === "function") negaraBarangIkutDokumen(kode);
-  // Yang sedang diketik tidak ditimpa
-  if (document.activeElement !== el && el.value !== kode) el.value = kode;
-  if (typeof tulisKeteranganNegara === "function") tulisKeteranganNegara(el, document.activeElement === el ? kodeNegara(el.value) : kode);
+function dpbSimpanIsianPihak(f, nilai) {
+  const p = dpbPihakJadwal();
+  const isi = Object.assign({}, (draftDataPabean.pihak || {})[p]);
+  if (nilai) isi[f] = nilai;
+  else delete isi[f];
+  draftDataPabean.pihak = Object.assign({}, draftDataPabean.pihak, { [p]: isi });
 }
 const elNegaraPihak = $("#fNegaraPihak");
-if (elNegaraPihak) {
-  // Selagi diketik: tebakan nama negaranya (tersembunyi selama kotaknya difokus, tampil begitu ditinggalkan)
-  elNegaraPihak.addEventListener("input", () => {
-    if (typeof tulisKeteranganNegara === "function") tulisKeteranganNegara(elNegaraPihak, kodeNegara(elNegaraPihak.value));
-  });
-  elNegaraPihak.addEventListener("change", () => {
-    const teks = elNegaraPihak.value.trim();
-    const kode = kodeNegara(teks) || teks.toUpperCase();
-    const p = dpbPihakNegara();
-    const isi = Object.assign({}, (draftDataPabean.pihak || {})[p]);
-    if (kode) isi.negara = kode;
-    else delete isi.negara;
-    draftDataPabean.pihak = Object.assign({}, draftDataPabean.pihak, { [p]: isi });
-    segarkanBawaanDataPabean(false);
-    elNegaraPihak.value = kode;
-    isiNegaraPihakForm();
-  });
+const elAlamatPihak = $("#fAlamatPihak");
+// Kotak yang sedang diketik tidak ditimpa; yang baru difokus saja tetap diisi (Enter sesudah memilih nama)
+let pihakDiketik = null;
+[elNegaraPihak, elAlamatPihak].forEach((el) => {
+  el.addEventListener("input", () => (pihakDiketik = el));
+  ["change", "blur"].forEach((ev) => el.addEventListener(ev, () => (pihakDiketik = null)));
+});
+function isiPihakForm() {
+  const tulis = (el, nilai) => {
+    if ((pihakDiketik !== el || document.activeElement !== el) && el.value !== nilai) el.value = nilai;
+  };
+  tulis(elAlamatPihak, dpbIsianPihak("alamat"));
+  const kode = dpbIsianPihak("negara").toUpperCase();
+  // Negara Asal barang ikut negara ini (Import; yang ditimpa sendiri tidak -- item-table.js)
+  if (typeof negaraBarangIkutDokumen === "function") negaraBarangIkutDokumen(kode);
+  tulis(elNegaraPihak, kode);
+  if (typeof tulisKeteranganNegara === "function") tulisKeteranganNegara(elNegaraPihak, kodeNegara(elNegaraPihak.value));
 }
+// Selagi diketik: tebakan nama negaranya (tersembunyi selama kotaknya difokus, tampil begitu ditinggalkan)
+elNegaraPihak.addEventListener("input", () => {
+  if (typeof tulisKeteranganNegara === "function") tulisKeteranganNegara(elNegaraPihak, kodeNegara(elNegaraPihak.value));
+});
+elNegaraPihak.addEventListener("change", () => {
+  const teks = elNegaraPihak.value.trim();
+  const kode = kodeNegara(teks) || teks.toUpperCase();
+  dpbSimpanIsianPihak("negara", kode);
+  segarkanBawaanDataPabean(false);
+  elNegaraPihak.value = kode;
+  isiPihakForm();
+});
+// Alamat di dokumen pabean satu baris
+elAlamatPihak.addEventListener("change", () => {
+  elAlamatPihak.value = pihakRapi(elAlamatPihak.value);
+  dpbSimpanIsianPihak("alamat", elAlamatPihak.value);
+  segarkanBawaanDataPabean(false);
+});
 
-// Moda & Supplier/Customer menentukan nilai bawaan -- Negara Shipper ikut shipper yang dikenal
-["#fTransport", "#fParty"].forEach((sel) => {
-  const el = $(sel);
-  if (el) el.addEventListener("change", () => {
-    segarkanBawaanDataPabean(false);
-    isiNegaraPihakForm();
-  });
+// Moda menentukan nilai bawaan (perusahaannya: isiDariMaster, pihak-jadwal.js)
+$("#fTransport").addEventListener("change", () => {
+  segarkanBawaanDataPabean(false);
+  isiPihakForm();
 });
 
 /* ---------------- ketikan & tombol ---------------- */
@@ -664,8 +677,8 @@ if (wadahDataPabean) {
     if (dpbPihakPenentu(el.dataset.dpbPihak)) {
       segarkanBawaanDataPabean(false);
       dpbSegarkanKotakPihak();
-      // Negara Pengirim / Pembeli yang diubah di sini = kotak Negara tab Dokumen & Umum
-      isiNegaraPihakForm();
+      // Negara & alamat Pengirim / Pembeli yang diubah di sini = kotaknya di tab Dokumen & Umum
+      isiPihakForm();
     }
   });
   wadahDataPabean.addEventListener("click", (e) => {

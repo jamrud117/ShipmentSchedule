@@ -149,17 +149,11 @@ function fundInvoiceTampilkanKotak(tabAktif) {
 function fundInvoiceMuat() {
   fundInvoiceJanjiMuat = (async () => {
     try {
-      const { data, error } = await supabaseClient
-        .from("report_settings")
-        .select("key, value")
-        .eq("key", FUND_INVOICE_KUNCI)
-        .maybeSingle();
-      if (error) throw error;
+      const { vendor } = (await setelanBaca(FUND_INVOICE_KUNCI)) || {};
       /* Belum pernah disimpan -> bawaan. Daftar KOSONG yang tersimpan
          tetap kosong: itu pilihan ("semua vendor diperiksa"), bukan data
          yang hilang. */
-      const tersimpan = data && data.value && Array.isArray(data.value.vendor) ? data.value.vendor : null;
-      if (!fundInvoiceSibuk) fundInvoiceSama = tersimpan ? fundInvoiceBersihkan(tersimpan) : FUND_INVOICE_BAWAAN.slice();
+      if (!fundInvoiceSibuk) fundInvoiceSama = Array.isArray(vendor) ? fundInvoiceBersihkan(vendor) : FUND_INVOICE_BAWAAN.slice();
     } catch (e) {
       console.error(e);
     }
@@ -186,12 +180,7 @@ async function fundInvoiceSimpan(daftarBaru) {
   fundInvoiceTerapkan(); // langsung terlihat; dibatalkan kalau gagal disimpan
   let galat = null;
   try {
-    const { error } = await supabaseClient.from("report_settings").upsert({
-      key: FUND_INVOICE_KUNCI,
-      value: { vendor: fundInvoiceSama },
-      updated_by: authState && authState.user ? authState.user.id : null,
-    });
-    galat = error;
+    await setelanSimpan(FUND_INVOICE_KUNCI, { vendor: fundInvoiceSama });
   } catch (e) {
     galat = e;
   }
@@ -202,8 +191,8 @@ async function fundInvoiceSimpan(daftarBaru) {
     fundInvoiceTerapkan();
     showToast(
       tt(
-        "Aturan No. Invoice gagal disimpan. Pastikan migration-report-settings.sql sudah dijalankan di Supabase.",
-        "The Invoice No. rule could not be saved. Make sure migration-report-settings.sql has been run in Supabase.",
+        "Aturan No. Invoice gagal disimpan. Periksa koneksi, lalu coba lagi.",
+        "The Invoice No. rule could not be saved. Check your connection, then try again.",
       ),
       "danger",
     );

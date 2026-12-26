@@ -14,7 +14,10 @@ function muatModulTundaLatar() {
      dihangatkan (dnHangatkanSimpanan, docnum-view.js) -- hanya bila sudah
      masuk; di layar masuk tidak ada sesi untuk membacanya. */
   const hangatkan = () => {
-    if (typeof dnHangatkanSimpanan === "function" && typeof authState !== "undefined" && authState && authState.user) dnHangatkanSimpanan();
+    if (typeof authState === "undefined" || !authState || !authState.user) return;
+    if (typeof dnHangatkanSimpanan === "function") dnHangatkanSimpanan();
+    // Master Data: siap sebelum form jadwal / Nomor Dokumen dibuka
+    if (typeof masterMuat === "function" && bolehBuka("docnum")) masterMuat();
   };
   const mulai = () => muatModulTunda().then(hangatkan, (e) => console.error("Modul tunda gagal dimuat:", e));
   if (typeof requestIdleCallback === "function") requestIdleCallback(mulai, { timeout: 2000 });
@@ -103,7 +106,10 @@ if (typeof ResizeObserver === "function") {
     // Yang menempel di daftar jadwal kini bilah atas papan (tab status & kepala kolom)
     "--lengket-kendali": () => $(".papan-atas"),
     "--lengket-form-atas": () => $(".page-form-header"),
-    "--lengket-form-bawah": () => $(".page-form-actions-inner"),
+    // Bilah milik form jadwal; halaman Name Plate punya bilah berkelas sama yang letaknya lebih dulu
+    "--lengket-form-bawah": () => $("#viewForm .page-form-actions-inner"),
+    // Tiket Nomor Berikutnya (ponsel & tablet): memanjang saat nomornya terbit
+    "--lengket-tiket": () => $(".dn-tiket"),
   };
   /* Semua tinggi DIBACA dulu (dari ukuran yang sudah dibawa pengamatnya,
      bukan offsetHeight), baru DITULIS -- dan hanya yang berubah.

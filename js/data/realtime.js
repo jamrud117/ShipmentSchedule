@@ -524,6 +524,7 @@ function rtSegarkanTampilanJadwal(berubah, penuh) {
   // Halaman Nomor Dokumen: daftar pilihan jadwal Export (Surat Jalan, CIPL) & Import (Surat BC)
   if (halaman === "docnum") {
     if (typeof isiPilihanJadwal === "function") isiPilihanJadwal();
+    if (typeof smTampil === "function" && smTampil()) smGambarUlang(); // tab Satu Mobil: tanggal antar & No. Kendaraan
   }
   // Name Plate & Berat: barang / Netto-Bruto jadwal yang ditautkan berubah (name-plate-view.js)
   if (halaman === "nameplate" && typeof npJadwalBerubah === "function") npJadwalBerubah(berubah, penuh);
@@ -602,8 +603,12 @@ const RT_PENGATURAN = [
       typeof skbBawaanMuat === "function" &&
       Promise.resolve(skbBawaanMuat()).then(() => typeof jadwalkanNotif === "function" && jadwalkanNotif()),
   },
+  // Tab Satu Mobil: tanda "Sudah Dicek" (fund-satu-mobil.js)
+  { cocok: (k) => k === "fund-satu-mobil", muat: () => typeof smDicekBerubah === "function" && smDicekBerubah() },
   // Banding Quotation: kelompok tagihan & vendor yang dikecualikan (banding-view.js)
   { cocok: (k) => /^banding-/.test(k), muat: () => typeof bqSetelanBerubah === "function" && bqSetelanBerubah() },
+  // Master Data Customer & Supplier (master-data.js): dipakai form jadwal & Nomor Dokumen -- selalu
+  { cocok: (k) => /^master-(customer|supplier)$/.test(k), muat: () => typeof masterMuat === "function" && masterMuat(true) },
   // Anggaran Report per tahun ("anggaran-biaya-angkut-2026")
   { cocok: (k) => /^anggaran-biaya-angkut-/.test(k), muat: (k) => typeof lapSegarkanAnggaran === "function" && lapSegarkanAnggaran(k) },
 ];

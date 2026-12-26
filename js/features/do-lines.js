@@ -1,19 +1,16 @@
 "use strict";
 
 /* ------------------------------------------------------------------
-   DAFTAR BARANG SURAT JALAN: LOKAL, DAN EXPORT YANG DIISI MANUAL
+   BARANG SURAT JALAN: DARI JADWAL TERTAUT, ATAU DIKETIK
 
-   Kiriman lokal tidak punya CIPL, jadi tidak ada dokumen yang bisa
-   ditarik daftar barangnya. Barangnya diketik langsung di sini supaya
-   surat jalannya tetap bisa dicetak lengkap. No. Invoice-nya satu isian
-   di kepala surat (payload.reference, sama dengan Export manual) -- sejak
-   23 Des 2026 bukan lagi kolom per barang (item.inv, DO lama).
-
-   Surat jalan EXPORT menarik barangnya dari jadwal yang ditautkan --
-   atau, sejak 23 Des 2026, dari tabel ini bila tombol "Input Manual"
-   dipakai (isian tersembunyi itemManual = "ya"): No. Invoice diketik
-   (payload.reference = REF di cetakannya) dan barangnya diisi di sini.
-   Bawaan bagi peran selain EXIM, yang tidak bisa membuat jadwal.
+   No. Invoice & barang surat jalan ditarik dari jadwal yang ditautkan --
+   DO Export dari jadwal Export, DO Lokal & Lokal Retur dari jadwal Local
+   Sale (sejak 24 Des 2026; sebelumnya DO Lokal selalu diketik). Tanpa jadwal: tombol
+   "Input Manual" (isian tersembunyi itemManual = "ya"), No. Invoice
+   diketik (payload.reference) dan barangnya diisi di tabel ini. Bawaan
+   bagi peran selain EXIM, yang tidak bisa membuat jadwal.
+   Berpindah ke Input Manual saat jadwalnya sudah dipilih menyalin No.
+   Invoice & barang jadwal itu, supaya tinggal disesuaikan.
 ------------------------------------------------------------------ */
 
 function doLineBaru() {
@@ -27,13 +24,12 @@ const doIsian = (nama) => {
   const p = doPanel();
   return p && p.querySelector(`[data-dn="${nama}"]`);
 };
-const doEkspor = () => (doIsian("doKind") || {}).value !== "Lokal";
-// Export dengan No. Invoice & barang yang diketik sendiri
-const doManual = () => doEkspor() && (doIsian("itemManual") || {}).value === "ya";
+const doEkspor = () => !sjLokal((doIsian("doKind") || {}).value);
+// No. Invoice & barang diketik sendiri
+const doManual = () => (doIsian("itemManual") || {}).value === "ya";
 
 /* Dipanggil syncDocNumConditional sesudah isian bersyarat (data-dn-when)
-   diatur: kotak jadwal (Export), ATAU No. Invoice yang diketik & tabel
-   barang (Lokal & Export manual). */
+   diatur: kotak jadwal, ATAU No. Invoice yang diketik & tabel barang. */
 const doTinggiInvoice = () => {
   const nomor = doIsian("reference");
   if (nomor) autoGrowTextarea(nomor);
@@ -41,10 +37,8 @@ const doTinggiInvoice = () => {
 document.addEventListener("input", (e) => {
   if (e.target && e.target.id === "dn-do-reference") doTinggiInvoice();
 });
-let doTabelEkspor = null;
 function doSelaraskan(panel) {
-  const ekspor = doEkspor();
-  const ketik = !ekspor || doManual();
+  const ketik = doManual();
   panel.querySelectorAll("[data-do-manual]").forEach((el) => {
     const tampil = el.dataset.doManual === (ketik ? "ya" : "tidak");
     el.classList.toggle("d-none", !tampil);
@@ -54,16 +48,8 @@ function doSelaraskan(panel) {
   doTinggiInvoice();
   const pilih = panel.querySelector("#dnShipmentPick");
   if (pilih) pilih.disabled = ketik;
-  const manual = panel.querySelector('[data-dn="itemManual"]');
-  if (manual) manual.disabled = !ekspor;
   const kotak = panel.querySelector("#doLinesKotak");
   if (kotak) kotak.classList.toggle("d-none", !ketik);
-  const tabel = document.getElementById("doLinesTable");
-  if (tabel) tabel.classList.toggle("is-ekspor", ekspor);
-  if (doTabelEkspor !== ekspor) {
-    doTabelEkspor = ekspor;
-    renderDoLines();
-  }
 }
 document.addEventListener("click", (e) => {
   const tombol = e.target.closest && e.target.closest("[data-do-ganti]");
@@ -71,9 +57,81 @@ document.addEventListener("click", (e) => {
   const isian = doIsian("itemManual");
   if (!isian) return;
   isian.value = isian.value === "ya" ? "" : "ya";
+  if (isian.value === "ya") doSalinDariJadwal();
   syncDocNumConditional(doPanel());
   fokuskan(isian.value === "ya" ? doIsian("reference") : document.getElementById("dnShipmentSearch"));
 });
+
+const doJadwal = () => sjCariShipment((document.getElementById("dnShipmentPick") || {}).value);
+/* Jenis DO diganti: jadwal buku lain (Export / Local Sale) dilepas berikut
+   isian yang datang darinya; Lokal <-> Retur memakai jadwal yang sama. */
+function doGantiJenis() {
+  dnLepasJadwalLain("#dnShipmentPick", ["receiver", "address", "vehicle", "totalNote", "poNo"]);
+  const s = !doEkspor() && doJadwal();
+  if (s) doIsiMobil(s);
+}
+// Ke Input Manual: isian yang masih kosong dimulai dari jadwal yang tadi dipilih
+function doSalinDariJadwal() {
+  const s = doJadwal();
+  if (!s) return;
+  const nomor = doIsian("reference");
+  if (nomor && !nomor.value.trim()) nomor.value = dnInvoiceDoDaftar({ shipmentId: s.id }).join("\n");
+  if (!doLinesBersih(doLines).length) setDoLines(sjBarisKetik(s));
+}
+/* DO LOKAL DITAUTKAN KE JADWAL: penerima, alamatnya (yang sudah dikenal,
+   invoice-pihak.js), nomor mobil & Total Kemasan (Total Package) terisi --
+   hanya yang kosong atau masih isian mesin -- lalu PO No. & alamat dari
+   CIPL jadwal itu bila nomornya sudah terbit. DO Export: penerimanya kerap
+   gudang / forwarder, jadi tetap diketik. */
+// Retur: tanpa nomor mobil jadwalnya -- itu mobil pengiriman pertamanya
+const doIsiMobil = (s) => dnIsiOtomatis(doPanel(), "vehicle", doIsian("doKind").value === "Retur" ? "" : teksIsi(s.vehicleNo));
+async function doIsiDariCipl(s) {
+  const { data: baris, error } = await supabaseClient
+    .from("document_numbers")
+    .select("payload")
+    .in("doc_type", dnSemuaDeret("invoice"))
+    .filter("payload->>shipmentId", "eq", String(s.id))
+    .order("created_at", { ascending: false })
+    .limit(1);
+  const p = !error && baris && baris[0] && baris[0].payload;
+  // Jenis DO atau jadwalnya sudah diganti selama menunggu
+  if (!p || doEkspor() || String((doJadwal() || {}).id) !== String(s.id)) return;
+  const isi = { poNo: ciplPoPasangan(p).map((x) => x.no).join(", "), address: p.consigneeAddress };
+  Object.keys(isi).forEach((k) => isi[k] && dnIsiOtomatis(doPanel(), k, isi[k]));
+}
+document.addEventListener("change", (e) => {
+  if (!e.target || e.target.id !== "dnShipmentPick" || doEkspor()) return;
+  const s = doJadwal();
+  if (!s) return;
+  const pihak = invPihakDikenal(s.party) || {};
+  const isi = { receiver: teksIsi(s.party), address: pihak.alamat, totalNote: teksIsi(s.package) };
+  Object.keys(isi).forEach((k) => dnIsiOtomatis(doPanel(), k, isi[k]));
+  doIsiMobil(s);
+  doIsiDariCipl(s).catch((err) => console.warn("CIPL jadwal ini tidak terbaca:", err));
+});
+
+/* PENERIMA: dropdown customer Master Data -- DO Lokal & Lokal Retur customer
+   Local, DO Export customer Export. Alamat Tujuan terisi begitu namanya
+   dipilih / selesai diketik; dipilih dari daftarnya: alamat yang diketik
+   sendiri pun diganti. */
+(function doPasangPenerima() {
+  const nama = doIsian("receiver");
+  if (!nama) return;
+  const isiAlamat = () => {
+    const pihak = invPihakDikenal(nama.value);
+    if (pihak) dnIsiOtomatis(doPanel(), "address", pihak.alamat);
+  };
+  pasangPilihPihak(nama, {
+    daftar: () => masterNama("customer", doEkspor() ? "Export" : "Lokal"),
+    ejaan: (v) => masterEjaanNama("customer", v),
+    dipilih: () => {
+      if (!invPihakDikenal(nama.value)) return;
+      doIsian("address").value = "";
+      isiAlamat();
+    },
+  });
+  nama.addEventListener("change", isiAlamat);
+})();
 
 /* SERI NOMOR: EXIM memilih (bawaan EXIM = deret Export / Lokal); peran
    lain terkunci ke deretnya sendiri (kotaknya disembunyikan, auth.css). */
@@ -93,8 +151,8 @@ function doPilihSeri(label) {
   sel.value = label;
   return true;
 }
-/* Dipanggil saat tab dibuka & form dikosongkan. Peran selain EXIM: Export
-   langsung Input Manual, kecuali jadwalnya sudah dipilih. */
+/* Dipanggil saat tab dibuka & form dikosongkan. Peran selain EXIM: langsung
+   Input Manual, kecuali jadwalnya sudah dipilih. */
 let doPernahDibuka = false;
 function doTerapkanSeri(reset) {
   if (typeof canEdit !== "function" || canEdit()) return;
@@ -123,9 +181,8 @@ function renderDoLines() {
   if (!body) return;
   if (!doLines.length) doLines = [doLineBaru()];
 
-  // Export (manual): keterangannya = kolom Package cetakannya
-  const ekspor = typeof DOCNUM_SUBTYPES !== "undefined" && doEkspor();
-  const lKet = ekspor ? tt("Kemasan", "Package") : t("f.keterangan");
+  // item.ket = kolom Package (Export) / PACKAGES (Lokal) cetakannya
+  const lKet = tt("Kemasan", "Packages");
   body.innerHTML = doLines
     .map(
       (b, i) => `
@@ -134,7 +191,7 @@ function renderDoLines() {
         <td class="fl-desc"><input type="text" data-dl-f="nama" value="${escapeAttr(b.nama || "")}" placeholder="${escapeAttr(t("f.nama.barang"))}" aria-label="${escapeAttr(t("f.nama.barang"))}"></td>
         <td class="fl-rate fl-qty" data-label="${escapeAttr(t("f.qty"))}"><input type="text" data-dl-f="qty" inputmode="decimal" value="${escapeAttr(b.qty || "")}" placeholder="0" aria-label="${escapeAttr(t("f.qty"))}"></td>
         <td class="fl-rate fl-sat" data-label="${escapeAttr(t("f.satuan"))}"><input type="text" data-dl-f="satuan" value="${escapeAttr(b.satuan || "")}" placeholder="PCS" aria-label="${escapeAttr(t("f.satuan"))}"></td>
-        <td class="fl-ket" data-label="${escapeAttr(lKet)}"><input type="text" data-dl-f="ket" value="${escapeAttr(b.ket || "")}"${ekspor ? ' placeholder="1 BOX"' : ""} aria-label="${escapeAttr(lKet)}"></td>
+        <td class="fl-ket" data-label="${escapeAttr(lKet)}"><input type="text" data-dl-f="ket" value="${escapeAttr(b.ket || "")}" placeholder="1 BOX" aria-label="${escapeAttr(lKet)}"></td>
         <td class="fl-act">
           <button type="button" class="rm-row" data-dl-del="${i}" title="${escapeAttr(t("f.hapus.baris"))}">
             <i class="bi bi-x-lg"></i>
@@ -152,10 +209,13 @@ function setDoLines(lines) {
 }
 
 /* Surat jalan tersimpan dibuka untuk diubah (mulaiUbahDocNum). DO Lokal
-   lama: No. Invoice semua barangnya disatukan ke isian di kepala surat. */
+   lama (sebelum bisa ditautkan) selalu diketik; No. Invoice semua barangnya
+   disatukan ke isian di kepala surat. */
 function doMuatPayload(p) {
-  const nomor = doIsian("reference");
-  if (nomor && p.doKind === "Lokal") nomor.value = dnInvoiceDoDaftar(p).join("\n");
+  if (sjLokal(p.doKind) && !p.shipmentId) {
+    doIsian("itemManual").value = "ya";
+    doIsian("reference").value = dnInvoiceDoDaftar(p).join("\n");
+  }
   setDoLines(p.items || []);
 }
 

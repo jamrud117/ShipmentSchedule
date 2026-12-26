@@ -661,8 +661,8 @@ function applyImportedBcData(parsed) {
   put("fDocNo", f.docNo);
   put("fDocDate", f.docDate);
   put("fParty", resolvePartyForActiveMode(f));
-  // Ejaan lain dari nama yang sudah ada di daftar Shipper/Buyer disamakan (pilih-pihak.js)
-  if (typeof samakanNamaPihakForm === "function") samakanNamaPihakForm();
+  // Ejaan lain dari nama yang sudah dikenal disamakan (pihak-jadwal.js)
+  samakanNamaPihakForm();
   /* Invoice & Packing List -- satu atau beberapa (entriInvoiceImpor);
      diterapkan di bawah, sesudah Data PIB/PEB (terapkanInvoiceImpor). */
   const entriInvoice = entriInvoiceImpor(f, src);
@@ -798,6 +798,8 @@ function applyImportedBcData(parsed) {
     if (setImportSelect("fIncoterm", f.incoterm, src, notes, "Kode incoterm"))
       filled++;
   }
+  // Yang tidak dibawa dokumennya: dari Master Data perusahaan itu
+  isiDariMaster(true);
   // Sesudah moda, kapal & pelabuhan terisi: ETA otomatis dihitung dari isian yang sudah lengkap
   filled += terapkanTanggalDokumen(f, src, notes);
 
