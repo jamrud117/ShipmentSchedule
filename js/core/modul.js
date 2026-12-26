@@ -173,8 +173,15 @@ const MODUL_TUNDA_HALAMAN = new Set(["form", "checker", "docnum", "nameplate", "
    dibuka. */
 const MODUL_PANDUAN = ["js/features/panduan-gambar.js", "js/features/panduan-isi.js", "js/views/panduan-view.js"];
 
+/* LAPORAN BERAT MOLD (Upload di halaman Berat per box): pembaca tulisan tangan,
+   form tiruannya & jendela reviewnya hanya dipakai di sana, jadi baru diunduh
+   begitu menunya dipilih. Pembacanya sendiri (bobot jaringan ±0,6 MB) dimuat
+   pekerja js/import/laporan-pekerja.js, bukan halaman. */
+const MODUL_LAPORAN = ["js/import/laporan-berat.js", "js/features/laporan-berat-nilai.js", "js/features/laporan-berat-form.js", "js/features/laporan-berat-review.js"];
+
 let modulTundaJanji = null;
 let modulPanduanJanji = null;
+let modulLaporanJanji = null;
 /* Sudah termuat? Penanda: fungsi dari berkas TERAKHIR di daftar (dijalankan
    berurutan, jadi semua sebelumnya juga sudah). Juga benar bila modulnya
    dimuat cara lain (rangkaian uji memuat semuanya sekaligus). */
@@ -231,6 +238,8 @@ const pasangGaya = (href) =>
     document.head.appendChild(el);
   });
 const muatModulPanduan = () => (modulPanduanJanji = modulPanduanJanji || Promise.all([pasangGaya("css/panduan.css"), pasangSkrip(MODUL_PANDUAN)]));
+const muatModulLaporan = () =>
+  typeof lbrDariBerkas === "function" ? Promise.resolve(true) : (modulLaporanJanji = modulLaporanJanji || Promise.all([pasangGaya("css/laporan-berat.css"), pasangSkrip(MODUL_LAPORAN)]));
 
 /* Pemuat modul yang masih kurang untuk menggambar sebuah halaman; null =
    sudah siap (router, form-router.js & layar pembuka, session.js). */

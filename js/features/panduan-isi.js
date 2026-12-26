@@ -388,10 +388,22 @@ const PANDUAN_ISI = [
         teks: ["Buka dari menu titik tiga invoice, <b>Berat per Box &amp; Name Plate</b>.", "Open it from the invoice's three-dot menu, <b>Weight per Box &amp; Name Plate</b>."],
         langkah: [
           ["Isi berat tiap box. Penjumlahan boleh ditulis apa adanya, misalnya 700+38.", "Enter the weight of each box. You can write a sum as it is, such as 700+38."],
-          ["<b>Upload Excel</b> mengisi semuanya dari buku kerja CIPL.", "<b>Upload Excel</b> fills everything in from a CIPL workbook."],
+          ["<b>Upload</b> mengisi semuanya sekaligus, dari laporan berat tulisan tangan atau dari Excel.", "<b>Upload</b> fills everything in at once, from the handwritten weight report or from Excel."],
           ["Cetak name plate di kertas A3.", "Print the name plates on A3 paper."],
           ["Tekan <b>Simpan</b>, atau <kbd>Ctrl</kbd> <kbd>S</kbd>.", "Press <b>Save</b>, or <kbd>Ctrl</kbd> <kbd>S</kbd>."],
         ],
+      },
+      {
+        id: "laporan-berat", judul: ["Mengisi Berat dari Laporan Produksi", "Filling In Weights from the Production Report"], foto: "laporan-berat", tab: "invoice", ubah: true,
+        teks: ["Tekan <b>Upload</b>, pilih <b>Laporan Berat</b>, lalu pilih PDF atau foto form Data Berat Mold. Tiap halaman dibaca dan ditampilkan di form yang sama, supaya bisa diperiksa sebelum masuk ke tabel.", "Press <b>Upload</b>, choose <b>Weight Report</b>, then pick the PDF or photo of the Data Berat Mold form. Each page is read and shown on the same form, so you can check it before it goes into the table."],
+        langkah: [
+          ["Pastikan <b>Box</b>-nya benar. Load index seperti 96V atau 98Y di laporan diabaikan.", "Make sure the <b>Box</b> is right. A load index such as 96V or 98Y on the report is ignored."],
+          ["Angka bertanda biru tulisannya kurang jelas. Klik untuk melihat tulisan aslinya, lalu betulkan atau tekan <kbd>Enter</kbd>.", "Numbers marked blue are hard to read. Click one to see the original handwriting, then correct it or press <kbd>Enter</kbd>."],
+          ["Total yang distabilo jingga salah hitung. Angka yang benar ada di sebelahnya.", "Totals highlighted in orange were added up wrong. The correct figure is next to them."],
+          ["<b>Cetak Koreksi</b> menyiapkan form itu untuk pembuat laporannya. Untuk PDF, pilih Save as PDF.", "<b>Print Corrections</b> prepares that form for whoever wrote the report. For a PDF, choose Save as PDF."],
+          ["<b>Setuju &amp; Lanjut</b> sampai laporan terakhir, lalu <b>Terapkan ke Tabel</b>.", "<b>Approve &amp; Next</b> until the last report, then <b>Apply to the Table</b>."],
+        ],
+        tips: ["Tabelnya selalu memakai hitungan yang benar, juga bila total di laporannya salah.", "The table always uses the correct sums, even when a total on the report is wrong."],
       },
       {
         id: "surat-jalan", judul: ["Membuat Surat Jalan", "Creating a Delivery Note"], foto: "form-sj", tab: "do",

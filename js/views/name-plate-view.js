@@ -11,11 +11,15 @@
    langsung. Hitungan, cetakan & Excel: features/name-plate.js.
 
    MENGISI SECEPAT MUNGKIN
-     - UPLOAD EXCEL (tombol di kepala tabel, atau berkasnya diseret ke
-       panel tabel): buku kerja CIPL Kumho -- tabel berat di lembar PL --
+     - UPLOAD -> LAPORAN BERAT: PDF hasil scan / foto form "Data Berat Mold"
+       yang ditulis tangan di produksi. Dibaca, dicocokkan ke box-nya,
+       direview dulu, baru diterapkan (features/laporan-berat-review.js,
+       diunduh saat menunya dipilih).
+     - UPLOAD -> EXCEL: buku kerja CIPL Kumho -- tabel berat di lembar PL --
        atau tabel berat dari produksi; tabelnya dicari sendiri di semua
-       lembar (npXlTabelBerat) lalu diisikan seperti tempelan. Isian yang
-       sudah diketik & akan berubah ditanyakan dulu.
+       lembar (npXlTabelBerat) lalu diisikan seperti tempelan.
+       Kedua jenis berkas bisa juga diseret ke panel tabel. Isian yang
+       sudah diketik & akan berubah ditanyakan dulu (npPakaiIsian).
      - Tabel berat dari produksi biasanya sudah ada di Excel: salin
        blok selnya (boleh dengan baris judulnya, boleh seluruh kolom
        Carton No. s.d. FINISHED DATE OF PRODUCTION) lalu tempel di kotak
@@ -485,13 +489,12 @@ function npGambarAksi(model) {
   if (cetak) cetak.disabled = !tampil || !model.total.plat || npHal.sibuk;
   const unggah = npEl("btnNpUnggah");
   if (unggah) {
-    unggah.hidden = !ubah;
-    unggah.disabled = !!(npHal.sibuk || npHal.mengunggah || npHal.diubahLain === "hapus");
-    const isi = npHal.mengunggah
-      ? `<i class="bi bi-arrow-repeat spin" aria-hidden="true"></i> <span>${escapeHtml(tt("Membaca…", "Reading…"))}</span>`
-      : '<i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i> <span>Upload Excel</span>';
-    if (unggah.innerHTML !== isi) unggah.innerHTML = isi;
+    unggah.parentElement.hidden = !ubah;
+    unggah.disabled = !tampil || !!(npHal.sibuk || npHal.mengunggah || npHal.diubahLain === "hapus");
+    unggah.querySelector("i").className = npHal.mengunggah ? "bi bi-arrow-repeat spin" : "bi bi-file-earmark-arrow-up";
+    unggah.querySelector("span").textContent = npHal.mengunggah ? tt("Membaca…", "Reading…") : "Upload";
   }
+  if (typeof lbrTombolLanjut === "function") lbrTombolLanjut();
   if (!status) return;
   if (!tampil) {
     status.className = "form-validity";
@@ -732,7 +735,15 @@ function npLaporIsi(hasil, asal) {
     catatan.length ? "warning" : "success");
 }
 
-/* ---------------- UPLOAD EXCEL ----------------
+/* ---------------- UPLOAD ---------------- */
+
+// Jenis berkas di pemilih berkas, per pilihan menu Upload
+const NP_BERKAS = {
+  laporan: "application/pdf,.pdf,image/png,image/jpeg,image/webp,.png,.jpg,.jpeg,.webp",
+  excel: ".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12",
+};
+
+/* EXCEL
 
    Buku kerja CIPL Kumho menyimpan tabel berat di lembar PL, di kanan
    Packing List-nya (M31:W45: Carton No. | Pattern | Size | Mold No |
@@ -827,19 +838,54 @@ function npXlTabelBerat(wb) {
   return hasil.length > 1 ? { lembar: ws.name, baris: hasil } : null;
 }
 
-const npAdaPerubahanIsian = (lama, baru) => lama.some((x, i) => NP_ISIAN.some((k) => npTeks(x[k]) && npTeks(x[k]) !== npTeks((baru[i] || {})[k])));
+/* Isian baru (Excel, laporan berat) menggantikan isian halaman. Yang SUDAH
+   diketik dan akan berubah ditanyakan dulu; tabel kosong langsung diisi. */
+function npPakaiIsian(baru, { sumber, berkas, selesai }) {
+  const terapkan = () => {
+    npHal.isian = baru.map((x) => Object.assign({}, x));
+    npTandaiKotor();
+    npGambar();
+    selesai();
+  };
+  const n = npHal.isian.filter((x, i) => NP_ISIAN.some((k) => npTeks(x[k]) && npTeks(x[k]) !== npTeks((baru[i] || {})[k]))).length;
+  if (!n) return terapkan();
+  showConfirm(
+    {
+      teks: tt(`${n} baris di halaman ini sudah berisi berat atau tanggal yang berbeda dari ${sumber}. Isian lamanya diganti.`,
+        `${n} row(s) on this page already have weights or dates that differ from ${sumber}. The old values are replaced.`),
+      rincian: [[tt("Berkas", "File"), berkas]],
+    },
+    terapkan,
+    { title: tt("Ganti Isian yang Sudah Ada?", "Replace the Existing Values?"), confirmText: tt("Ganti Isian", "Replace Values"), tone: "warning", icon: "bi-file-earmark-arrow-up" },
+  );
+}
 
-async function npUnggahExcel(berkas) {
-  if (!berkas || !npHal || !npHal.row || npHal.sibuk || npHal.mengunggah) return;
+/* Berkas dari menu Upload atau yang diseret ke panel tabel: Excel langsung
+   diisikan, PDF & gambar = laporan berat (dibaca lalu direview dulu). */
+async function npUnggah(daftar) {
+  if (!daftar.length || !npHal || !npHal.row || npHal.sibuk || npHal.mengunggah || !npIsiTampil(npModelHalaman())) return;
   if (!npBolehUbah()) {
     showToast(tt("Mengisi tabel berat khusus EXIM.", "Filling in the weight table is EXIM only."), "warning");
     return;
   }
-  if (!npIsiTampil(npModelHalaman())) return;
-  if (!/\.(xlsx|xlsm)$/i.test(berkas.name || "")) {
-    showToast(tt(`${berkas.name || "Berkas itu"} bukan berkas Excel .xlsx.`, `${berkas.name || "That file"} is not an .xlsx Excel file.`), "warning");
+  const excel = daftar.find((f) => /\.(xlsx|xlsm)$/i.test(f.name || ""));
+  if (excel) return npUnggahExcel(excel);
+  const laporan = daftar.filter((f) => /\.pdf$/i.test(f.name || "") || f.type === "application/pdf" || ocrAdalahGambar(f)), id = npHal.id;
+  if (!laporan.length) {
+    showToast(tt(`${daftar[0].name} tidak bisa dipakai. Pilih PDF atau foto laporan berat, atau Excel .xlsx.`, `${daftar[0].name} can't be used. Choose a PDF or photo of the weight report, or an .xlsx Excel file.`), "warning");
     return;
   }
+  try {
+    await muatModulLaporan();
+  } catch (err) {
+    console.error(err);
+    modulTundaGagal();
+    return;
+  }
+  if (npHal && npHal.id === id) lbrDariBerkas(laporan); // selagi modulnya diunduh halamannya bisa sudah ditinggalkan
+}
+
+async function npUnggahExcel(berkas) {
   npHal.mengunggah = true;
   npGambarAksi(npModelHalaman());
   try {
@@ -856,30 +902,14 @@ async function npUnggahExcel(berkas) {
       return;
     }
     const asal = { berkas: berkas.name, lembar: tabel.lembar };
-    /* Dicoba dulu pada salinan: isian yang SUDAH diketik dan akan berubah
-       ditanyakan sebelum ditimpa -- tabel kosong langsung diisi. */
-    const lama = npHal.isian.map((x) => Object.assign({}, x));
+    // Diisikan ke salinannya dulu: isian halaman baru berubah lewat npPakaiIsian
+    const lama = npHal.isian;
+    npHal.isian = lama.map((x) => Object.assign({}, x));
     const hasil = npTerapkanTempelan(tabel.baris, 0, NP_KOLOM_KETIK[0]);
-    const baru = npHal.isian.map((x) => Object.assign({}, x));
-    const terapkan = () => {
-      npHal.isian = baru.map((x) => Object.assign({}, x));
-      if (hasil.terisi) npTandaiKotor();
-      npGambar();
-      npLaporIsi(hasil, asal);
-    };
-    if (!npAdaPerubahanIsian(lama, baru)) return terapkan();
+    const baru = npHal.isian;
     npHal.isian = lama;
-    npGambar();
-    const n = lama.filter((x, i) => NP_ISIAN.some((k) => npTeks(x[k]) && npTeks(x[k]) !== npTeks((baru[i] || {})[k]))).length;
-    showConfirm(
-      {
-        teks: tt(`${n} baris di halaman ini sudah berisi berat atau tanggal yang berbeda dari berkas Excel-nya. Isian lamanya diganti.`,
-          `The Excel file has different weights or dates for ${n} row(s) on this page. The old values are replaced.`),
-        rincian: [[tt("Berkas", "File"), berkas.name]],
-      },
-      terapkan,
-      { title: tt("Ganti dengan Isian Excel?", "Replace with the Excel Values?"), confirmText: tt("Ganti Isian", "Replace Values"), tone: "warning", icon: "bi-file-earmark-arrow-up" },
-    );
+    if (!hasil.terisi) return npLaporIsi(hasil, asal);
+    npPakaiIsian(baru, { sumber: tt("berkas Excel-nya", "the Excel file"), berkas: berkas.name, selesai: () => npLaporIsi(hasil, asal) });
   } catch (err) {
     console.error(err);
     showToast(err && err.berkasRusak ? err.message : tt(`Berkas Excel tidak bisa dibaca: ${sebabGalat(err)}.`, `The Excel file could not be read: ${sebabGalat(err)}.`), "danger");
@@ -1098,42 +1128,32 @@ function npJadwalBerubah(berubah, penuh) {
   if (simpan) simpan.addEventListener("click", npSimpan);
   const cetak = npEl("btnNpCetak");
   if (cetak) cetak.addEventListener("click", npCetak);
-  // Upload Excel: tombol membuka pemilih berkas; berkas yang sama boleh dipilih lagi
+  // Menu Upload membuka pemilih berkas sesuai pilihannya; berkas yang sama boleh dipilih lagi
   const berkas = npEl("npBerkas");
-  const unggah = npEl("btnNpUnggah");
-  if (unggah && berkas) unggah.addEventListener("click", () => berkas.click());
-  if (berkas) {
+  const unggah = npEl("npUnggah");
+  if (unggah && berkas) {
+    unggah.addEventListener("click", (e) => {
+      const pilih = e.target.closest("[data-np-unggah]");
+      if (!pilih) return;
+      berkas.accept = NP_BERKAS[pilih.dataset.npUnggah];
+      berkas.click();
+    });
     berkas.addEventListener("change", () => {
-      const f = berkas.files && berkas.files[0];
+      const daftar = Array.from(berkas.files || []);
       berkas.value = "";
-      if (f) npUnggahExcel(f);
+      npUnggah(daftar);
     });
   }
+  const lanjutLaporan = npEl("btnNpLanjutLaporan");
+  if (lanjutLaporan) lanjutLaporan.addEventListener("click", () => lbrTampilkan());
   const bantuan = npEl("btnNpBantuan");
   if (bantuan) bantuan.addEventListener("click", npBukaPanduan);
-  /* Berkas Excel diseret ke panel tabel = Upload Excel (EXIM, tabel tampil).
-     Hanya seretan BERKAS yang ditandai -- teks yang diseret dibiarkan. */
-  const panel = tabel && tabel.closest(".np-panel");
-  if (panel) {
-    const adaBerkas = (e) => !!(e.dataTransfer && [...(e.dataTransfer.types || [])].includes("Files"));
-    const boleh = () => !!(npHal && npHal.row && npBolehUbah() && !npHal.sibuk && !npHal.mengunggah);
-    ["dragenter", "dragover"].forEach((jenis) => panel.addEventListener(jenis, (e) => {
-      if (!adaBerkas(e) || !boleh()) return;
-      e.preventDefault();
-      e.dataTransfer.dropEffect = "copy";
-      panel.classList.add("is-seret");
-    }));
-    panel.addEventListener("dragleave", (e) => {
-      if (!panel.contains(e.relatedTarget)) panel.classList.remove("is-seret");
-    });
-    panel.addEventListener("drop", (e) => {
-      panel.classList.remove("is-seret");
-      if (!adaBerkas(e) || !boleh()) return;
-      e.preventDefault();
-      const f = e.dataTransfer.files && e.dataTransfer.files[0];
-      if (f) npUnggahExcel(f);
-    });
-  }
+  // Berkas diseret ke panel tabel = Upload (EXIM, tabel tampil)
+  pasangZonaLepas(tabel && tabel.closest(".np-panel"), {
+    teks: () => tt("Lepas laporan berat (PDF atau foto) atau Excel di sini", "Drop the weight report (PDF or photo) or the Excel file here"),
+    boleh: () => !!(npHal && npHal.row && npBolehUbah() && !npHal.sibuk && !npHal.mengunggah),
+    lepas: npUnggah,
+  });
   const kabar = npEl("npKabar");
   if (kabar) {
     kabar.addEventListener("click", (e) => {

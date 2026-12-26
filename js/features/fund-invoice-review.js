@@ -781,10 +781,12 @@ function drSisipBaris(butir, idx) {
 /* ZOOM YANG BISA DIGESER: gambar yang diperbesar diseret dengan tetikus
    (seperti peta) -- nomor invoice di pojok atas, TOTAL di bawah, tanpa
    mencari bilah gulir mendatar. Klik dua kali = perbesar / perkecil TEPAT
-   di titik yang diklik. Sentuhan tetap menggulir biasa (overflow: auto). */
-function drAturZoom(hidup, titik) {
-  const pratinjau = drEl("danaReviewBadan") && drEl("danaReviewBadan").querySelector(".dr-pratinjau");
-  const wadah = drEl("drHalaman");
+   di titik yang diklik. Sentuhan tetap menggulir biasa (overflow: auto).
+   `badan` = isi jendela reviewnya: dipakai Review Split Invoice di sini &
+   Review Laporan Berat (laporan-berat-review.js). */
+function drAturZoom(badan, hidup, titik) {
+  const pratinjau = badan.querySelector(".dr-pratinjau");
+  const wadah = badan.querySelector(".dr-halaman");
   if (!pratinjau || !wadah) return;
   // Titik yang dipertahankan: yang diklik, atau tengah bidang yang sedang tampil
   const r = wadah.getBoundingClientRect();
@@ -806,7 +808,7 @@ function drAturZoom(hidup, titik) {
 function drPasangGeser(badan) {
   let seret = null;
   badan.addEventListener("pointerdown", (e) => {
-    const wadah = e.target.closest && e.target.closest("#drHalaman");
+    const wadah = e.target.closest && e.target.closest(".dr-halaman");
     if (!wadah || e.button !== 0 || e.pointerType !== "mouse" || !wadah.closest(".dr-pratinjau.is-zoom")) return;
     seret = { wadah, x: e.clientX, y: e.clientY, kiri: wadah.scrollLeft, atas: wadah.scrollTop, id: e.pointerId };
     wadah.setPointerCapture(e.pointerId);
@@ -826,9 +828,9 @@ function drPasangGeser(badan) {
   badan.addEventListener("pointerup", lepas);
   badan.addEventListener("pointercancel", lepas);
   badan.addEventListener("dblclick", (e) => {
-    if (!e.target.closest || !e.target.closest("#drHalaman .dr-kanvas")) return;
+    if (!e.target.closest || !e.target.closest(".dr-halaman .dr-kanvas")) return;
     const pratinjau = e.target.closest(".dr-pratinjau");
-    drAturZoom(!pratinjau.classList.contains("is-zoom"), { x: e.clientX, y: e.clientY });
+    drAturZoom(badan, !pratinjau.classList.contains("is-zoom"), { x: e.clientX, y: e.clientY });
   });
 }
 
@@ -1017,7 +1019,7 @@ function drSetelahUbahIsian(k) {
     const butir = drItem();
     const t0 = e.target;
     if (t0.closest("[data-dr-zoom]")) {
-      drAturZoom(!badan.querySelector(".dr-pratinjau").classList.contains("is-zoom"));
+      drAturZoom(badan, !badan.querySelector(".dr-pratinjau").classList.contains("is-zoom"));
       return;
     }
     if (!butir || butir.status !== "tunggu") return;

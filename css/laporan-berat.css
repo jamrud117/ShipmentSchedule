@@ -1,0 +1,169 @@
+/* ==================================================================
+   REVIEW LAPORAN BERAT MOLD (#npLaporanModal, js/features/
+   laporan-berat-review.js) -- diunduh bersama modulnya (MODUL_LAPORAN,
+   js/core/modul.js)
+
+   Kerangkanya gaya Review Split Invoice (.dr-*, css/docnum.css): gambar
+   laporan di kiri, isiannya di kanan. Di sini hanya yang khusus laporan
+   berat. Gaya form tiruannya sendiri di LBF_GAYA (laporan-berat-form.js)
+   karena ikut ditulis ke dokumen cetaknya.
+================================================================== */
+
+/* Box laporan ini: label & pilihannya sebaris */
+.lbr-box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.lbr-box .form-select {
+  flex: 1;
+  min-width: 0;
+  font-weight: 600;
+}
+
+/* Nama kotak di daftar pemeriksaan = tautan ke kotaknya di form */
+.lbr-tuju {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  text-align: start;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.dr-cek--cek {
+  background: var(--s-info-bg);
+  color: var(--ts-info);
+}
+
+/* Langkah yang totalnya salah hitung: titik jingga stabilo */
+.dr-langkah-butir.lbr-salah {
+  position: relative;
+}
+.dr-langkah-butir.lbr-salah::after {
+  content: "";
+  position: absolute;
+  top: -3px;
+  right: 2px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: #ff9100;
+}
+.dr-langkah:has(.lbr-salah) {
+  padding-top: 3px;
+}
+.lbr-semua {
+  flex-shrink: 0;
+  height: 30px;
+  margin-left: auto;
+  padding: 0 12px;
+  font-size: var(--t-sm);
+  white-space: nowrap;
+}
+
+/* ---- Gambar laporan ---- */
+.lbr-kertas {
+  position: relative;
+  flex-shrink: 0;
+}
+.lbr-kertas img {
+  display: block;
+  width: 100%;
+  height: auto;
+  user-select: none;
+}
+/* Kotak yang sedang dipilih di form, ditunjuk di gambarnya */
+.lbr-tunjuk {
+  position: absolute;
+  border: 2px solid #2563eb;
+  border-radius: 4px;
+  box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.22);
+  pointer-events: none;
+}
+
+/* ---- Form: di layar sempit digulir mendatar, tidak dikecilkan sampai tak terbaca ---- */
+.lbr-form {
+  overflow-x: auto;
+  border: 1px solid var(--n-200);
+  border-radius: var(--r-md);
+}
+.lbr-form-isi {
+  position: relative;
+  min-width: 600px;
+}
+/* Potongan tulisan aslinya, di bawah kotak yang dipilih */
+.lbr-intip {
+  position: absolute;
+  z-index: 2;
+  width: max-content;
+  max-width: min(420px, calc(100vw - 72px));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  border: 1px solid var(--n-200);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  box-shadow: 0 10px 28px rgba(10, 27, 51, 0.24);
+  font-size: var(--t-xs);
+  color: var(--ink);
+}
+.lbr-intip[hidden] {
+  display: none;
+}
+.lbr-intip-gambar {
+  border-radius: var(--r-sm);
+  background-repeat: no-repeat;
+}
+.lbr-intip-aksi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.lbr-intip-aksi .btn-quiet {
+  height: 30px;
+  padding: 0 10px;
+  font-size: var(--t-sm);
+}
+.lbr-intip-aksi small {
+  color: var(--n-500);
+}
+
+/* ---- Ringkasan ---- */
+.lbr-ringkasan {
+  max-width: 980px;
+}
+.lbr-ringkasan p {
+  margin: 0;
+}
+.lbr-tabel-wrap {
+  overflow-x: auto;
+}
+.lbr-tabel-wrap td,
+.lbr-tabel-wrap th {
+  white-space: nowrap;
+}
+.lbr-tabel-wrap .lbr-angka {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.lbr-ket {
+  padding: 3px 8px;
+  border-radius: var(--r-sm);
+  color: var(--ts-ok);
+  font-weight: 600;
+}
+.is-lewat .lbr-ket {
+  color: inherit;
+}
+.lbr-ket.is-salah {
+  background: rgba(255, 145, 0, 0.24);
+  color: var(--ink);
+}

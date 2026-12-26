@@ -4538,7 +4538,8 @@ Kode Pos: 45193</textarea>
                 <i class="bi bi-box-seam" aria-hidden="true"></i>
                 <span data-en="Weight per box">Berat per box</span>
               </h2>
-              <!-- Upload Excel (khusus EXIM, name-plate-view.js) & tombol ?
+              <!-- Upload (khusus EXIM, name-plate-view.js): menu yang sama
+                   bentuknya dengan Upload di Pengajuan Dana, & tombol ?
                    pembuka "Cara kerja" -- pengganti kalimat petunjuk panjang. -->
               <div class="np-bar-aksi">
                 <!-- Cari baris (Ctrl+F): hanya baris yang cocok yang tampil (name-plate-view.js) -->
@@ -4551,14 +4552,38 @@ Kode Pos: 45193</textarea>
                   <span class="np-cari-jumlah" id="npCariJumlah" aria-live="polite"></span>
                   <button type="button" class="search-clear" data-cari-hapus title="Kosongkan Pencarian" data-en-title="Clear search" aria-label="Kosongkan pencarian" data-en-aria="Clear search"><i class="bi bi-x-lg"></i></button>
                 </div>
-                <button type="button" class="btn btn-form-cancel btn-sm np-unggah" id="btnNpUnggah"
-                        title="Isi tabel dari Excel CIPL Kumho atau tabel berat dari produksi"
-                        data-en-title="Fill the table from the Kumho CIPL workbook / production weight table (.xlsx)">
-                  <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
-                  <span>Upload Excel</span>
-                </button>
-                <input type="file" id="npBerkas" class="d-none" tabindex="-1" aria-hidden="true"
-                       accept=".xlsx,.xlsm,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel.sheet.macroEnabled.12" />
+                <!-- Review laporan berat yang ditutup sebelum diterapkan: dibuka lagi dari sini -->
+                <button type="button" class="btn-quiet dn-review-lanjut d-none" id="btnNpLanjutLaporan"></button>
+                <div class="dropdown dn-impor" id="npUnggah">
+                  <button type="button" class="btn-import-excel dn-impor-tombol" id="btnNpUnggah" data-bs-toggle="dropdown" aria-expanded="false"
+                          title="Isi tabel dari laporan berat (PDF atau foto) atau dari Excel. Berkasnya bisa juga diseret ke tabel ini."
+                          data-en-title="Fill the table from the weight report (PDF or photo) or from Excel. You can also drag the files onto this table.">
+                    <i class="bi bi-file-earmark-arrow-up" aria-hidden="true"></i>
+                    <span>Upload</span>
+                    <i class="bi bi-chevron-down dn-impor-panah" aria-hidden="true"></i>
+                  </button>
+                  <ul class="dropdown-menu dropdown-menu-end dn-impor-menu">
+                    <li>
+                      <button type="button" class="dropdown-item dn-impor-pilih" data-np-unggah="laporan">
+                        <i class="bi bi-clipboard2-check" aria-hidden="true"></i>
+                        <span class="dn-impor-teks">
+                          <b data-en="Weight Report">Laporan Berat</b>
+                          <small data-en="PDF or photo of the handwritten Data Berat Mold form, reviewed before it is applied">PDF atau foto form Data Berat Mold tulisan tangan, direview dulu sebelum diterapkan</small>
+                        </span>
+                      </button>
+                    </li>
+                    <li>
+                      <button type="button" class="dropdown-item dn-impor-pilih" data-np-unggah="excel">
+                        <i class="bi bi-file-earmark-spreadsheet" aria-hidden="true"></i>
+                        <span class="dn-impor-teks">
+                          <b>Excel</b>
+                          <small data-en="Kumho CIPL workbook or the production weight table (.xlsx)">Excel CIPL Kumho atau tabel berat dari produksi (.xlsx)</small>
+                        </span>
+                      </button>
+                    </li>
+                  </ul>
+                </div>
+                <input type="file" id="npBerkas" class="d-none" tabindex="-1" aria-hidden="true" multiple />
                 <button type="button" class="np-bantuan" id="btnNpBantuan"
                         aria-label="Cara kerja" data-en-aria="How it works"
                         title="Cara kerja" data-en-title="How it works"
@@ -6452,6 +6477,33 @@ Kode Pos: 45193</textarea>
       </div>
     </div>
 
+    <!-- REVIEW LAPORAN BERAT MOLD (js/features/laporan-berat-review.js): tiap
+         halaman laporan direview satu per satu (gambar aslinya di kiri, form
+         yang sama rupanya di kanan) sebelum masuk ke tabel berat per box.
+         Rupanya sama dengan Review Split Invoice; isinya digambar JS. -->
+    <div class="modal fade" id="npLaporanModal" tabindex="-1" aria-labelledby="npLaporanJudul" data-bs-backdrop="static">
+      <div class="modal-dialog modal-xl modal-dialog-scrollable modal-fullscreen-lg-down dr-dialog">
+        <div class="modal-content">
+          <div class="dialog-head dr-kepala">
+            <div class="dialog-icon" aria-hidden="true"><i class="bi bi-clipboard2-check"></i></div>
+            <div class="dr-judul-wrap">
+              <h6 class="dialog-title" id="npLaporanJudul" data-en="Review Weight Report">Review Laporan Berat</h6>
+              <div class="dr-sub" id="npLaporanSub"></div>
+            </div>
+            <button type="button" class="dialog-tutup" data-bs-dismiss="modal" aria-label="Tutup" data-en-aria="Close" title="Tutup (Esc). Review yang belum diterapkan bisa dilanjutkan nanti" data-en-title="Close (Esc). You can continue the review later"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+          </div>
+          <nav class="dr-langkah" id="npLaporanLangkah" aria-label="Daftar laporan" data-en-aria="Report list"></nav>
+          <div class="modal-body dr-badan" id="npLaporanBadan"></div>
+          <div class="modal-footer dialog-foot dr-kaki">
+            <div class="dr-pesan" id="npLaporanPesan" role="status" aria-live="polite"></div>
+            <button type="button" class="btn-quiet" id="btnNpLapCetak"></button>
+            <button type="button" class="btn-quiet" id="btnNpLapLewati"></button>
+            <button type="button" class="btn btn-primary-navy" id="btnNpLapLanjut" data-pintasan="Mod+Enter"></button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- CARA KERJA halaman Berat per box & name plate (tombol ? di kepala
          tabel, name-plate-view.js). Isinya tetap, dua bahasa lewat data-en. -->
     <div class="modal fade" id="npPanduanModal" tabindex="-1" aria-labelledby="npPanduanJudul">
@@ -6469,8 +6521,8 @@ Kode Pos: 45193</textarea>
                 <span data-en="Enter Tread, Side, B/R and BOX in kg. A sum such as 126+127 works too. N/W and GW are worked out for you.">Isi Tread, Side, B/R, dan BOX dalam kg. Boleh penjumlahan, mis. 126+127. N/W dan GW dihitung sendiri.</span>
               </li>
               <li>
-                <b data-en="Faster: Upload Excel">Lebih cepat: Upload Excel</b>
-                <span data-en="Upload the Kumho CIPL Excel or the production weight table, or copy the table in Excel and paste it here (Ctrl+V). Rows are matched by Carton No.">Unggah Excel CIPL Kumho atau tabel berat dari produksi, atau salin tabelnya di Excel lalu tempel di sini (Ctrl+V). Barisnya dicocokkan lewat Carton No.</span>
+                <b data-en="Faster: Upload">Lebih cepat: Upload</b>
+                <span data-en="<b>Weight Report</b> reads the PDF or photo of the handwritten form and matches each page to its box by Size and Mold No. You review it first, and wrong totals are highlighted. <b>Excel</b> takes the Kumho CIPL or the production weight table; you can also copy it in Excel and paste it here (Ctrl+V)."><b>Laporan Berat</b> membaca PDF atau foto form tulisan tangan dan mencocokkan tiap halaman ke box-nya lewat Size dan No. Mold. Direview dulu, dan total yang salah hitung disorot. <b>Excel</b> menerima CIPL Kumho atau tabel berat dari produksi; boleh juga disalin di Excel lalu ditempel di sini (Ctrl+V).</span>
               </li>
               <li>
                 <b data-en="Same for every box">Sama untuk semua box</b>
