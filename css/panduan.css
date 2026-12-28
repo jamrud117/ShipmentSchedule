@@ -247,7 +247,7 @@
 }
 .pd-baca {
   display: grid;
-  grid-template-columns: 236px minmax(0, 940px);
+  grid-template-columns: 236px minmax(0, 1fr);
   gap: 48px;
 }
 .pd-menu {
@@ -379,14 +379,22 @@
   font-variant-numeric: tabular-nums;
 }
 .pd-teks {
-  max-width: 72ch;
+  max-width: 96ch;
   margin: 0;
 }
+/* --pd-w lebar asli gambarnya, --pd-r lebar : tingginya. Gambar disimpan sedikitnya 1,25x ukuran
+   aslinya: sampai --pd-besar tetap tajam. Selebar --pd-utuh seluruh tingginya terlihat di layar. */
 .pd-isi {
+  --pd-besar: calc(var(--pd-w) * 1.25);
+  --pd-utuh: calc(max(560px, 100dvh - 150px) * var(--pd-r));
+  display: grid;
+  grid-template-columns: var(--pd-lajur, minmax(0, 1fr));
+  gap: 0 32px;
+  align-items: start;
   margin-top: 20px;
 }
 .pd-gambar {
-  width: min(100%, var(--pd-w));
+  width: min(100%, var(--pd-besar));
   margin: 0;
 }
 .pd-gambar figcaption {
@@ -473,13 +481,17 @@ button.pd-bingkai {
 .pd-langkah .pd-sorot {
   background: var(--pl-permukaan);
 }
-.pd-langkah,
-.pd-butir {
-  margin-top: 16px;
+.pd-langkah {
+  margin-top: var(--pd-naik, 16px);
 }
 .pd-butir {
-  max-width: 76ch;
+  max-width: 96ch;
+  margin-top: 16px;
   padding-left: 1.15rem;
+}
+/* Teksnya lurus dengan teks langkah di atasnya */
+.pd-langkah + .pd-butir {
+  padding-left: 40px;
 }
 .pd-butir li {
   padding: 3px 0;
@@ -502,21 +514,32 @@ button.pd-bingkai {
   line-height: 1.45;
   text-align: center;
 }
+.pd-nomor {
+  white-space: nowrap;
+}
+/* Halaman baca mengisi seluruh lebar layar. Gambar kecil selalu di samping langkahnya, yang
+   menengah menyusul, dan di layar lebar semuanya: gambar dan langkahnya terlihat bersamaan. */
 @container pd-bab (min-width: 700px) {
-  /* Gambar kecil duduk di samping langkahnya */
   .pd-bagian--samping .pd-isi {
-    display: grid;
-    grid-template-columns: min(var(--pd-w), 58%) minmax(250px, 1fr);
-    gap: 32px;
-    align-items: start;
+    --pd-lajur: min(58%, var(--pd-besar), max(var(--pd-w), var(--pd-utuh))) minmax(250px, 1fr);
+    --pd-naik: -7px;
   }
-  .pd-bagian--samping .pd-langkah {
-    margin-top: -7px;
-  }
-  /* Lebih dari tiga langkah di bawah gambar lebar: dua lajur */
-  .pd-bagian:not(.pd-bagian--samping) .pd-isi--dua .pd-langkah {
-    columns: 2;
+  /* Lebih dari tiga langkah di ruang yang lebar: dua lajur */
+  .pd-isi--dua .pd-langkah {
+    columns: 2 340px;
     column-gap: 28px;
+  }
+}
+@container pd-bab (min-width: 860px) {
+  .pd-bagian--sedang .pd-isi {
+    --pd-lajur: min(58%, var(--pd-besar), var(--pd-utuh)) minmax(0, 1fr);
+    --pd-naik: -7px;
+  }
+}
+@container pd-bab (min-width: 1120px) {
+  .pd-bagian--lebar .pd-isi {
+    --pd-lajur: min(70%, var(--pd-besar), var(--pd-utuh)) minmax(0, 1fr);
+    --pd-naik: -7px;
   }
 }
 
@@ -547,9 +570,13 @@ button.pd-bingkai {
   font-size: 0.875rem;
   font-weight: 600;
 }
-.pd-tabel--pintasan th {
+/* Tombolnya selebar isinya saja: kegunaannya tepat di sebelahnya */
+.pd-tabel--pintasan th:first-child {
   width: 1%;
+  padding-right: 40px;
   white-space: nowrap;
+}
+.pd-tabel--pintasan tbody th {
   font-weight: 400;
 }
 .pd-saya {
@@ -564,15 +591,14 @@ button.pd-bingkai {
   white-space: nowrap;
 }
 .pd-tanya {
-  max-width: 78ch;
+  columns: 2 460px;
+  column-gap: 48px;
   margin: 12px 0 0;
 }
 .pd-tanya > div {
+  break-inside: avoid;
   padding: 16px 0;
-  border-top: 1px solid var(--pl-garis);
-}
-.pd-tanya > div:first-child {
-  border-top: 0;
+  border-bottom: 1px solid var(--pl-garis);
 }
 .pd-tanya dt {
   font-weight: 700;
@@ -584,7 +610,6 @@ button.pd-bingkai {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
   gap: 14px;
-  max-width: 84ch;
   margin-top: 18px;
   padding: 12px 16px;
   border-radius: 12px;
@@ -594,6 +619,7 @@ button.pd-bingkai {
   color: var(--pl-biru-teks);
 }
 .pd-catatan p {
+  max-width: 96ch;
   margin: 0;
 }
 .pd-catatan--penting {
@@ -638,16 +664,20 @@ button.pd-bingkai {
   color: var(--pl-navy);
 }
 .pd-hasil {
-  max-width: 820px;
-  margin: 6px auto 0;
+  margin-top: 6px;
+}
+.pd-hasil ol {
+  columns: 2 520px;
+  column-gap: 48px;
 }
 .pd-hasil h2 {
   margin: 0 0 12px;
   font-size: 1.0625rem;
   font-weight: 700;
 }
-.pd-hasil li + li {
-  border-top: 1px solid var(--pl-garis);
+.pd-hasil li {
+  break-inside: avoid;
+  border-bottom: 1px solid var(--pl-garis);
 }
 .pd-hasil a {
   display: flex;

@@ -489,6 +489,16 @@ const PANDUAN_ISI = [
           ["Khusus Pengajuan Dana: vendor yang Doc No-nya tidak dicetak, dan yang nomor invoicenya boleh sama.", "For Fund Requests only: vendors whose Doc No is not printed, and those allowed to repeat an invoice number."],
         ],
       },
+      {
+        id: "format-invoice", judul: ["Format Invoice Export dan Third Party", "Export and Third Party Invoice Formats"], foto: "format-invoice", tab: "invoice", ubah: true,
+        teks: ["Buka tab Invoice, lalu tekan tombol gerigi di kartu nomor. Format Local Sale diatur dari tab Invoice Local Sale.", "Open the Invoice tab, then press the gear button on the number card. The Local Sale format is set from the Local Sale Invoice tab."],
+        langkah: [
+          ["<b>Export</b> dipakai invoice yang <b>Skema Invoice</b>-nya Direct Invoice.", "<b>Export</b> is used when the <b>Invoice Scheme</b> is Direct Invoice."],
+          ["<b>Third Party</b> terpakai sendiri begitu skemanya Third Party Invoice. Tekan <b>Ubah</b> untuk mengganti formatnya.", "<b>Third Party</b> is used automatically once the scheme is Third Party Invoice. Press <b>Change</b> to set a new format."],
+          ["Nomor urutnya satu deret, jadi invoice Third Party melanjutkan nomor Export.", "They share one sequence, so Third Party invoices continue the Export numbers."],
+        ],
+        tips: ["Cukup ketik contoh nomornya, misalnya <span class='pd-nomor'>DDI - CRBM - XII - 063 - 20261222</span>. Tanggal dan nomor urutnya dikenali sendiri.", "Just type an example number, such as <span class='pd-nomor'>DDI - CRBM - XII - 063 - 20261222</span>. Its date and sequence are recognised."],
+      },
     ],
   },
   {

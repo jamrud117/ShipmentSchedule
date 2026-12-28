@@ -1035,15 +1035,14 @@ table.fund-lines select {
    | Ubah. Kode & contohnya huruf tetap-lebar seperti nomor di riwayat.
    Kotak sempit (sepertiga lebar): judul + Ubah sebaris, kode di bawahnya,
    contohnya di bawah lagi -- tidak ada yang terlipat di tengah. Garis tipis
-   memisahkannya dari isian nomor. */
+   memisahkannya dari isian nomor & dari baris format berikutnya. */
 .counter-format {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   grid-template-areas:
     "label ubah"
     "pola pola"
-    "contoh contoh"
-    "ket ket";
+    "contoh contoh";
   align-items: center;
   gap: 4px var(--sp-2);
   margin-top: var(--sp-3);
@@ -1065,8 +1064,9 @@ table.fund-lines select {
   grid-area: ubah;
 }
 .counter-format-ket {
-  grid-area: ket;
-  flex: 1 0 100%;
+  margin: var(--sp-3) 0 0;
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--n-200);
   color: var(--n-600);
   font-size: var(--t-xs);
 }

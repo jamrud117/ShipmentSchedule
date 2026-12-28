@@ -39,6 +39,8 @@
    disepakati, atau yang meragukan (kepercayaan rendah / bentuk bukan angka
    yang sah), dibaca ULANG sendirian dengan daftar karakter hanya angka --
    Tesseract jauh lebih akurat bila tidak perlu menebak huruf.
+   Huruf O dan angka 0 tidak ikut dipungut suaranya: ketiga pembacaan menebaknya
+   dengan cara yang sama. Bentuknya di gambar yang memutuskan (ocr-huruf-o.js).
 
    KECEPATAN
    - Ketiga pembacaan berjalan SERENTAK di kolam tiga pekerja (ocrKolam,
@@ -785,6 +787,8 @@ function ocrBakuAngka(teks) {
      pemisah ("SO2607101", "BO26") adalah nomor dokumen -- hurufnya
      sungguhan, jangan diubah jadi angka. */
   if (!/^[\d(\-.,]/.test(s) && !/[.,]\d/.test(s)) return s;
+  // "26SO00123": dua huruf berdampingan di tengah nomor = singkatan, bukan angka yang salah baca
+  if (/[BISZ]O|O[BISZ]/.test(s) && !/[.,]\d/.test(s)) return s;
   return ocrRapikanPemisah(s.replace(/[Oo]/g, "0").replace(/[Il|!]/g, "1").replace(/[Ss]/g, "5").replace(/B/g, "8").replace(/[Zz]/g, "2"));
 }
 
@@ -858,6 +862,8 @@ function ocrMiripTitikDua(s, acuanBaris) {
 
 function ocrKataDariBlocks(blocks) {
   const kata = [];
+  // Kata yang memuat O atau 0 membawa kotak tiap hurufnya, untuk ocrPastikanO (ocr-huruf-o.js)
+  const berhuruf = (k, sim) => (/[O0]/.test(k.t) && sim.length === k.t.length ? Object.assign(k, { huruf: sim.map((s) => s.bbox) }) : k);
   (blocks || []).forEach((b) => (b.paragraphs || []).forEach((p) => (p.lines || []).forEach((l) => {
     // Simbol angka & huruf besar sebaris: acuan tinggi untuk mengenali titik dua
     const acuan = [];
@@ -877,14 +883,14 @@ function ocrKataDariBlocks(blocks) {
         kata.push({ t: ":", c: Math.max(k.c, 90), x0: a.bbox.x0, y0: a.bbox.y0, x1: a.bbox.x1, y1: a.bbox.y1 });
         if (sisa.length) {
           const c = sisa.reduce((x, s) => x + (Number(s.confidence) || 0), 0) / sisa.length;
-          kata.push({
+          kata.push(berhuruf({
             t: k.t.slice(String(a.text).length), c: Math.round(c) || k.c,
             x0: sisa[0].bbox.x0, y0: Math.min(...sisa.map((s) => s.bbox.y0)), x1: k.x1, y1: Math.max(...sisa.map((s) => s.bbox.y1)),
-          });
+          }, sisa));
         }
         return;
       }
-      kata.push(k);
+      kata.push(utuh ? berhuruf(k, sim) : k);
     });
   })));
   return kata;
@@ -1805,6 +1811,7 @@ async function ocrBacaSiap(siap, opsi) {
 async function ocrBacaSiapArah(siap, o, lapor, kolam) {
   const { pra, gambar } = siap;
   const bacaan = await ocrTigaBacaan(gambar, kolam, o.bacaGanda !== false, lapor, o.urutan);
+  ocrPastikanO(bacaan, pra);
   const gabung = ocrGabungBacaan(bacaan);
   let kata = gabung.kata;
   let ulang = { diulang: 0, diubah: 0 };

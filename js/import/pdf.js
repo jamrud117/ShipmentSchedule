@@ -78,6 +78,32 @@ async function extractPdfText(file) {
   return { text: pageTexts.join("\n\n"), pageTexts, pagesItems, pdf, lib: pdfjsLib };
 }
 
+/* PDF hasil scan yang sudah disisipi teks oleh mesin atau aplikasi scannya ("searchable
+   PDF"): yang terlihat gambar halamannya, teksnya sendiri tidak digambar (mode teks 3). Teks
+   itu tebakan OCR mesin scan -- huruf O dan angka 0 di nomor kerap tertukar -- jadi pembaca
+   invoice (fund-invoice-import.js) membaca gambarnya sendiri. */
+async function pdfTeksTakTerlihat(pdf) {
+  const { OPS } = await ensurePdfJs();
+  const menulis = [OPS.showText, OPS.showSpacedText, OPS.nextLineShowText, OPS.nextLineSetSpacingShowText];
+  let ada = false;
+  for (let p = 1; p <= pdf.numPages; p++) {
+    const { fnArray, argsArray } = await (await pdf.getPage(p)).getOperatorList();
+    const simpanan = [];
+    let mode = 0;
+    for (let i = 0; i < fnArray.length; i++) {
+      const fn = fnArray[i];
+      if (fn === OPS.save) simpanan.push(mode);
+      else if (fn === OPS.restore) mode = simpanan.length ? simpanan.pop() : mode;
+      else if (fn === OPS.setTextRenderingMode) mode = argsArray[i][0];
+      else if (menulis.includes(fn)) {
+        if (mode !== 3) return false; // teks yang terlihat: PDF digital
+        ada = true;
+      }
+    }
+  }
+  return ada;
+}
+
 /* Tanggal (DD-MM-YYYY) & angka gaya dokumen bea cukai -- dipakai pembaca
    PIB (di sini) & PEB (pdf-peb.js) */
 function pabeanTglISO(dmy) {

@@ -27,13 +27,13 @@
 ================================================================== */
 
 const PD_EDISI = ["Edisi Desember 2026", "December 2026 Edition"];
-const PD_SEMPIT = 580; // px: gambar selebar ini atau kurang duduk di samping langkahnya
 const PD_SUDUT = ["", " pd-tanda--ka", " pd-tanda--kiba", " pd-tanda--kaba"]; // sudut nomor penanda (potret.js)
 const PD_HASIL_MAKS = 24;
 
 let pdBab = null; // id bab yang tergambar; "" = sampul & daftar isi, null = belum ada
 let pdKata = ""; // isi kotak cari
-let pdPengintai = null; // bagian yang sedang dibaca -> menu kiri
+let pdPengintai = []; // bagian yang sedang dibaca -> menu kiri
+let pdTuju = null; // bagian yang terakhir dipilih dari menu itu
 let pdIndeks = null; // { bahasa, butir } teks polos tiap bagian, untuk pencarian
 
 const pdT = (x) => tt(x[0], x[1]);
@@ -113,6 +113,10 @@ function pdTabelPintasan() {
     .join("")}</tbody></table>`;
 }
 
+/* Kapan gambarnya duduk di samping langkahnya (css/panduan.css, bagian D): yang kecil selalu,
+   yang menengah atau jangkung di layar sedang, yang lebar baru di layar lebar */
+const pdBentuk = ([w, h]) => (w <= 580 ? "samping" : w <= 700 || (w <= 960 && h > 0.8 * w) ? "sedang" : "lebar");
+
 function pdBagianHtml(b, i, s, j, cetak) {
   const g = pdFoto(s);
   const no = pdNo(i, j);
@@ -124,15 +128,17 @@ function pdBagianHtml(b, i, s, j, cetak) {
         <figcaption>${escapeHtml(nama)}</figcaption>
       </figure>`
     : "";
-  return `<section class="pd-bagian${g && g[0] <= PD_SEMPIT ? " pd-bagian--samping" : ""}" id="pd-${escapeAttr(b.id + "-" + s.id)}" data-pd-bagian="${escapeAttr(s.id)}">
+  // Langkah, butir, dan catatannya satu kolom: di layar lebar seluruhnya di samping gambarnya
+  const uraian = `<div class="pd-uraian">${langkah}
+      ${s.butir ? `<ul class="pd-butir">${s.butir.map((x) => `<li>${pdT(x)}</li>`).join("")}</ul>` : ""}
+      ${pdCatatanHtml(s.penting, "penting")}${pdCatatanHtml(s.tips, "tips")}</div>`;
+  return `<section class="pd-bagian${g ? ` pd-bagian--${pdBentuk(g)}` : ""}" id="pd-${escapeAttr(b.id + "-" + s.id)}" data-pd-bagian="${escapeAttr(s.id)}">
     <h3 class="pd-judul"><span class="pd-judul-no">${no}</span> ${escapeHtml(pdT(s.judul))}</h3>
     ${pdAksesHtml(pdPeranBagian(b, s), pdPeranBab(b))}
     <p class="pd-teks">${pdT(s.teks || ["", ""])}</p>
-    ${gambar || langkah ? `<div class="pd-isi${s.langkah && s.langkah.length > 3 ? " pd-isi--dua" : ""}"${g ? ` style="--pd-w:${g[0]}px"` : ""}>${gambar}${langkah}</div>` : ""}
-    ${s.butir ? `<ul class="pd-butir">${s.butir.map((x) => `<li>${pdT(x)}</li>`).join("")}</ul>` : ""}
     ${s.tabel === "peran" ? pdTabelPeran() : s.tabel === "pintasan" ? pdTabelPintasan() : ""}
     ${s.tanya ? `<dl class="pd-tanya">${s.tanya.map(([soal, jawab]) => `<div><dt>${pdT(soal)}</dt><dd>${pdT(jawab)}</dd></div>`).join("")}</dl>` : ""}
-    ${pdCatatanHtml(s.penting, "penting")}${pdCatatanHtml(s.tips, "tips")}
+    ${g ? `<div class="pd-isi${s.langkah && s.langkah.length > 3 ? " pd-isi--dua" : ""}" style="--pd-w:${g[0]}px;--pd-r:${(g[0] / g[1]).toFixed(3)}">${gambar}${uraian}</div>` : uraian}
   </section>`;
 }
 
@@ -270,8 +276,9 @@ function pdGambarIsi() {
   const i = pdNomorBabIni();
   const cari = !!pdKata.trim();
   $("#pdIsi").innerHTML = cari ? pdHasilHtml() : i < 0 ? pdDaftarIsiHtml() : pdBabHtml(i);
-  if (pdPengintai) pdPengintai.disconnect();
-  pdPengintai = null;
+  pdPengintai.forEach((x) => x.disconnect());
+  pdPengintai = [];
+  pdTuju = null;
   if (!cari && i >= 0 && typeof IntersectionObserver === "function") pdIntaiBagian();
 }
 
@@ -281,24 +288,32 @@ function renderPanduan() {
   pdGambarIsi();
 }
 
-/* Bagian yang sedang dibaca dinyalakan di menu kiri: yang terakhir melewati
-   sepertiga atas layar. */
-function pdIntaiBagian() {
+/* Bagian yang sedang dibaca dinyalakan di menu kiri: yang judulnya terakhir
+   melewati sepertiga atas layar. Bagian terakhir tidak selalu sampai ke sana,
+   jadi di ujung halaman garisnya turun ke dasar layar. Yang dipilih dari menu
+   tetap menyala selama judulnya masih di atas garis itu. */
+function pdNyalakanMenu() {
   const bagian = [...document.querySelectorAll("#pdIsi [data-pd-bagian]")];
-  const nyalakan = () => {
-    const batas = window.innerHeight / 3;
-    const kini = bagian.filter((el) => el.getBoundingClientRect().top <= batas).pop() || bagian[0];
-    document.querySelectorAll("#pdIsi [data-pd-menu]").forEach((a) => {
-      const aktif = a.dataset.pdMenu === kini.dataset.pdBagian;
-      a.classList.toggle("is-dibaca", aktif);
-      if (aktif) a.setAttribute("aria-current", "true");
-      else a.removeAttribute("aria-current");
-    });
-  };
-  // Dipanggil begitu tepi sebuah bagian melewati garis itu, bukan tiap kali digulir
-  pdPengintai = new IntersectionObserver(nyalakan, { rootMargin: "0px 0px -66% 0px" });
-  bagian.forEach((el) => pdPengintai.observe(el));
-  nyalakan();
+  const atas = (el) => el.getBoundingClientRect().top;
+  const ujung = (pdTuju || window.scrollY > 0) && $("#pdIsi .pd-pindah").getBoundingClientRect().bottom <= window.innerHeight;
+  const garis = window.innerHeight / (ujung ? 1 : 3);
+  const kini = pdTuju && atas(pdTuju) > -40 && atas(pdTuju) <= garis ? pdTuju : bagian.filter((el) => atas(el) <= garis).pop() || bagian[0];
+  document.querySelectorAll("#pdIsi [data-pd-menu]").forEach((a) => {
+    const aktif = a.dataset.pdMenu === kini.dataset.pdBagian;
+    a.classList.toggle("is-dibaca", aktif);
+    if (aktif) a.setAttribute("aria-current", "true");
+    else a.removeAttribute("aria-current");
+  });
+}
+
+// Dihitung lagi begitu sebuah bagian melewati garis itu atau ujungnya terlihat, bukan tiap kali digulir
+function pdIntaiBagian() {
+  const garis = new IntersectionObserver(pdNyalakanMenu, { rootMargin: "0px 0px -66% 0px" });
+  document.querySelectorAll("#pdIsi [data-pd-bagian]").forEach((el) => garis.observe(el));
+  const ujung = new IntersectionObserver(pdNyalakanMenu, { threshold: 1 });
+  ujung.observe($("#pdIsi .pd-pindah"));
+  pdPengintai = [garis, ujung];
+  pdNyalakanMenu();
 }
 
 // Dipanggil router (form-router.js) tiap kali alamatnya #/panduan...
@@ -318,8 +333,10 @@ function showPanduanView(hash) {
     const judul = dariSini && $("#pdIsi .pd-bab-kepala h2");
     if (judul) judul.focus({ preventScroll: true });
   }
-  const el = bagian && document.getElementById(`pd-${tujuan}-${bagian}`);
-  if (el) el.scrollIntoView({ block: "start" });
+  pdTuju = bagian && document.getElementById(`pd-${tujuan}-${bagian}`);
+  if (!pdTuju) return;
+  pdTuju.scrollIntoView({ block: "start" });
+  pdNyalakanMenu();
 }
 
 /* ---------- gambar besar ---------- */
@@ -409,8 +426,11 @@ const pdGayaCetak = () => `
   .pd-isi--dua .pd-langkah { columns: 2; column-gap: 9mm; }
   .pd-langkah li { display: flex; gap: 2.5mm; padding: .9mm 0; break-inside: avoid; }
   .pd-no { flex: none; margin-top: .4mm; }
-  .pd-bagian--samping .pd-isi { display: grid; grid-template-columns: min(var(--pd-w), var(--pd-muat, 92mm), 92mm) minmax(0, 1fr); gap: 8mm; align-items: start; }
+  .pd-uraian { display: contents; }
+  .pd-nomor { white-space: nowrap; }
+  .pd-bagian--samping .pd-isi { display: grid; grid-template-columns: min(var(--pd-w), var(--pd-muat, 92mm), 92mm) minmax(0, 1fr); column-gap: 8mm; align-items: start; }
   .pd-bagian--samping .pd-langkah { columns: auto; }
+  .pd-bagian--samping .pd-butir, .pd-bagian--samping .pd-catatan { grid-column: 1 / -1; }
   .pd-butir li { position: relative; padding: .7mm 0 .7mm 4.5mm; }
   .pd-butir li::before { content: ""; position: absolute; left: .8mm; top: 3.1mm; width: 1.4mm; height: 1.4mm; border-radius: 50%; background: #506773; }
   .pd-catatan { display: grid; grid-template-columns: max-content 1fr; gap: 3mm; margin-top: 3mm; padding: 2.5mm 3.5mm; border-radius: 1.8mm; background: #e2edf8; }

@@ -156,6 +156,7 @@ function invSegarkanTanda(panel) {
     chip.textContent = sama ? `= ${tt(...INV_PIHAK_LABEL[pas[0]])}` : "";
   });
   panel.dataset.polaKini = pola;
+  dnPratinjauIkutForm("invoice"); // nomor berikutnya memakai format skemanya
 }
 
 /* Skema berganti. Pengikut yang LEPAS (Pembeli saat pindah ke Third

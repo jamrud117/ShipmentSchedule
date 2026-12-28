@@ -126,6 +126,10 @@ function danaJenisInvoice(rincian) {
    beberapa nomor tetap dipisah "/". */
 const danaRapatBl = (teks) => String(teks || "").split("/").map((x) => x.replace(/\s+/g, "")).filter(Boolean).join("/");
 
+/* Huruf yang bentuknya mirip angka, untuk bagian nomor yang PASTI angka */
+const DANA_MIRIP_ANGKA = { O: "0", Q: "0", D: "0", I: "1", L: "1", "|": "1", Z: "2", S: "5", G: "6", B: "8" };
+const danaJadiAngka = (teks) => teks.toUpperCase().replace(/[OQDIL|ZSGB]/g, (c) => DANA_MIRIP_ANGKA[c]);
+
 /* Nama vendor: utamakan nama yang SUDAH dipakai di Pengajuan Dana
    sebelumnya (supaya ringkasan per vendor tidak terpecah), lalu nama
    perusahaan di invoice. */
@@ -471,7 +475,9 @@ function danaNomorBlTabel(teks) {
     if (/^(?:CBM|ETD|ETA|KGS?)$/.test(k) || /^[A-Z][a-z]{3,}:?$/.test(k)) break;
     kata.push(k);
   }
-  const nomor = danaRapatBl(kata.join(" "));
+  /* B/L laut WIDE = WLSO + tahun bulan + 4 angka ("WLSO26128815"). Huruf O di sebelah
+     angka kerap terbaca nol ("WLS 0261 2881 5"): bentuk nomornya yang memastikan. */
+  const nomor = danaRapatBl(kata.join(" ")).replace(/^WL[S5][O0QD]([\dOQDIL|ZSGB]{8})$/i, (_, urut) => "WLSO" + danaJadiAngka(urut));
   return /AWB/.test(m[1]) && /^\d{11}$/.test(nomor) ? nomor.replace(/^(\d{3})(\d{8})$/, "$1-$2") : nomor;
 }
 
@@ -966,22 +972,21 @@ function danaPulihNoPrime(kode) {
   const m = asal.match(/^([A-Za-z0-9|]{2})([0-9OoIl|SsBZG]{7})$/);
   if (!m) return asal;
   const jadiHuruf = { 0: "O", 1: "I", l: "I", "|": "I", 5: "S", 8: "B", 2: "Z" };
-  const jadiAngka = { O: "0", o: "0", I: "1", l: "1", "|": "1", S: "5", s: "5", B: "8", Z: "2", G: "6" };
   const awalan = m[1].split("").map((c) => (jadiHuruf[c] || c).toUpperCase()).join("");
-  const angka = m[2].split("").map((c) => jadiAngka[c] || c).join("");
+  const angka = danaJadiAngka(m[2]);
   return /^[A-Z]{2}$/.test(awalan) && /^\d{7}$/.test(angka) ? awalan + angka : asal;
 }
 
 /* HAWB Prime = huruf kantor + angka ("PFIJKT006824", "PRI030085"): huruf di EKOR
-   angka ("PFIJKTO06787", "PRI03008S") hanyalah angka yang salah baca -- O 0, I/l 1,
-   S 5, B 8, Z 2, G 6. Ekornya harus sebagian besar memang angka (>= 4). */
+   angka ("PFIJKTO06787", "PRI03008S") hanyalah angka yang salah baca. Ekornya harus
+   sebagian besar memang angka (>= 4). */
 function danaPulihHawb(kode) {
   const asal = String(kode || "");
   /* ekor diawali angka (atau O = 0, l / | = 1 -- huruf kecil & garis bukan huruf kantor):
      huruf BESAR lain di depan ekor masih bagian awalan ("FGLQS2609001") */
   const m = asal.match(/^([A-Z]{3,6}?)([0-9Ol|][0-9OIl|SBZG]{4,7})$/);
   if (!m || (m[2].match(/\d/g) || []).length < 4) return asal;
-  return m[1] + m[2].replace(/O/g, "0").replace(/[Il|]/g, "1").replace(/S/g, "5").replace(/B/g, "8").replace(/Z/g, "2").replace(/G/g, "6");
+  return m[1] + danaJadiAngka(m[2]);
 }
 
 /* Nomor B/L laut Prime ("H.B/L NO. FGLQS2609001"): label bertitik & bergaris miring,
@@ -1696,8 +1701,9 @@ async function danaDaftarVendor() {
    SATU BERKAS -> SATU ATAU BEBERAPA DOKUMEN
 
    Teksnya dari lapisan teks PDF (extractPdfText); PDF hasil scan & gambar tidak
-   punya lapisan teks, jadi dibaca lewat OCR (ocrBacaBerkas) -- teks keduanya
-   masuk ke pembaca vendor yang SAMA. Satu berkas bisa memuat beberapa dokumen
+   punya lapisan teks -- atau hanya teks sisipan mesin scannya, tebakan OCR-nya
+   sendiri (pdfTeksTakTerlihat) -- jadi dibaca lewat OCR (ocrBacaBerkas). Teks
+   keduanya masuk ke pembaca vendor yang SAMA. Satu berkas bisa memuat beberapa dokumen
    (invoice + debit note dalam satu scan, atau banyak invoice vendor yang sama):
    halaman bernomor invoice BARU = dokumen baru, halaman tanpa nomor (lanjutan)
    ikut dokumen sebelumnya, dan halaman yang mengulang dokumen yang sudah ada
@@ -1995,32 +2001,47 @@ async function danaBacaBerkasBanyak(file, vendor, progres, opsi) {
     }
   };
 
+  const rakit = () => {
+    const potongan = danaPecahHalaman(halaman);
+    const bagian = potongan || [{ halaman: null, teks }];
+    const dokumen = [];
+    bagian.forEach((b, k) => {
+      // bagian yang sudah dikabarkan selagi membaca: hasil baca yang SAMA dipakai lagi
+      const h = potongan && dikabarkan[k] !== undefined ? dikabarkan[k] : olah(b, !potongan, ocr && ocr.halaman);
+      if (!h) return;
+      if (halamanSiap && dikabarkan[k] === undefined) kabari(h);
+      dokumen.push(h);
+    });
+    return dokumen;
+  };
+
   if (!danaAdalahGambar(file)) utuh = bacaInvoiceVendor(teks, vendor);
-  if (bisaOcr && (danaAdalahGambar(file) || (!danaTerbaca(utuh) && pdf))) {
+  /* Teks sisipan mesin scan (tebakan OCR-nya sendiri) tidak dipercaya selama gambarnya bisa
+     dibaca; dipakai hanya bila pembaca scan di sini gagal atau tidak menemukan apa pun */
+  const sisipan = bisaOcr && pdf && danaTerbaca(utuh) && (await pdfTeksTakTerlihat(pdf)) ? { halaman, teks, utuh } : null;
+  if (bisaOcr && (danaAdalahGambar(file) || (pdf && (sisipan || !danaTerbaca(utuh))))) {
     try {
       ocr = await ocrBacaBerkas(file, { pdf, progres, halamanSiap });
     } catch (e) {
       // Gambar yang rusak bukan soal pembaca scan yang gagal dimuat
       if (e && !e.berkasRusak) e.galatOcr = true;
-      throw e;
+      if (!sisipan) throw e;
     }
-    halaman = ocr.halaman.map((x) => x.teks);
-    teks = ocr.teks;
-    utuh = null;
-    if (ocr.terpotong) catatan.push(tt("Hasil scan ini panjang, jadi hanya halaman awalnya yang dibaca.", "This scan is long, so only its first pages were read."));
+    if (ocr) {
+      halaman = ocr.halaman.map((x) => x.teks);
+      teks = ocr.teks;
+      utuh = null;
+      if (ocr.terpotong) catatan.push(tt("Hasil scan ini panjang, jadi hanya halaman awalnya yang dibaca.", "This scan is long, so only its first pages were read."));
+    }
   } else if (danaAdalahGambar(file)) {
     throw Object.assign(new Error("OCR tidak tersedia"), { galatOcr: true });
   }
-  const potongan = danaPecahHalaman(halaman);
-  const bagian = potongan || [{ halaman: null, teks }];
-  const dokumen = [];
-  bagian.forEach((b, k) => {
-    // bagian yang sudah dikabarkan selagi membaca: hasil baca yang SAMA dipakai lagi
-    const h = potongan && dikabarkan[k] !== undefined ? dikabarkan[k] : olah(b, !potongan, ocr && ocr.halaman);
-    if (!h) return;
-    if (halamanSiap && dikabarkan[k] === undefined) kabari(h);
-    dokumen.push(h);
-  });
+  let dokumen = rakit();
+  if (!dokumen.length && ocr && sisipan) {
+    ({ halaman, teks, utuh } = sisipan);
+    ocr = null;
+    dokumen = rakit();
+  }
   const { unik, catatan: kembar } = danaBuangKembar(dokumen);
   return { dokumen: unik, catatan: catatan.concat(kembar) };
 }

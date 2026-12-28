@@ -14,7 +14,11 @@ const DOCNUM_SUBTYPES = {
      Export, `lokal` untuk Local Sale. Selama kedua formatnya sama, nomor
      urutnya SATU deret (`key`): dua deret berformat sama menerbitkan nomor
      yang sama dua kali. Begitu dibedakan (rencana 2027), Local Sale berjalan
-     di deretnya sendiri (`lokal`), mulai 001 -- resolveDocNumType. */
+     di deretnya sendiri (`lokal`), mulai 001 -- resolveDocNumType.
+     THIRD PARTY (Skema Invoice di form Export, mis. Kumho) punya format
+     sendiri: `pihakKetiga` bawaannya, kunci pengaturannya
+     `<key>@pihak-ketiga`. Yang berbeda cuma cara menuliskannya -- nomor
+     urutnya tetap melanjutkan invoice Export (052 sesudah 051). */
   invoice: {
     Commercial: {
       key: "invoice",
@@ -25,12 +29,14 @@ const DOCNUM_SUBTYPES = {
          spasi; pencarian sudah mengabaikan tanda pisah, jadi kedua
          bentuk itu saling ketemu. */
       pattern: "DDI - CRBM - {ROM} - {SEQ}",
+      pihakKetiga: "DDI - CRBM - {ROM} - {SEQ} - {YYYYMMDD}",
     },
     "Non-Commercial": {
       key: "invoice_nc",
       lokal: "invoice_nc_lokal",
       label: "Non-Commercial Invoice",
       pattern: "DDI-{SEQ}/{YYYY}-{ROM}-EXIM-LOG",
+      pihakKetiga: "DDI - CRBM - {ROM} - {SEQ} - {YYYYMMDD}",
     },
   },
   /* Surat jalan punya DUA seri terpisah.
@@ -734,16 +740,15 @@ function dnTabJenisTerlihat() {
   });
 }
 
-const dnFormatAtur = (kunci) => (typeof formatNomorUntuk === "function" ? formatNomorUntuk(kunci) : null);
 /* Format invoice Local Sale: miliknya sendiri; belum pernah diatur = sama
    dengan Export yang berlaku. Mengubah format Export tidak ikut mengubahnya
    (formatNomorSimpan). */
-const dnFormatLokal = (sub) => dnFormatAtur(sub.lokal) || dnFormatAtur(sub.key);
+const dnFormatLokal = (sub) => formatNomorUntuk(sub.lokal) || formatNomorUntuk(sub.key);
 /* Format bawaan nomor retur: format surat jalan biasa yang berlaku (`sub` =
    Lokal, atau deret peran) dengan kode RETUR sesudah nomor urutnya --
    "012/EXIM-LOG/XII/2026" -> "001/RETUR/EXIM-LOG/XII/2026". */
 function dnFormatRetur(sub) {
-  const biasa = dnFormatAtur(sub.key) || { pola: sub.pattern, digit: DOCNUM_TYPES.do.pad };
+  const biasa = formatNomorUntuk(sub.key) || { pola: sub.pattern, digit: DOCNUM_TYPES.do.pad };
   return { pola: biasa.pola.replace("{SEQ}", "{SEQ}/RETUR"), digit: biasa.digit };
 }
 // "DDI - CRBM - {ROM} - {SEQ}" = "DDI-CRBM-{ROM}-{SEQ}": nomornya dianggap sama
@@ -754,7 +759,8 @@ const dnPolaRapat = (pola) => String(pola || "").toUpperCase().replace(/[^A-Z0-9
    kecuali di invoice Local Sale -- lihat DOCNUM_SUBTYPES.invoice; di sana
    `sederet` = nomor urut Export & Local Sale masih satu -- dan retur di deret
    peran. `sebutFormat` = nama formatnya di Atur Nomor Urut bila satu jenis
-   punya beberapa.
+   punya beberapa. `pihakKetiga` (invoice Export): format Third Party-nya, dan
+   `dipakai` bila form ini ber-Skema Third Party.
    `polaCoba`: format yang sedang diketik di kotak Ubah Format. */
 function resolveDocNumType(tabKey, polaCoba) {
   const base = DOCNUM_TYPES[tabKey] || {};
@@ -782,18 +788,31 @@ function resolveDocNumType(tabKey, polaCoba) {
   if (lokal) jenis.format = sub.lokal;
   /* Format yang diatur dari kotak Atur Nomor Urut (format-nomor.js)
      menang atas bawaan kode; bawaannya tetap dibawa untuk keterangan. */
-  const atur = lokal ? dnFormatLokal(sub) : dnFormatAtur(jenis.format);
-  const bawaan = (lokal && dnFormatAtur(sub.key)) || { pola: jenis.pattern, digit: jenis.pad };
-  Object.assign(jenis, { patternBawaan: bawaan.pola, padBawaan: bawaan.digit }, atur ? { pattern: atur.pola, pad: atur.digit } : {});
+  const atur = lokal ? dnFormatLokal(sub) : formatNomorUntuk(jenis.format);
+  jenis.patternBawaan = ((lokal && formatNomorUntuk(sub.key)) || { pola: jenis.pattern }).pola;
+  if (atur) Object.assign(jenis, { pattern: atur.pola, pad: atur.digit });
   if (polaCoba) jenis.pattern = polaCoba;
   if (sub && sub.lokal) {
-    const lain = (lokal ? dnFormatAtur(sub.key) : dnFormatLokal(sub)) || { pola: sub.pattern };
+    const lain = (lokal ? formatNomorUntuk(sub.key) : dnFormatLokal(sub)) || { pola: sub.pattern };
     jenis.sederet = dnPolaRapat(jenis.pattern) === dnPolaRapat(lain.pola);
     if (lokal && !jenis.sederet) jenis.deret = sub.lokal;
     const nama = lokal ? "Local Sale" : "Export";
     jenis.sebutFormat = nama;
     jenis.label = `${sub.label} (${nama})`;
     jenis.labelDeret = `${sub.label} (${jenis.sederet ? "Export & Local Sale" : nama})`;
+  }
+  if (sub && sub.pihakKetiga && !lokal) {
+    const kunci = `${sub.key}@pihak-ketiga`;
+    const punya = formatNomorUntuk(kunci);
+    jenis.pihakKetiga = {
+      kunci,
+      nama: `${sub.label} (Third Party)`,
+      sebut: "Third Party",
+      bawaan: sub.pihakKetiga,
+      diatur: !!punya,
+      dipakai: isian('[data-dn="polaPihak"]') === "pihak-ketiga",
+      ...(punya || { pola: sub.pihakKetiga, digit: jenis.pad }),
+    };
   }
   return jenis;
 }
@@ -811,33 +830,12 @@ async function muatSeri(docType) {
   return seri;
 }
 
-/* Pola dengan kode tanggal ({ROM}, {YYYY}, {YYYYMMDD}, ...) sudah terisi.
-
-   POLA BISA BERBEDA PER PEMBELI. Sebagian pembeli menuntut bentuk
-   nomornya sendiri di invoice -- Kumho memakai
-   "DDI - CRBM - IX - 052 - 20260924". Urutan nomornya TETAP satu seri
-   dengan invoice lain (052 melanjutkan 051); yang berbeda cuma cara
-   menuliskannya, jadi polanya diambil dari profil, bukan dari
-   sub-jenis baru yang akan memecah penomorannya. Invoice Local Sale selalu
-   memakai format Local Sale. */
-function docNumProfilPola(typeKey) {
-  if (typeKey !== "invoice" || typeof ciplProfil !== "function") return null;
-  const form = readDocNumForm(typeKey);
-  const prof = form.jenisJual !== "Lokal" && ciplProfil(form.customer);
-  return prof && prof.invoicePattern ? { id: prof.id, nama: prof.nama, pola: prof.invoicePattern } : null;
-}
-
-/* Pola & digit nomor urut yang BERLAKU untuk form saat ini: bentuk khusus
-   pembeli (diatur, atau bawaan profilnya) > format jenis yang diatur >
-   bawaan kode (resolveDocNumType). */
+/* Pola & digit nomor urut yang BERLAKU untuk form saat ini: format Third
+   Party bila Skema Invoice-nya itu, selebihnya format jenisnya -- yang
+   diatur, atau bawaan kode (resolveDocNumType). */
 function docNumPolaBerlaku(typeKey) {
-  const jenis = resolveDocNumType(typeKey);
-  const prof = docNumProfilPola(typeKey);
-  if (prof) {
-    const atur = dnFormatAtur(`${jenis.format}@${prof.id}`);
-    return atur ? { pola: atur.pola, pad: atur.digit } : { pola: prof.pola, pad: jenis.pad };
-  }
-  return { pola: jenis.pattern || "{SEQ}", pad: jenis.pad };
+  const { pattern, pad, pihakKetiga } = resolveDocNumType(typeKey);
+  return pihakKetiga && pihakKetiga.dipakai ? { pola: pihakKetiga.pola, pad: pihakKetiga.digit } : { pola: pattern || "{SEQ}", pad };
 }
 
 // Kode tanggal terisi menurut tanggal dokumen; {SEQ} diisi database saat terbit
@@ -1098,8 +1096,9 @@ function dnTampilkanNomorBerikut(typeKey, jenis, periodKey, lastSeq) {
   const berikut = terakhir + 1;
   el.textContent = docNumFormat(template, berikut, pad);
   el.dataset.pasti = "1";
+  el.dataset.pola = template;
   renderCounterPanel(jenis, periodKey, terakhir);
-  if (typeof formatNomorGambar === "function") formatNomorGambar(berikut);
+  formatNomorGambar(berikut);
   /* Kotak No. SI dibiarkan KOSONG, bukan diisi otomatis: nomor SI
      bawaannya memang nomor urut CIPL, dan mengisikannya ke kotak
      akan menyimpannya sebagai isian manual — nomor itu lalu ikut
@@ -1151,6 +1150,7 @@ async function refreshDocNumPreview(typeKey, opsi) {
     const tahu = dnNomorUrutTahu[jenis.deret];
     el.textContent = docNumFormat(template, tahu ? tahu.terakhir + 1 : "·".repeat(pad || 3), pad);
     delete el.dataset.pasti; // belum dibaca dari nomor urut database
+    el.dataset.pola = template;
   }
   try {
     const { seri, terakhir } = await dnBacaUrutan(jenis.deret);
@@ -1168,8 +1168,20 @@ async function refreshDocNumPreview(typeKey, opsi) {
        yang tadi dibuka, dan tombol Simpan di panel itu akan menyetel
        nomor milik jenis dokumen yang salah. */
     renderCounterPanel(jenis, docNumSeries[jenis.deret] || "-", terakhir);
-    if (typeof formatNomorGambar === "function") formatNomorGambar(terakhir + 1);
+    formatNomorGambar(terakhir + 1);
   }
+}
+
+/* Skema Invoice berganti: bentuk nomornya ikut, nomor urutnya tidak -- cukup
+   digambar ulang dari yang sudah diketahui, tanpa membaca database lagi. */
+function dnPratinjauIkutForm(typeKey) {
+  const el = document.querySelector(`[data-dn-preview="${typeKey}"]`);
+  if (!el || !el.dataset.pola || docNumActiveTab !== typeKey || dnUbahSesi) return;
+  if (el.dataset.pola === docNumTemplate(typeKey, readDocNumForm(typeKey).docDate)) return;
+  const jenis = resolveDocNumType(typeKey);
+  const tahu = dnNomorUrutTahu[jenis.deret];
+  if (el.dataset.pasti && tahu) dnTampilkanNomorBerikut(typeKey, jenis, tahu.seri, tahu.terakhir);
+  else refreshDocNumPreview(typeKey);
 }
 
 /* ATUR / RESET NOMOR URUT */
@@ -3605,7 +3617,7 @@ function dnKueriDasar() {
          dan yang membaca bukan bagian kode yang sama. */
       /* `seq` dipakai sebagai bawaan Nomor SI pada cetak CIPL —
          lihat ciplNoSiBawaan(). Tanpa kolom ini nomor SI jatuh ke
-         tebakan dari ekor nomor invoice, yang untuk pola Kumho
+         tebakan dari ekor nomor invoice, yang untuk pola Third Party
          menghasilkan tanggalnya. */
       "id, doc_type, doc_number, doc_date, requester, department, seq, payload, created_at",
       { count: "exact" },

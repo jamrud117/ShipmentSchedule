@@ -4,13 +4,15 @@
    FORMAT NOMOR DOKUMEN -- BISA DIATUR
 
    Bentuk nomor tiap jenis dokumen (Commercial / Non-Commercial Invoice,
-   Surat Jalan Export / Lokal, Pengajuan Dana, Surat Keluar -- juga bentuk
-   khusus pembeli, mis. invoice KUMHO) tidak lagi tertanam di kode:
-   baris "Format nomor" di kotak Atur Nomor Urut (halaman Nomor Dokumen,
-   khusus EXIM) membuka kotak Ubah untuk jenis yang sedang aktif. Invoice
-   Export & Local Sale punya format sendiri-sendiri (kunci "invoice" /
-   "invoice_lokal"; mengubah yang satu tidak mengubah yang lain); selama
-   sama, nomor urutnya satu deret (resolveDocNumType, docnum-view.js).
+   Surat Jalan Export / Lokal, Pengajuan Dana, Surat Keluar) tidak lagi
+   tertanam di kode: baris "Format nomor" di kotak Atur Nomor Urut (halaman
+   Nomor Dokumen, khusus EXIM) membuka kotak Ubah untuk jenis yang sedang
+   aktif. Invoice Export & Local Sale punya format sendiri-sendiri (kunci
+   "invoice" / "invoice_lokal"; mengubah yang satu tidak mengubah yang
+   lain); selama sama, nomor urutnya satu deret (resolveDocNumType,
+   docnum-view.js). Invoice Export berbaris dua: Export, dan THIRD PARTY
+   (kunci "invoice@pihak-ketiga") yang dipakai form ber-Skema Invoice
+   Third Party -- nomor urutnya selalu melanjutkan Export.
 
    Yang diketik boleh berupa KODE ({SEQ}/EXIM/DDI/{ROM}/{YYYY}) atau
    CONTOH NOMOR HARI INI apa adanya ("346/EXIM/DDI/XI/2026",
@@ -90,11 +92,13 @@ function fnContoh(pola, digit, seq, tanggal) {
    UTUH (tidak menempel ke angka lain) dengan tanggal `tanggal`; bulan 2
    angka hanya bila formatnya juga memuat tahun (11 saja bisa nomor
    urut). Tanggal bergabung yang menempel di depan nomor urut
-   ("20261120001") dipisah: {YYYYMMDD}{SEQ}. */
+   ("20261120001") dipisah: {YYYYMMDD}{SEQ}. Nomor lama yang memuat tanggal
+   utuh ("DDI - CRBM - XI - 052 - 20261120") dibaca menurut tanggal itu. */
 function fnDariContoh(teks, tanggal) {
   const awal = fnRapikan(teks);
   if (!awal || awal.search(FN_KODE_RE) >= 0) return { pola: awal, digit: null, dariContoh: false };
-  const iso = fnIso(tanggal);
+  const utuh = /(?:^|\D)(20\d\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])/.exec(awal);
+  const iso = utuh ? utuh.slice(1).join("-") : fnIso(tanggal);
   const bagian = awal.match(/\d+|[A-Za-z]+|[^\dA-Za-z]+/g) || [];
   const kode = bagian.map(() => null);
   const ADA_TAHUN = ["YYYYMMDD", "YYMMDD", "YYYYMM", "YYMM", "YYYY", "YY"];
@@ -154,7 +158,9 @@ function fnPeriksa(pola, digit) {
 }
 
 /* Pengaturan tersimpan dirapikan; entri yang tidak sah (diubah di luar
-   aplikasi) dibuang -- jenis itu kembali ke bawaan kode. */
+   aplikasi) dibuang -- jenis itu kembali ke bawaan kode. Sebelum 28 Des 2026
+   format Third Party milik satu customer ("invoice@kumho-vn"): dibaca
+   sebagai format Third Party, kecuali yang baru sudah ada. */
 function fnNilai(v) {
   const hasil = {};
   const daftar = v && typeof v === "object" && v.format && typeof v.format === "object" ? v.format : {};
@@ -162,7 +168,9 @@ function fnNilai(v) {
     const x = daftar[k] || {};
     const pola = fnRapikan(x.pola);
     const digit = Number(x.digit);
-    if (/^[\w@-]{1,60}$/.test(k) && !fnPeriksa(pola, digit)) hasil[k] = { pola, digit };
+    const kunci = k.replace("@kumho-vn", "@pihak-ketiga");
+    if (kunci !== k && daftar[kunci]) return;
+    if (/^[\w@-]{1,60}$/.test(kunci) && !fnPeriksa(pola, digit)) hasil[kunci] = { pola, digit };
   });
   return hasil;
 }
@@ -175,7 +183,7 @@ function fnNilai(v) {
   }
 })();
 
-// Format yang diatur untuk satu kunci jenis ("fund", "invoice", "invoice@kumho-vn"), atau null = bawaan kode
+// Format yang diatur untuk satu kunci jenis ("fund", "invoice", "invoice@pihak-ketiga"), atau null = bawaan kode
 function formatNomorUntuk(kunci) {
   return formatNomorAtur[kunci] || null;
 }
@@ -249,40 +257,45 @@ async function formatNomorSimpan(kunci, nilaiBaru) {
 
 /* ---------- baris "Format nomor" di kotak Atur Nomor Urut ---------- */
 
-/* Jenis yang sedang aktif + bentuk khusus pembeli (invoice KUMHO): kunci
-   pengaturan, nama, format berlaku & bawaannya. */
-function formatNomorKonteks() {
-  if (typeof resolveDocNumType !== "function" || typeof docNumActiveTab === "undefined") return null;
+/* Format jenis yang sedang aktif: kunci pengaturan, nama, format berlaku &
+   bawaannya. Invoice Export dua -- yang kedua Third Party, selalu tampil
+   supaya bisa diatur tanpa mengisi formnya dulu. */
+function formatNomorDaftar() {
   const jenis = resolveDocNumType(docNumActiveTab);
-  if (!jenis.key) return null;
-  const prof = typeof docNumProfilPola === "function" ? docNumProfilPola(docNumActiveTab) : null;
-  if (prof) {
-    const kunci = `${jenis.format}@${prof.id}`;
-    const atur = formatNomorUntuk(kunci);
-    return { kunci, nama: `${jenis.label} — ${prof.nama}`, pola: atur ? atur.pola : prof.pola, digit: atur ? atur.digit : jenis.padBawaan || jenis.pad, bawaan: prof.pola, diatur: !!atur };
-  }
-  const atur = formatNomorUntuk(jenis.format);
-  return { kunci: jenis.format, nama: jenis.label, pola: jenis.pattern, digit: jenis.pad, bawaan: jenis.patternBawaan || jenis.pattern, diatur: !!atur, deret: jenis.deret, sederet: jenis.sederet, sebut: jenis.sebutFormat };
+  const utama = {
+    kunci: jenis.format, nama: jenis.label, sebut: jenis.sebutFormat, pola: jenis.pattern, digit: jenis.pad,
+    bawaan: jenis.patternBawaan, diatur: !!formatNomorUntuk(jenis.format), deret: jenis.deret, sederet: jenis.sederet,
+  };
+  return jenis.pihakKetiga ? [utama, jenis.pihakKetiga] : [utama];
 }
-// Invoice Export & Local Sale: satu deret nomor urut, atau sudah terpisah
+// Invoice: satu deret nomor urut untuk semuanya, atau Local Sale sudah terpisah
 const fnKetDeret = (sederet) =>
-  sederet ? tt("Satu deret untuk Export dan Local Sale", "Shared by Export and Local Sale") : tt("Terpisah antara Export dan Local Sale", "Separate for Export and Local Sale");
+  sederet
+    ? tt("Satu deret untuk Export, Third Party, dan Local Sale", "Shared by Export, Third Party and Local Sale")
+    : tt("Satu deret untuk Export dan Third Party. Local Sale terpisah", "Shared by Export and Third Party. Local Sale has its own");
 
 function formatNomorGambar(seqBerikut) {
   const wadah = $("#formatNomorBaris");
-  if (!wadah) return;
-  const k = formatNomorKonteks();
-  if (!k) return;
-  const contoh = fnContoh(k.pola, k.digit, seqBerikut || 1, (typeof readDocNumForm === "function" ? readDocNumForm(docNumActiveTab).docDate : "") || todayISO());
-  $("#formatNomorPola").textContent = k.pola;
-  $("#formatNomorContoh").textContent = contoh;
-  $("#formatNomorPola").title = k.diatur ? tt(`Diatur · bawaan: ${k.bawaan}`, `Customised · default: ${k.bawaan}`) : tt("Bawaan", "Default");
-  wadah.classList.toggle("is-diatur", k.diatur);
-  // Format yang mana: invoice Export / Local Sale, retur di deret peran
-  $("#formatNomorJenis").textContent = k.sebut || "";
-  $("#formatNomorKet").textContent = k.sederet == null ? "" : `${tt("Nomor urut", "Sequence")}: ${fnKetDeret(k.sederet)}`;
-  const tombol = $("#btnFormatNomor");
-  if (tombol) tombol.setAttribute("aria-label", tt(`Ubah format nomor ${k.nama}`, `Change the ${k.nama} number format`));
+  const daftar = formatNomorDaftar();
+  const tanggal = readDocNumForm(docNumActiveTab).docDate || todayISO();
+  // Barisnya dipakai ulang, jadi fokus di tombol Ubah tidak hilang saat digambar lagi
+  while (wadah.children.length < daftar.length) wadah.append(wadah.firstElementChild.cloneNode(true));
+  [...wadah.children].forEach((baris, i) => {
+    const k = daftar[i];
+    baris.classList.toggle("d-none", !k);
+    if (!k) return;
+    const el = (nama) => baris.querySelector(`[data-fn="${nama}"]`);
+    baris.classList.toggle("is-diatur", k.diatur);
+    // Format yang mana: invoice Export / Third Party / Local Sale, retur di deret peran
+    el("label").textContent = k.sebut ? tt(`Format nomor ${k.sebut}`, `${k.sebut} number format`) : tt("Format nomor", "Number format");
+    el("pola").textContent = k.pola;
+    el("pola").title = k.diatur ? tt(`Diatur · bawaan: ${k.bawaan}`, `Customised · default: ${k.bawaan}`) : tt("Bawaan", "Default");
+    el("contoh").textContent = fnContoh(k.pola, k.digit, seqBerikut || 1, tanggal);
+    el("ubah").dataset.formatNomor = k.kunci;
+    el("ubah").setAttribute("aria-label", tt(`Ubah format nomor ${k.nama}`, `Change the ${k.nama} number format`));
+  });
+  const { sederet } = daftar[0];
+  $("#formatNomorKet").textContent = sederet == null ? "" : `${tt("Nomor urut", "Sequence")}: ${fnKetDeret(sederet)}`;
 }
 
 /* Hasil format yang sedang diketik: { galat } atau { baris: [[label, nilai],
@@ -308,23 +321,28 @@ const FN_KODE_SISIP = () => [
   { value: "{SEQ}", label: tt("nomor urut", "sequence") },
   { value: "{YYYY}", label: tt("tahun", "year") },
   { value: "{YY}", label: tt("tahun 2 angka", "2-digit year") },
-  { value: "{ROM}", label: tt("bulan romawi", "Roman month") },
   { value: "{MM}", label: tt("bulan 01–12", "month 01–12") },
+  { value: "{ROM}", label: tt("bulan romawi", "Roman month") },
   { value: "{DD}", label: tt("tanggal", "day") },
+  { value: "{YYYYMMDD}", label: tt("tanggal lengkap", "full date") },
 ];
 
-function formatNomorBukaUbah() {
+function formatNomorBukaUbah(kunci) {
   if (!requireEdit()) return;
-  const k = formatNomorKonteks();
+  const daftar = formatNomorDaftar();
+  const k = daftar.find((x) => x.kunci === kunci);
   if (!k) return;
-  const seq = (typeof counterCtx !== "undefined" && counterCtx.lastSeq ? counterCtx.lastSeq : 0) + 1;
-  // Bentuk khusus pembeli tidak menentukan deretnya
-  const urutan = (pola) => (k.sederet == null ? { berikut: seq } : dnUrutanCoba(pola));
+  const { sederet } = daftar[0];
+  const pihakKetiga = k !== daftar[0];
+  const seq = (counterCtx.lastSeq || 0) + 1;
+  // Format Third Party tidak menentukan deretnya: selalu melanjutkan Export
+  const urutan = (pola) => (sederet == null || pihakKetiga ? { berikut: seq, sederet } : dnUrutanCoba(pola));
   const simpan = (nilai) => formatNomorSimpan(k.kunci, nilai).then((ok) => (ok ? true : tt("Gagal disimpan. Coba lagi.", "Could not be saved. Try again.")));
   showPrompt({
     title: tt(`Format Nomor: ${k.nama}`, `Number Format: ${k.nama}`),
     ck: [
       ckDaftar([
+        pihakKetiga && tt("<b>Dipakai</b> untuk invoice Export yang Skema Invoice-nya Third Party.", "<b>Used</b> for Export invoices whose Invoice Scheme is Third Party."),
         tt(`<b>Paling mudah</b>: ketik nomor hari ini apa adanya, mis. ${escapeHtml(fnContoh(k.bawaan, k.digit, seq))}. Tanggal dan nomor urutnya dikenali sendiri.`,
           `<b>Easiest</b>: type today's number as it is, e.g. ${escapeHtml(fnContoh(k.bawaan, k.digit, seq))}. Its date and sequence are recognised.`),
         tt("<b>Atau pakai kode</b>: tekan kodenya untuk menyisipkannya ke format.", "<b>Or use codes</b>: press a code to insert it into the format."),
@@ -375,7 +393,7 @@ function formatNomorBukaUbah() {
   });
 }
 
-const formatNomorBarisEl = $("#formatNomorBaris");
-if (formatNomorBarisEl) formatNomorBarisEl.addEventListener("click", (e) => {
-  if (e.target.closest("#btnFormatNomor")) formatNomorBukaUbah();
+$("#formatNomorBaris").addEventListener("click", (e) => {
+  const tombol = e.target.closest("[data-format-nomor]");
+  if (tombol) formatNomorBukaUbah(tombol.dataset.formatNomor);
 });

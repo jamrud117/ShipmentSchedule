@@ -210,11 +210,10 @@ function belajarBetulkan(h, peta) {
   const no = String(h.invoiceNo || "").trim();
   const bentuk = belajarTerbanyak(v.nomor);
   if (no && bentuk.n >= BELAJAR_MIN && bentuk.bagian >= 0.8 && belajarMasker(no) !== bentuk.nilai && no.length === bentuk.nilai.length) {
-    const jadiAngka = { O: "0", Q: "0", D: "0", I: "1", L: "1", "|": "1", S: "5", B: "8", Z: "2", G: "6" };
     const jadiHuruf = { 0: "O", 1: "I", 5: "S", 8: "B", 2: "Z", 6: "G" };
     const baru = no.toUpperCase().split("").map((c, i) => {
       const m = bentuk.nilai[i];
-      if (m === "9" && !/\d/.test(c)) return jadiAngka[c] || c;
+      if (m === "9" && !/\d/.test(c)) return DANA_MIRIP_ANGKA[c] || c;
       if (m === "A" && !/[A-Z]/.test(c)) return jadiHuruf[c] || c;
       return c;
     }).join("");

@@ -71,6 +71,7 @@ const MODUL_TUNDA = [
   "js/import/pdf-ceisa.js",
   "js/import/dok-angkut.js",
   "js/import/ocr.js",
+  "js/import/ocr-huruf-o.js",
   // Markdown / teks hasil pengubah lain -> baris teks seperti PDF (impor invoice Pengajuan Dana)
   "js/import/markdown.js",
   "js/import/dispatch.js",

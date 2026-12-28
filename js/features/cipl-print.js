@@ -144,11 +144,6 @@ const CIPL_PROFIL = [
       pembeliNegara: CIPL_PEMBELI_PIHAK_KETIGA_NEGARA,
       penerimaNegara: "VN",
     },
-    /* Bentuk nomor invoice khusus pembeli ini ({ROM} = bulan romawi). {SEQ}
-       tetap mengambil urutan yang sama dengan invoice lain -- lihat
-       docNumPolaBerlaku(); bisa diganti dari kotak Atur Nomor Urut
-       (format-nomor.js, kunci "invoice@kumho-vn"). */
-    invoicePattern: "DDI - CRBM - {ROM} - {SEQ} - {YYYYMMDD}",
     /* Other references Commercial Invoice Kumho (rekening Dynamic Design
        Korea): mengisi Banker & Account No. Pengaturan Cetak CIPL yang
        masih kosong saat customer ini dipilih (cipl-atur.js). */
@@ -1334,7 +1329,7 @@ const CIPL_SI_BARIS = [
 
    Ekor nomor invoice dipakai HANYA kalau seq tidak terbawa (baris
    lama yang dimuat sebelum kolomnya ikut diambil). Ekor itu tidak
-   bisa jadi sumber utama: pola Kumho berakhir dengan TANGGAL —
+   bisa jadi sumber utama: pola Third Party berakhir dengan TANGGAL —
    "DDI - CRBM - IX - 051 - 20260924" — sehingga yang terbaca
    20260924, bukan 51.
 
