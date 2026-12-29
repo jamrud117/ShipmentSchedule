@@ -56,7 +56,6 @@ const INV_POLA_LABEL = {
   langsung: ["Direct Invoice (Pembeli = Penerima)", "Direct Invoice (Buyer = Consignee)"],
   "pihak-ketiga": ["Third Party Invoice (Pembeli ≠ Penerima)", "Third Party Invoice (Buyer ≠ Consignee)"],
 };
-const INV_PIHAK_LABEL = { penjual: ["Penjual", "Seller"], pemilik: ["Pemilik Barang", "Goods Owner"], pembeli: ["Pembeli", "Buyer"], penerima: ["Penerima", "Consignee"] };
 
 const INV_CUSTOMER_KUNCI = "invoice-customer";
 const INV_CUSTOMER_BARU = "__customer-baru__";
@@ -141,22 +140,11 @@ function invTeruskanSemua(panel) {
   [...new Set(invPasanganKunci(invPolaForm(panel)).map(([a]) => a))].forEach((k) => invTeruskan(panel, k, sudah));
 }
 
-/* ---------- tanda "= Penjual" ---------- */
-function invSegarkanTanda(panel) {
-  const pola = invPolaForm(panel);
-  panel.querySelectorAll("[data-inv-ikut]").forEach((chip) => {
-    const pihak = chip.dataset.invIkut;
-    const pas = INV_POLA[pola].find(([, b]) => b === pihak);
-    const sama =
-      !!pas &&
-      INV_PIHAK_ISIAN[pihak]
-        .filter((f) => INV_PIHAK_ISIAN[pas[0]].includes(f))
-        .every((f) => invNilai(invEl(panel, invKunci(pihak, f))) === invNilai(invEl(panel, invKunci(pas[0], f))));
-    chip.hidden = !sama;
-    chip.textContent = sama ? `= ${tt(...INV_PIHAK_LABEL[pas[0]])}` : "";
-  });
-  panel.dataset.polaKini = pola;
-  dnPratinjauIkutForm("invoice"); // nomor berikutnya memakai format skemanya
+/* Skema yang terpasang dicatat di panelnya -- invGantiPola membandingkannya
+   dengan pilihan baru -- dan nomor berikutnya memakai format skema itu. */
+function invCatatPola(panel) {
+  panel.dataset.polaKini = invPolaForm(panel);
+  dnPratinjauIkutForm("invoice");
 }
 
 /* Skema berganti. Pengikut yang LEPAS (Pembeli saat pindah ke Third
@@ -188,7 +176,7 @@ function invGantiPola(panel) {
   }
   invTeruskanSemua(panel);
   invIsiPembeliBawaan(panel);
-  invSegarkanTanda(panel);
+  invCatatPola(panel);
 }
 
 /* ---------- data pengisian customer ---------- */
@@ -634,7 +622,7 @@ function invPihakSegarkan(opsi) {
   if (opsi && opsi.lengkapi && !invNilai(invEl(panel, "penerimaNama")))
     invIsiDariSumber(panel, invSumberCustomer(invNilai(invEl(panel, "customer")), { profilSaja: true }));
   invTeruskanSemua(panel);
-  invSegarkanTanda(panel);
+  invCatatPola(panel);
 }
 
 (function invPasang() {
@@ -650,7 +638,6 @@ function invPihakSegarkan(opsi) {
     invTeruskan(panel, k, new Set());
     // Nama Pembeli / Penerima yang dikenal -> alamat & negaranya (buku alamat)
     if (peranNama(k)) invIsiDariBuku(panel, peranNama(k));
-    invSegarkanTanda(panel);
   });
   panel.addEventListener("change", (e) => {
     const k = e.target.dataset && e.target.dataset.dn;
@@ -667,7 +654,6 @@ function invPihakSegarkan(opsi) {
       // Nama yang ikut Customer: alamat yang masih kosong dari buku alamat
       invBukuSimpan = null;
       ["penerima", "pembeli"].forEach((p) => invIsiDariBuku(panel, p, { kosongSaja: true }));
-      invSegarkanTanda(panel);
     }
   });
   // Buku dibentuk ulang tiap kotak nama difokus: riwayat, customer & jadwal bisa sudah bertambah
@@ -681,11 +667,10 @@ function invPihakSegarkan(opsi) {
       dipilih: () => {
         invBukuSimpan = null; // Master Data bisa baru dimuat selagi kotaknya difokus
         invIsiDariBuku(panel, peran, { paksa: true });
-        invSegarkanTanda(panel);
       },
     }));
   // Pilihan disegarkan tiap dibuka: riwayat & jadwal bisa sudah bertambah
   invCustomerKotak().addEventListener("focus", invCustomerGambar);
   pilihanPasangTambah('[data-docnum-panel="invoice"] [data-dn="customer"]', INV_CUSTOMER_BARU, invCustomerTambah);
-  invSegarkanTanda(panel);
+  invCatatPola(panel);
 })();

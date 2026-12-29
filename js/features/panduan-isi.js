@@ -361,6 +361,7 @@ const PANDUAN_ISI = [
           ["Nomor yang akan keluar terlihat di sini.", "The number you are about to get is shown here."],
           ["Tekan <b>Terbitkan Nomor</b>, atau <kbd>Ctrl</kbd> <kbd>S</kbd>. Nomornya tersimpan dan siap disalin.", "Press <b>Issue Number</b>, or <kbd>Ctrl</kbd> <kbd>S</kbd>. The number is saved and ready to copy."],
         ],
+        tips: ["Invoice <b>Export</b> dan <b>Local Sale</b> punya tab dan nomor urut sendiri-sendiri.", "<b>Export</b> and <b>Local Sale</b> invoices each have their own tab and their own sequence."],
       },
       {
         id: "riwayat", judul: ["Riwayat: Cetak, Perbaiki, Unduh", "History: Print, Edit, Download"], foto: "riwayat",
@@ -491,11 +492,11 @@ const PANDUAN_ISI = [
       },
       {
         id: "format-invoice", judul: ["Format Invoice Export dan Third Party", "Export and Third Party Invoice Formats"], foto: "format-invoice", tab: "invoice", ubah: true,
-        teks: ["Buka tab Invoice, lalu tekan tombol gerigi di kartu nomor. Format Local Sale diatur dari tab Invoice Local Sale.", "Open the Invoice tab, then press the gear button on the number card. The Local Sale format is set from the Local Sale Invoice tab."],
+        teks: ["Buka tab Invoice, lalu tekan tombol gerigi di kartu nomor. Untuk Local Sale, buka dulu tab Invoice Local Sale.", "Open the Invoice tab, then press the gear button on the number card. For Local Sale, open the Local Sale Invoice tab first."],
         langkah: [
           ["<b>Export</b> dipakai invoice yang <b>Skema Invoice</b>-nya Direct Invoice.", "<b>Export</b> is used when the <b>Invoice Scheme</b> is Direct Invoice."],
           ["<b>Third Party</b> terpakai sendiri begitu skemanya Third Party Invoice. Tekan <b>Ubah</b> untuk mengganti formatnya.", "<b>Third Party</b> is used automatically once the scheme is Third Party Invoice. Press <b>Change</b> to set a new format."],
-          ["Nomor urutnya satu deret, jadi invoice Third Party melanjutkan nomor Export.", "They share one sequence, so Third Party invoices continue the Export numbers."],
+          ["Third Party melanjutkan nomor Export. <b>Local Sale</b> punya urutan sendiri, mulai dari 001.", "Third Party continues the Export numbers. <b>Local Sale</b> has its own sequence, starting at 001."],
         ],
         tips: ["Cukup ketik contoh nomornya, misalnya <span class='pd-nomor'>DDI - CRBM - XII - 063 - 20261222</span>. Tanggal dan nomor urutnya dikenali sendiri.", "Just type an example number, such as <span class='pd-nomor'>DDI - CRBM - XII - 063 - 20261222</span>. Its date and sequence are recognised."],
       },
@@ -503,7 +504,7 @@ const PANDUAN_ISI = [
   },
   {
     id: "cek", judul: ["Cek Dokumen", "Docs Check"], halaman: "checker", alamat: "#/cek",
-    isi: ["Menemukan salah ketik di draft PIB, PEB, B/L, manifes, COO, dan polis sebelum diajukan.", "Catch typing errors in PIB, PEB, B/L, manifest, COO and policy drafts before they are filed."],
+    isi: ["Menemukan salah ketik di draft PIB, PEB, B/L, manifes, COO, ISPM, fumigasi, dan polis sebelum diajukan.", "Catch typing errors in PIB, PEB, B/L, manifest, COO, ISPM, fumigation and policy drafts before they are filed."],
     bagian: [
       {
         id: "pib", judul: ["Memeriksa Draft PIB atau PEB", "Checking a PIB or PEB Draft"], foto: "cek",
@@ -512,7 +513,7 @@ const PANDUAN_ISI = [
           ["Pilih jenis pemeriksaannya.", "Choose what to check."],
           ["Masukkan <b>CIPL</b>, dalam Excel atau PDF.", "Add the <b>CIPL</b>, in Excel or PDF."],
           ["Masukkan <b>draft PIB atau PEB</b>: Excel dari CEISA, atau PDF-nya. Kedua berkas boleh diseret bersamaan.", "Add the <b>PIB or PEB draft</b>: the CEISA Excel file, or its PDF. You can drag both files in together."],
-          ["Jadwalnya ditemukan sendiri lewat No. Aju, invoice, atau B/L. Kalau keliru, tekan <b>Ganti</b>.", "The schedule is found by Aju No., invoice or B/L. If it is the wrong one, press <b>Change</b>."],
+          ["Jadwalnya terpilih sendiri dari nomor di berkasnya: Aju, invoice, B/L-AWB, dan lainnya. Kalau keliru, tekan <b>Ganti</b>.", "The schedule is found from the numbers in the files: Aju, invoice, B/L-AWB and others. If it is the wrong one, press <b>Change</b>."],
           ["Hasilnya langsung keluar. Tekan <b>Periksa</b> setelah mengubah isian di atas.", "Results appear right away. Press <b>Check</b> after changing anything above."],
         ],
       },
@@ -527,15 +528,31 @@ const PANDUAN_ISI = [
       },
       {
         id: "lain", judul: ["B/L, Manifes, COO, dan Asuransi", "B/L, Manifest, COO and Insurance"], foto: "cek-bl",
-        teks: ["Tiap tab membandingkan satu dokumen dengan acuannya.", "Each tab compares one document with its reference."],
+        teks: ["Tiap pemeriksaan membandingkan satu dokumen dengan acuannya.", "Each check compares one document with its reference."],
         langkah: [
-          ["Pilih tabnya.", "Choose the tab."],
+          ["Pilih pemeriksaannya. Setelah berkasnya dimuat, hasilnya tertulis di kartunya.", "Choose the check. Once its file is loaded, the result is written on its card."],
           ["Kiri acuannya, kanan dokumen yang diperiksa. Seret semua berkas satu kiriman sekaligus; tiap berkas masuk ke kotaknya sendiri.", "The reference goes on the left, the document to check on the right. Drag in all files of a shipment at once; each finds its own box."],
         ],
         butir: [
           ["<b>BL/AWB</b> dan <b>Asuransi</b> dibandingkan dengan CIPL.", "<b>BL/AWB</b> and <b>Insurance</b> are compared with the CIPL."],
           ["<b>Manifes</b> dan <b>COO</b> dibandingkan dengan B/L atau AWB, dibantu CIPL.", "<b>Manifest</b> and <b>COO</b> are compared with the B/L or AWB, with help from the CIPL."],
+          ["Jadwalnya terpilih sendiri, juga dari nomor COO, polis, atau kontainer, dan mengisi data yang tidak ada di acuannya.", "The schedule is found by itself, also from the COO, policy or container number, and fills in what the reference lacks."],
           ["Ada nilai yang salah terbaca? Betulkan dengan ikon pensil di barisnya.", "Was a value read wrongly? Correct it with the pencil icon on its row."],
+        ],
+      },
+      {
+        id: "sertifikat", judul: ["ISPM #15 dan Fumigasi", "ISPM #15 and Fumigation"], foto: "cek-ispm",
+        teks: ["Draft sertifikat dari perusahaan fumigasi dicocokkan dengan B/L dan CIPL, lalu perlakuannya dengan standar ISPM 15.", "The fumigation company's draft is compared with the B/L and CIPL, and its treatment with the ISPM 15 standard."],
+        langkah: [
+          ["Pilih <b>ISPM #15</b> atau <b>Fumigasi</b>.", "Choose <b>ISPM #15</b> or <b>Fumigation</b>."],
+          ["Masukkan <b>B/L</b> dan <b>CIPL</b> sebagai acuannya. Salah satunya saja juga bisa.", "Add the <b>B/L</b> and <b>CIPL</b> as the reference. Just one of them works too."],
+          ["Masukkan draftnya: Word, Excel, atau PDF, dengan susunan apa pun.", "Add the draft: Word, Excel or PDF, in any layout."],
+          ["Jadwalnya terpilih sendiri, dan mengisi yang tidak tertulis di B/L dan CIPL, misalnya nomor kontainer dan tanggal stuffing.", "The schedule is found by itself and fills in what the B/L and CIPL leave out, such as the container number and stuffing date."],
+          ["Kirim yang <b>Tidak Cocok</b> ke perusahaan fumigasinya. <b>Salin Temuan</b> menyalin daftarnya.", "Send every <b>Mismatch</b> to the fumigation company. <b>Copy Findings</b> copies the list."],
+        ],
+        butir: [
+          ["Kalau kedua draftnya dimuat, tanggal, dosis, dan lama fumigasinya ikut dibandingkan satu sama lain.", "When both drafts are loaded, their fumigation date, dose and exposure are compared with each other too."],
+          ["Salah tulis di draftnya sendiri juga ditandai: nomor sertifikat yang berbeda di lampiran, atau berat seperti <span class='pd-nomor'>1,053,00</span>.", "Mistakes within the draft are marked too: a different certificate number on the attachment, or a weight such as <span class='pd-nomor'>1,053,00</span>."],
         ],
       },
     ],

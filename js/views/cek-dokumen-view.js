@@ -1,81 +1,93 @@
 "use strict";
 
 /* ==================================================================
-   HALAMAN CEK PIB/PEB -- TAB BL/AWB, MANIFES, COO & ASURANSI
+   HALAMAN CEK DOKUMEN -- menu pemeriksaannya & semua pemeriksaan selain
+   PIB/PEB (yang itu milik checker-view.js)
 
-   Tab PIB/PEB tetap milik checker-view.js. Empat tab lainnya memeriksa
-   dokumen pengiriman terhadap acuannya (aturannya features/cek-dokumen.js,
-   pembaca PDF-nya import/dok-angkut.js):
+   Tiap pemeriksaan membandingkan satu dokumen dengan acuannya. Aturannya
+   features/cek-dokumen.js & features/cek-fumigasi.js; pembaca berkasnya
+   import/dok-angkut.js (PDF) & import/dok-fumigasi.js (Word, Excel, PDF):
 
-     BL/AWB    draft B/L / AWB  <- CIPL
-     Manifes   manifes BC 1.1   <- B/L / AWB  (CIPL pelengkap TAX ID & alamat)
-     COO       COO              <- B/L / AWB + CIPL
-     Asuransi  polis asuransi   <- B/L / AWB + CIPL
+     BL/AWB    draft B/L / AWB       <- CIPL
+     Manifes   manifes BC 1.1        <- B/L / AWB  (CIPL pelengkap TAX ID & alamat)
+     COO       COO                   <- B/L / AWB + CIPL
+     ISPM #15  sertifikat ISPM#15    <- B/L / AWB + CIPL
+     Fumigasi  sertifikat fumigasi   <- B/L / AWB + CIPL
+     Asuransi  polis asuransi        <- B/L / AWB + CIPL
 
-   BERKAS BERSAMA. CIPL satu untuk semua tab (dibaca tab PIB/PEB:
-   cekKeadaan.cipl); B/L-AWB satu untuk tab BL/AWB, Manifes, COO &
-   Asuransi. Berkas yang dilepas di kotak / tab mana pun dikenali dari
-   ISINYA (dkJenis) lalu dipasang di kotaknya sendiri, jadi semua berkas
-   satu kiriman boleh diseret sekaligus.
+   BERKAS BERSAMA. CIPL satu untuk semua pemeriksaan (cekKeadaan.cipl),
+   begitu pula B/L-AWB; jadwal terkaitnya dicari tiap pemeriksaan
+   (cek-jadwal.js). Berkas yang dilepas di kotak mana pun dikenali dari
+   ISINYA (cekJenisBerkas) lalu dipasang di kotaknya sendiri, jadi semua
+   berkas satu kiriman boleh diseret sekaligus.
 
-   HASIL. Gaya hasil tab PIB/PEB (vonis, peta bagian, saringan, tabel per
+   HASIL. Gaya hasil PIB/PEB (vonis, peta bagian, saringan, tabel per
    bagian) dengan lima status yang selalu bertulisan: Tidak Cocok, Belum
    Lengkap, Perlu Konfirmasi, Cocok, Tidak Berlaku. Tiap nilai menyebut
    asalnya (dokumen · kotak · halaman). Nilai yang salah terbaca bisa
-   dibetulkan per baris (ikon pensil); koreksinya dipakai sampai tab
-   dimulai ulang dan ditandai "Diubah Manual".
+   dibetulkan per baris (ikon pensil); koreksinya dipakai sampai dimulai
+   ulang dan ditandai "Diubah Manual".
 
    Berkas dibaca di peramban ini dan tidak diunggah ke mana pun.
 ================================================================== */
 
-// Jenis dokumen hasil dkJenis -> kotak berkasnya (dipakai juga cekJenisBerkas)
-const CDV_SLOT_JENIS = { AWB: "angkut", BL: "angkut", MANIFEST: "manifest", COO: "coo", ASURANSI: "polis" };
-const CDV_SLOT_DOK = ["angkut", "manifest", "coo", "polis"];
-
-/* Tab -> kotak yang diperiksa, acuannya, & pelengkapnya.
-   cukupSatuAcuan: COO & Asuransi tetap diperiksa dengan salah satu acuan
-   (isian yang hanya ada di acuan lainnya tampil Tidak Berlaku).
-   JADWAL TERKAIT (dipilih / ditebak di tab PIB/PEB) menggantikan acuan
-   yang belum dimuat dan mengisi isian acuan yang kosong -- tidak pernah
-   dokumen yang diperiksa (cdAcuanJadwal, cek-dokumen.js; 21 Des 2026). */
-const CDV_TAB = {
-  angkut: { diperiksa: "angkut", acuan: ["cipl"], pelengkap: [] },
-  manifest: { diperiksa: "manifest", acuan: ["angkut"], pelengkap: ["cipl"] },
-  coo: { diperiksa: "coo", acuan: ["angkut", "cipl"], pelengkap: [], cukupSatuAcuan: true },
-  asuransi: { diperiksa: "polis", acuan: ["angkut", "cipl"], pelengkap: [], cukupSatuAcuan: true },
+/* SEMUA PEMERIKSAAN, berurutan & berkelompok seperti di menunya. Menambah
+   satu jenis = satu baris di sini, kotak berkasnya (cdvInfoSlot, cdvBaca),
+   dan aturannya.
+     diperiksa, acuan, pelengkap   kotak berkasnya
+     cukupSatuAcuan   tetap diperiksa dengan salah satu acuan (isian yang
+                      hanya ada di acuan lainnya tampil Tidak Berlaku)
+   JADWAL TERKAIT menggantikan acuan yang belum dimuat dan mengisi isian
+   acuan yang kosong -- tidak pernah dokumen yang diperiksa (cdAcuanJadwal,
+   cek-dokumen.js; 21 Des 2026). */
+const CDV_KELOMPOK = { pabean: ["Kepabeanan", "Customs"], angkut: ["Pengangkutan", "Transport"], sertifikat: ["Sertifikat & Asuransi", "Certificates & Insurance"] };
+const CDV_CEK = {
+  pabean: { kelompok: "pabean", ikon: "bi-file-earmark-spreadsheet", nama: ["PIB/PEB", "PIB/PEB"], ket: ["Draft CEISA", "CEISA Draft"] },
+  angkut: { kelompok: "angkut", ikon: "bi-file-earmark-text", nama: ["BL/AWB", "BL/AWB"], ket: ["Draft B/L, AWB", "B/L, AWB Draft"], judul: ["Cek B/L / AWB", "B/L / AWB Check"], diperiksa: "angkut", acuan: ["cipl"], pelengkap: [], hitung: (ctx) => cdCekAngkut(ctx) },
+  manifest: { kelompok: "angkut", ikon: "bi-list-columns-reverse", nama: ["Manifes", "Manifest"], ket: ["BC 1.1", "BC 1.1"], judul: ["Cek Manifes", "Manifest Check"], diperiksa: "manifest", acuan: ["angkut"], pelengkap: ["cipl"], hitung: (ctx) => cdCekManifest(ctx) },
+  coo: { kelompok: "sertifikat", ikon: "bi-patch-check", nama: ["COO", "COO"], ket: ["Asal Barang", "Goods Origin"], judul: ["Cek COO", "COO Check"], diperiksa: "coo", acuan: ["angkut", "cipl"], pelengkap: [], cukupSatuAcuan: true, hitung: (ctx) => cdCekCoo(ctx) },
+  ispm: { kelompok: "sertifikat", ikon: "bi-box-seam", nama: ["ISPM #15", "ISPM #15"], ket: ["Kemasan Kayu", "Wood Packing"], judul: ["Cek ISPM #15", "ISPM #15 Check"], diperiksa: "ispm", acuan: ["angkut", "cipl"], pelengkap: [], cukupSatuAcuan: true, hitung: (ctx) => cdCekIspm(ctx) },
+  fumigasi: { kelompok: "sertifikat", ikon: "bi-cloud-haze2", nama: ["Fumigasi", "Fumigation"], ket: ["Methyl Bromide", "Methyl Bromide"], judul: ["Cek Fumigasi", "Fumigation Check"], diperiksa: "fumigasi", acuan: ["angkut", "cipl"], pelengkap: [], cukupSatuAcuan: true, hitung: (ctx) => cdCekFumigasi(ctx) },
+  asuransi: { kelompok: "sertifikat", ikon: "bi-shield-check", nama: ["Asuransi", "Insurance"], ket: ["Polis Kargo", "Cargo Policy"], judul: ["Cek Asuransi", "Insurance Check"], diperiksa: "polis", acuan: ["angkut", "cipl"], pelengkap: [], cukupSatuAcuan: true, hitung: (ctx) => cdCekAsuransi(ctx) },
 };
-const cdvFungsiCek = (tab) => ({ angkut: cdCekAngkut, manifest: cdCekManifest, coo: cdCekCoo, asuransi: cdCekAsuransi })[tab];
+const CDV_DOKUMEN = Object.keys(CDV_CEK).filter((k) => CDV_CEK[k].diperiksa); // pemeriksaan yang digambar berkas ini
 
+// Jenis dokumen hasil dkJenis / dfJenis -> kotak berkasnya (dipakai juga cekJenisBerkas)
+const CDV_SLOT_JENIS = { AWB: "angkut", BL: "angkut", MANIFEST: "manifest", COO: "coo", ISPM: "ispm", FUMIGASI: "fumigasi", ASURANSI: "polis" };
+const CDV_SLOT_DOK = [...new Set(Object.values(CDV_SLOT_JENIS))];
+// Kotak yang menerima Word & Excel, bukan hanya PDF
+const CDV_SLOT_BEBAS = { ispm: "ISPM", fumigasi: "FUMIGASI" };
+
+const cdvTiap = (kunci, isi) => Object.fromEntries(kunci.map((k) => [k, isi()]));
 const cdvKeadaan = {
-  // Tab yang terakhir dibuka (diingat per peramban)
+  // Pemeriksaan yang terakhir dibuka (diingat per peramban)
   tab: (() => {
     try {
       const simpan = localStorage.getItem("cek.tab");
-      return simpan && (simpan === "pabean" || CDV_TAB[simpan]) ? simpan : "pabean";
+      return simpan && CDV_CEK[simpan] ? simpan : "pabean";
     } catch (e) {
       return "pabean";
     }
   })(),
-  berkas: { angkut: null, manifest: null, coo: null, polis: null }, // File
-  dok: { angkut: null, manifest: null, coo: null, polis: null }, // hasil dkUrai: { jenis, nama, halaman, f }
-  galat: { angkut: "", manifest: "", coo: "", polis: "" },
-  membaca: { angkut: false, manifest: false, coo: false, polis: false },
-  bacaKe: { angkut: 0, manifest: 0, coo: 0, polis: 0 }, // jawaban baca yang usang dibuang
-  koreksi: { angkut: {}, manifest: {}, coo: {}, asuransi: {} }, // tab -> kunci baris -> { kiri, kanan }
-  saring: { angkut: "semua", manifest: "semua", coo: "semua", asuransi: "semua" },
-  ubah: "", // kunci baris yang sedang dibetulkan di tab aktif
-  buka: {}, // "<tab>|<grup>" -> terbuka? (pilihan pengguna, bertahan saat digambar ulang)
+  berkas: cdvTiap(CDV_SLOT_DOK, () => null), // File
+  dok: cdvTiap(CDV_SLOT_DOK, () => null), // hasil dkUrai / dfUrai: { jenis, nama, f }
+  galat: cdvTiap(CDV_SLOT_DOK, () => ""),
+  membaca: cdvTiap(CDV_SLOT_DOK, () => false),
+  bacaKe: cdvTiap(CDV_SLOT_DOK, () => 0), // jawaban baca yang usang dibuang
+  koreksi: cdvTiap(CDV_DOKUMEN, () => ({})), // pemeriksaan -> kunci baris -> { kiri, kanan }
+  saring: cdvTiap(CDV_DOKUMEN, () => "semua"),
+  ubah: "", // kunci baris yang sedang dibetulkan
+  buka: {}, // "<pemeriksaan>|<grup>" -> terbuka? (pilihan pengguna, bertahan saat digambar ulang)
   sorot: "", // kunci baris yang baru dilompati (disorot sesaat)
-  hasil: {}, // tab -> hasil terakhir (salin & unduh)
+  hasil: {}, // pemeriksaan -> hasil terakhir (salin & unduh)
 };
 
-const cdvAktif = () => !!CDV_TAB[cdvKeadaan.tab];
-const cdvCipl = () => (typeof cekKeadaan !== "undefined" ? cekKeadaan.cipl : null);
-const cdvAda = (slot) => (slot === "cipl" ? !!cdvCipl() : !!cdvKeadaan.dok[slot]);
-const cdvMembaca = (slot) => (slot === "cipl" ? typeof cekKeadaan !== "undefined" && cekKeadaan.membaca && cekKeadaan.berkasCipl.length > 0 : cdvKeadaan.membaca[slot]);
+const cdvAktif = () => cdvKeadaan.tab !== "pabean";
+const cdvAda = (slot) => !!(slot === "cipl" ? cekKeadaan.cipl : cdvKeadaan.dok[slot]);
+const cdvGalat = (slot) => (slot === "cipl" ? cekKeadaan.galatCipl : cdvKeadaan.galat[slot]);
+const cdvMembaca = (slot) => (slot === "cipl" ? cekKeadaan.membaca && cekKeadaan.berkasCipl.length > 0 : cdvKeadaan.membaca[slot]);
 const cdvAngkutAwb = () => !!(cdvKeadaan.dok.angkut && cdvKeadaan.dok.angkut.jenis === "AWB");
-// Jadwal terkait tab PIB/PEB (null bila belum ada) & namanya untuk kalimat keadaan
-const cdvJadwal = () => (typeof cekJadwal === "function" ? cekJadwal() : null);
+// Nama jadwal terkait untuk kalimat keadaan
 const cdvNamaJadwal = (s) => [s.party, s.invoice].map((x) => String(x == null ? "" : x).trim()).filter((x) => x && x !== "-").join(" · ") || String(s.noAju || "").trim() || "—";
 
 /* Isian CIPL yang tidak dibaca mesin EXIM (alamat pihak, Seller, merek
@@ -83,12 +95,12 @@ const cdvNamaJadwal = (s) => [s.party, s.invoice].map((x) => String(x == null ? 
    cekBacaCipl. */
 const cdvDetailCache = new WeakMap();
 function cdvDetailCipl() {
-  const c = cdvCipl();
+  const c = cekKeadaan.cipl;
   if (!c) return null;
   if (cdvDetailCache.has(c)) return cdvDetailCache.get(c);
   let d = null;
   try {
-    d = c._sumber && typeof dkCiplDetail === "function" ? dkCiplDetail(c._sumber) : null;
+    d = c._sumber ? dkCiplDetail(c._sumber) : null;
   } catch (e) {
     console.warn("dkCiplDetail:", e);
   }
@@ -104,6 +116,8 @@ function cdvInfoSlot(slot) {
     angkut: { judul: "B/L / AWB", nama: tt("Draft B/L atau AWB", "Draft B/L or AWB"), ket: "PDF", ikon: "bi-file-earmark-text", terima: ".pdf" },
     manifest: { judul: tt("Manifes", "Manifest"), nama: tt("Inward / Outward Manifes BC 1.1", "Inward / Outward Manifest BC 1.1"), ket: "PDF", ikon: "bi-list-columns-reverse", terima: ".pdf" },
     coo: { judul: "COO", nama: "Certificate of Origin", ket: "PDF", ikon: "bi-patch-check", terima: ".pdf" },
+    ispm: { judul: "ISPM #15", nama: tt("Draft Sertifikat ISPM #15", "ISPM #15 Certificate Draft"), ket: tt("Word, Excel, atau PDF", "Word, Excel or PDF"), ikon: "bi-box-seam", terima: ".doc,.docx,.xls,.xlsx,.xlsm,.pdf" },
+    fumigasi: { judul: tt("Fumigasi", "Fumigation"), nama: tt("Draft Sertifikat Fumigasi", "Fumigation Certificate Draft"), ket: tt("Word, Excel, atau PDF", "Word, Excel or PDF"), ikon: "bi-cloud-haze2", terima: ".doc,.docx,.xls,.xlsx,.xlsm,.pdf" },
     polis: { judul: tt("Polis Asuransi", "Insurance Policy"), nama: tt("Polis / Sertifikat Asuransi Kargo", "Cargo Insurance Policy / Certificate"), ket: "PDF", ikon: "bi-shield-check", terima: ".pdf" },
   }[slot];
 }
@@ -112,7 +126,7 @@ const cdvNamaSlot = (slot) => (slot === "angkut" ? (cdvKeadaan.dok.angkut ? (cdv
 /* Ringkasan isi yang terbaca -- tampil di kotaknya, supaya pengguna
    langsung tahu berkasnya terbaca benar. */
 function cdvRingkasSlot(slot) {
-  if (slot === "cipl") return typeof cekRingkasCipl === "function" ? cekRingkasCipl() : "";
+  if (slot === "cipl") return cekRingkasCipl();
   const d = cdvKeadaan.dok[slot];
   const f = (d && d.f) || {};
   const v = (x) => (x && x.v != null ? x.v : "");
@@ -126,15 +140,18 @@ function cdvRingkasSlot(slot) {
     const n = f.barang ? f.barang.v.length : 0;
     return [v(f.form), n ? tt(`${n} barang`, `${n} ${n === 1 ? "item" : "items"}`) : "", f.berangkat ? cdTgl(f.berangkat.v) : ""].filter(Boolean).join(" · ");
   }
+  if (CDV_SLOT_BEBAS[slot]) {
+    const kemasan = v(f.kemasan) || v(f.jumlah);
+    return [v(f.nomor), kemasan && kemasan.jumlah != null ? tt(`${kemasan.jumlah} kemasan`, `${kemasan.jumlah} packages`) : "", kg(f.bruto), f.kontainer ? f.kontainer.v.map((k) => k.no).join(", ") : ""].filter(Boolean).join(" · ");
+  }
   if (slot === "polis") return [f.polis ? tt(`Polis ${f.polis.v}`, `Policy ${f.polis.v}`) : "", f.nilai ? `${f.nilai.v.mataUang || ""} ${cdAngkaTeks(f.nilai.v.jumlah, 2)}`.trim() : "", v(f.penanggung)].filter(Boolean).join(" · ");
   return "";
 }
 
 function cdvSlotHtml(slot, peran) {
   const info = cdvInfoSlot(slot);
-  const k = cdvKeadaan;
-  const nama = slot === "cipl" ? ((typeof cekKeadaan !== "undefined" && cekKeadaan.berkasCipl) || []).map((x) => x.name) : k.berkas[slot] ? [k.berkas[slot].name] : [];
-  const galat = slot === "cipl" ? (typeof cekKeadaan !== "undefined" ? cekKeadaan.galatCipl : "") : k.galat[slot];
+  const nama = (slot === "cipl" ? cekKeadaan.berkasCipl : [cdvKeadaan.berkas[slot]]).filter(Boolean).map((x) => x.name);
+  const galat = cdvGalat(slot);
   const membaca = cdvMembaca(slot);
   const ada = nama.length > 0;
   const ket = galat || (ada ? (membaca ? tt("Membaca…", "Reading…") : cdvAda(slot) ? cdvRingkasSlot(slot) : "") : info.ket);
@@ -158,49 +175,29 @@ function cdvSlotHtml(slot, peran) {
 
 /* ---------------- menerima & membaca berkas ---------------- */
 
-/* Jenis satu berkas: "angkut" | "manifest" | "coo" | "polis" | "cipl" |
-   "draft" | "" (tidak dikenali). PDF dari teksnya, Excel dari sheet-nya. */
-async function cdvKenali(f) {
-  if (typeof cekPdf === "function" && cekPdf(f)) {
-    try {
-      const j = dkJenis((await dkBacaPdf(f)).teks);
-      if (j === "PIB" || j === "PEB") return "draft";
-      if (CDV_SLOT_JENIS[j]) return CDV_SLOT_JENIS[j];
-      return j === "CIPL" ? "cipl" : "";
-    } catch (e) {
-      console.warn("cdvKenali:", e);
-      return "";
-    }
-  }
-  return typeof cekJenisBerkas === "function" ? cekJenisBerkas(f) : "cipl";
-}
-
-/* Berkas dari kotak / tab dokumen. `kotak` = kotak tempat dilepas
-   (atau "" dari seretan ke seluruh panel). */
+/* Berkas dari kotak dokumen. `kotak` = kotak tempat dilepas (atau "" dari
+   seretan ke seluruh panel). */
 async function cdvTerimaBerkas(daftar, kotak) {
   const files = Array.from(daftar || []).filter(Boolean);
   if (!files.length) return;
-  const jenis = await Promise.all(files.map(cdvKenali));
+  const jenis = await Promise.all(files.map(cekJenisBerkas));
+  const diterima = (f) => kotak && cdvInfoSlot(kotak).terima.split(",").some((x) => f.name.toLowerCase().endsWith(x));
   const cipl = [];
   const draft = [];
   const perKotak = {};
   files.forEach((f, i) => {
     let j = jenis[i];
-    // Excel / berkas lain yang bukan CIPL maupun draft: dilewati
-    if (!j && !(typeof cekPdf === "function" && cekPdf(f))) {
-      showToast(tt(`${f.name} bukan CIPL, draft PIB/PEB, atau dokumen pengiriman, jadi dilewati.`, `${f.name} is not a CIPL, PIB/PEB draft or shipping document, so it was skipped.`), "warning");
+    /* Tidak dikenali dari isinya: ikut kotak tempat ia dilepas, asal kotak itu
+       memang bisa membacanya. Word & Excel hanya di kotak ISPM & Fumigasi. */
+    if (!j && (!diterima(f) || (j === "" && !CDV_SLOT_BEBAS[kotak]))) {
+      showToast(tt(`${f.name} tidak dikenali sebagai CIPL, draft PIB/PEB, atau dokumen pengiriman, jadi dilewati.`, `${f.name} was not recognised as a CIPL, PIB/PEB draft or shipping document, so it was skipped.`), "warning");
       return;
     }
-    // PDF yang tidak dikenali dari isinya: ikut kotak tempat ia dilepas (kotak CIPL: diam-diam, sama dengan tab PIB/PEB)
-    if (!j && kotak === "cipl") j = "cipl";
-    else if (!j && kotak) {
+    if (!j) {
       j = kotak;
-      showToast(tt(`Jenis ${f.name} tidak dikenali dari isinya, jadi dianggap ${cdvNamaSlotJenis(kotak)} sesuai kotaknya.`, `The type of ${f.name} was not recognised from its content, so it is treated as the ${cdvNamaSlotJenis(kotak)} of that box.`), "warning");
-    } else if (!j) {
-      showToast(tt(`${f.name} tidak dikenali sebagai CIPL, B/L, AWB, manifes, COO, polis asuransi, atau PIB/PEB.`, `${f.name} was not recognised as a CIPL, B/L, AWB, manifest, COO, insurance policy or PIB/PEB.`), "warning");
-      return;
+      if (kotak !== "cipl") showToast(tt(`Jenis ${f.name} tidak dikenali dari isinya, jadi dianggap ${cdvNamaSlotJenis(kotak)} sesuai kotaknya.`, `The type of ${f.name} was not recognised from its content, so it is treated as the ${cdvNamaSlotJenis(kotak)} of that box.`), "warning");
     } else if (kotak && j !== kotak) {
-      showToast(tt(`${f.name} adalah ${cdvNamaSlotJenis(j)}, jadi dimasukkan ke kotak ${cdvNamaSlotJenis(j)}${cdvTabSlot(j) && cdvTabSlot(j) !== cdvKeadaan.tab ? ` (tab ${cdvNamaTab(cdvTabSlot(j))})` : ""}.`, `${f.name} is a ${cdvNamaSlotJenis(j)}, so it went into the ${cdvNamaSlotJenis(j)} box${cdvTabSlot(j) && cdvTabSlot(j) !== cdvKeadaan.tab ? ` (${cdvNamaTab(cdvTabSlot(j))} tab)` : ""}.`), "info");
+      showToast(tt(`${f.name} adalah ${cdvNamaSlotJenis(j)}, jadi dimasukkan ke kotak ${cdvNamaSlotJenis(j)}${cdvTabSlot(j) && cdvTabSlot(j) !== cdvKeadaan.tab ? ` di ${cdvJudulCek(cdvTabSlot(j))}` : ""}.`, `${f.name} is a ${cdvNamaSlotJenis(j)}, so it went into the ${cdvNamaSlotJenis(j)} box${cdvTabSlot(j) && cdvTabSlot(j) !== cdvKeadaan.tab ? ` of the ${cdvJudulCek(cdvTabSlot(j))}` : ""}.`), "info");
     }
     if (j === "cipl") cipl.push(f);
     else if (j === "draft") draft.push(f);
@@ -212,30 +209,31 @@ async function cdvTerimaBerkas(daftar, kotak) {
     if (daftarKotak.length > 1) showToast(tt(`Satu ${cdvNamaSlotJenis(slot)} saja yang diperiksa: ${pakai.name}.`, `Only one ${cdvNamaSlotJenis(slot)} is checked: ${pakai.name}.`), "warning");
     cdvPasang(slot, pakai);
   });
-  // CIPL & draft PIB/PEB dibaca tab PIB/PEB (checker-view.js)
-  if (draft.length) showToast(tt(`Draft PIB/PEB ${draft[draft.length - 1].name} dimasukkan ke tab PIB/PEB.`, `The PIB/PEB draft ${draft[draft.length - 1].name} was added to the PIB/PEB tab.`), "info");
-  if ((cipl.length || draft.length) && typeof cekTerimaBerkas === "function") await cekTerimaBerkas(cipl.concat(draft), cipl.length ? "cipl" : "draft");
+  // CIPL & draft PIB/PEB dibaca checker-view.js
+  if (draft.length) showToast(tt(`Draft PIB/PEB ${draft[draft.length - 1].name} dimasukkan ke ${cdvJudulCek("pabean")}.`, `The PIB/PEB draft ${draft[draft.length - 1].name} was added to the ${cdvJudulCek("pabean")}.`), "info");
+  if (cipl.length || draft.length) await cekTerimaBerkas(cipl.concat(draft), cipl.length ? "cipl" : "draft");
   cdvGambar();
 }
 
-/* Dari tab PIB/PEB: berkas yang ternyata B/L, AWB, manifes, COO, polis */
+/* Dari Cek PIB/PEB: berkas yang ternyata B/L, manifes, COO, ISPM, ... */
 function cdvTerimaDariLain(daftar) {
   daftar.forEach(({ f, jenis }) => {
     if (!CDV_SLOT_DOK.includes(jenis)) return;
     cdvPasang(jenis, f);
-    showToast(tt(`${f.name} adalah ${cdvNamaSlotJenis(jenis)}, jadi dimasukkan ke tab ${cdvNamaTab(cdvTabSlot(jenis))}.`, `${f.name} is a ${cdvNamaSlotJenis(jenis)}, so it was added to the ${cdvNamaTab(cdvTabSlot(jenis))} tab.`), "info");
+    showToast(tt(`${f.name} adalah ${cdvNamaSlotJenis(jenis)}, jadi dimasukkan ke ${cdvJudulCek(cdvTabSlot(jenis))}.`, `${f.name} is a ${cdvNamaSlotJenis(jenis)}, so it was added to the ${cdvJudulCek(cdvTabSlot(jenis))}.`), "info");
   });
   cdvGambar();
 }
 
-const cdvNamaSlotJenis = (slot) => ({ cipl: "CIPL", draft: tt("draft PIB/PEB", "PIB/PEB draft"), angkut: "B/L / AWB", manifest: tt("manifes", "manifest"), coo: "COO", polis: tt("polis asuransi", "insurance policy") })[slot] || slot;
-const cdvTabSlot = (slot) => ({ angkut: "angkut", manifest: "manifest", coo: "coo", polis: "asuransi", cipl: "", draft: "pabean" })[slot] || "";
-const cdvNamaTab = (tab) => ({ pabean: "PIB/PEB", angkut: "BL/AWB", manifest: tt("Manifes", "Manifest"), coo: "COO", asuransi: tt("Asuransi", "Insurance") })[tab] || tab;
+const cdvNamaSlotJenis = (slot) => ({ cipl: "CIPL", draft: tt("draft PIB/PEB", "PIB/PEB draft"), angkut: "B/L / AWB", manifest: tt("manifes", "manifest"), coo: "COO", ispm: tt("sertifikat ISPM", "ISPM certificate"), fumigasi: tt("sertifikat fumigasi", "fumigation certificate"), polis: tt("polis asuransi", "insurance policy") })[slot] || slot;
+// Pemeriksaan yang memeriksa kotak ini ("" untuk CIPL: acuan bersama)
+const cdvTabSlot = (slot) => (slot === "draft" ? "pabean" : CDV_DOKUMEN.find((k) => CDV_CEK[k].diperiksa === slot) || "");
+const cdvJudulCek = (tab) => (CDV_CEK[tab].judul ? tt(...CDV_CEK[tab].judul) : tt("Cek PIB/PEB", "PIB/PEB Check"));
 
 function cdvPasang(slot, f) {
   if (!CDV_SLOT_DOK.includes(slot)) return;
   const k = cdvKeadaan;
-  // Berkas lain di kotak yang sama: koreksi tab yang memeriksanya tidak berlaku lagi
+  // Berkas lain di kotak yang sama: koreksi pemeriksaannya tidak berlaku lagi
   if (k.berkas[slot] !== f) {
     if (slot === "angkut") Object.keys(k.koreksi).forEach((v) => (k.koreksi[v] = {}));
     else k.koreksi[cdvTabSlot(slot)] = {};
@@ -253,13 +251,19 @@ async function cdvBaca(slot) {
   if (!f) return cdvGambar();
   k.membaca[slot] = true;
   cdvGambar();
-  let dok = null;
+  let dok;
   let galat = "";
+  let lain = ""; // kotak sertifikat satunya, bila keduanya ada di berkas ini
   try {
-    const doc = await dkBacaPdf(f);
-    if (doc.kosong) throw new Error(tt("PDF ini hasil scan, jadi teksnya tidak bisa dibaca. Pakai PDF asli dari pengirimnya.", "This PDF is a scan, so its text can't be read. Use the original PDF from the sender."));
-    const j = dkJenis(doc.teks);
-    if (slot === "angkut") {
+    const bebas = CDV_SLOT_BEBAS[slot];
+    const doc = bebas ? await dfBaca(f) : await dkBacaPdf(f);
+    if (doc.kosong) throw new Error(cekPdf(f) ? tt("PDF ini hasil scan, jadi teksnya tidak bisa dibaca. Pakai PDF asli dari pengirimnya.", "This PDF is a scan, so its text can't be read. Use the original PDF from the sender.") : tt("Berkasnya kosong, atau isinya berupa gambar.", "The file is empty, or its content is an image."));
+    const j = bebas || dkJenis(doc.teks);
+    if (bebas) {
+      dok = dfUrai(doc, bebas);
+      const isi = dfSertifikat(doc);
+      lain = Object.keys(CDV_SLOT_BEBAS).find((x) => x !== slot && isi[CDV_SLOT_BEBAS[x]]);
+    } else if (slot === "angkut") {
       // B/L atau AWB: menurut isinya; yang tidak dikenali dicoba keduanya, yang terbaca lebih banyak dipakai
       if (j === "AWB" || j === "BL") dok = dkUrai(doc, j);
       else {
@@ -279,36 +283,39 @@ async function cdvBaca(slot) {
   Object.assign(k.dok, { [slot]: dok });
   k.galat[slot] = galat;
   k.membaca[slot] = false;
-  if (slot === "angkut") cdvBlKePabean();
+  if (lain && k.berkas[lain] !== f) {
+    cdvPasang(lain, f);
+    showToast(tt(`${f.name} juga berisi ${cdvNamaSlotJenis(lain)}, jadi dimasukkan ke ${cdvJudulCek(cdvTabSlot(lain))}.`, `${f.name} also contains a ${cdvNamaSlotJenis(lain)}, so it was added to the ${cdvJudulCek(cdvTabSlot(lain))}.`), "info");
+  }
+  cdvDokumenBerubah(slot);
   cdvGambar();
 }
 
-/* B/L-AWB berganti: kotak "B/L-AWB pembanding" tab PIB/PEB ikut terisi dari
-   dokumennya (yang tidak diketik sendiri; jadwal terkait tetap didahulukan),
-   lalu pemeriksaan PIB/PEB dihitung ulang bila draft-nya sudah ada. */
-function cdvBlKePabean() {
-  if (typeof cekIsiBl !== "function" || typeof cekKeadaan === "undefined") return;
-  cekIsiBl();
-  if (cekKeadaan.decl && typeof cekJalankan === "function") cekJalankan();
+/* Dokumen berganti (dibaca / dilepas): jadwal terkait dicari lagi dengan
+   nomor yang tertulis di dalamnya (cek-jadwal.js). B/L-AWB juga mengisi kotak
+   "B/L-AWB pembanding" Cek PIB/PEB (yang tidak diketik sendiri; jadwal
+   terkait tetap didahulukan), dan PIB/PEB dihitung ulang bila draft-nya ada. */
+function cdvDokumenBerubah(slot) {
+  const lama = cekJadwalId("pabean");
+  cekCariJadwal();
+  const jadwalBaru = cekJadwalId("pabean") !== lama;
+  if (slot === "angkut" || jadwalBaru) cekIsiBl();
+  cekGambarJadwal();
+  if (cekKeadaan.decl && (slot === "angkut" || jadwalBaru)) cekJalankan();
 }
-
-/* CIPL tab PIB/PEB berganti (dibaca / dilepas): koreksi baris yang
-   bersumber CIPL tidak lagi bisa dipercaya -- semua koreksi tab yang
-   memakai CIPL dibuang. */
+/* CIPL berganti (dibaca / dilepas): koreksi baris yang bersumber CIPL tidak
+   lagi bisa dipercaya -- semua pemeriksaan memakai CIPL, jadi dibuang. */
 function cdvCiplBerubah() {
   const k = cdvKeadaan;
-  ["angkut", "coo", "asuransi", "manifest"].forEach((v) => (k.koreksi[v] = {}));
+  CDV_DOKUMEN.forEach((v) => (k.koreksi[v] = {}));
   k.ubah = "";
   cdvGambar();
 }
 
 function cdvLepas(slot) {
   if (slot === "cipl") {
-    if (typeof cekKeadaan !== "undefined") {
-      cekKeadaan.berkasCipl = [];
-      if (typeof cekProses === "function") cekProses();
-    }
-    return;
+    cekKeadaan.berkasCipl = [];
+    return void cekProses();
   }
   const k = cdvKeadaan;
   k.berkas[slot] = null;
@@ -319,14 +326,15 @@ function cdvLepas(slot) {
   if (slot === "angkut") Object.keys(k.koreksi).forEach((v) => (k.koreksi[v] = {}));
   else k.koreksi[cdvTabSlot(slot)] = {};
   k.ubah = "";
-  if (slot === "angkut") cdvBlKePabean();
+  cdvDokumenBerubah(slot);
   cdvGambar();
 }
 
-/* Mulai ulang tab dokumen: B/L-AWB, manifes, COO & polis dilepas, semua
-   koreksi dibuang. CIPL & draft PIB/PEB milik tab PIB/PEB tidak disentuh. */
+/* Mulai ulang: semua dokumen dilepas, koreksi & pilihan jadwalnya dibuang.
+   CIPL, draft PIB/PEB & jadwal yang dipilih di sana tidak disentuh. */
 function cdvMulaiUlang() {
   const k = cdvKeadaan;
+  if (cekTaut.pilihan && cekTaut.pilihan.tab !== "pabean") cekTaut.pilihan = null;
   CDV_SLOT_DOK.forEach((slot) => {
     k.berkas[slot] = null;
     k.dok[slot] = null;
@@ -338,17 +346,17 @@ function cdvMulaiUlang() {
   Object.keys(k.saring).forEach((v) => (k.saring[v] = "semua"));
   k.ubah = "";
   k.buka = {};
-  cdvBlKePabean();
+  cdvDokumenBerubah("angkut");
   cdvGambar();
 }
 
 /* ---------------- pemeriksaan ---------------- */
 
 function cdvSiap(tab) {
-  const T = CDV_TAB[tab];
-  if (!T || !cdvAda(T.diperiksa)) return false;
+  const T = CDV_CEK[tab];
+  if (!cdvAda(T.diperiksa)) return false;
   // Jadwal terkait cukup sebagai acuan bila dokumen acuannya belum dimuat
-  if (cdvJadwal()) return true;
+  if (cekJadwal(tab)) return true;
   const ada = T.acuan.filter(cdvAda).length;
   return T.cukupSatuAcuan ? ada > 0 : ada === T.acuan.length;
 }
@@ -356,11 +364,10 @@ function cdvSiap(tab) {
 function cdvHitung(tab) {
   if (!cdvSiap(tab)) return null;
   const k = cdvKeadaan;
-  // Jadwal terkait (tab PIB/PEB): mengisi isian acuan yang kosong / menggantikan acuan yang belum dimuat
-  const jadwal = cdvJadwal();
-  const ctx = { cipl: cdvCipl(), ciplDetail: cdvDetailCipl(), angkut: k.dok.angkut, manifest: k.dok.manifest, coo: k.dok.coo, polis: k.dok.polis, koreksi: k.koreksi[tab], jadwal };
+  // Jadwal terkait: mengisi isian acuan yang kosong / menggantikan acuan yang belum dimuat
+  const ctx = Object.assign({ cipl: cekKeadaan.cipl, ciplDetail: cdvDetailCipl(), koreksi: k.koreksi[tab], jadwal: cekJadwal(tab) }, k.dok);
   try {
-    return cdvFungsiCek(tab)(ctx);
+    return CDV_CEK[tab].hitung(ctx);
   } catch (e) {
     console.error(e);
     return { galat: (e && e.message) || String(e) };
@@ -369,85 +376,102 @@ function cdvHitung(tab) {
 
 /* Kalimat keadaan di bawah kotak berkas */
 function cdvStatus(tab) {
-  const T = CDV_TAB[tab];
+  const T = CDV_CEK[tab];
   const semua = [T.diperiksa].concat(T.acuan, T.pelengkap);
   if (semua.some(cdvMembaca)) return { teks: tt("Membaca berkas…", "Reading files…"), kelas: "" };
-  const gagal = semua.filter((s) => (s === "cipl" ? typeof cekKeadaan !== "undefined" && cekKeadaan.galatCipl : cdvKeadaan.galat[s]));
+  const gagal = semua.filter(cdvGalat);
   if (gagal.length) return { teks: tt(`${gagal.map(cdvNamaSlot).join(" & ")} belum terbaca. Lihat keterangan di kotaknya.`, `${gagal.map(cdvNamaSlot).join(" & ")} could not be read. See the note in its box.`), kelas: "is-galat" };
   if (!cdvAda(T.diperiksa)) {
-    return { teks: tt(`Pilih ${cdvNamaSlot(T.diperiksa)} yang diperiksa.`, `Choose the ${cdvNamaSlot(T.diperiksa)} to check.`), kelas: "" };
+    return { teks: tt(`Pilih ${cdvNamaSlotJenis(T.diperiksa)} yang diperiksa.`, `Choose the ${cdvNamaSlotJenis(T.diperiksa)} to check.`), kelas: "" };
   }
   const kurang = T.acuan.filter((s) => !cdvAda(s));
-  if (!cdvSiap(tab)) return { teks: tt(`Tambahkan ${kurang.map(cdvNamaSlot).join(" & ")} sebagai acuan, atau pilih jadwal terkait di tab PIB/PEB.`, `Add the ${kurang.map(cdvNamaSlot).join(" & ")} as a reference, or choose the linked schedule on the PIB/PEB tab.`), kelas: "" };
-  const jadwal = cdvJadwal();
+  if (!cdvSiap(tab)) return { teks: tt(`Tambahkan ${kurang.map(cdvNamaSlot).join(" & ")} sebagai acuan, atau pilih jadwal terkait.`, `Add the ${kurang.map(cdvNamaSlot).join(" & ")} as a reference, or choose the linked schedule.`), kelas: "" };
+  const jadwal = cekJadwal(tab);
   if (kurang.length && jadwal && (!T.cukupSatuAcuan || kurang.length === T.acuan.length)) return { teks: tt(`Diperiksa tanpa ${kurang.map(cdvNamaSlot).join(" & ")}. Acuannya jadwal terkait (${cdvNamaJadwal(jadwal)}).`, `Checked without the ${kurang.map(cdvNamaSlot).join(" & ")}. The linked schedule (${cdvNamaJadwal(jadwal)}) is the reference.`), kelas: "is-siap" };
   if (kurang.length) return { teks: tt(`Diperiksa tanpa ${kurang.map(cdvNamaSlot).join(" & ")}. Data yang hanya ada di sana tampil Tidak Berlaku${jadwal ? ` bila jadwal terkait (${cdvNamaJadwal(jadwal)}) juga tidak mencatatnya` : ""}.`, `Checked without the ${kurang.map(cdvNamaSlot).join(" & ")}. Data found only there shows N/A${jadwal ? ` unless the linked schedule (${cdvNamaJadwal(jadwal)}) records them` : ""}.`), kelas: "is-siap" };
   if (jadwal) return { teks: tt(`Pemeriksaan selesai. Data yang tidak ada di dokumen acuan diambil dari jadwal terkait (${cdvNamaJadwal(jadwal)}).`, `Check complete. Data missing from the reference documents comes from the linked schedule (${cdvNamaJadwal(jadwal)}).`), kelas: "is-siap" };
   return { teks: tt("Pemeriksaan selesai.", "Check complete."), kelas: "is-siap" };
 }
 
-/* ---------------- tab ---------------- */
+/* ---------------- menu pemeriksaan ---------------- */
 
 function cdvPilihTab(tab, fokus) {
-  if (tab !== "pabean" && !CDV_TAB[tab]) return;
+  if (!CDV_CEK[tab]) return;
   cdvKeadaan.tab = tab;
   cdvKeadaan.ubah = "";
+  cekTaut.terbuka = false;
   try {
     localStorage.setItem("cek.tab", tab);
   } catch (e) {
     /* tidak tersimpan: berlaku sampai halaman ditutup */
   }
+  // Di ponsel daftarnya tertutup lagi sesudah memilih: fokusnya ke tombol pembukanya
+  const tujuan = $("#cekMenu").classList.contains("is-terbuka") ? "#cekMenuBuka" : `#cekMenu-${tab}`;
+  cdvBukaMenu(false);
+  cekGambarJadwal(); // tiap pemeriksaan mencari jadwalnya sendiri
   cdvGambar();
-  if (fokus) {
-    const b = $(`[data-cek-tab="${tab}"]`);
-    if (b) b.focus();
-  }
+  if (fokus) $(tujuan).focus();
 }
 
-/* Tab aktif, panelnya, kalimat kepala halaman, dan tanda di tiap tab:
-   jumlah Tidak Cocok (merah), Perlu Konfirmasi / Belum Lengkap (oranye), atau titik hijau. */
-function cdvGambarTab() {
-  const tab = cdvKeadaan.tab;
-  $$("[data-cek-tab]").forEach((b) => {
-    const aktif = b.dataset.cekTab === tab;
-    b.classList.toggle("active", aktif);
-    b.setAttribute("aria-selected", String(aktif));
-    b.tabIndex = aktif ? 0 : -1;
-    const tanda = b.querySelector(".cek-tab-tanda");
-    if (!tanda) return;
-    let isi = null;
-    if (b.dataset.cekTab === "pabean") {
-      const res = typeof cekKeadaan !== "undefined" ? cekKeadaan.hasil : null;
-      if (res && res.summary) isi = res.summary.mismatches ? { kelas: "is-beda", teks: String(res.summary.mismatches), label: tt(`${res.summary.mismatches} MISMATCH`, `${res.summary.mismatches} MISMATCH`) } : { kelas: "is-cocok", teks: "", label: tt("Sesuai", "Match") };
-    } else {
-      const r = b.dataset.cekTab === tab ? cdvKeadaan.hasil[tab] : cdvHitung(b.dataset.cekTab);
-      const s = r && r.ringkas;
-      if (s) {
-        if (s.beda) isi = { kelas: "is-beda", teks: String(s.beda), label: tt(`${s.beda} Tidak Cocok`, `${s.beda} Mismatch`) };
-        else if (s.kurang || s.konfirmasi) isi = { kelas: "is-konfirmasi", teks: String(s.kurang + s.konfirmasi), label: tt(`${s.kurang + s.konfirmasi} Perlu Dicek`, `${s.kurang + s.konfirmasi} To Review`) };
-        else isi = { kelas: "is-cocok", teks: "", label: tt("Cocok", "Match") };
-      }
-    }
-    tanda.hidden = !isi;
-    tanda.className = "cek-tab-tanda" + (isi ? " " + isi.kelas : "");
-    tanda.textContent = isi ? isi.teks : "";
-    if (isi) {
-      tanda.setAttribute("title", isi.label);
-      tanda.setAttribute("aria-label", isi.label);
-    }
-  });
-  const pab = $("#cekPanePabean");
-  const dok = $("#cekPaneDok");
-  if (pab) pab.hidden = tab !== "pabean";
-  if (dok) {
-    dok.hidden = tab === "pabean";
-    if (tab !== "pabean") dok.setAttribute("aria-labelledby", `cekTab-${tab}`);
+/* Hasil sebuah pemeriksaan untuk menunya: { kelas, teks }, atau null bila
+   dokumennya belum dimuat (menunya menulis keterangannya). */
+function cdvTandaCek(tab) {
+  const tanda = (beda, periksa) =>
+    beda ? { kelas: "is-beda", teks: tt(`${beda} Tidak Cocok`, `${beda} Mismatch`) } : periksa ? { kelas: "is-konfirmasi", teks: tt(`${periksa} Perlu Dicek`, `${periksa} To Review`) } : { kelas: "is-cocok", teks: tt("Cocok", "Match") };
+  if (tab === "pabean") {
+    const res = cekKeadaan.hasil;
+    return res && res.summary ? tanda(res.summary.mismatches, 0) : null;
   }
+  const slot = CDV_CEK[tab].diperiksa;
+  if (cdvKeadaan.membaca[slot]) return { kelas: "", teks: tt("Membaca…", "Reading…") };
+  if (cdvKeadaan.galat[slot]) return { kelas: "is-beda", teks: tt("Tidak Terbaca", "Unreadable") };
+  if (!cdvAda(slot)) return null;
+  const r = tab === cdvKeadaan.tab ? cdvKeadaan.hasil[tab] : cdvHitung(tab);
+  if (!r || !r.ringkas) return { kelas: "", teks: tt("Perlu Acuan", "Needs a Reference") };
+  return tanda(r.ringkas.beda, r.ringkas.kurang + r.ringkas.konfirmasi);
+}
+
+/* Menunya: satu kartu per pemeriksaan dalam kelompoknya -- ikon, nama, dan
+   keterangan yang berganti jadi hasilnya begitu dokumennya diperiksa. Di
+   ponsel hanya pemeriksaan yang dibuka yang tampak (#cekMenuBuka); menekannya
+   membuka daftarnya. */
+const cdvIsiMenuHtml = (tab) => {
+  const { ikon, nama, ket } = CDV_CEK[tab];
+  const { kelas, teks } = cdvTandaCek(tab) || { kelas: "", teks: tt(...ket) };
+  return `<span class="cek-menu-ikon" aria-hidden="true"><i class="bi ${ikon}"></i></span><span class="cek-menu-teks"><b>${escapeHtml(tt(...nama))}</b><small class="${kelas}">${escapeHtml(teks)}</small></span>`;
+};
+function cdvGambarMenu() {
+  const menu = $("#cekMenu");
+  const tab = cdvKeadaan.tab;
+  const kelompok = Object.keys(CDV_KELOMPOK).map((k) => [k, Object.keys(CDV_CEK).filter((x) => CDV_CEK[x].kelompok === k)]);
+  const fokus = menu.contains(document.activeElement) ? document.activeElement.id : "";
+  menu.innerHTML = `<button type="button" class="cek-menu-buka" id="cekMenuBuka" aria-expanded="${menu.classList.contains("is-terbuka")}" aria-controls="cekMenuDaftar">${cdvIsiMenuHtml(tab)}<i class="bi bi-chevron-down cek-menu-panah" aria-hidden="true"></i></button>
+    <div class="cek-menu-daftar" id="cekMenuDaftar" role="tablist" aria-label="${escapeAttr(tt("Jenis pemeriksaan", "Check type"))}">${kelompok
+      .map(
+        ([k, daftar]) => `<div class="cek-menu-grup" role="presentation" style="--n:${daftar.length}">
+        <span class="cek-menu-judul" aria-hidden="true">${escapeHtml(tt(...CDV_KELOMPOK[k]))}</span>
+        <div class="cek-menu-isi" role="presentation">${daftar
+          .map((x) => `<button type="button" class="cek-menu-butir${x === tab ? " active" : ""}" role="tab" id="cekMenu-${x}" data-cek-menu="${x}" aria-selected="${x === tab}" aria-controls="${x === "pabean" ? "cekPanePabean" : "cekPaneDok"}" tabindex="${x === tab ? 0 : -1}">${cdvIsiMenuHtml(x)}</button>`)
+          .join("")}</div>
+      </div>`,
+      )
+      .join("")}</div>`;
+  if (fokus && $(`#${fokus}`)) $(`#${fokus}`).focus();
+  $("#cekPanePabean").hidden = tab !== "pabean";
+  const dok = $("#cekPaneDok");
+  dok.hidden = tab === "pabean";
+  dok.setAttribute("aria-labelledby", `cekMenu-${tab}`);
+}
+// Ponsel: daftar pemeriksaan dibuka / ditutup
+function cdvBukaMenu(buka) {
+  $("#cekMenu").classList.toggle("is-terbuka", buka);
+  const tombol = $("#cekMenuBuka");
+  if (tombol) tombol.setAttribute("aria-expanded", String(buka));
 }
 
 /* ---------------- gambar panel ---------------- */
 
-/* Panel "Cara kerja" per tab -- bertata (13 Des 2026): subjudul + butir,
+/* Panel "Cara kerja" tiap pemeriksaan -- bertata (13 Des 2026): subjudul + butir,
    bukan paragraf panjang (ckJudul / ckDaftar, ui/cara-kerja.js). Yang
    dibandingkan dikelompokkan: pihak, pengangkutan, kemasan, barang. */
 function cdvCaraKerja(tab) {
@@ -464,16 +488,29 @@ function cdvCaraKerja(tab) {
     ckDaftar([
       tt("Di bawah tiap nilai tertulis dokumen, kotak, dan halaman asalnya.", "Each value shows the document, box and page it came from."),
       tt("Kalau ada nilai yang salah terbaca, betulkan lewat ikon pensil. Barisnya ditandai Diubah Manual.", "If a value was read wrongly, correct it with the pencil icon. The row is marked Edited Manually."),
-      tt("<b>Jadwal terkait</b> mengisi data acuan yang kosong, seperti nomor B/L-AWB, invoice, kapal, ETD, pelabuhan, kemasan, berat, dan barang. Nilainya bertanda “Jadwal · …”. Dokumen yang diperiksa tidak pernah diisi dari jadwal.", "The <b>linked schedule</b> fills in missing reference data, such as the B/L-AWB number, invoice, vessel, ETD, ports, packages, weights and goods. These values are marked “Schedule · …”. The document being checked is never filled in from the schedule."),
+      tt("<b>Jadwal terkait</b> terpilih sendiri dari nomor di berkasnya, seperti CIPL, B/L-AWB, Aju, COO, polis, atau segel. Kalau keliru, tekan <b>Ganti</b>.", "The <b>linked schedule</b> is found automatically from the numbers in the files, such as the CIPL, B/L-AWB, Aju, COO, policy or seal. If it is the wrong one, press <b>Change</b>."),
+      tt("Jadwal itu mengisi data acuan yang kosong, seperti nomor B/L-AWB, invoice, kapal, ETD, pelabuhan, kemasan, berat, dan barang. Nilainya bertanda “Jadwal · …”. Dokumen yang diperiksa tidak pernah diisi dari jadwal.", "That schedule fills in missing reference data, such as the B/L-AWB number, invoice, vessel, ETD, ports, packages, weights and goods. These values are marked “Schedule · …”. The document being checked is never filled in from the schedule."),
     ]),
     ckJudul(tt("Berkas Bersama", "Shared Files")),
     ckDaftar([
       tt("Seret semua berkas satu kiriman sekaligus. Tiap berkas masuk ke kotaknya sendiri.", "Drag in all files of a shipment at once. Each one goes to its own box."),
-      tt("CIPL dan B/L-AWB cukup diunggah sekali untuk semua tab.", "Upload the CIPL and B/L-AWB just once for every tab."),
+      tt("CIPL dan B/L-AWB cukup dimasukkan sekali untuk semua pemeriksaan.", "Add the CIPL and B/L-AWB just once for every check."),
       tt("Berkasnya hanya dibaca di komputer ini, tidak dikirim ke server.", "Files are only read on this computer, not sent to a server."),
     ]),
   ];
   const catatan = (butir) => [ckJudul(tt("Catatan", "Notes")), ckDaftar(butir)];
+  // ISPM & Fumigasi: acuannya sama, dan draftnya datang dalam susunan apa pun
+  const kayu = {
+    pihak: tt("<b>Pihak</b>: nama, alamat, dan TAX ID shipper dan consignee", "<b>Parties</b>: name, address and tax ID of the shipper and consignee"),
+    angkut: tt("<b>Pengangkutan</b>: kapal, pelabuhan, nomor kontainer, dan segel", "<b>Transport</b>: vessel, ports, container number and seal"),
+    kemasan: tt("<b>Kemasan</b>: jumlah, jenis, berat kotor, berat bersih, dan volume", "<b>Packages</b>: number, type, gross weight, net weight and volume"),
+    barang: tt("<b>Barang</b>: HS Code, tiap barang, dan jumlah semuanya", "<b>Goods</b>: HS Code, each item and the total quantity"),
+    catatan: [
+      tt("Draftnya boleh Word, Excel, atau PDF, dengan susunan apa pun. Datanya dikenali dari labelnya.", "The draft can be Word, Excel or PDF, in any layout. Its data is recognised by the labels."),
+      tt("Baris Excel yang disembunyikan dan yang di luar area cetak tidak ikut dibaca.", "Hidden Excel rows and anything outside the print area are not read."),
+      tt("Kalau draft ISPM dan Fumigasi sama-sama dimuat, tanggal, dosis, dan lama fumigasinya ikut dibandingkan.", "If both the ISPM and Fumigation drafts are loaded, their fumigation date, dose and exposure are compared too."),
+    ],
+  };
   const khusus = {
     angkut: [
       ckJudul(tt("Yang Diperiksa: B/L atau AWB dengan CIPL", "What Is Checked: B/L or AWB against the CIPL")),
@@ -512,6 +549,29 @@ function cdvCaraKerja(tab) {
         tt("<b>Barang</b>: uraian, jumlah, HS Code, dan berat kotor tiap barang, sesuai urutan di CIPL", "<b>Goods</b>: description, quantity, HS Code and gross weight of each item, in the CIPL's order"),
       ]),
     ],
+    ispm: [
+      ckJudul(tt("Yang Diperiksa: ISPM #15 dengan B/L-AWB dan CIPL", "What Is Checked: ISPM #15 against the B/L-AWB and CIPL")),
+      ckDaftar([
+        kayu.pihak,
+        kayu.angkut,
+        kayu.kemasan,
+        tt("<b>Perlakuan</b>: tanggal, dosis, lama, dan tanda IPPC, menurut standar ISPM 15", "<b>Treatment</b>: date, dose, exposure and IPPC mark, against the ISPM 15 standard"),
+        kayu.barang,
+      ]),
+      ...catatan(kayu.catatan),
+    ],
+    fumigasi: [
+      ckJudul(tt("Yang Diperiksa: Sertifikat Fumigasi dengan B/L-AWB dan CIPL", "What Is Checked: Fumigation Certificate against the B/L-AWB and CIPL")),
+      ckDaftar([
+        tt("<b>Dokumen</b>: nomor sertifikat di tiap halaman, dan tanggalnya", "<b>Documents</b>: the certificate number on every page, and the date"),
+        kayu.pihak,
+        kayu.angkut,
+        kayu.kemasan,
+        tt("<b>Perlakuan</b>: tanggal, dosis, lama, suhu, sisa gas, dan pilihan yang dicentang", "<b>Treatment</b>: date, dose, exposure, temperature, remaining gas and the ticked options"),
+        kayu.barang,
+      ]),
+      ...catatan(kayu.catatan),
+    ],
     asuransi: [
       ckJudul(tt("Yang Diperiksa: Polis dengan B/L-AWB dan CIPL", "What Is Checked: Policy against the B/L-AWB and CIPL")),
       ckDaftar([
@@ -527,7 +587,7 @@ function cdvCaraKerja(tab) {
 }
 
 function cdvAlurHtml(tab) {
-  const T = CDV_TAB[tab];
+  const T = CDV_CEK[tab];
   const acuan = T.acuan.map((s) => cdvSlotHtml(s, "acuan")).join("");
   const pelengkap = T.pelengkap.map((s) => cdvSlotHtml(s, "pelengkap")).join("");
   return `<div class="cdv-alur cdv-alur--${T.acuan.length + T.pelengkap.length}">
@@ -538,34 +598,38 @@ function cdvAlurHtml(tab) {
 }
 
 function cdvGambar() {
+  if (!cdvAktif()) {
+    cdvGambarMenu();
+    return cekTaruhJadwal($("#cekPanePabean"));
+  }
   const pane = $("#cekPaneDok");
-  if (!pane || !cdvAktif()) return void cdvGambarTab();
   const tab = cdvKeadaan.tab;
   const res = cdvHitung(tab);
   cdvKeadaan.hasil[tab] = res && !res.galat ? res : null;
-  cdvGambarTab(); // tanda tab aktif memakai hasil yang baru dihitung
+  cdvGambarMenu(); // tanda pemeriksaan yang dibuka memakai hasil yang baru dihitung
   const st = cdvStatus(tab);
   // Nilai yang sedang diketik di baris koreksi tidak hilang bila panel digambar ulang (berkas lain selesai dibaca)
   const ketikan = {};
   $$("[data-cdv-ubah-isi]", pane).forEach((el) => (ketikan[el.dataset.cdvUbahIsi] = el.value));
-  const judul = { angkut: tt("Cek B/L / AWB", "B/L / AWB Check"), manifest: tt("Cek Manifes", "Manifest Check"), coo: tt("Cek COO", "COO Check"), asuransi: tt("Cek Asuransi", "Insurance Check") }[tab];
   // Tanda grup yang dibuka / ditutup pengguna dibawa ke gambar baru
   const fokus = document.activeElement && pane.contains(document.activeElement) ? document.activeElement.getAttribute("data-cdv-ubah-isi") : null;
-  pane.innerHTML = `
+  const isi = `
     <section class="panel cek-berkas cdv-berkas">
       <div class="panel-head">
-        <h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-cek"></use></svg><span>${escapeHtml(judul)}</span>${cdvCaraKerja(tab)}</h2>
-        <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-reset title="${escapeAttr(tt("Kosongkan B/L-AWB, manifes, COO, dan polis. CIPL dan draft PIB/PEB tetap", "Clear the B/L-AWB, manifest, COO and policy. The CIPL and PIB/PEB draft stay"))}">
+        <h2><svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-cek"></use></svg><span>${escapeHtml(cdvJudulCek(tab))}</span>${cdvCaraKerja(tab)}</h2>
+        <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-reset title="${escapeAttr(tt("Kosongkan semua dokumen selain CIPL dan draft PIB/PEB", "Clear every document except the CIPL and PIB/PEB draft"))}">
           <i class="bi bi-arrow-counterclockwise"></i> <span>${escapeHtml(tt("Mulai ulang", "Start over"))}</span>
         </button>
       </div>
       <div class="panel-body">
         ${cdvAlurHtml(tab)}
+        <div data-cek-jadwal-tempat></div>
         <div class="cek-aksi"><div class="cek-status ${st.kelas}" role="status" aria-live="polite"><span class="cek-status-titik" aria-hidden="true"></span><span>${escapeHtml(st.teks)}</span></div></div>
       </div>
     </section>
     ${res && res.galat ? `<section class="panel cdv-galat"><div class="panel-body"><i class="bi bi-exclamation-octagon"></i> ${escapeHtml(tt(`Gagal memeriksa: ${res.galat}`, `The check failed: ${res.galat}`))}</div></section>` : ""}
     ${res && !res.galat ? cdvHasilHtml(tab, res) : ""}`;
+  cekTaruhJadwal(pane, () => (pane.innerHTML = isi));
   if (cdvKeadaan.ubah) {
     $$("[data-cdv-ubah-isi]", pane).forEach((el) => {
       if (ketikan[el.dataset.cdvUbahIsi] != null) el.value = ketikan[el.dataset.cdvUbahIsi];
@@ -590,7 +654,10 @@ const CDV_SARING = ["beda", "kurang", "konfirmasi", "semua", "cocok", "na"];
 const cdvLabelSaring = (st) => (st === "semua" ? tt("Semua", "All") : cdLabelStatus(st));
 const cdvKelasStatus = (st) => ({ cocok: "cek-st--sama", beda: "cek-st--beda", konfirmasi: "cdv-st--konfirmasi", kurang: "cdv-st--kurang", na: "cdv-st--na" })[st] || "cdv-st--na";
 const cdvStatusHtml = (st) => `<span class="cek-st ${cdvKelasStatus(st)}">${escapeHtml(cdLabelStatus(st))}</span>`;
-const cdvKiriLabel = (res) => tt(`Acuan · ${res.namaAcuan}`, `Reference · ${res.namaAcuan}`);
+/* Nama acuan sebuah bagian. Bagian yang acuannya bukan dokumen acuannya
+   (res.acuanSeksi): sertifikat satunya, atau standarnya ("" = "Acuan" saja). */
+const cdvNamaAcuan = (res, seksi) => (res.acuanSeksi && seksi in res.acuanSeksi ? res.acuanSeksi[seksi] : res.namaAcuan);
+const cdvKiriLabel = (res, seksi) => [tt("Acuan", "Reference"), cdvNamaAcuan(res, seksi)].filter(Boolean).join(" · ");
 
 function cdvVonisTeks(res) {
   const s = res.ringkas;
@@ -637,7 +704,7 @@ function cdvHasilHtml(tab, res) {
   const judul = s.beda ? `${s.beda} ${cdLabelStatus("beda")}` : s.kurang ? `${s.kurang} ${cdLabelStatus("kurang")}` : s.konfirmasi ? `${s.konfirmasi} ${cdLabelStatus("konfirmasi")}` : cdLabelStatus("cocok");
   const meta = [];
   const mataMeta = (ikon, nama, sub) => `<span class="cek-meta-item"><i class="bi ${ikon}" aria-hidden="true"></i><span><b data-tanpa-judul>${escapeHtml(nama)}</b>${sub ? `<small>${escapeHtml(sub)}</small>` : ""}</span></span>`;
-  const T = CDV_TAB[tab];
+  const T = CDV_CEK[tab];
   [T.diperiksa].concat(T.acuan, T.pelengkap).forEach((slot) => {
     if (!cdvAda(slot)) return;
     const nama = slot === "cipl" ? cekKeadaan.berkasCipl.map((x) => x.name).join(" + ") : (k.berkas[slot] || {}).name || "";
@@ -699,12 +766,12 @@ function cdvHasilHtml(tab, res) {
 
   const tampil = saring === "semua" ? res.rows : res.rows.filter((x) => x.status === saring);
   const grup = cdvKelompok(tampil);
-  const kiri = cdvKiriLabel(res);
   const kanan = res.namaDok;
   const daftar = grup.length
     ? grup
         .map(({ grup: g, rows }) => {
           const { judul: jg, sub } = cdvJudulGrup(res, g, rows);
+          const kiri = cdvKiriLabel(res, rows[0].seksi);
           const masalah = rows.some((x) => ["beda", "kurang", "konfirmasi"].includes(x.status));
           const kunciBuka = `${tab}|${g}`;
           // Tersaring = semua terbuka; grup baris yang sedang dikoreksi / disorot terbuka; selebihnya pilihan pengguna, atau terbuka bila ada temuan
@@ -739,7 +806,7 @@ function cdvHasilHtml(tab, res) {
       <div class="cek-alat">
         <div class="mst-seg cek-seg cdv-seg" role="group" aria-label="${escapeAttr(tt("Saring hasil", "Filter results"))}">${seg}</div>
         <div class="cek-alat-kanan">
-          <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-salin title="${escapeAttr(tt("Salin daftar perbedaannya untuk dikirim ke forwarder", "Copy the list of differences to send to the forwarder"))}"><i class="bi bi-clipboard"></i> <span>${escapeHtml(tt("Salin temuan", "Copy findings"))}</span></button>
+          <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-salin title="${escapeAttr(CDV_SLOT_BEBAS[T.diperiksa] ? tt("Salin daftar perbedaannya untuk dikirim ke perusahaan fumigasi", "Copy the list of differences to send to the fumigation company") : tt("Salin daftar perbedaannya untuk dikirim ke forwarder", "Copy the list of differences to send to the forwarder"))}"><i class="bi bi-clipboard"></i> <span>${escapeHtml(tt("Salin temuan", "Copy findings"))}</span></button>
           <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-unduh title="${escapeAttr(tt("Unduh seluruh hasil sebagai Excel", "Download the whole result as Excel"))}"><i class="bi bi-file-earmark-excel"></i> <span>${escapeHtml(tt("Unduh Excel", "Download Excel"))}</span></button>
           <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-buka="1" title="${escapeAttr(tt("Buka semua bagian", "Expand all sections"))}" aria-label="${escapeAttr(tt("Buka semua bagian", "Expand all sections"))}"><i class="bi bi-arrows-expand"></i></button>
           <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-buka="0" title="${escapeAttr(tt("Tutup semua bagian", "Collapse all sections"))}" aria-label="${escapeAttr(tt("Tutup semua bagian", "Collapse all sections"))}"><i class="bi bi-arrows-collapse"></i></button>
@@ -767,8 +834,8 @@ function cdvBarisHtml(x, kiriLabel, kananLabel) {
   const kosong = `<span class="cek-redup">—</span>`;
   let a = x.kiri.v ? escapeHtml(cdvSebaris(x.kiri.v)) : kosong;
   let b = x.kanan.v ? escapeHtml(cdvSebaris(x.kanan.v)) : kosong;
-  // Stabilo pada bagian yang berbeda -- tidak untuk angka & daftar (merek, uraian): bedanya bukan per huruf
-  if ((x.status === "beda" || x.status === "konfirmasi") && x.kiri.v && x.kanan.v && !x.angka && !x.daftar && typeof cekBeda === "function") [a, b] = cekBeda(x.kiri.v, x.kanan.v);
+  // Stabilo pada bagian yang berbeda -- tidak untuk angka, daftar (merek, uraian) & syarat: bedanya bukan per huruf
+  if ((x.status === "beda" || x.status === "konfirmasi") && x.kiri.v && x.kanan.v && !x.angka && !x.daftar && !x.syarat) [a, b] = cekBeda(x.kiri.v, x.kanan.v);
   const sumber = (sisi) => (sisi.s ? `<span class="cek-sumber${sisi.manual ? " cdv-sumber--manual" : ""}"${sisi.manual ? "" : " data-tanpa-judul"}>${escapeHtml(sisi.s)}</span>` : "");
   const selisih = x.angka && x.selisih != null && x.selisih !== 0 && x.status !== "cocok" ? `<span class="cek-selisih">${escapeHtml(tt("Selisih", "Difference"))} ${escapeHtml((x.selisih > 0 ? "+" : "−") + cdAngkaTeks(Math.abs(x.selisih), 3))}</span>` : "";
   const kelas = { beda: "is-beda", kurang: "is-kurang", konfirmasi: "is-konfirmasi" }[x.status] || "";
@@ -832,14 +899,14 @@ function cdvTeksTemuan(tab) {
   const res = cdvKeadaan.hasil[tab];
   if (!res) return "";
   const s = res.ringkas;
-  const T = CDV_TAB[tab];
+  const T = CDV_CEK[tab];
   const nomor = cdvRingkasSlot(T.diperiksa);
   const kepala = [tt(`Cek ${res.namaDok} (acuan ${res.namaAcuan}): ${cdLabelStatus(s.vonis)}`, `${res.namaDok} check (reference ${res.namaAcuan}): ${cdLabelStatus(s.vonis)}`), nomor];
   const temuan = res.rows.filter((x) => ["beda", "kurang", "konfirmasi"].includes(x.status)).sort((a, b) => CD_URUT_STATUS.indexOf(a.status) - CD_URUT_STATUS.indexOf(b.status));
   if (!temuan.length) return kepala.concat(tt("Semua isian yang bisa dibandingkan cocok.", "Every field that can be compared matches.")).join("\n");
   return kepala
     .concat("")
-    .concat(temuan.map((x) => `- [${cdLabelStatus(x.status)}] ${x.label}: ${res.namaAcuan} ${cdvSebaris(x.kiri.v) || "—"} | ${res.namaDok} ${cdvSebaris(x.kanan.v) || "—"}${x.catatan ? ` (${cdvSebaris(x.catatan)})` : ""}`))
+    .concat(temuan.map((x) => `- [${cdLabelStatus(x.status)}] ${x.label}: ${[cdvNamaAcuan(res, x.seksi), cdvSebaris(x.kiri.v) || "—"].filter(Boolean).join(" ")} | ${res.namaDok} ${cdvSebaris(x.kanan.v) || "—"}${x.catatan ? ` (${cdvSebaris(x.catatan)})` : ""}`))
     .join("\n");
 }
 
@@ -849,12 +916,13 @@ async function cdvUnduhExcel(tab) {
   try {
     await ensureExcelJS();
     const wb = new ExcelJS.Workbook();
-    const nama = { angkut: "Cek BL-AWB", manifest: tt("Cek Manifes", "Manifest Check"), coo: "Cek COO", asuransi: tt("Cek Asuransi", "Insurance Check") }[tab];
-    const ws = wb.addWorksheet(nama.slice(0, 31), { views: [{ state: "frozen", ySplit: 3 }] });
+    // Nama lembar & berkas: tanpa tanda baca yang dilarang ("B/L / AWB", "ISPM #15")
+    const nama = cdvJudulCek(tab).replace(/B\/L \/ AWB/, "BL-AWB").replace(/#/g, "");
+    const ws = wb.addWorksheet(nama, { views: [{ state: "frozen", ySplit: 3 }] });
     ws.columns = [{ width: 18 }, { width: 30 }, { width: 38 }, { width: 26 }, { width: 38 }, { width: 26 }, { width: 18 }, { width: 60 }];
     ws.addRow([`${res.namaDok} ← ${res.namaAcuan}: ${cdvVonisTeks(res)}`]).font = { bold: true, size: 12, color: { argb: "FF0B1D33" } };
     ws.mergeCells(1, 1, 1, 8);
-    ws.addRow([cdvRingkasSlot(CDV_TAB[tab].diperiksa)]);
+    ws.addRow([cdvRingkasSlot(CDV_CEK[tab].diperiksa)]);
     ws.mergeCells(2, 1, 2, 8);
     const kepala = ws.addRow([tt("Bagian", "Section"), tt("Isian", "Field"), tt(`Acuan (${res.namaAcuan})`, `Reference (${res.namaAcuan})`), tt("Asal Acuan", "Reference Source"), res.namaDok, tt(`Asal ${res.namaDok}`, `${res.namaDok} Source`), tt("Hasil", "Result"), tt("Catatan", "Note")]);
     kepala.eachCell((c) => {
@@ -874,7 +942,7 @@ async function cdvUnduhExcel(tab) {
     const blob = new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
     const tautan = document.createElement("a");
     tautan.href = URL.createObjectURL(blob);
-    const nomor = cdvSebaris(((cdvKeadaan.dok[CDV_TAB[tab].diperiksa] || {}).f || {}).nomor ? cdvKeadaan.dok[CDV_TAB[tab].diperiksa].f.nomor.v : "").replace(/[^A-Za-z0-9-]+/g, "");
+    const nomor = cdvSebaris(((cdvKeadaan.dok[CDV_CEK[tab].diperiksa] || {}).f || {}).nomor ? cdvKeadaan.dok[CDV_CEK[tab].diperiksa].f.nomor.v : "").replace(/[^A-Za-z0-9-]+/g, "");
     tautan.download = `${nama.replace(/\s+/g, "-")}${nomor ? "-" + nomor : ""}-${todayISO()}.xlsx`;
     document.body.appendChild(tautan);
     tautan.click();
@@ -893,22 +961,26 @@ async function cdvUnduhExcel(tab) {
   const halaman = $("#viewChecker");
   if (!halaman) return;
 
-  // Tab: klik & panah kiri / kanan (pola tablist)
-  const tabs = $("#cekTabs");
-  if (tabs) {
-    tabs.addEventListener("click", (e) => {
-      const b = e.target.closest && e.target.closest("[data-cek-tab]");
-      if (b) cdvPilihTab(b.dataset.cekTab);
-    });
-    tabs.addEventListener("keydown", (e) => {
-      if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-      const urut = $$("[data-cek-tab]", tabs).map((b) => b.dataset.cekTab);
-      const i = urut.indexOf(cdvKeadaan.tab);
-      const j = e.key === "Home" ? 0 : e.key === "End" ? urut.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + urut.length) % urut.length;
-      e.preventDefault();
-      cdvPilihTab(urut[j], true);
-    });
-  }
+  // Menu pemeriksaan: klik & tombol panah (pola tablist)
+  const menu = $("#cekMenu");
+  menu.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.id === "cekMenuBuka") cdvBukaMenu(!menu.classList.contains("is-terbuka"));
+    else cdvPilihTab(b.dataset.cekMenu, true);
+  });
+  menu.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && menu.classList.contains("is-terbuka")) {
+      cdvBukaMenu(false);
+      return void $("#cekMenuBuka").focus();
+    }
+    const arah = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if ((!arah && e.key !== "Home" && e.key !== "End") || !e.target.matches("[data-cek-menu]")) return;
+    const urut = $$("[data-cek-menu]", menu).map((b) => b.dataset.cekMenu);
+    const i = urut.indexOf(cdvKeadaan.tab);
+    e.preventDefault();
+    cdvPilihTab(urut[e.key === "Home" ? 0 : e.key === "End" ? urut.length - 1 : (i + arah + urut.length) % urut.length], true);
+  });
 
   const pane = $("#cekPaneDok");
   if (!pane) return;
@@ -1024,5 +1096,5 @@ async function cdvUnduhExcel(tab) {
     }
   });
 
-  cdvGambarTab();
+  cdvGambarMenu();
 })();

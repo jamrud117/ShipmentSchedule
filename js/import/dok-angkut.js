@@ -278,7 +278,7 @@ function dkMawbSah(prefiks, serial) {
   return /^\d{8}$/.test(s) && Number(s.slice(0, 7)) % 7 === Number(s[7]);
 }
 
-/* PIB / PEB / MANIFEST / COO / ASURANSI / AWB / BL / CIPL / "" */
+/* PIB / PEB / MANIFEST / COO / ISPM / FUMIGASI / ASURANSI / AWB / BL / CIPL / "" */
 function dkJenis(teks) {
   const teksDok = String(teks || "");
   if (/PEMBERITAHUAN\s+EKSPOR\s+BARANG/i.test(teksDok)) return "PEB";
@@ -287,6 +287,9 @@ function dkJenis(teks) {
   if (/CERTIFICATE\s+OF\s+ORIGIN/i.test(teksDok) && /(Goods\s+consigned\s+from|Goods\s+consigned\s+to|\bFORM\s+[A-Z]{1,4}\b|Origin\s+criteri)/i.test(teksDok)) return "COO";
   // e-COO INSW: "Electronic Certi fi cate Of Origin (e-COO)" -- judulnya bisa terpecah ligatur "fi"
   if (dkEcooJenis(teksDok)) return "COO";
+  // Sertifikat ISPM & fumigasi juga memuat pelabuhan, CBM & "said to contain": dikenali sebelum B/L
+  const sertifikat = dfJenis(teksDok);
+  if (sertifikat) return sertifikat;
   if (/(Marine\s+Cargo|Amount\s+Insured|Nilai\s+Pertanggungan|CERTIFICATE\s+OF\s+INSURANCE|Name\(s\)\s+of\s+Assured|INSURANCE\s+POLICY|Polis\s+Asuransi)/i.test(teksDok)) return "ASURANSI";
   const awal = teksDok.split("\n").slice(0, 4).join(" ");
   const mawb = DK_RE_MAWB.exec(awal);

@@ -145,9 +145,19 @@
   border-radius: var(--r-lg);
   background: var(--n-50);
 }
+/* Kotak cari & saringan Dalam Proses / Semua di satu baris */
+.cek-pilih-alat {
+  display: flex;
+  gap: 8px;
+}
 .cek-pilih-cari {
-  width: 100%;
+  flex: 1 1 auto;
   max-width: none;
+}
+.cek-pilih-alat .form-select {
+  flex: 0 0 auto;
+  width: auto;
+  font-size: var(--t-base);
 }
 .cek-pilih-daftar {
   display: flex;
@@ -424,11 +434,7 @@
 
 /* ---------- ringkasan per bagian ---------- */
 .cek-bagian {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   border-bottom: 1px solid var(--pl-garis-tipis);
-}
-.cek-bagian-baris {
-  grid-template-columns: 9.5rem minmax(60px, 1fr) auto;
 }
 .cek-bagian-baris.has-beda .cek-bagian-nama {
   color: var(--pl-merah);
@@ -442,7 +448,6 @@
 }
 .cek-bagian-angka {
   color: var(--n-500);
-  white-space: nowrap;
 }
 
 /* ---------- alat & saringan ---------- */
@@ -738,9 +743,6 @@
     width: 100%;
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
-  .cek-bagian {
-    grid-template-columns: minmax(0, 1fr);
-  }
 }
 @media (max-width: 575.98px) {
   .cek-drops {
@@ -750,8 +752,8 @@
     column-gap: 10px;
   }
   /* Kartu jadwal terkait: ikon tautan SEBARIS dengan judulnya (dulu ikon
-     sendirian di atas, judul turun di bawahnya); saringan & tombol di
-     baris sendiri di bawah, rata kiri dengan judul */
+     sendirian di atas, judul turun di bawahnya); tombolnya di baris
+     sendiri di bawah, rata kiri dengan judul */
   .cek-jadwal-kartu {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
@@ -771,12 +773,6 @@
   .cek-alat {
     padding-left: var(--sp-4);
     padding-right: var(--sp-4);
-  }
-  /* Ringkasan per bagian disembunyikan di ponsel: angka yang sama sudah
-     tertulis di kepala tiap bagian di bawahnya, dan sebelas baris
-     batang mendorong hasilnya jauh ke bawah. */
-  .cek-bagian {
-    display: none;
   }
   .cek-seg {
     flex: 1 1 100%;
@@ -847,7 +843,7 @@
   .cek-tabel tr:has(.cek-selisih) .cek-isian {
     padding-right: 204px;
   }
-  /* Tab dokumen: tombol pensil di samping lencananya; baris yang sedang
+  /* Selain PIB/PEB: tombol pensil di samping lencananya; baris yang sedang
      dibetulkan: isiannya selebar kartu, tombolnya paling bawah */
   .cdv-tabel .cek-isian {
     padding-right: 150px;
@@ -884,12 +880,164 @@
 }
 
 /* ==================================================================
-   TAB PEMERIKSAAN -- PIB/PEB, BL/AWB, Manifes, COO, Asuransi.
-   Gaya tab halaman Nomor Dokumen (rel kabut, tab aktif pil navy),
-   kelasnya sendiri: .docnum-tab disembunyikan untuk peran PO/PR
-   (auth.css). Tanda kecil di tiap tab: jumlah Tidak Cocok (merah),
-   Perlu Dicek (oranye nama pemasok papan jadwal), atau titik hijau bila
-   cocok semua.
+   MENU PEMERIKSAAN (#cekMenu, js/views/cek-dokumen-view.js)
+
+   Satu kartu per pemeriksaan, dikelompokkan: Kepabeanan, Pengangkutan,
+   Sertifikat & Asuransi. Semua kartu sama lebar (--n = jumlah kartu satu
+   kelompok); kelompoknya turun baris utuh bila tempatnya sempit. Baris
+   keduanya keterangan jenisnya, lalu hasilnya begitu dokumennya diperiksa.
+   Ponsel: hanya pemeriksaan yang dibuka yang tampak, menekannya membuka
+   daftarnya.
+================================================================== */
+.cek-menu {
+  margin: 0 0 var(--sp-4);
+}
+.cek-menu-buka {
+  display: none;
+}
+.cek-menu-daftar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+}
+.cek-menu-grup {
+  flex: var(--n) 1 calc(var(--n) * 140px + (var(--n) - 1) * 8px);
+  min-width: 0;
+}
+.cek-menu-judul {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--pl-arus, var(--n-500));
+}
+.cek-menu-judul::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--pl-garis, var(--n-200));
+}
+.cek-menu-isi {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 8px;
+}
+.cek-menu-butir,
+.cek-menu-buka {
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--pl-garis, var(--n-200));
+  border-radius: var(--r-lg);
+  background: var(--pl-permukaan, var(--surface));
+  color: var(--pl-navy, var(--tp-700));
+  text-align: left;
+  transition:
+    background-color 0.18s var(--pl-ease, ease),
+    border-color 0.18s var(--pl-ease, ease);
+}
+.cek-menu-butir {
+  display: flex;
+}
+.cek-menu-butir:hover:not(.active) {
+  border-color: var(--pl-navy-3, var(--n-300));
+  background: var(--pl-air-muda, var(--n-50));
+}
+.cek-menu-butir:focus-visible,
+.cek-menu-buka:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.cek-menu-ikon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--pl-kabut-2, var(--n-50));
+  font-size: 15px;
+}
+.cek-menu-teks {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.cek-menu-teks b,
+.cek-menu-teks small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cek-menu-teks b {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.cek-menu-teks small {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--pl-arus, var(--n-600));
+}
+.cek-menu-teks small[class^="is-"] {
+  font-weight: 650;
+}
+.cek-menu-teks .is-beda {
+  --di-navy: #ffb0a3;
+  color: var(--pl-merah, #b3261e);
+}
+.cek-menu-teks .is-konfirmasi {
+  --di-navy: #ffc58a;
+  color: var(--pl-pemasok, #c2470f);
+}
+.cek-menu-teks .is-cocok {
+  --di-navy: #8ee0b4;
+  color: var(--pl-hijau, #17734a);
+}
+/* Yang dibuka: navy penuh, sama dengan menu di sisi kiri; warna hasilnya lebih
+   terang (--di-navy). Mode gelap: kartunya terang, hasilnya warna tua. */
+.cek-menu-butir.active {
+  border-color: transparent;
+  background: var(--pl-navy, var(--tp-700));
+  color: #fff;
+}
+.cek-menu-butir.active .cek-menu-ikon {
+  background: rgba(255, 255, 255, 0.14);
+}
+.cek-menu-butir.active small {
+  color: inherit;
+  opacity: 0.86;
+}
+.cek-menu-butir.active small[class^="is-"] {
+  color: var(--di-navy);
+  opacity: 1;
+}
+@media screen {
+  :root[data-tema="gelap"] .cek-menu-butir.active {
+    color: #0b1d33;
+  }
+  :root[data-tema="gelap"] .cek-menu-butir.active .cek-menu-ikon {
+    background: rgba(11, 29, 51, 0.12);
+  }
+  :root[data-tema="gelap"] .cek-menu-butir.active .is-beda {
+    --di-navy: #a3211a;
+  }
+  :root[data-tema="gelap"] .cek-menu-butir.active .is-konfirmasi {
+    --di-navy: #a83c0b;
+  }
+  :root[data-tema="gelap"] .cek-menu-butir.active .is-cocok {
+    --di-navy: #14683f;
+  }
+}
+
+/* ==================================================================
+   TAB DUA HALAMAN Banding Quotation (#bqTabs): rel kabut, yang aktif pil navy
 ================================================================== */
 .cek-tabs {
   display: flex;
@@ -910,7 +1058,6 @@
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
   padding: 7px 15px;
   border: 0;
   border-radius: 9px;
@@ -943,63 +1090,14 @@
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
-.cek-tab-tanda {
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 750;
-  line-height: 18px;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.cek-tab-tanda.is-beda {
-  background: var(--pl-merah, #b3261e);
-  color: #fff;
-}
-.cek-tab-tanda.is-konfirmasi {
-  background: var(--pl-pemasok, #c2470f);
-  color: #fff;
-}
-.cek-tab-tanda.is-cocok {
-  width: 8px;
-  min-width: 8px;
-  height: 8px;
-  padding: 0;
-  background: var(--pl-hijau, #17734a);
-}
-.cek-tab.active .cek-tab-tanda.is-cocok {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.75);
-}
 @media screen {
-  :root[data-tema="gelap"] .cek-tab.active .cek-tab-text b,
-  :root[data-tema="gelap"] .cek-tab-tanda.is-beda,
-  :root[data-tema="gelap"] .cek-tab-tanda.is-konfirmasi {
+  :root[data-tema="gelap"] .cek-tab.active .cek-tab-text b {
     color: #0b1d33;
   }
 }
 
-/* Saringan jadwal terkait (Dalam Proses / Semua) di kartu jadwal */
-.cek-jadwal-saring {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: var(--pl-arus, var(--n-600));
-  font-size: var(--t-xs);
-}
-.cek-jadwal-saring .form-select {
-  width: auto;
-  min-width: 0;
-  height: 32px;
-  padding-top: 0;
-  padding-bottom: 0;
-  font-size: 12.5px;
-}
-
 /* ==================================================================
-   TAB CEK DOKUMEN (js/views/cek-dokumen-view.js)
+   PEMERIKSAAN SELAIN PIB/PEB (js/views/cek-dokumen-view.js)
 
    Kotak berkas tersusun ACUAN -> DIPERIKSA (sama dengan urutan kolom
    tabel hasil). Lima status, selalu bertulisan: Tidak Cocok (merah),
@@ -1131,7 +1229,7 @@
   background: color-mix(in srgb, var(--pl-navy, #0b1d33) 5%, transparent);
 }
 /* Stabilo beda (.cek-tanda, css/peta-laut.css) & vonis Perlu Konfirmasi
-   (.cek-vonis) oranye di semua tab -- aturannya bersama, di atas. */
+   (.cek-vonis) oranye di semua pemeriksaan -- aturannya bersama, di atas. */
 .cdv-tabel tr.is-manual .cek-isian::after {
   content: "";
   display: inline-block;
@@ -1349,8 +1447,33 @@ tr:hover .cdv-pensil,
   }
 }
 @media (max-width: 575.98px) {
-  /* Lima tab tetap terlihat semua di ponsel: jarak dalam dipersempit dan
-     tab mengisi lebar rel (yang tidak muat tetap bisa digeser) */
+  /* Menu pemeriksaan: yang dibuka saja, daftarnya turun bila ditekan */
+  .cek-menu {
+    margin-bottom: var(--sp-3);
+  }
+  .cek-menu-buka {
+    display: flex;
+    width: 100%;
+  }
+  .cek-menu-panah {
+    margin-left: auto;
+    padding: 0 4px;
+    transition: transform 0.18s var(--pl-ease, ease);
+  }
+  .cek-menu.is-terbuka .cek-menu-panah {
+    transform: rotate(180deg);
+  }
+  .cek-menu-daftar {
+    display: none;
+  }
+  .cek-menu.is-terbuka .cek-menu-daftar {
+    display: grid;
+    margin-top: 12px;
+  }
+  .cek-menu-isi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  /* Rel tab mengisi lebar layar (yang tidak muat tetap bisa digeser) */
   .cek-tabs {
     gap: 2px;
     margin-bottom: var(--sp-3);
@@ -1359,18 +1482,10 @@ tr:hover .cdv-pensil,
   .cek-tab {
     flex: 1 0 auto;
     justify-content: center;
-    gap: 5px;
     padding: 7px 8px;
   }
   .cek-tab-text b {
     font-size: 12.5px;
-  }
-  .cek-tab-tanda {
-    min-width: 16px;
-    height: 16px;
-    padding: 0 4px;
-    font-size: 10px;
-    line-height: 16px;
   }
   .cdv-temuan {
     padding: 10px var(--sp-4) 12px;
@@ -1387,7 +1502,7 @@ tr:hover .cdv-pensil,
   .cdv-hasil-sel {
     justify-content: flex-start;
   }
-  /* Tab dokumen: asal nilai menyebut kotak & halaman dokumennya (bukan
+  /* Selain PIB/PEB: asal nilai menyebut kotak & halaman dokumennya (bukan
      hanya ulangan label kolom), jadi tetap tampil di kartu ponsel */
   .cdv-tabel .cek-kol-nilai .cek-sumber {
     display: table;
@@ -1400,7 +1515,7 @@ tr:hover .cdv-pensil,
   }
 }
 @media print {
-  #viewChecker .cek-tabs,
+  #viewChecker .cek-menu,
   #viewChecker .cdv-berkas,
   #viewChecker .cdv-pensil,
   #viewChecker .cdv-temuan-lagi {

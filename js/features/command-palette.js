@@ -24,7 +24,7 @@ const CMDK_COMMANDS = [
   /* Yang tidak mengubah data (marketing, finance) membuka halamannya
      untuk membaca riwayat -- bukan "meminta" nomor. */
   { type: "cmd", halaman: "docnum", icon: "ik:nomor", get title() { return canEdit() ? tt("Permintaan Nomor Dokumen", "Request Document Number") : tt("Buka Nomor Dokumen", "Open Document Numbers"); }, get hint() { return tt("Invoice, DO, dana, surat", "Invoice, DO, fund, letter"); }, run: () => (location.hash = "#/docnum") },
-  { type: "cmd", halaman: "checker", icon: "ik:cek", get title() { return t("nav.checker"); }, get hint() { return tt("PIB/PEB, BL/AWB, manifes, COO, dan asuransi dicocokkan dengan jadwalnya", "PIB/PEB, BL/AWB, manifest, COO and insurance checked against the schedule"); }, run: () => (location.hash = "#/cek") },
+  { type: "cmd", halaman: "checker", icon: "ik:cek", get title() { return t("nav.checker"); }, get hint() { return tt("PIB/PEB, BL/AWB, manifes, COO, ISPM, fumigasi, dan asuransi", "PIB/PEB, BL/AWB, manifest, COO, ISPM, fumigation and insurance"); }, run: () => (location.hash = "#/cek") },
   { type: "cmd", halaman: "hscode", icon: "ik:hscode", get title() { return tt("Buka HS Code", "Open HS Code"); }, get hint() { return tt("Database HS Code", "HS Code database"); }, run: () => (location.hash = "#/hscode") },
   { type: "cmd", halaman: "master", icon: "ik:master", get title() { return tt("Buka Master Data", "Open Master Data"); }, get hint() { return tt("Data Customer dan Supplier", "Customer and supplier details"); }, run: () => (location.hash = "#/master") },
   { type: "cmd", halaman: "masterlist", icon: "ik:masterlist", get title() { return tt("Buka Masterlist", "Open Masterlist"); }, get hint() { return tt("Kuota fasilitas Masterlist dan pemakaiannya", "Masterlist quota and how much is used"); }, run: () => (location.hash = "#/masterlist") },
@@ -348,7 +348,7 @@ document.addEventListener("keydown", (e) => {
                      Surat -- hanya yang terbuka untuk peran ini
      Form jadwal     Dokumen & Umum / Daftar Barang / Kepabeanan & Biaya /
                      Data PIB-PEB
-     Cek PIB/PEB     MISMATCH / Semua / MATCH / INFO (sesudah diperiksa)
+     Cek Dokumen     PIB/PEB / BL/AWB / Manifes / COO / ISPM / ...
      Masterlist      Per baris / Per PIB
      User Manual     Bab demi bab
    Halaman tanpa deret tab tidak menahan tombolnya.
@@ -374,7 +374,7 @@ const TAB_PINTASAN = {
     boleh: (b) => (typeof dnTabBoleh === "function" ? dnTabBoleh(b.dataset.docnumTab) : true),
   },
   form: { tombol: "#detailTabs [data-tab]" },
-  checker: { tombol: "#cekHasil .cek-seg [data-cek-saring]" },
+  checker: { tombol: "#cekMenuDaftar [data-cek-menu]" },
   master: { tombol: "#mdTabs [data-md-tab]" },
   masterlist: { tombol: "#viewMasterlist .mst-seg [data-mst-tampilan]" },
   panduan: { tombol: "#viewPanduan .pd-menu-bab" },

@@ -55,20 +55,6 @@ const cekKeadaan = {
   membaca: false,
   bacaKe: 0, // nomor urut pembacaan: jawaban yang usang dibuang
   jalanKe: 0, // nomor urut pemeriksaan
-  jadwalId: "",
-  jadwalManual: false, // dipilih / dilepas pengguna: tebakan berikutnya tidak menimpanya
-  /* Saringan jadwal terkait (tebakan & pencarian): "proses" = Dalam Proses
-     (cekJadwalTerbuka) | "semua" = semua jadwal, termasuk yang sudah selesai
-     -- untuk menguji dengan kiriman yang sudah beres. Diingat per peramban. */
-  jadwalSaring: (() => {
-    try {
-      return localStorage.getItem("cek.jadwalSaring") === "semua" ? "semua" : "proses";
-    } catch (e) {
-      return "proses";
-    }
-  })(),
-  kandidat: [], // [{ s, skor, alasan }]
-  pilihTerbuka: false,
   hasil: null,
   galatCek: "",
   saring: "ALL",
@@ -153,54 +139,44 @@ function cekMuatPendukung(paksa) {
 const cekTandaBerkas = (f) => (f ? [f.name, f.size, f.lastModified].join(":") : "");
 const cekPdf = (f) => /\.pdf$/i.test((f && f.name) || "") || (f && f.type === "application/pdf");
 
-/* Draft CEISA atau CIPL? Ditentukan dari ISINYA, bukan dari kotak tempat
-   ia dilepas: draft Excel punya sheet HEADER & BARANG; PDF dikenali dari
-   teksnya (dkJenis, import/dok-angkut.js) -- PIB / PEB = draft, B/L, AWB,
-   manifes, COO & polis asuransi = berkas tab Cek Dokumen (cek-dokumen-view.js),
-   selain itu CIPL. Excel yang bukan draft hanya CIPL bila mesin menemukan
-   lembar CI / PL di dalamnya; berkas lain (Word, gambar, lampiran ISPM, ...)
-   = "" dan dilewati. Jadi semua berkas satu kiriman boleh diseret sekaligus. */
+/* Jenis sebuah berkas, dari ISINYA dan bukan dari kotak tempat ia dilepas,
+   jadi semua berkas satu kiriman boleh diseret sekaligus:
+     "draft"   PIB / PEB: PDF, atau Excel CEISA (bersheet HEADER & BARANG)
+     "cipl"    PDF-nya, atau Excel yang lembar CI / PL-nya ditemukan mesin
+     selain itu kotak dokumennya (CDV_SLOT_JENIS, cek-dokumen-view.js)
+   "" = bukan salah satunya; null = tidak bisa dipastikan (PDF tanpa judul
+   yang dikenal, berkas yang gagal dibuka). */
 async function cekJenisBerkas(f) {
-  if (cekPdf(f)) {
-    try {
-      if (typeof dkBacaPdf === "function" && typeof dkJenis === "function") {
-        const j = dkJenis((await dkBacaPdf(f)).teks);
-        if (j === "PIB" || j === "PEB") return "draft";
-        if (typeof CDV_SLOT_JENIS !== "undefined" && CDV_SLOT_JENIS[j]) return CDV_SLOT_JENIS[j];
-      }
-    } catch (e) {
-      console.warn("cekJenisBerkas:", e);
-    }
-    return "cipl";
-  }
-  if (f && f.name && !/\.(xlsx|xlsm|xlsb|xls)$/i.test(f.name)) return "";
   try {
+    if (cekPdf(f)) {
+      const j = dkJenis((await dkBacaPdf(f)).teks);
+      return j === "PIB" || j === "PEB" ? "draft" : j === "CIPL" ? "cipl" : CDV_SLOT_JENIS[j] || null;
+    }
+    if (dfBerkasWord(f)) return CDV_SLOT_JENIS[dfJenisBerkas(await dfBaca(f))] || "";
+    if (!/\.xls[xmb]?$/i.test(f.name)) return "";
     await ensureXLSX();
     const buf = await f.arrayBuffer();
-    const wb = XLSX.read(buf, { type: "array", bookSheets: true });
-    const nama = (wb.SheetNames || []).map((n) => String(n).trim().toUpperCase());
+    const nama = XLSX.read(buf, { type: "array", bookSheets: true }).SheetNames.map((n) => String(n).trim().toUpperCase());
     if (nama.includes("HEADER") && nama.includes("BARANG")) return "draft";
-    try {
-      if (typeof EximEngine !== "undefined" && EximEngine.resolveCiplSheets && !EximEngine.resolveCiplSheets(XLSX.read(buf, EximEngine.XLSX_READ_OPTS))) return "";
-    } catch (e) {
-      /* tidak bisa dipastikan: tetap CIPL, pembacanya yang menjelaskan */
-    }
-    return "cipl";
+    const wb = XLSX.read(buf, EximEngine.XLSX_READ_OPTS);
+    return CDV_SLOT_JENIS[dfJenisBerkas(dfDokumen(dfLembarExcel(wb)))] || (EximEngine.resolveCiplSheets(wb) ? "cipl" : "");
   } catch (e) {
-    return "cipl";
+    console.warn("cekJenisBerkas:", e);
+    return null;
   }
 }
 
 async function cekTerimaBerkas(daftar, kotak) {
   const files = Array.from(daftar || []).filter(Boolean);
   if (!files.length) return;
-  const jenis = await Promise.all(files.map(cekJenisBerkas));
+  // Yang tidak bisa dipastikan dianggap CIPL: pembacanya yang menjelaskan bila bukan
+  const jenis = (await Promise.all(files.map(cekJenisBerkas))).map((j, i) => (j == null && !dfBerkasWord(files[i]) ? "cipl" : j));
   const draft = files.filter((f, i) => jenis[i] === "draft");
   const cipl = files.filter((f, i) => jenis[i] === "cipl");
-  /* B/L, AWB, manifes, COO, polis asuransi: berkas tab Cek Dokumen --
-     dipasang di sana (kotaknya sendiri), halaman ini tetap. */
-  const lain = files.map((f, i) => ({ f, jenis: jenis[i] })).filter((x) => x.jenis && x.jenis !== "draft" && x.jenis !== "cipl");
-  if (lain.length && typeof cdvTerimaDariLain === "function") cdvTerimaDariLain(lain);
+  /* B/L, manifes, COO, ISPM, ...: berkas pemeriksaan lainnya -- dipasang di
+     kotaknya sendiri, halaman ini tetap. */
+  const lain = files.map((f, i) => ({ f, jenis: jenis[i] })).filter((x) => CDV_SLOT_DOK.includes(x.jenis));
+  if (lain.length) cdvTerimaDariLain(lain);
   const lewat = files.filter((f, i) => !jenis[i]);
   if (lewat.length) {
     showToast(tt(`${lewat.map((f) => f.name).join(", ")} bukan CIPL, draft PIB/PEB, atau dokumen pengiriman, jadi dilewati.`, `${lewat.map((f) => f.name).join(", ")} ${lewat.length === 1 ? "is" : "are"} not a CIPL, PIB/PEB draft or shipping document, so ${lewat.length === 1 ? "it was" : "they were"} skipped.`), "warning");
@@ -221,12 +197,7 @@ async function cekTerimaBerkas(daftar, kotak) {
     showToast(tt("Berkas ini bukan draft PIB/PEB (Excel CEISA atau PDF), jadi dianggap CIPL.", "This file is not a PIB/PEB draft (CEISA Excel or PDF), so it is treated as the CIPL."), "info");
   }
   if (cipl.length) cekKeadaan.berkasCipl = cipl.slice(0, CEK_CIPL_MAKS);
-  if (draft.length) {
-    const baru = draft[draft.length - 1];
-    // Draft lain = kiriman lain: pilihan jadwal yang lama tidak berlaku lagi
-    if (cekTandaBerkas(baru) !== cekKeadaan.kunciDraft) cekKeadaan.jadwalManual = false;
-    cekKeadaan.berkasDraft = baru;
-  }
+  if (draft.length) cekKeadaan.berkasDraft = draft[draft.length - 1];
   await cekProses();
 }
 
@@ -247,7 +218,7 @@ async function cekBacaCipl(files) {
       sumber.push({ wb: bacaExcel(await f.arrayBuffer(), EximEngine.XLSX_READ_OPTS), name: f.name });
     }
   }
-  /* Sumbernya ikut dibawa (tidak terhitung isi CIPL): tab Cek Dokumen
+  /* Sumbernya ikut dibawa (tidak terhitung isi CIPL): pemeriksaan lainnya
      membaca isian yang tidak dimiliki mesin -- alamat pihak, Seller,
      merek kemasan, dimensi (dkCiplDetail, import/dok-angkut.js). */
   const bawaSumber = (c) => {
@@ -432,154 +403,11 @@ async function cekProses() {
   }
   if (nomor !== k.bacaKe) return; // sudah ada berkas yang lebih baru
   Object.assign(k, { cipl, galatCipl, decl, bc, draftDiurutkan: !!diurutkan, galatDraft, draftPdf: !!pdf, catatanDraft: catatan || [], kunciCipl, kunciDraft, membaca: false });
-  // CIPL juga acuan tab Cek Dokumen (B/L-AWB, COO, asuransi)
-  if (bacaCipl && typeof cdvCiplBerubah === "function") cdvCiplBerubah();
-  cekPerbaruiKandidat();
+  // CIPL juga acuan pemeriksaan lainnya
+  if (bacaCipl) cdvCiplBerubah();
+  cekCariJadwal();
   cekIsiBl();
   await cekJalankan();
-}
-
-/* ---------- jadwal terkait ---------- */
-
-function cekBuku() {
-  const d = cekKeadaan.decl;
-  return d ? (d.type === "PEB" ? "export" : "import") : "";
-}
-function cekBukuData(mode) {
-  return (typeof data !== "undefined" && data && data[mode]) || [];
-}
-/* Jadwal yang PIB/PEB-nya masih mungkin diperiksa -- yang lain tidak
-   ditawarkan sebagai jadwal terkait (tebakan otomatis & pencarian):
-     Import : yang belum tiba, berstatus Process / Delay (bukan Arrived);
-     Export : yang ETD-nya belum lewat (ETD hari ini masih ikut).
-   Jadwal yang sudah tertaut tetap terbaca lewat cekJadwal(). */
-function cekJadwalTerbuka(s, mode) {
-  if (mode !== "export") return effectiveStatus(s) !== "arrived";
-  if (jadwalLokal(s)) return false; // Local Sale tidak ber-PEB
-  const etd = effectiveEtd(s);
-  return !etd || etd >= todayISO();
-}
-function cekDaftarJadwal() {
-  const buku = cekBuku();
-  const semua = cekKeadaan.jadwalSaring === "semua";
-  const dari = (mode) => cekBukuData(mode).filter((s) => semua || cekJadwalTerbuka(s, mode));
-  return buku ? dari(buku) : dari("import").concat(dari("export"));
-}
-/* Ganti saringan jadwal terkait: kandidat dihitung ulang; tebakan otomatis
-   (bukan pilihan manual) ikut berganti, dan pemeriksaan dijalankan ulang bila
-   jadwal terkaitnya berubah. */
-function cekGantiSaringJadwal(nilai) {
-  cekKeadaan.jadwalSaring = nilai === "semua" ? "semua" : "proses";
-  try {
-    localStorage.setItem("cek.jadwalSaring", cekKeadaan.jadwalSaring);
-  } catch (e) {
-    /* penyimpanan peramban tidak tersedia: berlaku sampai halaman ditutup */
-  }
-  const lama = cekKeadaan.jadwalId;
-  cekPerbaruiKandidat();
-  cekGambarJadwal();
-  if (cekKeadaan.jadwalId !== lama) {
-    cekIsiBl();
-    cekJalankan();
-  }
-}
-function cekSaringJadwalHtml() {
-  const v = cekKeadaan.jadwalSaring;
-  const opsi = (nilai, teks) => `<option value="${nilai}"${v === nilai ? " selected" : ""}>${escapeHtml(teks)}</option>`;
-  // Tanpa ikon corong (Des 2026): pilihannya sendiri sudah terbaca sebagai saringan
-  return `<label class="cek-jadwal-saring" title="${escapeAttr(tt("Jadwal yang ditawarkan & dicari", "Schedules offered & searched"))}">
-      <select class="form-select form-select-sm" data-cek-jadwal-saring aria-label="${escapeAttr(tt("Saringan jadwal terkait", "Linked schedule filter"))}">${opsi("proses", tt("Dalam Proses", "In Progress"))}${opsi("semua", tt("Semua", "All"))}</select></label>`;
-}
-function cekJadwal() {
-  const id = cekKeadaan.jadwalId;
-  if (!id) return null;
-  const cari = (m) => cekBukuData(m).find((x) => String(x.id) === String(id));
-  return cari("import") || cari("export") || null;
-}
-function cekModeJadwal(s) {
-  if (!s) return "";
-  return cekBukuData("export").some((x) => x.id === s.id) ? "export" : "import";
-}
-
-/* Nomor-nomor pengenal kiriman yang tertulis di kedua berkas. */
-function cekPetunjuk() {
-  const { cipl, decl } = cekKeadaan;
-  const p = { aju: "", invoice: new Set(), bl: new Set(), kontainer: new Set() };
-  const tambah = (set, v) => {
-    const kunci = kunciAlnum(v);
-    if (kunci.length >= 4) set.add(kunci);
-  };
-  if (cipl) {
-    // CIPL gabungan (beberapa invoice): tiap nomor invoicenya
-    (cipl._grup || [cipl]).forEach((c) => tambah(p.invoice, c.invoice_no));
-    [cipl.master_bl, cipl.house_bl, cipl.bl_no].forEach((v) => tambah(p.bl, v));
-  }
-  if (decl) {
-    p.aju = cekDigit(decl.aju);
-    (decl.documents || []).forEach((d) => {
-      const kode = String(d.code == null ? "" : d.code).trim();
-      if (kode === "380") tambah(p.invoice, d.number);
-      if (EximEngine.TRANSPORT_DOCS[kode]) tambah(p.bl, d.number);
-    });
-    (decl.containers || []).forEach((c) => tambah(p.kontainer, c.number));
-  }
-  return p;
-}
-
-function cekSkor(s, p) {
-  let skor = 0;
-  const alasan = [];
-  const aju = cekDigit(s.noAju);
-  if (p.aju && aju) {
-    if (aju === p.aju) {
-      skor += 100;
-      alasan.push(tt("No. Aju", "Aju No."));
-    } else if (Math.min(aju.length, p.aju.length) >= 6 && (aju.endsWith(p.aju) || p.aju.endsWith(aju))) {
-      skor += 60;
-      alasan.push(tt("No. Aju", "Aju No."));
-    }
-  }
-  if (cekPecahNomor(s.invoice).some((x) => p.invoice.has(x.kunci))) {
-    skor += 60;
-    alasan.push("Invoice");
-  }
-  if ([s.masterBL, s.houseBL].map(kunciAlnum).some((k) => k.length >= 4 && p.bl.has(k))) {
-    skor += 50;
-    alasan.push("B/L-AWB");
-  }
-  const kont = (String(s.container || "").toUpperCase().match(CEK_POLA_KONTAINER) || []).map(kunciAlnum);
-  if (kont.some((k) => p.kontainer.has(k))) {
-    skor += 25;
-    alasan.push(tt("Kontainer", "Container"));
-  }
-  return { skor, alasan };
-}
-
-/* Kandidat jadwal dari kedua berkas. Yang teratas dipilih sendiri bila
-   cukup yakin (aju, atau invoice / B/L-AWB) dan tidak seri dengan yang
-   kedua -- seri berarti dua jadwal sama cocoknya, dan memilih salah
-   satunya diam-diam sama saja dengan menebak. */
-function cekPerbaruiKandidat() {
-  const p = cekPetunjuk();
-  const ada = p.aju || p.invoice.size || p.bl.size || p.kontainer.size;
-  cekKeadaan.kandidat = !ada
-    ? []
-    : cekDaftarJadwal()
-        .map((s) => Object.assign({ s }, cekSkor(s, p)))
-        .filter((x) => x.skor >= 25)
-        .sort((a, b) => b.skor - a.skor || String(b.s.etd || b.s.eta || "").localeCompare(String(a.s.etd || a.s.eta || "")))
-        .slice(0, 6);
-  if (cekKeadaan.jadwalManual) return;
-  const [a, b] = cekKeadaan.kandidat;
-  cekKeadaan.jadwalId = a && a.skor >= 50 && (!b || a.skor > b.skor) ? String(a.s.id) : "";
-}
-
-function cekTautkan(id) {
-  cekKeadaan.jadwalId = String(id || "");
-  cekKeadaan.jadwalManual = true;
-  cekKeadaan.pilihTerbuka = false;
-  cekIsiBl();
-  cekJalankan();
 }
 
 /* ---------- B/L-AWB pembanding ---------- */
@@ -589,17 +417,13 @@ const CEK_BL = {
   house: { no: "#cekHouseNo", tgl: "#cekHouseTgl", sumber: "#cekHouseSumber", sumberTgl: "#cekHouseTglSumber", kolom: "houseBL" },
 };
 
-/* Kotak yang KOSONG (atau yang dulu diisi aplikasi) diisi dari jadwal
-   terkait -- nomor & tanggal yang diketik EXIM dari B/L-nya -- lalu
-   nomornya dari yang tercetak di CIPL. Yang diketik sendiri tidak
-   pernah ditimpa. */
-/* B/L / AWB yang dimuat di tab BL/AWB (cek-dokumen-view.js): nomor & tanggal
+/* B/L / AWB yang dimuat di Cek B/L / AWB (cek-dokumen-view.js): nomor & tanggal
    dari dokumennya sendiri. AWB: MAWB -> Master, HAWB -> House, tanggal AWB.
    B/L: nomornya -> House (B/L forwarder / LCL, seperti CEISA kode 705),
    tanggal on board (atau tanggal terbit). */
 function cekBlDariDokumen() {
-  const d = typeof cdvKeadaan !== "undefined" ? cdvKeadaan.dok.angkut : null;
-  if (!d || !d.f) return null;
+  const d = cdvKeadaan.dok.angkut;
+  if (!d) return null;
   const v = (x) => (x && x.v != null ? String(x.v) : "");
   const f = d.f;
   if (d.jenis === "AWB") {
@@ -610,8 +434,12 @@ function cekBlDariDokumen() {
   return { jenis: "B/L", master: "", house: v(f.nomor), tglMaster: "", tglHouse: v(f.tanggalOnBoard) || v(f.tanggalTerbit) };
 }
 
+/* Kotak yang KOSONG (atau yang dulu diisi aplikasi) diisi dari jadwal
+   terkait -- nomor & tanggal yang diketik EXIM dari B/L-nya -- lalu
+   nomornya dari B/L-AWB yang dimuat atau yang tercetak di CIPL. Yang
+   diketik sendiri tidak pernah ditimpa. */
 function cekIsiBl() {
-  const s = cekJadwal();
+  const s = cekJadwal("pabean");
   const c = cekKeadaan.cipl;
   const dok = cekBlDariDokumen();
   const dariCipl = { master: (c && c.master_bl) || "", house: (c && c.house_bl) || "" };
@@ -622,7 +450,7 @@ function cekIsiBl() {
     if (nilai) el.dataset.otomatis = asal;
     else delete el.dataset.otomatis;
   };
-  // Urutan: jadwal terkait -> B/L-AWB di tab BL/AWB -> nomor yang tercetak di CIPL
+  // Urutan: jadwal terkait -> B/L-AWB di Cek B/L / AWB -> nomor yang tercetak di CIPL
   ["master", "house"].forEach((peran) => {
     const p = CEK_BL[peran];
     const nomorJadwal = s ? String(s[p.kolom] || "").trim() : "";
@@ -638,12 +466,22 @@ function cekIsiBl() {
   cekGambarSumberBl();
 }
 
+/* Nomor B/L-AWB yang diketik sendiri ikut mencari jadwalnya. Kotak lainnya
+   baru diisi bila jadwalnya memang berganti: kotak yang dikosongkan sendiri
+   tidak terisi lagi. */
+function cekBlDiketik() {
+  const lama = cekJadwalId("pabean");
+  cekCariJadwal();
+  if (cekJadwalId("pabean") !== lama) cekIsiBl();
+  cekJalankan();
+}
+
 function cekLabelSumberBl(el) {
   const asal = el && el.dataset.otomatis;
   if (asal === "dokumen") {
     const d = cekBlDariDokumen();
     const nama = d ? d.jenis : "B/L-AWB";
-    return tt(`Dari ${nama} (tab BL/AWB)`, `From the ${nama} (BL/AWB tab)`);
+    return tt(`Dari ${nama}`, `From the ${nama}`);
   }
   return asal === "jadwal" ? tt("Dari Jadwal", "From schedule") : asal === "cipl" ? tt("Dari CIPL", "From CIPL") : tt("Input manual", "Manual input");
 }
@@ -1573,7 +1411,7 @@ function cekBarisDataPabeanBarang(no, it, bc, sumber, isPib) {
   const b = cekDpDraft(bc, mode).perSeri.get(kunciSeri(no)) || {};
   const rows = [];
   const BERLAKU = isPib
-    ? { tarifBm: () => (typeof tarifBmBerlaku === "function" ? tarifBmBerlaku(it, cekJadwal()) : null), tarifPph: () => (typeof TARIF_PPH_IMPOR !== "undefined" ? TARIF_PPH_IMPOR : null) }
+    ? { tarifBm: () => (typeof tarifBmBerlaku === "function" ? tarifBmBerlaku(it, cekJadwal("pabean")) : null), tarifPph: () => (typeof TARIF_PPH_IMPOR !== "undefined" ? TARIF_PPH_IMPOR : null) }
     : {};
   DP_BARANG.filter((f) => dpBerlaku(f, mode) && f.cek !== false).forEach((f) => {
     if (hanyaBawaan(f.k, b[f.k])) return;
@@ -3210,7 +3048,7 @@ function cekMuatKurs(nomor) {
 async function cekJalankan() {
   const nomor = ++cekKeadaan.jalanKe;
   const { cipl, decl, bc } = cekKeadaan;
-  const s = cekJadwal();
+  const s = cekJadwal("pabean");
   cekKeadaan.galatCek = "";
   if (!decl || (!cipl && !s)) {
     cekKeadaan.hasil = null;
@@ -3762,89 +3600,11 @@ function cekGambarKotak(id, berkas, ringkas, galat, kosong) {
   if (ikon) ikon.className = `bi ${galat ? "bi-exclamation-octagon-fill" : ada ? "bi-check-circle-fill" : kosong.ikon} cek-drop-ikon`;
 }
 
-function cekKartuJadwalHtml(s, ket) {
-  const angkut = carrierNameFromShipment(s);
-  const tgl = cekBuku() === "export" || cekModeJadwal(s) === "export" ? ["ETD", s.etdUpdate || s.etd] : ["ETA", s.etaUpdate || s.eta];
-  const isi = [s.invoice ? `Invoice ${s.invoice}` : "", s.noAju ? `Aju ${s.noAju}` : "", s.masterBL || s.houseBL ? `B/L-AWB ${[s.masterBL, s.houseBL].filter(Boolean).join(" / ")}` : "", angkut, tgl[1] ? `${tgl[0]} ${fmtDate(tgl[1])}` : ""].filter(Boolean);
-  return `<span class="cek-jadwal-nama"><b>${escapeHtml(dispVal(s.party))}</b><small>${escapeHtml(isi.join(" · "))}</small>${ket || ""}</span>`;
-}
-
-function cekGambarJadwal() {
-  const box = $("#cekJadwal");
-  if (!box) return;
-  const k = cekKeadaan;
-  const s = cekJadwal();
-  const siap = !!(k.decl || k.cipl);
-  const tombol = (attr, ikon, teks, kelas) => `<button type="button" class="btn-quiet ${kelas || ""}" ${attr}><i class="bi ${ikon}"></i> <span>${escapeHtml(teks)}</span></button>`;
-  let isi;
-  if (s) {
-    const kand = k.kandidat.find((x) => String(x.s.id) === String(s.id));
-    const ket = k.jadwalManual
-      ? `<span class="cek-alasan">${escapeHtml(tt("Dipilih manual", "Picked manually"))}</span>`
-      : kand
-        ? `<span class="cek-alasan">${escapeHtml(tt("Cocok lewat", "Matched by"))} ${kand.alasan.map((a) => `<b>${escapeHtml(a)}</b>`).join(", ")}</span>`
-        : "";
-    isi = `<div class="cek-jadwal-kartu"><i class="bi bi-link-45deg cek-jadwal-ikon" aria-hidden="true"></i>${cekKartuJadwalHtml(s, ket)}
-        <span class="cek-jadwal-aksi">${cekSaringJadwalHtml()}${tombol("data-cek-jadwal-lihat", "bi-eye", tt("Lihat", "View"))}${tombol("data-cek-jadwal-ganti", "bi-arrow-left-right", tt("Ganti", "Change"))}${tombol("data-cek-jadwal-lepas", "bi-x-lg", tt("Lepas", "Unlink"))}</span></div>`;
-  } else {
-    const teks = !siap
-      ? tt("Otomatis dari berkasnya", "Found from the files")
-      : k.kandidat.length
-        ? tt("Ada beberapa jadwal yang cocok. Pilih satu.", "Several schedules match. Choose one.")
-        : k.jadwalSaring === "semua"
-          ? tt("Tidak ada jadwal yang cocok dengan berkas ini.", "No schedule matches these files.")
-          : tt("Tidak ada jadwal Dalam Proses yang cocok. Coba pilih Semua.", "No In Progress schedule matches. Try All.");
-    isi = `<div class="cek-jadwal-kartu is-kosong"><i class="bi bi-link-45deg cek-jadwal-ikon" aria-hidden="true"></i><span class="cek-jadwal-nama"><b>${escapeHtml(tt("Jadwal terkait", "Linked schedule"))}</b><small>${escapeHtml(teks)}</small></span>
-        <span class="cek-jadwal-aksi">${cekSaringJadwalHtml()}${tombol("data-cek-jadwal-ganti", "bi-search", tt("Pilih jadwal", "Pick a schedule"))}</span></div>`;
-  }
-  let pilih = "";
-  if (k.pilihTerbuka) {
-    const q = (($("#cekCariJadwal") || {}).value || "").trim();
-    pilih = `<div class="cek-pilih">
-        <div class="search-box cek-pilih-cari"><i class="bi bi-search"></i><input type="text" id="cekCariJadwal" autocomplete="off" value="${escapeAttr(q)}"
-          placeholder="${escapeAttr(tt("Cari invoice, aju, atau B/L-AWB", "Search invoice, aju or B/L-AWB"))}" aria-label="${escapeAttr(tt("Cari jadwal", "Search schedules"))}" /></div>
-        <div class="cek-pilih-daftar" id="cekPilihDaftar">${cekDaftarPilihHtml(q)}</div>
-      </div>`;
-  }
-  box.innerHTML = isi + pilih;
-}
-
-function cekDaftarPilihHtml(q) {
-  const k = cekKeadaan;
-  const kunci = q.toLowerCase();
-  let daftar;
-  if (!kunci) daftar = k.kandidat.map((x) => ({ s: x.s, alasan: x.alasan }));
-  else {
-    daftar = cekDaftarJadwal()
-      .filter((s) =>
-        [s.party, s.invoice, s.noAju, s.masterBL, s.houseBL, s.container, s.seal, s.docNo, s.vessel, s.voyage]
-          .join(" ")
-          .toLowerCase()
-          .includes(kunci),
-      )
-      .slice(0, 8)
-      .map((s) => ({ s, alasan: [] }));
-  }
-  if (!daftar.length) {
-    const cakupan = k.jadwalSaring === "semua"
-      ? tt("semua jadwal Import dan Export", "all Import and Export schedules")
-      : tt("jadwal yang masih berjalan", "schedules still in progress");
-    return `<div class="cek-pilih-kosong">${escapeHtml(kunci ? tt(`Tidak ada yang cocok di ${cakupan}.`, `No match in ${cakupan}.`) : tt(`Ketik untuk mencari di ${cakupan}.`, `Type to search ${cakupan}.`))}</div>`;
-  }
-  return daftar
-    .map(
-      (x) => `<button type="button" class="cek-pilih-baris${String(x.s.id) === String(k.jadwalId) ? " is-aktif" : ""}" data-cek-tautkan="${escapeAttr(x.s.id)}">
-        ${cekKartuJadwalHtml(x.s, x.alasan.length ? `<span class="cek-alasan">${escapeHtml(tt("Cocok lewat", "Matched by"))} ${x.alasan.map((a) => `<b>${escapeHtml(a)}</b>`).join(", ")}</span>` : "")}
-      </button>`,
-    )
-    .join("");
-}
-
 function cekGambarStatus() {
   const el = $("#cekStatus");
   const btn = $("#btnCekPeriksa");
   const k = cekKeadaan;
-  const s = cekJadwal();
+  const s = cekJadwal("pabean");
   const siap = !!(k.decl && (k.cipl || s));
   if (btn) btn.disabled = !siap || k.membaca;
   if (!el) return;
@@ -3964,8 +3724,8 @@ function renderChecker() {
   cekGambarStatus();
   cekGambarHasil();
   cekGambarSaranHs();
-  // Tab BL/AWB, Manifes, COO & Asuransi (cek-dokumen-view.js): tanda di tab & panelnya
-  if (typeof cdvGambar === "function") cdvGambar();
+  // Menu pemeriksaannya, dan panel pemeriksaan yang dibuka bila bukan PIB/PEB (cek-dokumen-view.js)
+  cdvGambar();
 }
 
 /* Rumus di sebelah pilihannya: "− 0.3780% dari Nilai Barang PEB (FOB) tiap
@@ -3979,7 +3739,7 @@ function cekGambarBagiRata() {
   if (pilih && pilih.value !== (cekKeadaan.bagiRata ? "ya" : "")) pilih.value = cekKeadaan.bagiRata ? "ya" : "";
   if (!el) return;
   const { decl, cipl } = cekKeadaan;
-  const s = cekJadwal();
+  const s = cekJadwal("pabean");
   const n = s ? cekJumlahBarangJadwal(s) : cipl ? (cipl.items || []).length : decl ? (decl.items || []).length : 0;
   const nilaiCipl = cipl ? (cipl.items || []).reduce((x, c) => x + Math.max(0, Number(c && c.amount) || 0), 0) : 0;
   const p = cekBagiRata(s, decl, n, (s && cekNilaiBarangJadwal(s)) || nilaiCipl);
@@ -4047,7 +3807,7 @@ function cekTeksTemuan() {
 function cekMulaiUlang() {
   Object.assign(cekKeadaan, {
     berkasCipl: [], berkasDraft: null, kunciCipl: "", kunciDraft: "", cipl: null, galatCipl: "", decl: null, bc: null, draftDiurutkan: false, galatDraft: "", draftPdf: false, catatanDraft: [],
-    jadwalId: "", jadwalManual: false, kandidat: [], pilihTerbuka: false, hasil: null, galatCek: "", saring: "ALL", bagiRata: false,
+    hasil: null, galatCek: "", saring: "ALL", bagiRata: false,
   });
   if ($("#cekBagiRata")) $("#cekBagiRata").value = "";
   cekKeadaan.bacaKe++;
@@ -4065,8 +3825,11 @@ function cekMulaiUlang() {
     const el = $(sel);
     if (el) el.value = "";
   });
-  // CIPL juga acuan tab Cek Dokumen
-  if (typeof cdvCiplBerubah === "function") cdvCiplBerubah();
+  cdvCiplBerubah();
+  // Dokumen di pemeriksaan lainnya tetap ada, begitu pula jadwal yang cocok dengannya
+  Object.assign(cekTaut, { pilihan: null, nomor: {}, terbuka: false });
+  cekCariJadwal();
+  cekIsiBl();
   renderChecker();
 }
 
@@ -4080,11 +3843,9 @@ function showCheckerView() {
   // Kurs dibaca (diam-diam) begitu halaman dibuka: kepingan kurs terisi sebelum Periksa ditekan
   kursMuat();
   // Jadwal bisa saja selesai dimuat sesudah berkasnya dipilih
-  if (cekKeadaan.decl || cekKeadaan.cipl) {
-    cekPerbaruiKandidat();
-    cekIsiBl();
-    pendukung.then(() => cekJalankan());
-  }
+  cekCariJadwal();
+  cekIsiBl();
+  if (cekKeadaan.decl || cekKeadaan.cipl) pendukung.then(() => cekJalankan());
   renderChecker();
 }
 
@@ -4134,7 +3895,7 @@ function showCheckerView() {
     bagiRata.addEventListener("change", () => {
       cekKeadaan.bagiRata = bagiRata.value === "ya";
       cekGambarBagiRata();
-      if (cekKeadaan.decl && (cekKeadaan.cipl || cekJadwal())) cekJalankan();
+      if (cekKeadaan.decl && (cekKeadaan.cipl || cekJadwal("pabean"))) cekJalankan();
     });
   }
 
@@ -4147,7 +3908,7 @@ function showCheckerView() {
         delete no.dataset.otomatis; // diketik sendiri = nilai pengguna
         cekGambarSumberBl();
         clearTimeout(tunda);
-        tunda = setTimeout(cekJalankan, 400);
+        tunda = setTimeout(cekBlDiketik, 400);
       });
     if (tgl)
       tgl.addEventListener("change", () => {
@@ -4173,8 +3934,8 @@ function showCheckerView() {
       $$("#cekDaftar details").forEach((d) => (d.open = el.id === "btnCekBuka"));
       return;
     }
-    if (el.id === "btnCekLihatJadwal" || el.hasAttribute("data-cek-jadwal-lihat")) {
-      const s = cekJadwal();
+    if (el.id === "btnCekLihatJadwal") {
+      const s = cekJadwal("pabean");
       if (s && typeof openDetailView === "function") openDetailView(s.id);
       return;
     }
@@ -4204,36 +3965,12 @@ function showCheckerView() {
       }
       return;
     }
-    if (el.hasAttribute("data-cek-jadwal-ganti")) {
-      cekKeadaan.pilihTerbuka = !cekKeadaan.pilihTerbuka;
-      cekGambarJadwal();
-      const cari = $("#cekCariJadwal");
-      if (cari && !layarSentuh()) cari.focus();
-      return;
-    }
-    if (el.hasAttribute("data-cek-jadwal-lepas")) {
-      cekKeadaan.jadwalId = "";
-      cekKeadaan.jadwalManual = true;
-      cekIsiBl();
-      cekJalankan();
-      return;
-    }
-    if (el.dataset.cekTautkan) return void cekTautkan(el.dataset.cekTautkan);
     if (el.dataset.cekLetak != null) {
-      const s = cekJadwal();
+      const s = cekJadwal("pabean");
       const letak = cekLetakTerpasang[Number(el.dataset.cekLetak)];
       if (s && letak && typeof bukaIsianJadwal === "function") bukaIsianJadwal(s.id, letak, { kembali: "#/cek" });
       return;
     }
     if (el.dataset.cekSimpanHs != null) return void cekSimpanHs(Number(el.dataset.cekSimpanHs));
-  });
-  halaman.addEventListener("change", (e) => {
-    if (e.target && e.target.matches && e.target.matches("[data-cek-jadwal-saring]")) cekGantiSaringJadwal(e.target.value);
-  });
-  halaman.addEventListener("input", (e) => {
-    if (e.target && e.target.id === "cekCariJadwal") {
-      const daftar = $("#cekPilihDaftar");
-      if (daftar) daftar.innerHTML = cekDaftarPilihHtml(e.target.value.trim());
-    }
   });
 })();

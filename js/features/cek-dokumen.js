@@ -1,8 +1,9 @@
 "use strict";
 
 /* ==================================================================
-   ATURAN CEK DOKUMEN PENGIRIMAN -- tab Cek BL/AWB, Cek Manifest, Cek
-   COO & Cek Asuransi di halaman Cek PIB/PEB (cek-dokumen-view.js).
+   ATURAN CEK DOKUMEN PENGIRIMAN -- Cek BL/AWB, Cek Manifes, Cek COO &
+   Cek Asuransi di halaman Cek Dokumen (cek-dokumen-view.js). Cek ISPM &
+   Cek Fumigasi: cek-fumigasi.js, memakai baris & acuan yang sama.
 
    Acuan tiap pemeriksaan:
      BL / AWB  <- CIPL
@@ -41,7 +42,7 @@ function cdLabelStatus(st) {
     }[st] || st
   );
 }
-const CD_SEKSI = ["DOKUMEN", "PIHAK", "ANGKUT", "KEMASAN", "NILAI", "BARANG", "INFO"];
+const CD_SEKSI = ["DOKUMEN", "PIHAK", "ANGKUT", "KEMASAN", "PERLAKUAN", "NILAI", "BARANG", "SILANG", "INFO"];
 function cdLabelSeksi(k) {
   return (
     {
@@ -49,8 +50,10 @@ function cdLabelSeksi(k) {
       PIHAK: tt("Pihak", "Parties"),
       ANGKUT: tt("Pengangkutan", "Transport"),
       KEMASAN: tt("Kemasan & Berat", "Packages & Weight"),
+      PERLAKUAN: tt("Perlakuan", "Treatment"),
       NILAI: tt("Nilai Pertanggungan", "Insured Value"),
       BARANG: tt("Barang", "Goods"),
+      SILANG: tt("ISPM dan Fumigasi", "ISPM and Fumigation"),
       INFO: tt("Informasi", "Information"),
     }[k] || k
   );
@@ -293,6 +296,7 @@ function cdBaris(ctx, d) {
     kanan: { v: cdAda(kananV) ? tampil(kananV, "kanan") : "", s: kananTeks != null ? tt("Diubah Manual", "Edited Manually") : cdSumber(d.kanan && d.kanan.s), manual: kananTeks != null, mentah: kananTeks != null ? kananTeks : cdAda(kananV) ? tampil(kananV, "kanan") : "" },
     angka: !!d.angka,
     daftar: Array.isArray(kiriV) || Array.isArray(kananV),
+    syarat: !!d.syarat, // acuannya batas atau syarat ("Minimal 24 jam"), bukan nilai yang harus sama
     bisaUbah: d.bisaUbah !== false,
   };
   let hasil;
@@ -462,7 +466,7 @@ function cdAcuanCipl(cipl, detail) {
 /* ---------------- jadwal terkait: acuan cadangan ---------------- */
 
 /* JADWAL TERKAIT MENGISI ACUAN YANG KOSONG (21 Des 2026). ctx.jadwal =
-   jadwal yang ditautkan di tab PIB/PEB. Isian ACUAN yang tidak tercantum
+   jadwal terkait di halamannya. Isian ACUAN yang tidak tercantum
    di CIPL / dokumen angkut -- atau dokumen acuannya belum dimuat --
    diambil dari jadwal: nomor & tanggal Master / House B/L-AWB, invoice,
    kapal / penerbangan, ETD, pelabuhan, incoterm, kemasan, berat (jumlah
@@ -748,7 +752,7 @@ function cdCekAngkut(ctx) {
     } });
   /* PETI KEMAS & SEGEL tidak ada di CIPL: dibandingkan dengan No.
      Kontainer & No. Seal jadwal terkait; jadwal tanpa kontainer -> hanya
-     dicatat (dicek di tab Cek Manifest). Layanan CY / CFS vs Jenis Muatan
+     dicatat (dicek di Cek Manifes). Layanan CY / CFS vs Jenis Muatan
      jadwal (FCL / LCL). */
   if (!awb && A.kontainer) {
     const kontDok = A.kontainer.v || [];

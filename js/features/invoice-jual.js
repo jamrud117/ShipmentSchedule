@@ -93,7 +93,6 @@ function invSelaraskanJual(panel) {
   });
   const carrier = invEl(panel, "carrier");
   if (carrier) carrier.placeholder = lokal ? tt("Mis. B 1234 XYZ", "e.g. B 1234 XYZ") : t("ph.nama.kapal.atau.nomor.penerbangan");
-  invSegarkanTanda(panel);
 }
 
 document.addEventListener("click", (e) => {

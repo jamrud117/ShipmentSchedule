@@ -70,6 +70,9 @@ const MODUL_TUNDA = [
   "js/import/pdf-peb.js",
   "js/import/pdf-ceisa.js",
   "js/import/dok-angkut.js",
+  // Draft ISPM & Fumigasi: Word (.doc / .docx), Excel & PDF dengan susunan bebas
+  "js/import/baca-word.js",
+  "js/import/dok-fumigasi.js",
   "js/import/ocr.js",
   "js/import/ocr-huruf-o.js",
   // Markdown / teks hasil pengubah lain -> baris teks seperti PDF (impor invoice Pengajuan Dana)
@@ -158,7 +161,10 @@ const MODUL_TUNDA = [
   "js/features/masterlist-print.js",
   "js/features/hscode-print.js",
   "js/views/checker-view.js",
+  // Jadwal terkait semua pemeriksaan: dicari dari nomor di berkasnya, dan kartunya
+  "js/features/cek-jadwal.js",
   "js/features/cek-dokumen.js",
+  "js/features/cek-fumigasi.js",
   "js/views/cek-dokumen-view.js",
   // Riwayat perubahan jadwal di panel detail (migration-riwayat-jadwal.sql)
   "js/features/riwayat-jadwal.js",

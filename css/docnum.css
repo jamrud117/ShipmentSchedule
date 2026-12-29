@@ -5206,9 +5206,8 @@ button.dn-bayar--lunas:hover {
 /* ------------------------------------------------------------------
    PIHAK INVOICE (js/features/invoice-pihak.js)
    Empat kolom -- Penjual, Pemilik Barang, Pembeli, Penerima -- masing-
-   masing Kepala, Nama, Alamat, NPWP/Negara (.inv-isian = label + isian).
-   Urutan DOM per pihak, jadi Tab berjalan per pihak. Chip "= Penjual" /
-   "= Penerima" tampil selama pihak itu masih sama dengan sumbernya.
+   masing Judul, Nama, Alamat, NPWP/Negara (.inv-isian = label + isian).
+   Urutan DOM per pihak, jadi Tab berjalan per pihak.
 
    SEJAJAR PER BARIS: keempat kolom berbagi baris kisi induknya (.fgrid)
    lewat subgrid -- tiap kolom membentang 4 baris yang sama. Tinggi baris
@@ -5232,27 +5231,13 @@ button.dn-bayar--lunas:hover {
     row-gap: 8px;
   }
 }
-.inv-pihak-kepala {
+.inv-pihak-judul {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 4px;
   min-height: 24px;
   font-size: var(--t-sm);
   font-weight: 700;
   color: var(--n-700);
-}
-.inv-pihak-judul {
-  white-space: nowrap;
-}
-.inv-pihak-ikut {
-  padding: 1px 6px;
-  border-radius: var(--r-pill);
-  background: var(--p-50);
-  color: var(--tp-600);
-  font-size: var(--t-xs);
-  font-weight: 600;
-  white-space: nowrap;
 }
 /* Label + isiannya. Alamat mengisi sisa tinggi barisnya: alamat yang
    lebih pendek ikut setinggi alamat terpanjang di baris itu. */

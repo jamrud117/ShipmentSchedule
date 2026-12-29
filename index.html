@@ -1407,13 +1407,14 @@
       </main>
     </div>
 
-    <!-- HALAMAN: CEK PIB/PEB -- lima tab (seperti halaman Nomor Dokumen):
+    <!-- HALAMAN: CEK DOKUMEN. Menu pemeriksaannya digambar JS (CDV_CEK,
+         js/views/cek-dokumen-view.js):
            PIB/PEB  : CIPL dibandingkan dengan draft CEISA (Excel / PDF), dibantu
                       jadwal terkait & Database HS Code (js/views/checker-view.js;
                       mesinnya js/import/exim-engine.js, sama dengan EXIM Checker).
-           BL/AWB, Manifes, COO, Asuransi : dokumen pengiriman dibandingkan
-                      dengan acuannya (js/views/cek-dokumen-view.js, aturan di
-                      js/features/cek-dokumen.js, pembaca PDF js/import/dok-angkut.js).
+           BL/AWB, Manifes, COO, ISPM #15, Fumigasi, Asuransi : dokumen kiriman
+                      dibandingkan dengan acuannya (js/views/cek-dokumen-view.js,
+                      aturan di js/features/cek-dokumen.js & cek-fumigasi.js).
          css/checker.css. Khusus EXIM. -->
     <div id="viewChecker" class="d-none">
       <header class="board">
@@ -1435,38 +1436,20 @@
 
       <main class="container page-main">
 
-        <!-- TAB PEMERIKSAAN (gaya tab Nomor Dokumen). Berkas yang dilepas di
-             tab mana pun dikenali dari isinya dan dipasang di tab-nya sendiri;
-             CIPL dipakai bersama tab PIB/PEB, BL/AWB, COO & Asuransi, B/L-AWB
-             dipakai bersama tab BL/AWB, Manifes, COO & Asuransi. -->
-        <nav class="cek-tabs" id="cekTabs" role="tablist" aria-label="Jenis pemeriksaan" data-en-aria="Check type">
-          <button type="button" class="cek-tab active" role="tab" id="cekTab-pabean" data-cek-tab="pabean" aria-selected="true" aria-controls="cekPanePabean">
-            <span class="cek-tab-text"><b>PIB/PEB</b></span><span class="cek-tab-tanda" hidden></span>
-          </button>
-          <button type="button" class="cek-tab" role="tab" id="cekTab-angkut" data-cek-tab="angkut" aria-selected="false" aria-controls="cekPaneDok" tabindex="-1">
-            <span class="cek-tab-text"><b>BL/AWB</b></span><span class="cek-tab-tanda" hidden></span>
-          </button>
-          <button type="button" class="cek-tab" role="tab" id="cekTab-manifest" data-cek-tab="manifest" aria-selected="false" aria-controls="cekPaneDok" tabindex="-1">
-            <span class="cek-tab-text"><b data-en="Manifest">Manifes</b></span><span class="cek-tab-tanda" hidden></span>
-          </button>
-          <button type="button" class="cek-tab" role="tab" id="cekTab-coo" data-cek-tab="coo" aria-selected="false" aria-controls="cekPaneDok" tabindex="-1">
-            <span class="cek-tab-text"><b>COO</b></span><span class="cek-tab-tanda" hidden></span>
-          </button>
-          <button type="button" class="cek-tab" role="tab" id="cekTab-asuransi" data-cek-tab="asuransi" aria-selected="false" aria-controls="cekPaneDok" tabindex="-1">
-            <span class="cek-tab-text"><b data-en="Insurance">Asuransi</b></span><span class="cek-tab-tanda" hidden></span>
-          </button>
-        </nav>
+        <!-- Berkas yang dilepas di pemeriksaan mana pun dikenali dari isinya dan
+             dipasang di kotaknya sendiri; CIPL & B/L-AWB dipakai bersama. -->
+        <div class="cek-menu" id="cekMenu"></div>
 
-        <!-- Tab BL/AWB, Manifes, COO & Asuransi: digambar cek-dokumen-view.js -->
-        <div id="cekPaneDok" role="tabpanel" data-cek-pane="dokumen" hidden></div>
+        <!-- Semua pemeriksaan selain PIB/PEB: digambar cek-dokumen-view.js -->
+        <div id="cekPaneDok" role="tabpanel" hidden></div>
 
-        <div id="cekPanePabean" role="tabpanel" data-cek-pane="pabean" aria-labelledby="cekTab-pabean">
+        <div id="cekPanePabean" role="tabpanel" aria-labelledby="cekMenu-pabean">
         <section class="panel cek-berkas">
           <div class="panel-head">
             <h2>
               <svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-cek"></use></svg>
               <span data-en="Files to check">Berkas yang diperiksa</span>
-              <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="The PIB/PEB draft is compared with the linked schedule. The CIPL only fills in what the schedule lacks, such as the tax ID and currency.">Draft PIB/PEB dibandingkan dengan jadwal terkait. CIPL hanya mengisi yang belum ada di jadwal, seperti TAX ID dan mata uang.</span><span class="ck-judul" data-en="Files">Berkas</span><span class="ck-daftar"><span class="ck-butir" data-en="Drag in the CIPL and the draft together. Each file goes to its own box.">Seret CIPL dan draft sekaligus. Tiap berkas masuk ke kotaknya sendiri.</span><span class="ck-butir" data-en="The CI and PL may be separate files, and several invoices for one PIB/PEB can be added at once.">CI dan PL boleh terpisah, dan beberapa invoice untuk satu PIB/PEB boleh sekaligus.</span><span class="ck-butir" data-en="The linked schedule is found by Aju No., invoice, B/L-AWB or container.">Jadwal terkait dicari dari No. Aju, invoice, B/L-AWB, atau kontainernya.</span><span class="ck-butir" data-en="Files are only read in this browser and are not uploaded.">Berkas hanya dibaca di browser ini dan tidak diunggah.</span></span><span class="ck-judul" data-en="Results">Hasil</span><span class="ck-daftar"><span class="ck-butir" data-en="&lt;b&gt;MISMATCH&lt;/b&gt;: a required field differs, or one side is empty. Required fields are the ones marked on the PIB/PEB draft printout."><b>MISMATCH</b>: isian wajib berbeda, atau kosong di salah satunya. Isian wajib adalah yang ditandai di cetakan draft PIB/PEB.</span><span class="ck-butir" data-en="&lt;b&gt;INFO&lt;/b&gt;: for your information only, e.g. Aju No., Registration No., customs office, BC 1.1, flag, freight and PPJK."><b>INFO</b>: untuk diketahui saja, mis. No. Aju, No. Daftar, kantor pabean, BC 1.1, bendera, freight, dan PPJK.</span></span><span class="ck-judul" data-en="What Is Checked">Yang Diperiksa</span><span class="ck-daftar"><span class="ck-butir" data-en="&lt;b&gt;Dates&lt;/b&gt;: the schedule’s ETA with the PIB’s arrival date, and its ETD with the PEB’s TANGGAL EKSPOR."><b>Tanggal</b>: ETA jadwal dengan tanggal tiba di PIB, dan ETD dengan TANGGAL EKSPOR di PEB.</span><span class="ck-butir" data-en="&lt;b&gt;Names and addresses&lt;/b&gt;: JALAN = JL and NO. 01 = NO.1 count as the same. For a Third Party Invoice, the Goods Owner is compared with the schedule’s PEB Data."><b>Nama dan alamat</b>: JALAN = JL dan NO. 01 = NO.1 dianggap sama. Untuk Third Party Invoice, Pemilik Barang dibandingkan dengan Data PEB jadwal.</span><span class="ck-butir" data-en="&lt;b&gt;Items&lt;/b&gt;: item 1 in the schedule with Seri Barang 1, and so on. Name, condition, country of origin, HS Code, quantity, value, net weight, packages and facilities."><b>Barang</b>: barang 1 di jadwal dengan Seri Barang 1, dan seterusnya. Nama, kondisi, negara asal, HS Code, jumlah, nilai, berat bersih, kemasan, dan fasilitasnya.</span><span class="ck-butir" data-en="&lt;b&gt;HS Codes&lt;/b&gt; shorter than 8 digits are completed from the HS Code page by item name."><b>HS Code</b> yang belum 8 digit dilengkapi dari halaman HS Code menurut nama barangnya.</span><span class="ck-butir" data-en="&lt;b&gt;Containers&lt;/b&gt;: number, size, load (FCL / LCL) and type."><b>Kontainer</b>: nomor, ukuran, muatan (FCL / LCL), dan tipenya.</span><span class="ck-butir" data-en="&lt;b&gt;Facilities and permits&lt;/b&gt;: PI (959), LS (958), Masterlist (912), SKB PPN (456), SKB PPh (457) and COO (860 / 861), with their numbers and dates."><b>Fasilitas dan izin</b>: PI (959), LS (958), Masterlist (912), SKB PPN (456), SKB PPh (457), dan COO (860 / 861), beserta nomor dan tanggalnya.</span><span class="ck-butir" data-en="&lt;b&gt;Other documents&lt;/b&gt; found only in the draft: MISMATCH on a PIB, INFO on a PEB."><b>Dokumen lain</b> yang hanya ada di draft: MISMATCH di PIB, INFO di PEB.</span><span class="ck-butir" data-en="&lt;b&gt;Exchange rate&lt;/b&gt;: the draft’s NDPBM with the latest rate. The schedule’s NDPBM does not change."><b>Kurs</b>: NDPBM di draft dengan kurs terbaru. NDPBM di jadwal tidak ikut berubah.</span><span class="ck-butir" data-en="&lt;b&gt;BM, PPN and PPh&lt;/b&gt;: the Paid column with the schedule’s Import Duties &amp;amp; Taxes, and the Exempted column with its PIB Data."><b>BM, PPN, dan PPh</b>: kolom Dibayar dengan Bea &amp; Pajak Impor di jadwal, dan kolom Dibebaskan dengan Data PIB jadwal.</span><span class="ck-butir" data-en="&lt;b&gt;PDF drafts&lt;/b&gt;: the same rules. Freight, insurance and duties printed only as totals are split by item value."><b>Draft PDF</b>: aturannya sama. Freight, asuransi, dan pungutan yang hanya tercetak totalnya dibagi menurut nilai barang.</span></span></span></span>
+              <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="The PIB/PEB draft is compared with the linked schedule. The CIPL only fills in what the schedule lacks, such as the tax ID and currency.">Draft PIB/PEB dibandingkan dengan jadwal terkait. CIPL hanya mengisi yang belum ada di jadwal, seperti TAX ID dan mata uang.</span><span class="ck-judul" data-en="Files">Berkas</span><span class="ck-daftar"><span class="ck-butir" data-en="Drag in the CIPL and the draft together. Each file goes to its own box.">Seret CIPL dan draft sekaligus. Tiap berkas masuk ke kotaknya sendiri.</span><span class="ck-butir" data-en="The CI and PL may be separate files, and several invoices for one PIB/PEB can be added at once.">CI dan PL boleh terpisah, dan beberapa invoice untuk satu PIB/PEB boleh sekaligus.</span><span class="ck-butir" data-en="The linked schedule is found automatically from the numbers in the files: Aju, invoice, B/L-AWB, COO, LS or container.">Jadwal terkait terpilih sendiri dari nomor di berkasnya: Aju, invoice, B/L-AWB, COO, LS, atau kontainer.</span><span class="ck-butir" data-en="Files are only read in this browser and are not uploaded.">Berkas hanya dibaca di browser ini dan tidak diunggah.</span></span><span class="ck-judul" data-en="Results">Hasil</span><span class="ck-daftar"><span class="ck-butir" data-en="&lt;b&gt;MISMATCH&lt;/b&gt;: a required field differs, or one side is empty. Required fields are the ones marked on the PIB/PEB draft printout."><b>MISMATCH</b>: isian wajib berbeda, atau kosong di salah satunya. Isian wajib adalah yang ditandai di cetakan draft PIB/PEB.</span><span class="ck-butir" data-en="&lt;b&gt;INFO&lt;/b&gt;: for your information only, e.g. Aju No., Registration No., customs office, BC 1.1, flag, freight and PPJK."><b>INFO</b>: untuk diketahui saja, mis. No. Aju, No. Daftar, kantor pabean, BC 1.1, bendera, freight, dan PPJK.</span></span><span class="ck-judul" data-en="What Is Checked">Yang Diperiksa</span><span class="ck-daftar"><span class="ck-butir" data-en="&lt;b&gt;Dates&lt;/b&gt;: the schedule’s ETA with the PIB’s arrival date, and its ETD with the PEB’s TANGGAL EKSPOR."><b>Tanggal</b>: ETA jadwal dengan tanggal tiba di PIB, dan ETD dengan TANGGAL EKSPOR di PEB.</span><span class="ck-butir" data-en="&lt;b&gt;Names and addresses&lt;/b&gt;: JALAN = JL and NO. 01 = NO.1 count as the same. For a Third Party Invoice, the Goods Owner is compared with the schedule’s PEB Data."><b>Nama dan alamat</b>: JALAN = JL dan NO. 01 = NO.1 dianggap sama. Untuk Third Party Invoice, Pemilik Barang dibandingkan dengan Data PEB jadwal.</span><span class="ck-butir" data-en="&lt;b&gt;Items&lt;/b&gt;: item 1 in the schedule with Seri Barang 1, and so on. Name, condition, country of origin, HS Code, quantity, value, net weight, packages and facilities."><b>Barang</b>: barang 1 di jadwal dengan Seri Barang 1, dan seterusnya. Nama, kondisi, negara asal, HS Code, jumlah, nilai, berat bersih, kemasan, dan fasilitasnya.</span><span class="ck-butir" data-en="&lt;b&gt;HS Codes&lt;/b&gt; shorter than 8 digits are completed from the HS Code page by item name."><b>HS Code</b> yang belum 8 digit dilengkapi dari halaman HS Code menurut nama barangnya.</span><span class="ck-butir" data-en="&lt;b&gt;Containers&lt;/b&gt;: number, size, load (FCL / LCL) and type."><b>Kontainer</b>: nomor, ukuran, muatan (FCL / LCL), dan tipenya.</span><span class="ck-butir" data-en="&lt;b&gt;Facilities and permits&lt;/b&gt;: PI (959), LS (958), Masterlist (912), SKB PPN (456), SKB PPh (457) and COO (860 / 861), with their numbers and dates."><b>Fasilitas dan izin</b>: PI (959), LS (958), Masterlist (912), SKB PPN (456), SKB PPh (457), dan COO (860 / 861), beserta nomor dan tanggalnya.</span><span class="ck-butir" data-en="&lt;b&gt;Other documents&lt;/b&gt; found only in the draft: MISMATCH on a PIB, INFO on a PEB."><b>Dokumen lain</b> yang hanya ada di draft: MISMATCH di PIB, INFO di PEB.</span><span class="ck-butir" data-en="&lt;b&gt;Exchange rate&lt;/b&gt;: the draft’s NDPBM with the latest rate. The schedule’s NDPBM does not change."><b>Kurs</b>: NDPBM di draft dengan kurs terbaru. NDPBM di jadwal tidak ikut berubah.</span><span class="ck-butir" data-en="&lt;b&gt;BM, PPN and PPh&lt;/b&gt;: the Paid column with the schedule’s Import Duties &amp;amp; Taxes, and the Exempted column with its PIB Data."><b>BM, PPN, dan PPh</b>: kolom Dibayar dengan Bea &amp; Pajak Impor di jadwal, dan kolom Dibebaskan dengan Data PIB jadwal.</span><span class="ck-butir" data-en="&lt;b&gt;PDF drafts&lt;/b&gt;: the same rules. Freight, insurance and duties printed only as totals are split by item value."><b>Draft PDF</b>: aturannya sama. Freight, asuransi, dan pungutan yang hanya tercetak totalnya dibagi menurut nilai barang.</span></span></span></span>
             </h2>
             <button type="button" class="btn btn-form-cancel mst-tombol" id="btnCekReset">
               <i class="bi bi-arrow-counterclockwise"></i> <span data-en="Start over">Mulai ulang</span>
@@ -1496,10 +1479,11 @@
               </label>
             </div>
 
-            <div class="cek-jadwal" id="cekJadwal"></div>
+            <!-- Kartu ini satu untuk semua pemeriksaan: dipindah ke panel yang dibuka (cekTaruhJadwal) -->
+            <div data-cek-jadwal-tempat><div class="cek-jadwal" id="cekJadwal"></div></div>
 
             <fieldset class="cek-bl">
-              <legend><span data-en="B/L-AWB to compare">B/L-AWB pembanding</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="These boxes fill in by themselves, in this order:">Kotak ini terisi sendiri, dengan urutan:</span><span class="ck-langkah"><span class="ck-butir" data-en="The linked schedule">Jadwal terkait</span><span class="ck-butir" data-en="The B/L or AWB on the BL/AWB tab">B/L atau AWB di tab BL/AWB</span><span class="ck-butir" data-en="The number printed on the CIPL">Nomor yang tercetak di CIPL</span></span><span class="ck-p" data-en="The source is written below each box. If it differs from your document, type over it; what you type is never overwritten.">Asalnya tertulis di bawah tiap kotak. Kalau berbeda dengan dokumen Anda, ketik ulang; isian Anda tidak akan ditimpa.</span></span></span></legend>
+              <legend><span data-en="B/L-AWB to compare">B/L-AWB pembanding</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="These boxes fill in by themselves, in this order:">Kotak ini terisi sendiri, dengan urutan:</span><span class="ck-langkah"><span class="ck-butir" data-en="The linked schedule">Jadwal terkait</span><span class="ck-butir" data-en="The B/L or AWB in the B/L / AWB Check">B/L atau AWB di Cek B/L / AWB</span><span class="ck-butir" data-en="The number printed on the CIPL">Nomor yang tercetak di CIPL</span></span><span class="ck-p" data-en="The source is written below each box. If it differs from your document, type over it; what you type is never overwritten.">Asalnya tertulis di bawah tiap kotak. Kalau berbeda dengan dokumen Anda, ketik ulang; isian Anda tidak akan ditimpa.</span></span></span></legend>
               <div class="cek-bl-kisi">
                 <div class="cek-bl-isian">
                   <label class="form-label" for="cekMasterNo" data-en="Master B/L-AWB number">No. Master B/L-AWB</label>
@@ -2086,10 +2070,7 @@
                   </div>
                 </div>
                 <div class="inv-pihak" data-inv-pihak="penjual">
-                  <div class="inv-pihak-kepala">
-                    <span class="inv-pihak-judul" data-en="Seller / Shipper">Penjual / Shipper</span>
-                    <span class="inv-pihak-ikut" data-inv-ikut="penjual" hidden></span>
-                  </div>
+                  <div class="inv-pihak-judul" data-en="Seller / Shipper">Penjual / Shipper</div>
                   <div class="inv-isian">
                     <label class="form-label" for="dn-invoice-penjualNama" data-en="Name">Nama</label>
                     <input id="dn-invoice-penjualNama" type="text" class="form-control" data-dn="penjualNama" aria-label="Nama Penjual" data-en-aria="Seller name" autocomplete="off" />
@@ -2104,10 +2085,7 @@
                   </div>
                 </div>
                 <div class="inv-pihak" data-inv-pihak="pemilik">
-                  <div class="inv-pihak-kepala">
-                    <span class="inv-pihak-judul" data-en="Goods Owner">Pemilik Barang</span>
-                    <span class="inv-pihak-ikut" data-inv-ikut="pemilik" hidden></span>
-                  </div>
+                  <div class="inv-pihak-judul" data-en="Goods Owner">Pemilik Barang</div>
                   <div class="inv-isian">
                     <label class="form-label" for="dn-invoice-pemilikNama" data-en="Name">Nama</label>
                     <input id="dn-invoice-pemilikNama" type="text" class="form-control" data-dn="pemilikNama" aria-label="Nama Pemilik Barang" data-en-aria="Goods Owner name" autocomplete="off" />
@@ -2122,10 +2100,7 @@
                   </div>
                 </div>
                 <div class="inv-pihak" data-inv-pihak="pembeli">
-                  <div class="inv-pihak-kepala">
-                    <span class="inv-pihak-judul" data-en="Buyer">Pembeli / Buyer</span>
-                    <span class="inv-pihak-ikut" data-inv-ikut="pembeli" hidden></span>
-                  </div>
+                  <div class="inv-pihak-judul" data-en="Buyer">Pembeli / Buyer</div>
                   <div class="inv-isian">
                     <label class="form-label" for="dn-invoice-pembeliNama" data-en="Name">Nama</label>
                     <input id="dn-invoice-pembeliNama" type="text" class="form-control" data-dn="pembeliNama" aria-label="Nama Pembeli" data-en-aria="Buyer name" autocomplete="off" />
@@ -2140,10 +2115,7 @@
                   </div>
                 </div>
                 <div class="inv-pihak" data-inv-pihak="penerima">
-                  <div class="inv-pihak-kepala">
-                    <span class="inv-pihak-judul" data-en="Consignee">Penerima / Consignee</span>
-                    <span class="inv-pihak-ikut" data-inv-ikut="penerima" hidden></span>
-                  </div>
+                  <div class="inv-pihak-judul" data-en="Consignee">Penerima / Consignee</div>
                   <div class="inv-isian">
                     <label class="form-label" for="dn-invoice-penerimaNama" data-en="Name">Nama</label>
                     <input id="dn-invoice-penerimaNama" type="text" class="form-control" data-dn="penerimaNama" aria-label="Nama Penerima" data-en-aria="Consignee name" autocomplete="off" />
@@ -6612,7 +6584,7 @@ Kode Pos: 45193</textarea>
                   </button>
                 </div>
               </div>
-              <!-- Invoice: nomor urutnya sederet atau terpisah (fnKetDeret) -->
+              <!-- Invoice: urutan Export & Local Sale (fnKetDeret) -->
               <p class="counter-format-ket" id="formatNomorKet"></p>
             </div>
 

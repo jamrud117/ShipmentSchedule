@@ -526,6 +526,8 @@ function rtSegarkanTampilanJadwal(berubah, penuh) {
     if (typeof isiPilihanJadwal === "function") isiPilihanJadwal();
     if (typeof smTampil === "function" && smTampil()) smGambarUlang(); // tab Satu Mobil: tanggal antar & No. Kendaraan
   }
+  // Cek Dokumen: jadwal terkaitnya dicari lagi & diperiksa ulang (cek-jadwal.js)
+  if (halaman === "checker" && typeof cekJadwalBerubah === "function") cekJadwalBerubah();
   // Name Plate & Berat: barang / Netto-Bruto jadwal yang ditautkan berubah (name-plate-view.js)
   if (halaman === "nameplate" && typeof npJadwalBerubah === "function") npJadwalBerubah(berubah, penuh);
   if (typeof isDetailOpen === "function" && isDetailOpen() && currentDetailId != null && kena(currentDetailId) && typeof segarkanDetailView === "function") {

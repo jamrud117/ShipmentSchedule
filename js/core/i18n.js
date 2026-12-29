@@ -1272,7 +1272,7 @@ function setLang(kode) {
   if (tampil("viewPanduan") && typeof renderPanduan === "function") renderPanduan();
   // Cek PIB/PEB: pemeriksaannya dijalankan ulang -- baris dari data jadwal ikut bahasa
   if (tampil("viewChecker") && typeof cekJalankan === "function") cekJalankan();
-  // Tab BL/AWB, Manifes, COO & Asuransi: digambar ulang langsung (tanpa menunggu pemeriksaan PIB/PEB)
+  // Menu & pemeriksaan selain PIB/PEB: digambar ulang langsung (tanpa menunggu pemeriksaan PIB/PEB)
   if (tampil("viewChecker") && typeof cdvGambar === "function") cdvGambar();
   /* Tanggal "Hari ini" di kepala tiap halaman ikut nama hari & bulan
      bahasa aktif ("Rabu" / "Wednesday"). Tanpa ini, di halaman yang
@@ -1287,7 +1287,7 @@ function setLang(kode) {
     if (typeof renderDocNumHistory === "function") renderDocNumHistory();
     if (typeof refreshDocNumPreview === "function" && typeof docNumActiveTab !== "undefined")
       refreshDocNumPreview(docNumActiveTab);
-    // Keterangan skema pihak invoice & tanda "= Penjual/Penerima"
+    // Contoh No. Kendaraan / kapal di form invoice (invoice-jual.js)
     if (typeof invSelaraskanJual === "function" && invPanel()) invSelaraskanJual(invPanel());
   }
   /* Tabel isian No. Dokumen yang dirakit JS (placeholder, label kartu di

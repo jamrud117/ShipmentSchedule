@@ -7,10 +7,9 @@
    Surat Jalan Export / Lokal, Pengajuan Dana, Surat Keluar) tidak lagi
    tertanam di kode: baris "Format nomor" di kotak Atur Nomor Urut (halaman
    Nomor Dokumen, khusus EXIM) membuka kotak Ubah untuk jenis yang sedang
-   aktif. Invoice Export & Local Sale punya format sendiri-sendiri (kunci
-   "invoice" / "invoice_lokal"; mengubah yang satu tidak mengubah yang
-   lain); selama sama, nomor urutnya satu deret (resolveDocNumType,
-   docnum-view.js). Invoice Export berbaris dua: Export, dan THIRD PARTY
+   aktif. Invoice Export & Local Sale punya format & nomor urut sendiri-
+   sendiri (kunci "invoice" / "invoice_lokal"; mengubah yang satu tidak
+   mengubah yang lain). Invoice Export berbaris dua: Export, dan THIRD PARTY
    (kunci "invoice@pihak-ketiga") yang dipakai form ber-Skema Invoice
    Third Party -- nomor urutnya selalu melanjutkan Export.
 
@@ -264,15 +263,23 @@ function formatNomorDaftar() {
   const jenis = resolveDocNumType(docNumActiveTab);
   const utama = {
     kunci: jenis.format, nama: jenis.label, sebut: jenis.sebutFormat, pola: jenis.pattern, digit: jenis.pad,
-    bawaan: jenis.patternBawaan, diatur: !!formatNomorUntuk(jenis.format), deret: jenis.deret, sederet: jenis.sederet,
+    bawaan: jenis.patternBawaan, diatur: !!formatNomorUntuk(jenis.format), jualLain: jenis.jualLain,
   };
   return jenis.pihakKetiga ? [utama, jenis.pihakKetiga] : [utama];
 }
-// Invoice: satu deret nomor urut untuk semuanya, atau Local Sale sudah terpisah
-const fnKetDeret = (sederet) =>
-  sederet
-    ? tt("Satu deret untuk Export, Third Party, dan Local Sale", "Shared by Export, Third Party and Local Sale")
-    : tt("Satu deret untuk Export dan Third Party. Local Sale terpisah", "Shared by Export and Third Party. Local Sale has its own");
+/* Invoice Export & Local Sale: urutannya sendiri-sendiri. Selama formatnya
+   masih sama, nomor yang sudah dipakai jenis satunya dilewati saat terbit
+   (dnNomorDeretLain). */
+function fnKetDeret(jualLain, pola) {
+  if (!jualLain) return "";
+  const { nama } = jualLain;
+  const urutan =
+    nama === "Export"
+      ? tt("Urutannya sendiri, tidak melanjutkan Export.", "It has its own sequence and does not continue Export.")
+      : tt("Export dan Third Party satu urutan. Local Sale punya urutan sendiri.", "Export and Third Party share one sequence. Local Sale has its own.");
+  if (dnPolaRapat(pola) !== dnPolaRapat(jualLain.pola)) return urutan;
+  return `${urutan} ${tt(`Formatnya masih sama dengan ${nama}, jadi nomor yang sudah dipakai di sana dilewati.`, `The format is still the same as ${nama}, so numbers already used there are skipped.`)}`;
+}
 
 function formatNomorGambar(seqBerikut) {
   const wadah = $("#formatNomorBaris");
@@ -294,25 +301,23 @@ function formatNomorGambar(seqBerikut) {
     el("ubah").dataset.formatNomor = k.kunci;
     el("ubah").setAttribute("aria-label", tt(`Ubah format nomor ${k.nama}`, `Change the ${k.nama} number format`));
   });
-  const { sederet } = daftar[0];
-  $("#formatNomorKet").textContent = sederet == null ? "" : `${tt("Nomor urut", "Sequence")}: ${fnKetDeret(sederet)}`;
+  $("#formatNomorKet").textContent = fnKetDeret(daftar[0].jualLain, daftar[0].pola);
 }
 
 /* Hasil format yang sedang diketik: { galat } atau { baris: [[label, nilai],
-   ...] } -- bulan ini & bulan depan. `urutan(pola)` = { berikut, sederet } bila
-   format itu yang dipakai (dnUrutanCoba). */
-function fnPratinjau(teks, digitIsian, urutan) {
+   ...] } -- bulan ini & bulan depan. `seq` = nomor urut berikutnya; `ket(pola)`
+   = keterangan urutannya. */
+function fnPratinjau(teks, digitIsian, seq, ket) {
   const tafsir = fnDariContoh(teks);
   const digit = tafsir.digit || Number(digitIsian);
   const galat = fnPeriksa(tafsir.pola, digit);
   if (galat) return { galat, tafsir, digit };
-  const { berikut: seq, sederet } = urutan(tafsir.pola);
   const iso = todayISO();
   const baris = [
     [tt("Dibaca sebagai", "Read as"), tafsir.dariContoh ? tafsir.pola : ""],
     [tt("Nomor berikutnya", "Next number"), fnContoh(tafsir.pola, digit, seq, iso)],
     [tt("Bulan depan", "Next month"), fnContoh(tafsir.pola, digit, seq + 1, fundDocNoBulanDepan(iso))],
-    [tt("Nomor urut", "Sequence"), sederet == null ? "" : fnKetDeret(sederet)],
+    [tt("Nomor urut", "Sequence"), ket(tafsir.pola)],
   ];
   return { baris, tafsir, digit };
 }
@@ -332,11 +337,10 @@ function formatNomorBukaUbah(kunci) {
   const daftar = formatNomorDaftar();
   const k = daftar.find((x) => x.kunci === kunci);
   if (!k) return;
-  const { sederet } = daftar[0];
   const pihakKetiga = k !== daftar[0];
   const seq = (counterCtx.lastSeq || 0) + 1;
-  // Format Third Party tidak menentukan deretnya: selalu melanjutkan Export
-  const urutan = (pola) => (sederet == null || pihakKetiga ? { berikut: seq, sederet } : dnUrutanCoba(pola));
+  // Third Party melanjutkan Export: keterangannya menurut format Export, bukan yang sedang diketik
+  const ket = (pola) => fnKetDeret(daftar[0].jualLain, pihakKetiga ? daftar[0].pola : pola);
   const simpan = (nilai) => formatNomorSimpan(k.kunci, nilai).then((ok) => (ok ? true : tt("Gagal disimpan. Coba lagi.", "Could not be saved. Try again.")));
   showPrompt({
     title: tt(`Format Nomor: ${k.nama}`, `Number Format: ${k.nama}`),
@@ -366,7 +370,7 @@ function formatNomorBukaUbah(kunci) {
     onSubmit: (v) => {
       const teks = String(v.pola || "").trim();
       if (!teks) return k.diatur ? simpan(null) : true;
-      const p = fnPratinjau(teks, v.digit, urutan);
+      const p = fnPratinjau(teks, v.digit, seq, ket);
       if (p.galat) return { galat: p.galat, isian: "pola" };
       if (!k.diatur && p.tafsir.pola === k.pola && p.digit === k.digit) return true; // tidak diubah
       return simpan({ pola: p.tafsir.pola, digit: p.digit });
@@ -376,15 +380,13 @@ function formatNomorBukaUbah(kunci) {
   const isian = $("#prompt_pola");
   const digit = $("#prompt_digit");
   const segarkan = () => {
-    const p = fnPratinjau(isian.value.trim() || k.bawaan, digit.value, urutan);
+    const p = fnPratinjau(isian.value.trim() || k.bawaan, digit.value, seq, ket);
     isiLuaranPrompt("hasil", p.galat ? [[tt("Belum bisa dipakai", "Not usable yet"), p.galat]] : p.baris);
     // Contoh yang menyebut banyak digit: isian digit ikut
     if (p.tafsir.dariContoh && p.tafsir.digit && document.activeElement !== digit) digit.value = String(p.tafsir.digit);
   };
   segarkan();
   isian.addEventListener("input", segarkan);
-  // Local Sale yang masih sederet dengan Export: nomor urut deretnya sendiri, untuk pratinjau format yang berbeda
-  if (k.sederet && k.kunci !== k.deret) dnBacaUrutan(k.kunci).then((x) => (dnNomorUrutTahu[k.kunci] = x)).catch((e) => console.warn(e));
   digit.maxLength = 1;
   digit.addEventListener("input", () => {
     const angka = digit.value.replace(/\D/g, "");

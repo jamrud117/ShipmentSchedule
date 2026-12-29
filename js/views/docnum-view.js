@@ -10,11 +10,10 @@ let docNumHistoryRows = [];
    {MM} {ROM} {DD} ...; {ROM} = bulan romawi). */
 const DOCNUM_SUBTYPES = {
   /* INVOICE EXPORT & LOCAL SALE diajukan terpisah (tab di kepala form,
-     invoice-jual.js) dan formatnya diatur sendiri-sendiri: kunci `key` untuk
-     Export, `lokal` untuk Local Sale. Selama kedua formatnya sama, nomor
-     urutnya SATU deret (`key`): dua deret berformat sama menerbitkan nomor
-     yang sama dua kali. Begitu dibedakan (rencana 2027), Local Sale berjalan
-     di deretnya sendiri (`lokal`), mulai 001 -- resolveDocNumType.
+     invoice-jual.js): format & nomor urutnya sendiri-sendiri, kunci `key`
+     untuk Export, `lokal` untuk Local Sale (mulai 001). Local Sale tidak
+     melanjutkan nomor Export sejak 29 Des 2026; yang terbit sebelumnya tetap
+     di deret Export.
      THIRD PARTY (Skema Invoice di form Export, mis. Kumho) punya format
      sendiri: `pihakKetiga` bawaannya, kunci pengaturannya
      `<key>@pihak-ketiga`. Yang berbeda cuma cara menuliskannya -- nomor
@@ -756,13 +755,12 @@ const dnPolaRapat = (pola) => String(pola || "").toUpperCase().replace(/[^A-Z0-9
 
 /* Jenis yang sedang aktif: `key` jenisnya, `format` kunci pengaturan
    formatnya, `deret` nomor urutnya (doc_type yang disimpan). Ketiganya sama,
-   kecuali di invoice Local Sale -- lihat DOCNUM_SUBTYPES.invoice; di sana
-   `sederet` = nomor urut Export & Local Sale masih satu -- dan retur di deret
+   kecuali di invoice Local Sale (DOCNUM_SUBTYPES.invoice) dan retur di deret
    peran. `sebutFormat` = nama formatnya di Atur Nomor Urut bila satu jenis
-   punya beberapa. `pihakKetiga` (invoice Export): format Third Party-nya, dan
-   `dipakai` bila form ini ber-Skema Third Party.
-   `polaCoba`: format yang sedang diketik di kotak Ubah Format. */
-function resolveDocNumType(tabKey, polaCoba) {
+   punya beberapa. Invoice: `jualLain` = { nama, pola } jenis penjualan
+   satunya. `pihakKetiga` (invoice Export): format Third Party-nya, dan
+   `dipakai` bila form ini ber-Skema Third Party. */
+function resolveDocNumType(tabKey) {
   const base = DOCNUM_TYPES[tabKey] || {};
   const subs = DOCNUM_SUBTYPES[tabKey];
   const jenis = { ...base, key: tabKey };
@@ -785,21 +783,16 @@ function resolveDocNumType(tabKey, polaCoba) {
     }
   }
   const lokal = !!sub && !!sub.lokal && isian('[data-dn="jenisJual"]') === "Lokal";
-  if (lokal) jenis.format = sub.lokal;
+  if (lokal) jenis.format = jenis.deret = sub.lokal;
   /* Format yang diatur dari kotak Atur Nomor Urut (format-nomor.js)
      menang atas bawaan kode; bawaannya tetap dibawa untuk keterangan. */
   const atur = lokal ? dnFormatLokal(sub) : formatNomorUntuk(jenis.format);
   jenis.patternBawaan = ((lokal && formatNomorUntuk(sub.key)) || { pola: jenis.pattern }).pola;
   if (atur) Object.assign(jenis, { pattern: atur.pola, pad: atur.digit });
-  if (polaCoba) jenis.pattern = polaCoba;
   if (sub && sub.lokal) {
-    const lain = (lokal ? formatNomorUntuk(sub.key) : dnFormatLokal(sub)) || { pola: sub.pattern };
-    jenis.sederet = dnPolaRapat(jenis.pattern) === dnPolaRapat(lain.pola);
-    if (lokal && !jenis.sederet) jenis.deret = sub.lokal;
-    const nama = lokal ? "Local Sale" : "Export";
-    jenis.sebutFormat = nama;
-    jenis.label = `${sub.label} (${nama})`;
-    jenis.labelDeret = `${sub.label} (${jenis.sederet ? "Export & Local Sale" : nama})`;
+    jenis.sebutFormat = lokal ? "Local Sale" : "Export";
+    jenis.jualLain = { nama: lokal ? "Export" : "Local Sale", pola: ((lokal ? formatNomorUntuk(sub.key) : dnFormatLokal(sub)) || { pola: sub.pattern }).pola };
+    jenis.label = jenis.labelDeret = `${sub.label} (${jenis.sebutFormat})`;
   }
   if (sub && sub.pihakKetiga && !lokal) {
     const kunci = `${sub.key}@pihak-ketiga`;
@@ -1121,14 +1114,6 @@ async function dnBacaUrutan(deret) {
     .maybeSingle();
   if (error) throw error;
   return { seri, terakhir: data ? data.last_seq : 0 };
-}
-/* Seandainya format jenis yang aktif diganti jadi `pola` (kotak Ubah
-   Format): nomor urut berikutnya, dan apakah invoice Export & Local Sale
-   jadi / tetap sederet. */
-function dnUrutanCoba(pola) {
-  const jenis = resolveDocNumType(docNumActiveTab, pola);
-  const tahu = dnNomorUrutTahu[jenis.deret];
-  return { berikut: (tahu ? tahu.terakhir : 0) + 1, sederet: jenis.sederet };
 }
 
 /* opsi.diam: dibaca ulang karena pengguna lain baru menerbitkan nomor
@@ -2479,10 +2464,10 @@ function dnGalatMigrasiPo(err, typeKey, docType) {
 
 /* ---------- penerbitan nomor ---------- */
 
-/* Nomor berbentuk sama yang sudah terbit di deret invoice lainnya -- mis.
-   hanya format Export yang diganti di tengah tahun: Local Sale mulai 001
-   dengan format lama yang nomornya sudah dipakai. Constraint unik database
-   hanya menjaga di dalam satu deret. */
+/* Nomor berbentuk sama yang sudah terbit di deret invoice lainnya. Export &
+   Local Sale berurutan sendiri-sendiri, jadi selama formatnya sama keduanya
+   bisa sampai di nomor yang sama; yang sudah dipakai dilewati. Constraint unik
+   database hanya menjaga di dalam satu deret. */
 async function dnNomorDeretLain(deret, template) {
   const { data, error } = await supabaseClient
     .from("document_numbers")
@@ -2556,12 +2541,11 @@ async function submitDocNumRequest(opsi) {
            nomor bolong);
          - seri dibaca ULANG tepat sebelum menerbitkan: kalau ada yang
            mereset dari perangkat lain;
-         - invoice yang deretnya sudah terpisah: nomor yang sudah dipakai
-           deret satunya. */
+         - invoice: nomor yang sudah dipakai deret satunya. */
     const [ganda, periodKey, terpakai] = await Promise.all([
       typeKey === "fund" ? dnCariTagihanGanda(form) : null,
       muatSeri(jenis.deret),
-      jenis.sederet === false ? dnNomorDeretLain(jenis.deret, template) : new Set(),
+      jenis.jualLain ? dnNomorDeretLain(jenis.deret, template) : new Set(),
     ]);
     if (ganda) {
       if (!review) dnTolakTagihanGanda(ganda);
@@ -3216,7 +3200,7 @@ function resetDocNumForm(typeKey, opts) {
   // PR: daftar barang kosong, Tenggat dihitung lagi (po-form.js)
   if (typeKey === "pr" && typeof prReset === "function") prReset();
   syncDocNumConditional(panel);
-  // Pihak invoice: tanda "= Penjual" & keterangan Skema Invoice mengikuti isian bawaan
+  // Pihak invoice: Pemilik & Pembeli mengikuti sumbernya lagi (invoice-pihak.js)
   if (typeKey === "invoice" && typeof invPihakSegarkan === "function") invPihakSegarkan();
   // Tombol "Simpan penanda tangan": isian kembali = bawaan (ttd-bawaan.js)
   if (typeof ttdBawaanSegarkan === "function" && typeof TTD_BAWAAN_ISIAN !== "undefined" && TTD_BAWAAN_ISIAN[typeKey]) ttdBawaanSegarkan(typeKey);
