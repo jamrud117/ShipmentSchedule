@@ -68,7 +68,6 @@ h1, h2, h3, h4, h5, h6,
 }
 @supports (animation-timeline: scroll(self inline)) {
   .item-table-wrap,
-  .docnum-tabs,
   .docnum-subtabs,
   .np-contoh,
   .dpb-tabs,
@@ -536,7 +535,6 @@ select.acct-role,
 .btn-form-cancel,
 .btn-import-excel,
 .mode-tabs,
-.docnum-tab,
 .btn-light {
   border-color: var(--border-control);
 }

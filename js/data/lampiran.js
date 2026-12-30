@@ -125,8 +125,8 @@ function periksaBerkasLampiran(file) {
   return "";
 }
 
-// Galat Storage -> kalimat yang memberi tahu langkah berikutnya
-function pesanGalatLampiran(error) {
+// Galat Storage -> kalimat yang memberi tahu langkah berikutnya. `sebutan` = yang diunggah (bawaan: lampiran)
+function pesanGalatLampiran(error, sebutan = tt("Lampiran", "The attachment")) {
   if (error && error.pesanPengguna) return error.pesanPengguna;
   const pesan = String((error && (error.message || error.error)) || error || "");
   if (/bucket not found|not found/i.test(pesan))
@@ -136,7 +136,7 @@ function pesanGalatLampiran(error) {
     return tt("Hanya akun Exim yang boleh mengunggah atau menghapus lampiran.", "Only Exim accounts can upload or delete attachments.");
   if (/payload too large|exceeded|413|maximum allowed size/i.test(pesan))
     return tt(`Berkas lebih dari ${LAMPIRAN_MAKS_MB} MB.`, `The file is larger than ${LAMPIRAN_MAKS_MB} MB.`);
-  return tt("Lampiran gagal diunggah. Periksa koneksi internet, lalu coba lagi.", "The attachment failed to upload. Check your internet connection, then try again.");
+  return tt(`${sebutan} gagal diunggah. Periksa koneksi internet, lalu coba lagi.`, `${sebutan} failed to upload. Check your internet connection, then try again.`);
 }
 
 function storageLampiran() {

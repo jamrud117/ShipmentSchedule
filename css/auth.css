@@ -310,6 +310,7 @@ body.is-viewer .md-kol-aksi,
 body.is-viewer :is(#btnMdTambah, #btnMdImport),
 body.is-viewer [data-edit-hscode],
 body.is-viewer [data-del-hscode],
+body.is-viewer [data-hs-foto-tambah],
 /* Masterlist: semua yang mencatat / mengubah membawa kelas .mst-ubah. */
 body.is-viewer .mst-ubah,
 body.is-viewer .btn-note-send,
@@ -365,18 +366,15 @@ body.is-viewer .counter-box,
 body.is-viewer .dn-pengaturan-tombol {
   display: none !important;
 }
-/* PURCHASING, ENGINEERING & PPIC (body.hanya-popr, session.js): Nomor
-   Dokumen hanya tab PR & PO -- tab jenis lain disembunyikan, dan form PR /
-   PO beserta tombol Ajukan-nya TETAP terbuka walau mereka .is-viewer. Atur
-   Nomor Urut & hapus nomor tetap tersembunyi (khusus EXIM). Tab yang tidak
+/* PURCHASING, ENGINEERING & PPIC (body.hanya-popr, session.js): di Nomor
+   Dokumen, form PR / PO beserta tombol Ajukan-nya TETAP terbuka walau
+   mereka .is-viewer (jenis lain tidak ada di menunya, dnMenu). Atur Nomor
+   Urut & hapus nomor tetap tersembunyi (khusus EXIM). Jenis yang tidak
    boleh diajukan perannya (PO bagi PPIC) dipaksa ke tampilan Riwayat
    (dnSelaraskanHakTampilan), jadi formnya tidak pernah tampil.
    Form terbuka HANYA di tampilan Ajukan: di Riwayat ia ikut disembunyikan
    seperti form peran lain (dulu !important-nya menang atas
    .dn-lihat-riwayat, dan form PO tertumpuk di atas riwayatnya). */
-body.hanya-popr .docnum-tab:not([data-docnum-tab="po"]):not([data-docnum-tab="pr"]):not([data-docnum-tab="do"]) {
-  display: none !important;
-}
 body.hanya-popr #viewDocNum:not(.dn-lihat-riwayat) :is([data-docnum-panel="po"], [data-docnum-panel="pr"]).active {
   display: block !important;
 }
@@ -888,11 +886,14 @@ body.is-viewer .status-select {
   vertical-align: middle;
 }
 .hs-kol-no {
-  width: 4%;
+  width: 3%;
   font-variant-numeric: tabular-nums;
 }
+.hs-kol-foto {
+  width: 1%;
+}
 .hs-kol-nama {
-  width: 19%;
+  width: 22%;
 }
 .hs-kol-kode,
 .hs-kol-kategori {
@@ -902,10 +903,10 @@ body.is-viewer .status-select {
   width: 7%;
 }
 .hs-kol-coo {
-  width: 10%;
+  width: 9%;
 }
 .hs-kol-lartas {
-  width: 11%;
+  width: 9%;
 }
 .hs-kol-catatan {
   width: 18%;
@@ -996,6 +997,85 @@ body.is-viewer .status-select {
   background: var(--sec-50);
   border-color: var(--sec-200);
 }
+/* FOTO BARANG (features/hs-foto.js): gambar kecil di tabel -- yang belum
+   berfoto tombol kamera (EXIM) atau tanda pisah (peran lain) */
+.hs-tabel td.hs-kol-foto {
+  padding-block: 6px;
+}
+.hs-foto-lihat,
+.hs-foto-tambah,
+.hs-foto-tunggu {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: var(--hs-foto, 40px);
+  height: var(--hs-foto, 40px);
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--n-50);
+}
+.hs-foto-lihat {
+  cursor: zoom-in;
+}
+.hs-foto-lihat:hover {
+  border-color: var(--p-400);
+}
+.hs-foto-lihat img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: calc(var(--r-md) - 1px);
+}
+:is(.hs-foto-lihat, .hsf-ubin .hsf-lihat, .foto-deret button) img:not([src]),
+.is-gagal:is(.hs-foto-lihat, .hsf-ubin, .foto-deret button) img {
+  visibility: hidden;
+}
+.hs-foto-lihat.is-gagal::before,
+.hsf-ubin.is-gagal .hsf-lihat::before {
+  content: "\F33A"; /* bi-image-alt */
+  position: absolute;
+  font-family: "bootstrap-icons";
+  font-size: 1.1rem;
+  color: var(--n-400);
+}
+.hs-foto-jumlah {
+  position: absolute;
+  top: -6px;
+  right: -7px;
+  min-width: 18px;
+  padding: 0 5px;
+  border: 2px solid var(--surface);
+  border-radius: var(--r-pill);
+  background: var(--pl-navy);
+  color: var(--surface);
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 15px;
+  text-align: center;
+}
+.hs-foto-tambah {
+  border-style: dashed;
+  border-color: var(--border-control);
+  background: none;
+  color: var(--n-500);
+}
+.hs-foto-tambah:hover {
+  border-color: var(--p-500);
+  background: var(--p-50);
+  color: var(--tp-600);
+}
+.hs-foto-tunggu {
+  border-color: transparent;
+}
+.hs-foto-tanpa {
+  display: none;
+}
+body.is-viewer .hs-foto-tanpa {
+  display: inline;
+  color: var(--text-subtle);
+}
 .hs-tabel .hs-kol-aksi {
   width: 1%;
   white-space: nowrap;
@@ -1085,10 +1165,10 @@ body.is-viewer .status-select {
   display: none;
 }
 /* DAFTAR SEMPIT (ponsel, tablet): baris = kartu seperti riwayat Nomor
-   Dokumen (docnum.css), empat sudutnya tetap:
-     nama barang                 Tarif BM 5%
-     [PI] [LS]                 [84807190 (salin)]
-     Ubah            |                 Hapus
+   Dokumen (docnum.css), empat sudutnya tetap; fotonya, bila ada, di kiri:
+     [foto]  nama barang                 Tarif BM 5%
+     [    ]  [PI] [LS]             [84807190 (salin)]
+     Ubah            |                         Hapus
    Lencana setinggi tombol HS Code (30px); Ubah | Hapus bertulisan selebar
    kartu (44px = sasaran sentuh yang nyaman). Kolom lain lewat Ubah. */
 @container hs-daftar (max-width: 839.98px) {
@@ -1122,12 +1202,32 @@ body.is-viewer .status-select {
     border-radius: var(--r-md);
     background: var(--surface);
   }
+  body:not(.is-viewer) .hs-tabel tbody tr,
+  .hs-tabel tbody tr.ada-foto {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    grid-template-areas:
+      "foto nama nama tarif"
+      "foto lartas kode kode"
+      "aksi aksi aksi aksi";
+  }
   .hs-tabel tbody tr td {
     width: auto;
     padding: 0;
     border: 0;
     background: none;
     text-align: left;
+  }
+  .hs-tabel tbody tr td.hs-kol-foto {
+    --hs-foto: 64px;
+    grid-area: foto;
+    align-self: start;
+    padding: 0;
+  }
+  body.is-viewer .hs-tabel tbody tr:not(.ada-foto) td.hs-kol-foto {
+    display: none;
+  }
+  .hs-foto-tambah {
+    font-size: 1.15rem;
   }
   .hs-tabel td.hs-kol-nama {
     grid-area: nama;
@@ -1479,6 +1579,16 @@ body.is-viewer .status-select {
   border-bottom-color: var(--p-600);
   color: var(--tp-600);
 }
+/* Jumlah isi tab-nya (tab Foto) */
+.prompt-tab[data-jumlah]::after {
+  content: attr(data-jumlah);
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: var(--r-pill);
+  background: var(--n-100);
+  font-size: var(--t-xs);
+  color: var(--n-700);
+}
 .prompt-dialog--tab.modal-dialog-centered {
   align-items: flex-start;
 }
@@ -1776,6 +1886,110 @@ body.is-viewer .status-select {
 .pb-tambah:focus-within {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+/* Foto barang di kotak HS Code (type: "foto", features/hs-foto.js): ubin
+   foto, lalu ubin untuk menambah */
+.hsf-kisi {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 12px;
+}
+.hsf-ubin,
+.hsf-tambah {
+  position: relative;
+  aspect-ratio: 4 / 3;
+  border-radius: var(--r-lg);
+}
+.hsf-ubin .hsf-lihat {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: inherit;
+  background: var(--n-50);
+  cursor: zoom-in;
+}
+.hsf-lihat img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.hsf-lepas {
+  position: absolute;
+  top: 7px;
+  right: 7px;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: var(--r-md);
+  background: rgba(11, 29, 51, 0.72);
+  color: #fff;
+}
+.hsf-lepas:hover {
+  background: var(--s-danger);
+}
+.hsf-baru {
+  position: absolute;
+  top: 7px;
+  left: 7px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: rgba(11, 29, 51, 0.72);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 650;
+  pointer-events: none;
+}
+.hsf-ubin.is-tunggu {
+  display: grid;
+  place-items: center;
+  background: var(--n-100);
+  color: var(--n-500);
+}
+.hsf-tambah {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  padding: 10px;
+  border: 1.5px dashed var(--border-control);
+  color: var(--tp-600);
+  text-align: center;
+  cursor: pointer;
+}
+.hsf-tambah:hover {
+  border-color: var(--p-500);
+  background: var(--p-50);
+}
+.hsf-tambah:focus-within {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.hsf-tambah .bi {
+  font-size: 1.35rem;
+  line-height: 1.2;
+}
+.hsf-tambah b {
+  font-size: var(--t-sm);
+  font-weight: 650;
+}
+.hsf-tambah small {
+  font-size: 11.5px;
+  line-height: 1.35;
+  color: var(--n-500);
+}
+.prompt-foto .prompt-hint {
+  margin: 12px 0 0;
+}
+/* Berkas diseret ke atas kotaknya: bingkainya di luar isian, bukan memotong labelnya */
+.prompt-pane.is-dragover::before {
+  inset: -10px -12px;
 }
 /* Aksi ketiga di kiri bawah kotak isian (aksiKiri) -- mis. "Batalkan
    tahap": terpisah dari Batal / Simpan di kanan supaya tidak tertekan

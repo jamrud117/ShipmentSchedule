@@ -2207,54 +2207,20 @@ body.is-viewer .status-select.status-arrived {
   display: none;
 }
 #viewDocNum .page-docnum-body {
-  padding-top: 10px;
+  padding-top: 18px;
+}
+@media (max-width: 575.98px) {
+  #viewDocNum .page-docnum-body {
+    padding-top: 10px;
+  }
 }
 
-/* Kartu & tab ramping */
+/* Kartu di bawah menu jenisnya (.menu-kartu, css/components.css) */
 #viewDocNum .docnum-shell {
   overflow: clip; /* bukan hidden: rel di dalamnya tetap bisa menempel */
   border: 1px solid var(--pl-garis);
   border-radius: var(--pl-r-lembar);
   box-shadow: none;
-}
-.docnum-tabs {
-  gap: 4px;
-  padding: 10px 14px;
-  background: var(--pl-kabut-2);
-  border-bottom: 1px solid var(--pl-garis);
-}
-.docnum-tab {
-  flex: 0 0 auto;
-  align-items: center;
-  padding: 7px 15px;
-  border: 0;
-  border-radius: 9px;
-}
-.docnum-tab-text b {
-  font-size: 13.5px;
-  font-weight: 650;
-  color: var(--pl-arus);
-}
-.docnum-tab:hover:not(.active) .docnum-tab-text b {
-  color: var(--pl-navy);
-}
-.docnum-tab.active {
-  background: var(--pl-navy);
-  border-color: var(--pl-navy);
-  box-shadow: none;
-}
-.docnum-tab.active .docnum-tab-text b {
-  color: #fff;
-}
-@container dn-shell (max-width: 820px) {
-  .docnum-tabs {
-    display: flex;
-    gap: 4px;
-    overflow-x: auto;
-  }
-  .docnum-tab {
-    padding: 7px 13px;
-  }
 }
 
 /* Form + rel */
@@ -2606,7 +2572,7 @@ body.is-viewer .status-select.status-arrived {
    KEPALA HALAMAN di ponsel: judul "Nomor Dokumen" disembunyikan (menu
    bawah sudah menyebut Nomor), pengalih Ajukan | Riwayat jadi sakelar
    SELEBAR LAYAR di puncak halaman -- dua tombol sama lebar & setinggi
-   jari, tepat di atas tab jenis dokumen yang dipilihnya. */
+   jari, tepat di atas menu jenis dokumen. */
 @media (max-width: 767.98px) {
   body.punya-kerangka #viewDocNum .dn-terbit-sebut {
     display: none;
@@ -2643,8 +2609,7 @@ body.is-viewer .status-select.status-arrived {
     background: #183a5f;
     border: 1px solid #2f5680;
   }
-  :root[data-tema="gelap"] .dn-tampilan button.active,
-  :root[data-tema="gelap"] .docnum-tab.active .docnum-tab-text b {
+  :root[data-tema="gelap"] .dn-tampilan button.active {
     color: #0b1d33;
   }
 }

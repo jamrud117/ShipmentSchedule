@@ -8,9 +8,9 @@
    DATABASE (kuota 500 MB paket gratis) dan ikut terunduh setiap kali
    riwayat Surat dibuka. Kini:
 
-     - foto DIPERKECIL di peramban (sisi terpanjang SURAT_FOTO_SISI px,
-       JPEG mutu SURAT_FOTO_MUTU -- ±150-250 KB, tetap tajam dicetak
-       selebar 8 cm), lalu
+     - foto DIPERKECIL di peramban (foto.js; sisi terpanjang
+       SURAT_FOTO_SISI px, JPEG mutu SURAT_FOTO_MUTU -- ±150-250 KB, tetap
+       tajam dicetak selebar 8 cm), lalu
      - DIUNGGAH ke bucket lampiran yang sudah ada (BUCKET_LAMPIRAN,
        js/data/lampiran.js; folder SURAT_FOTO_FOLDER) SAAT NOMOR TERBIT /
        PERUBAHAN DISIMPAN -- bukan saat dipilih, jadi form yang batal
@@ -34,8 +34,6 @@
 const SURAT_FOTO_FOLDER = "surat-foto";
 const SURAT_FOTO_SISI = 1280; // px, sisi terpanjang sesudah diperkecil
 const SURAT_FOTO_MUTU = 0.8; // mutu JPEG
-const SURAT_FOTO_MAKS_MB = 25; // berkas asli yang lebih besar ditolak sebelum dibaca
-const SURAT_FOTO_TANDA_URL_DETIK = 3600;
 
 /* ---------- bentuk rujukan foto ----------
 
@@ -75,24 +73,6 @@ function suratFotoPathsPayload(p) {
 
 /* ---------- memperkecil foto pilihan pengguna ---------- */
 
-function suratBacaBerkasDataUrl(file) {
-  return new Promise((ok, gagal) => {
-    const baca = new FileReader();
-    baca.onerror = () => gagal(baca.error || new Error("baca"));
-    baca.onload = () => ok(String(baca.result || ""));
-    baca.readAsDataURL(file);
-  });
-}
-
-function suratMuatGambar(src) {
-  return new Promise((ok, gagal) => {
-    const img = new Image();
-    img.onerror = () => gagal(new Error("gambar"));
-    img.onload = () => ok(img);
-    img.src = src;
-  });
-}
-
 // Panjang byte isi data URL base64 (tanpa mengurainya)
 function suratUkuranDataUrl(dataUrl) {
   const isi = String(dataUrl || "").split(",")[1] || "";
@@ -100,39 +80,9 @@ function suratUkuranDataUrl(dataUrl) {
   return Math.max(0, Math.floor((isi.length * 3) / 4) - pad);
 }
 
-/* File -> { dataUrl (JPEG), nama, ukuran, tipe, baru }. Orientasi EXIF
-   sudah diterapkan peramban saat menggambar <img> (image-orientation:
-   from-image), jadi foto ponsel tidak tertidur. Latar putih: PNG
-   transparan tidak berubah hitam saat jadi JPEG. */
+// File -> { dataUrl (JPEG), nama, ukuran, tipe, baru }
 async function suratPerkecilFoto(file) {
-  if (!file) throw new Error(tt("Tidak ada berkas.", "No file."));
-  if (file.size > SURAT_FOTO_MAKS_MB * 1024 * 1024) {
-    throw Object.assign(new Error("besar"), {
-      pesanPengguna: tt(`${file.name} lebih dari ${SURAT_FOTO_MAKS_MB} MB.`, `${file.name} is larger than ${SURAT_FOTO_MAKS_MB} MB.`),
-    });
-  }
-  let img;
-  try {
-    img = await suratMuatGambar(await suratBacaBerkasDataUrl(file));
-  } catch (e) {
-    throw Object.assign(new Error("tidak terbaca"), {
-      pesanPengguna: tt(
-        `${file.name || "Foto"} tidak bisa dibaca. Pakai JPG atau PNG; foto HEIC dari iPhone perlu diubah dulu ke JPG.`,
-        `${file.name || "The photo"} can't be read. Use JPG or PNG; convert iPhone HEIC photos to JPG first.`,
-      ),
-    });
-  }
-  const lebar = img.naturalWidth || img.width || 1;
-  const tinggi = img.naturalHeight || img.height || 1;
-  const skala = Math.min(1, SURAT_FOTO_SISI / Math.max(lebar, tinggi));
-  const c = document.createElement("canvas");
-  c.width = Math.max(1, Math.round(lebar * skala));
-  c.height = Math.max(1, Math.round(tinggi * skala));
-  const g = c.getContext("2d");
-  g.fillStyle = "#fff";
-  g.fillRect(0, 0, c.width, c.height);
-  g.drawImage(img, 0, 0, c.width, c.height);
-  const dataUrl = c.toDataURL("image/jpeg", SURAT_FOTO_MUTU);
+  const dataUrl = fotoKanvas(await fotoMuat(file), SURAT_FOTO_SISI).toDataURL("image/jpeg", SURAT_FOTO_MUTU);
   const dasar = String(file.name || "foto").replace(/\.[^.]+$/, "") || "foto";
   return { dataUrl, nama: dasar + ".jpg", ukuran: suratUkuranDataUrl(dataUrl), tipe: "image/jpeg", baru: true };
 }
@@ -323,33 +273,4 @@ function suratFotoGagal(peta) {
     if (!v) n++;
   });
   return n;
-}
-
-/* Gambar kecil di form & Detail: tautan bertanda tangan (kedaluwarsa
-   sendiri), diingat sampai mendekati kedaluwarsanya. */
-const SURAT_TAUTAN_INGAT = new Map(); // path -> { url, sampai }
-async function suratFotoTautan(path) {
-  if (!path) return "";
-  const ada = SURAT_TAUTAN_INGAT.get(path);
-  if (ada && ada.sampai > Date.now()) return ada.url;
-  try {
-    const { data, error } = await storageLampiran().createSignedUrl(path, SURAT_FOTO_TANDA_URL_DETIK);
-    if (error || !data || !data.signedUrl) throw error || new Error("tanpa tautan");
-    SURAT_TAUTAN_INGAT.set(path, { url: data.signedUrl, sampai: Date.now() + (SURAT_FOTO_TANDA_URL_DETIK - 300) * 1000 });
-    return data.signedUrl;
-  } catch (e) {
-    console.error("Tautan foto surat:", e);
-    return "";
-  }
-}
-
-/* <img data-surat-foto-path="..."> yang belum bergambar di `wadah`
-   diisi tautannya (gambar kecil lampiran di form & panel Detail). */
-function suratIsiGambarKecil(wadah) {
-  if (!wadah) return;
-  wadah.querySelectorAll("img[data-surat-foto-path]:not([src])").forEach(async (img) => {
-    const url = await suratFotoTautan(img.dataset.suratFotoPath);
-    if (url && img.isConnected) img.src = url;
-    else if (!url) img.closest("[data-surat-foto-wadah]")?.classList.add("is-gagal");
-  });
 }

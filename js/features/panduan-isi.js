@@ -225,7 +225,7 @@ const PANDUAN_ISI = [
           ["Tekan titik tiga di samping status.", "Press the three dots next to the status."],
           ["<b>Lihat Detail</b> membuka seluruh isiannya, hanya untuk dibaca.", "<b>View Details</b> opens every field, read-only."],
           ["<b>Ubah Jadwal</b> membuka formnya.", "<b>Edit Schedule</b> opens the form."],
-          ["<b>Salin ke Excel</b>. All dan Daily menyalin barisnya untuk ditempel di Excel. Info Barang Baru dan Report berupa teks untuk pesan atau email.", "<b>Copy to Excel</b>. All and Daily copy rows to paste into Excel. New Goods Notice and Report are text for a message or email."],
+                    ["<b>Salin ke Excel</b>. All dan Daily menyalin barisnya untuk ditempel di Excel. Info Barang Baru, Permintaan Inspeksi, dan Report berupa teks untuk pesan atau email.", "<b>Copy to Excel</b>. All and Daily copy rows to paste into Excel. New Goods Notice, Inspection Request and Report are text for a message or email."],
           ["<b>Hapus Jadwal</b> selalu meminta konfirmasi dulu.", "<b>Delete Schedule</b> always asks you to confirm first."],
         ],
       },
@@ -356,7 +356,7 @@ const PANDUAN_ISI = [
         id: "nomor", judul: ["Menerbitkan Nomor", "Issuing a Number"], foto: "nomor",
         teks: ["Nomornya berurutan dan tidak pernah kembar, walaupun beberapa orang mengajukan bersamaan.", "Numbers are sequential and never repeat, even when several people request at once."],
         langkah: [
-          ["Pilih jenis dokumennya.", "Choose the document type."],
+          ["Pilih jenis dokumennya. Di ponsel, tekan namanya untuk membuka daftarnya.", "Choose the document type. On a phone, press its name to open the list."],
           ["Isi formnya. Tanda bintang merah berarti wajib.", "Fill in the form. A red star means required."],
           ["Nomor yang akan keluar terlihat di sini.", "The number you are about to get is shown here."],
           ["Tekan <b>Terbitkan Nomor</b>, atau <kbd>Ctrl</kbd> <kbd>S</kbd>. Nomornya tersimpan dan siap disalin.", "Press <b>Issue Number</b>, or <kbd>Ctrl</kbd> <kbd>S</kbd>. The number is saved and ready to copy."],
@@ -462,13 +462,13 @@ const PANDUAN_ISI = [
         id: "pr-po", judul: ["PR dan PO", "PR and PO"], foto: "pr", tab: "po",
         teks: ["Buat PR lebih dulu, lalu tautkan ke PO supaya barangnya tidak diketik dua kali.", "Create the PR first, then link it to the PO so nobody types the items twice."],
         langkah: [
-          ["PR dan PO punya tab sendiri.", "PR and PO have their own tabs."],
+          ["Pilih <b>PR</b> untuk membuat PR, atau <b>PO</b> untuk membuat PO.", "Choose <b>PR</b> to create a PR, or <b>PO</b> to create a PO."],
           ["<b>Seri Nomor</b> mengikuti divisinya: EXIM, Purchasing, atau Engineering.", "The <b>Number Series</b> follows the division: EXIM, Purchasing or Engineering."],
           ["<b>Linked PR</b>: pilih PR-nya. Barang dan supplier tersalin ke PO ini.", "<b>Linked PR</b>: pick the PR. Its items and supplier are copied to this PO."],
         ],
         butir: [
           ["EXIM, Purchasing, dan Engineering bisa membuat PR dan PO. PPIC membuat PR, dan melihat PO.", "EXIM, Purchasing and Engineering can create PRs and POs. PPIC creates PRs and can view POs."],
-          ["Di tab PR, <b>Isi dari PR</b> membaca PR lama dari PDF atau hasil scan.", "On the PR tab, <b>Fill From PR</b> reads an existing PR from a PDF or scan."],
+          ["Di <b>PR</b>, tombol <b>Isi dari PR</b> membaca PR lama dari PDF atau hasil scan.", "In <b>PR</b>, the <b>Fill From PR</b> button reads an existing PR from a PDF or scan."],
         ],
       },
       {
@@ -492,7 +492,7 @@ const PANDUAN_ISI = [
       },
       {
         id: "format-invoice", judul: ["Format Invoice Export dan Third Party", "Export and Third Party Invoice Formats"], foto: "format-invoice", tab: "invoice", ubah: true,
-        teks: ["Buka tab Invoice, lalu tekan tombol gerigi di kartu nomor. Untuk Local Sale, buka dulu tab Invoice Local Sale.", "Open the Invoice tab, then press the gear button on the number card. For Local Sale, open the Local Sale Invoice tab first."],
+        teks: ["Pilih <b>Invoice</b>, lalu tekan tombol gerigi di kartu nomor. Untuk Local Sale, buka dulu tab Invoice Local Sale.", "Choose <b>Invoice</b>, then press the gear button on the number card. For Local Sale, open the Local Sale Invoice tab first."],
         langkah: [
           ["<b>Export</b> dipakai invoice yang <b>Skema Invoice</b>-nya Direct Invoice.", "<b>Export</b> is used when the <b>Invoice Scheme</b> is Direct Invoice."],
           ["<b>Third Party</b> terpakai sendiri begitu skemanya Third Party Invoice. Tekan <b>Ubah</b> untuk mengganti formatnya.", "<b>Third Party</b> is used automatically once the scheme is Third Party Invoice. Press <b>Change</b> to set a new format."],
@@ -593,7 +593,7 @@ const PANDUAN_ISI = [
   },
   {
     id: "hscode", judul: ["Database HS Code", "HS Code Database"], halaman: "hscode", alamat: "#/hscode",
-    isi: ["HS Code yang pernah dipakai, lengkap dengan tarif dan izinnya.", "HS Codes used before, with their duty rates and permits."],
+    isi: ["HS Code yang pernah dipakai, lengkap dengan foto barang, tarif, dan izinnya.", "HS Codes used before, with item photos, duty rates and permits."],
     bagian: [
       {
         id: "cari", judul: ["Mencari dan Menyalin", "Finding and Copying"], foto: "hscode",
@@ -601,6 +601,7 @@ const PANDUAN_ISI = [
         langkah: [
           ["Cari nama barang atau kodenya.", "Search for the item or its code."],
           ["Saring menurut jenis barang, izin, atau COO.", "Filter by goods category, permit or COO."],
+          ["Tekan fotonya untuk melihatnya lebih besar. Angkanya jumlah foto barang itu.", "Press a photo to view it larger. The number is how many photos the item has."],
           ["Tekan kodenya untuk menyalin.", "Press a code to copy it."],
           ["<b>Tambah HS Code</b>, untuk peran EXIM.", "<b>Add HS Code</b>, for the EXIM role."],
         ],
@@ -609,10 +610,32 @@ const PANDUAN_ISI = [
         id: "tambah", judul: ["Menambah HS Code", "Adding an HS Code"], foto: "hscode-tambah", ubah: true,
         teks: ["Isi sekali dengan lengkap. Form jadwal akan memakainya untuk mengisi tarif dan mengingatkan izin yang wajib.", "Fill it in completely once. The schedule form then uses it to set the duty rate and remind you of required permits."],
         langkah: [
-          ["<b>Detail</b> berisi nama, kode, dan tarif BM. <b>Tarif COO</b> berisi tarif preferensi tiap skema.", "<b>Details</b> holds the name, code and duty rate. <b>COO Rates</b> holds the preferential rate of each scheme."],
+          ["<b>Detail</b> berisi nama, kode, dan tarif BM. <b>Foto</b> berisi foto barangnya. <b>Tarif COO</b> berisi tarif preferensi tiap skema.", "<b>Details</b> holds the name, code and duty rate. <b>Photos</b> holds the item photos. <b>COO Rates</b> holds the preferential rate of each scheme."],
           ["Pilih dokumen yang wajib: PI, LS, atau SNI.", "Choose the required documents: PI, LS or SNI."],
           ["Tekan <b>Simpan</b>, atau <kbd>Ctrl</kbd> <kbd>S</kbd>.", "Press <b>Save</b>, or <kbd>Ctrl</kbd> <kbd>S</kbd>."],
         ],
+      },
+      {
+        id: "foto", judul: ["Menambah Foto Barang", "Adding Item Photos"], foto: "hscode-foto", ubah: true,
+        teks: ["Foto membantu mengenali barang yang namanya mirip. Barang yang belum berfoto punya ikon kamera di tabel: tekan untuk langsung ke sini.", "Photos help tell items with similar names apart. Items without one have a camera icon in the table: press it to come straight here."],
+        langkah: [
+          ["Tekan ikon pensil pada barangnya, lalu buka <b>Foto</b>.", "Press the item's pencil icon, then open <b>Photos</b>."],
+          ["Tekan <b>Tambah Foto</b>, seret fotonya ke sini, atau tempel dengan <kbd>Ctrl</kbd> <kbd>V</kbd>. Di ponsel, <b>Ambil Foto</b> membuka kamera.", "Press <b>Add Photos</b>, drag photos here, or paste them with <kbd>Ctrl</kbd> <kbd>V</kbd>. On a phone, <b>Take Photo</b> opens the camera."],
+          ["Hapus foto yang tidak dipakai lagi.", "Remove photos you no longer need."],
+          ["Tekan <b>Simpan</b>. Fotonya baru diunggah saat itu.", "Press <b>Save</b>. The photos are uploaded at that point."],
+        ],
+        tips: ["Satu barang bisa punya sampai 10 foto. Foto pertama yang tampil di tabel.", "An item can have up to 10 photos. The first one shows in the table."],
+      },
+      {
+        id: "lihat-foto", judul: ["Melihat dan Mengunduh Foto", "Viewing and Downloading Photos"], foto: "hscode-lihat",
+        teks: ["Tekan foto di tabel untuk membukanya selayar penuh.", "Press a photo in the table to open it full screen."],
+        langkah: [
+          ["Klik fotonya untuk memperbesar, lalu geser untuk melihat bagian lainnya. Klik lagi untuk kembali.", "Click the photo to zoom in, then drag to see other parts. Click again to go back."],
+          ["Pilih foto lain di sini, atau pakai tombol panah.", "Choose another photo here, or use the arrow keys."],
+          ["<b>Unduh</b> menyimpan foto yang sedang dilihat.", "<b>Download</b> saves the photo you are viewing."],
+          ["<b>Unduh Semua</b> menyimpan semua foto barang ini dalam satu berkas ZIP.", "<b>Download All</b> saves every photo of this item in one ZIP file."],
+        ],
+        tips: ["Perlu foto banyak barang sekaligus? Cari atau saring daftarnya, buka menu titik tiga, lalu pilih <b>Unduh Foto</b>.", "Need photos of many items at once? Search or filter the list, open the three-dot menu, then choose <b>Download Photos</b>."],
       },
     ],
   },
@@ -687,7 +710,7 @@ const PANDUAN_ISI = [
         langkah: [
           ["<b>Unduh Cadangan</b> seminggu sekali. Pengingatnya muncul bila sudah lewat 7 hari.", "<b>Download Backup</b> once a week. You are reminded when it has been over 7 days."],
           ["<b>Pulihkan dari Excel</b>: tambahkan data yang hilang saja, atau samakan semuanya dengan cadangan.", "<b>Restore From Excel</b>: add only what is missing, or make everything match the backup."],
-          ["<b>Unduh Lampiran</b> sebulan sekali, lebih ringan lewat komputer.", "<b>Download Attachments</b> once a month, best done on a computer."],
+          ["<b>Unduh Lampiran</b> sebulan sekali, lebih ringan lewat komputer. Foto barang HS Code ikut di dalamnya.", "<b>Download Attachments</b> once a month, best done on a computer. HS Code item photos are included."],
           ["<b>Pulihkan Lampiran</b> hanya menambah berkas yang belum ada.", "<b>Restore Attachments</b> only adds files that are missing."],
         ],
         penting: ["Jangan mengubah nama lembar, judul kolom, atau lembar tersembunyi <b>_skema</b> di berkas Excel cadangan.", "Do not change the sheet names, column titles or the hidden <b>_skema</b> sheet in the backup file."],

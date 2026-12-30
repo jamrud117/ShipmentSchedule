@@ -6,61 +6,18 @@
   padding-top: var(--sp-5);
   padding-bottom: var(--sp-10);
 }
-/* JENIS DOKUMEN DI ATAS, BUKAN SIDEBAR -- di semua lebar layar.
-
-   Dulu di layar lebar daftarnya kolom kiri 300px. Isinya hanya empat
-   tombol di puncak halaman, tapi kolomnya (berlatar & bergaris kanan)
-   ikut memanjang sepanjang form, Atur Nomor Urut, dan riwayat -- di
-   bawah halaman yang terlihat cuma lajur kosong di samping tabel.
-   Sebaris di atas: tidak ada lajur kosong, dan tabel riwayat mendapat
-   lebar 300px lebih. */
+/* Kartu isi halamannya; jenis dokumennya dipilih di menu kartu di atasnya
+   (.menu-kartu, css/components.css). Isinya menyesuaikan lebar kartu ini,
+   bukan lebar layar (@container dn-shell di ujung berkas). */
 .docnum-shell {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 0;
   background: var(--surface);
   overflow: hidden;
-  /* Tombol jenis dokumen menyesuaikan lebar kartu ini, bukan lebar layar
-     (@container dn-shell di ujung berkas). */
   container: dn-shell / inline-size;
   /* border, border-radius & box-shadow datang dari aturan bersama */
 }
-.docnum-tabs {
-  display: flex;
-  flex-direction: row;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-.docnum-tabs::-webkit-scrollbar {
-  display: none;
-}
-/* Tab ringkas: satu kata per jenis dokumen (Invoice, Delivery Order,
-   Pengajuan Dana, PO & PR, Surat) -- ukuran, warna & keadaan aktifnya
-   di css/peta-laut.css (bagian I). Kartu sempit: tabnya tetap sebaris
-   dan bisa digeser, tidak terpotong. */
-.docnum-tab {
-  min-width: 0;
-  display: flex;
-  gap: 11px;
-  text-align: left;
-  background: transparent;
-  cursor: pointer;
-  transition: all 0.18s ease;
-}
-.docnum-tab:hover {
-  background: var(--surface);
-  border-color: var(--border);
-}
-.docnum-tab-text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-.docnum-tab-text b {
-  line-height: 1.25;
-}
-/* Jarak isi kolom kanan. Disimpan sebagai variabel karena paginasi
+/* Jarak isinya. Disimpan sebagai variabel karena paginasi
    riwayat (di bawah) membatalkannya untuk menempel ke tepi kartu. */
 .docnum-panels {
   --dn-pad-x: 24px;
@@ -7326,7 +7283,6 @@ html[data-halaman="nameplate"] .fab-top {
 }
 #viewDocNum .docnum-shell {
   flex: 1 0 auto;
-  grid-template-rows: auto 1fr;
 }
 #viewDocNum.dn-lihat-riwayat .docnum-panels {
   display: flex;

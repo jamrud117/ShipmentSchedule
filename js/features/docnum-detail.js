@@ -403,15 +403,6 @@ const DN_DETAIL_TERPAKAI = new Set([
   "poManual", "prId",
 ]);
 
-const DND_IKON = {
-  invoice: "bi-receipt",
-  do: "bi-truck",
-  fund: "bi-cash-coin",
-  pr: "bi-clipboard-check",
-  po: "bi-cart3",
-  letter: "bi-envelope-paper",
-};
-
 const dndKosong = (v) => String(v == null ? "" : v).trim() === "";
 
 /* Kunci yang belum punya label dirapikan sendiri: "categoryWork" ->
@@ -890,7 +881,7 @@ function dndBarangSuratJalanHtml(r) {
 
 /* Nama & fungsi barang dan lampiran foto pada Surat Keterangan Fungsi
    Barang. Foto Storage tampil lewat tautan bertanda tangan (diisi sesudah
-   digambar, suratIsiGambarKecil); foto base64 surat lama apa adanya. */
+   digambar, fotoIsiGambar); foto base64 surat lama apa adanya. */
 function dndBarangFungsiHtml(r) {
   const p = r.payload || {};
   const daftar = (p.itemsFungsi || []).filter((b) => b && (b.nama || b.fungsi));
@@ -923,8 +914,8 @@ function dndBarangFungsiHtml(r) {
         tt("Lampiran Foto", "Photo Attachments"),
         `<div class="dnd-foto-grid">${lampiran
           .map(
-            (l, i) => `<figure class="dnd-foto" data-surat-foto-wadah>${
-              l.foto.path ? `<img data-surat-foto-path="${escapeAttr(l.foto.path)}" alt="${escapeAttr(l.ket)}">` : `<img src="${escapeAttr(l.foto.dataUrl)}" alt="${escapeAttr(l.ket)}">`
+            (l, i) => `<figure class="dnd-foto" data-foto-wadah>${
+              l.foto.path ? `<img data-foto-path="${escapeAttr(l.foto.path)}" alt="${escapeAttr(l.ket)}">` : `<img src="${escapeAttr(l.foto.dataUrl)}" alt="${escapeAttr(l.ket)}">`
             }<figcaption>${escapeHtml(`${i + 1}. ${l.ket || tt("(tanpa keterangan)", "(no caption)")}`)}</figcaption></figure>`,
           )
           .join("")}</div>`,
@@ -1103,7 +1094,7 @@ function dndKepalaHtml(r, tab) {
   }
 
   return `<div class="dnd-utama">
-      <div class="dnd-jenis"><i class="bi ${DND_IKON[tab] || "bi-file-earmark-text"}"></i><span>${escapeHtml(dndNamaJenis(r, tab))}</span>${cip}</div>
+      <div class="dnd-jenis"><i class="bi ${DN_MENU[tab] ? DN_MENU[tab].ikon : "bi-file-earmark-text"}"></i><span>${escapeHtml(dndNamaJenis(r, tab))}</span>${cip}</div>
       <div class="dnd-nomor">
         <span id="dnDetailNomor">${escapeHtml(r.doc_number || "—")}</span>
         <button type="button" class="dnd-salin" data-dnd-salin="${escapeAttr(r.doc_number || "")}"
@@ -1192,7 +1183,7 @@ function dndGambar(r) {
   $("#dnDetailKepala").innerHTML = dndKepalaHtml(r, tab);
   $("#dnDetailBadan").innerHTML = dndBadanHtml(r, tab);
   // Foto lampiran surat di Storage: tautannya diambil sesudah tergambar
-  if (typeof suratIsiGambarKecil === "function") suratIsiGambarKecil($("#dnDetailBadan"));
+  fotoIsiGambar($("#dnDetailBadan"));
 }
 
 // `baris`: nomor yang tidak ada di halaman riwayat yang tampil (tab Satu Mobil)

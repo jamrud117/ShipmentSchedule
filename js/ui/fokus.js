@@ -202,7 +202,7 @@ document.addEventListener("keydown", (e) => {
    dibentuk dari atribut penanda (id, data-action + data-id, ...) dan
    dipakai menemukan kembarannya sesudah digambar ulang.
 ------------------------------------------------------------------ */
-const ATRIBUT_KUNCI_FOKUS = ["data-action", "data-id", "data-field", "data-step", "data-note-input", "data-tab", "data-docnum-tab", "data-mst-detail"];
+const ATRIBUT_KUNCI_FOKUS = ["data-action", "data-id", "data-field", "data-step", "data-note-input", "data-tab", "data-docnum-tab", "data-mst-detail", "data-atur-butuh"];
 
 function kutipNilaiSelektor(v) {
   return String(v).replace(/["\\]/g, "\\$&");

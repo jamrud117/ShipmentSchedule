@@ -395,8 +395,7 @@ function cdvStatus(tab) {
 
 /* ---------------- menu pemeriksaan ---------------- */
 
-function cdvPilihTab(tab, fokus) {
-  if (!CDV_CEK[tab]) return;
+function cdvPilihTab(tab) {
   cdvKeadaan.tab = tab;
   cdvKeadaan.ubah = "";
   cekTaut.terbuka = false;
@@ -405,12 +404,8 @@ function cdvPilihTab(tab, fokus) {
   } catch (e) {
     /* tidak tersimpan: berlaku sampai halaman ditutup */
   }
-  // Di ponsel daftarnya tertutup lagi sesudah memilih: fokusnya ke tombol pembukanya
-  const tujuan = $("#cekMenu").classList.contains("is-terbuka") ? "#cekMenuBuka" : `#cekMenu-${tab}`;
-  cdvBukaMenu(false);
   cekGambarJadwal(); // tiap pemeriksaan mencari jadwalnya sendiri
   cdvGambar();
-  if (fokus) $(tujuan).focus();
 }
 
 /* Hasil sebuah pemeriksaan untuk menunya: { kelas, teks }, atau null bila
@@ -427,46 +422,29 @@ function cdvTandaCek(tab) {
   if (cdvKeadaan.galat[slot]) return { kelas: "is-beda", teks: tt("Tidak Terbaca", "Unreadable") };
   if (!cdvAda(slot)) return null;
   const r = tab === cdvKeadaan.tab ? cdvKeadaan.hasil[tab] : cdvHitung(tab);
-  if (!r || !r.ringkas) return { kelas: "", teks: tt("Perlu Acuan", "Needs a Reference") };
+  if (!r || !r.ringkas) return { kelas: "", teks: tt("Perlu Acuan", "No Reference") };
   return tanda(r.ringkas.beda, r.ringkas.kurang + r.ringkas.konfirmasi);
 }
 
-/* Menunya: satu kartu per pemeriksaan dalam kelompoknya -- ikon, nama, dan
-   keterangan yang berganti jadi hasilnya begitu dokumennya diperiksa. Di
-   ponsel hanya pemeriksaan yang dibuka yang tampak (#cekMenuBuka); menekannya
-   membuka daftarnya. */
-const cdvIsiMenuHtml = (tab) => {
-  const { ikon, nama, ket } = CDV_CEK[tab];
-  const { kelas, teks } = cdvTandaCek(tab) || { kelas: "", teks: tt(...ket) };
-  return `<span class="cek-menu-ikon" aria-hidden="true"><i class="bi ${ikon}"></i></span><span class="cek-menu-teks"><b>${escapeHtml(tt(...nama))}</b><small class="${kelas}">${escapeHtml(teks)}</small></span>`;
-};
+/* Menunya (ui/menu-kartu.js): keterangan kartunya berganti jadi hasilnya
+   begitu dokumennya diperiksa. */
+const cdvMenu = menuKartu($("#cekMenu"), {
+  kelompok: CDV_KELOMPOK,
+  butir: CDV_CEK,
+  data: "cek-menu",
+  label: ["Jenis pemeriksaan", "Check type"],
+  aktif: () => cdvKeadaan.tab,
+  pilih: cdvPilihTab,
+  tanda: cdvTandaCek,
+  panel: (tab) => (tab === "pabean" ? "cekPanePabean" : "cekPaneDok"),
+});
 function cdvGambarMenu() {
-  const menu = $("#cekMenu");
   const tab = cdvKeadaan.tab;
-  const kelompok = Object.keys(CDV_KELOMPOK).map((k) => [k, Object.keys(CDV_CEK).filter((x) => CDV_CEK[x].kelompok === k)]);
-  const fokus = menu.contains(document.activeElement) ? document.activeElement.id : "";
-  menu.innerHTML = `<button type="button" class="cek-menu-buka" id="cekMenuBuka" aria-expanded="${menu.classList.contains("is-terbuka")}" aria-controls="cekMenuDaftar">${cdvIsiMenuHtml(tab)}<i class="bi bi-chevron-down cek-menu-panah" aria-hidden="true"></i></button>
-    <div class="cek-menu-daftar" id="cekMenuDaftar" role="tablist" aria-label="${escapeAttr(tt("Jenis pemeriksaan", "Check type"))}">${kelompok
-      .map(
-        ([k, daftar]) => `<div class="cek-menu-grup" role="presentation" style="--n:${daftar.length}">
-        <span class="cek-menu-judul" aria-hidden="true">${escapeHtml(tt(...CDV_KELOMPOK[k]))}</span>
-        <div class="cek-menu-isi" role="presentation">${daftar
-          .map((x) => `<button type="button" class="cek-menu-butir${x === tab ? " active" : ""}" role="tab" id="cekMenu-${x}" data-cek-menu="${x}" aria-selected="${x === tab}" aria-controls="${x === "pabean" ? "cekPanePabean" : "cekPaneDok"}" tabindex="${x === tab ? 0 : -1}">${cdvIsiMenuHtml(x)}</button>`)
-          .join("")}</div>
-      </div>`,
-      )
-      .join("")}</div>`;
-  if (fokus && $(`#${fokus}`)) $(`#${fokus}`).focus();
+  cdvMenu.gambar();
   $("#cekPanePabean").hidden = tab !== "pabean";
   const dok = $("#cekPaneDok");
   dok.hidden = tab === "pabean";
   dok.setAttribute("aria-labelledby", `cekMenu-${tab}`);
-}
-// Ponsel: daftar pemeriksaan dibuka / ditutup
-function cdvBukaMenu(buka) {
-  $("#cekMenu").classList.toggle("is-terbuka", buka);
-  const tombol = $("#cekMenuBuka");
-  if (tombol) tombol.setAttribute("aria-expanded", String(buka));
 }
 
 /* ---------------- gambar panel ---------------- */
@@ -958,30 +936,6 @@ async function cdvUnduhExcel(tab) {
 /* ---------------- pengkabelan ---------------- */
 
 (function cdvKabel() {
-  const halaman = $("#viewChecker");
-  if (!halaman) return;
-
-  // Menu pemeriksaan: klik & tombol panah (pola tablist)
-  const menu = $("#cekMenu");
-  menu.addEventListener("click", (e) => {
-    const b = e.target.closest("button");
-    if (!b) return;
-    if (b.id === "cekMenuBuka") cdvBukaMenu(!menu.classList.contains("is-terbuka"));
-    else cdvPilihTab(b.dataset.cekMenu, true);
-  });
-  menu.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && menu.classList.contains("is-terbuka")) {
-      cdvBukaMenu(false);
-      return void $("#cekMenuBuka").focus();
-    }
-    const arah = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
-    if ((!arah && e.key !== "Home" && e.key !== "End") || !e.target.matches("[data-cek-menu]")) return;
-    const urut = $$("[data-cek-menu]", menu).map((b) => b.dataset.cekMenu);
-    const i = urut.indexOf(cdvKeadaan.tab);
-    e.preventDefault();
-    cdvPilihTab(urut[e.key === "Home" ? 0 : e.key === "End" ? urut.length - 1 : (i + arah + urut.length) % urut.length], true);
-  });
-
   const pane = $("#cekPaneDok");
   if (!pane) return;
 

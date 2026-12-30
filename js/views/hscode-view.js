@@ -69,16 +69,38 @@ function siarkanHsCodeBerubah() {
 
 /* Seluruh kolom ("*"), bukan daftar tetap: kolom lartas baru ada
    sesudah migration-lampiran-lartas-kebutuhan.sql, dan meminta kolom
-   yang belum ada menggagalkan seluruh muatnya. */
-async function ambilHsCodes() {
-  // Per halaman: lewat dari 1000 HS Code tidak terpotong diam-diam (ambilSemuaBaris, api.js)
-  const { data, error } = await ambilSemuaBaris((opsi) =>
-    supabaseClient.from("hs_code_master").select("*", opsi).order("item_name", { ascending: true }).order("id", { ascending: true }),
-  );
-  if (error) throw error;
-  hsCodeRows = data || [];
-  versiHsCode++;
-  return hsCodeRows;
+   yang belum ada menggagalkan seluruh muatnya.
+
+   Permintaan yang sedang berjalan DIPAKAI BERSAMA: membuka aplikasi
+   langsung di halaman HS Code meminta daftarnya tiga kali dalam sekejap
+   (halaman ini dua kali, tanda lartas papan sekali). `segar`: minta baru
+   -- ada kabar perubahan dari luar, jawaban yang ditunggu sudah basi. */
+let hsCodeJanji = null;
+function ambilHsCodes(segar) {
+  if (hsCodeJanji && !segar) return hsCodeJanji;
+  const janji = (async () => {
+    for (;;) {
+      const versi = versiHsCode;
+      // Per halaman: lewat dari 1000 HS Code tidak terpotong diam-diam (ambilSemuaBaris, api.js)
+      const { data, error } = await ambilSemuaBaris((opsi) =>
+        supabaseClient.from("hs_code_master").select("*", opsi).order("item_name", { ascending: true }).order("id", { ascending: true }),
+      );
+      // Sudah disusul permintaan yang lebih baru: jawaban itu yang dipakai
+      if (hsCodeJanji !== janji) return hsCodeJanji || hsCodeRows;
+      if (error) throw error;
+      // Ada yang disimpan dari sini selagi menunggu: diminta sekali lagi
+      if (versiHsCode !== versi) continue;
+      hsCodeRows = data || [];
+      versiHsCode++;
+      return hsCodeRows;
+    }
+  })();
+  hsCodeJanji = janji;
+  const selesai = () => {
+    if (hsCodeJanji === janji) hsCodeJanji = null;
+  };
+  janji.then(selesai, selesai);
+  return janji;
 }
 
 /* LARTAS PER HS CODE (core/lartas.js): PI, LS & SNI yang wajib untuk HS
@@ -268,6 +290,9 @@ async function loadHsCodes() {
     return;
   }
   renderHsCodes();
+  // Foto barangnya menyusul: modul tunda (hs-foto.js), mengisi kolom Foto di tempat
+  if (typeof hsFotoMuat === "function") hsFotoMuat();
+  else muatModulTunda().then(() => hsFotoMuat(), modulTundaGagal);
   // Tarif per jenis COO (saringan "Tarif COO belum lengkap" & tab Tarif COO) -- dimuat sekali, lalu digambar ulang
   if (typeof tarifPrefSiap === "function" && tarifPrefKeadaan !== "siap")
     tarifPrefSiap().then((ok) => {
@@ -283,12 +308,14 @@ async function loadHsCodes() {
    masih benar -- berkedip tanpa alasan. */
 async function segarkanHsCodeDiam() {
   try {
-    await ambilHsCodes();
+    await ambilHsCodes(true);
   } catch (e) {
     console.error(e);
     return false;
   }
   if ($("#hsCodeList")) renderHsCodes();
+  // Pengguna lain bisa menambah / melepas fotonya
+  if (document.documentElement.dataset.halaman === "hscode" && typeof hsFotoMuat === "function") hsFotoMuat(true);
   return true;
 }
 
@@ -460,11 +487,11 @@ function renderHsCodes() {
 
   renderHsCodePagination(terurut.length);
 
-  /* TABEL selebar halaman: No (berlanjut antarhalaman), nama barang, HS Code,
-     kategori, Tarif BM, COO (Applicable / N/A saja), lartas, catatan, aksi.
-     Di ponsel tiap baris jadi kartu (auth.css): nama & Tarif BM, lencana
-     lartas & HS Code, dengan Ubah | Hapus bertulisan di dasarnya -- sisanya
-     dibuka lewat Ubah. HS Code berupa tombol: sekali klik tersalin, siap
+  /* TABEL selebar halaman: No (berlanjut antarhalaman), foto (diisi
+     hs-foto.js), nama barang, HS Code, kategori, Tarif BM, COO (Applicable /
+     N/A saja), lartas, catatan, aksi. Di ponsel tiap baris jadi kartu
+     (auth.css): foto, nama & Tarif BM, lencana lartas & HS Code, dengan
+     Ubah | Hapus bertulisan di dasarnya -- sisanya dibuka lewat Ubah. HS Code berupa tombol: sekali klik tersalin, siap
      ditempel ke CEISA atau Daftar Barang tanpa memilih teksnya dulu. */
   const salinJudul = escapeAttr(tt("Salin HS Code", "Copy HS Code"));
   // Belum diisi (\u2014) redup. Kartu ponsel menulis "Tanpa Lartas", bukan tanda pisah: sudut kiri bawahnya tidak kosong
@@ -475,6 +502,7 @@ function renderHsCodes() {
       <table class="hs-tabel">
         <thead><tr>
           <th class="hs-kol-no">No</th>
+          <th class="hs-kol-foto">${tt("Foto", "Photo")}</th>
           <th class="hs-kol-nama">${tt("Nama Barang", "Item Name")}</th>
           <th class="hs-kol-kode">HS Code</th>
           <th class="hs-kol-kategori">Goods Category</th>
@@ -489,6 +517,7 @@ function renderHsCodes() {
             (r, i) => `
           <tr data-hscode="${r.id}">
             <td class="hs-kol-no">${mulai + i + 1}</td>
+            <td class="hs-kol-foto"></td>
             <td class="hs-kol-nama"><span class="hscode-name">${escapeHtml(r.item_name)}</span></td>
             <td class="hs-kol-kode">
               <button type="button" class="hscode-code" data-salin-hs="${escapeAttr(r.hs_code)}" title="${salinJudul}"
@@ -517,6 +546,7 @@ function renderHsCodes() {
           .join("")}</tbody>
       </table>
     </div>`;
+  if (typeof hsFotoIsiSel === "function") hsFotoIsiSel();
 }
 
 /* Salin HS Code sekali klik. Cadangan execCommand untuk peramban tanpa
@@ -668,12 +698,12 @@ async function pastikanHsCodeTermuat() {
   if (!hsCodeRows.length) await loadHsCodes();
 }
 
-/* KOTAK TAMBAH / UBAH HS CODE (r = baris yang diubah, kosong = baru), dua
-   tab: Detail (nama, HS Code, kategori, Tarif BM, COO, catatan, lartas) &
-   Tarif COO (tarif BM tiap jenis COO, tarif-hs.js). Sekali Simpan untuk
-   keduanya: tarifnya dulu -- kalau gagal, HS Code-nya belum tertulis dan
-   kotaknya tetap terbuka dengan pesannya. tabAwal: "tarif" = langsung ke
-   tab Tarif COO. */
+/* KOTAK TAMBAH / UBAH HS CODE (r = baris yang diubah, kosong = baru), tiga
+   tab: Detail (nama, HS Code, kategori, Tarif BM, COO, catatan, lartas),
+   Foto (foto barangnya, hs-foto.js) & Tarif COO (tarif BM tiap jenis COO,
+   tarif-hs.js). Sekali Simpan untuk ketiganya: tarif & fotonya dulu -- kalau
+   gagal, HS Code-nya belum tertulis dan kotaknya tetap terbuka dengan
+   pesannya. tabAwal: "foto" / "tarif" = langsung ke tab itu. */
 function bukaKotakHsCode(r, tabAwal) {
   const lama = r || {};
   let tarifCoo = null;
@@ -683,6 +713,7 @@ function bukaKotakHsCode(r, tabAwal) {
     okText: tt("Simpan", "Save"),
     tabs: [
       { id: "detail", label: tt("Detail", "Details") },
+      { id: "foto", label: tt("Foto", "Photos") },
       { id: "tarif", label: tt("Tarif COO", "COO Rates"), kelas: "prompt-pane--tarif-coo" },
     ],
     tabAwal,
@@ -702,6 +733,7 @@ function bukaKotakHsCode(r, tabAwal) {
       isianCooHs(lama.coo),
       { key: "catatan", label: tt("Catatan (opsional)", "Notes (optional)"), value: lama.notes || "", placeholder: tt("mis. EVA Sole", "e.g. EVA Sole") },
       ...isianLartasHs(lama.lartas),
+      { key: "foto", type: "foto", tab: "foto", label: tt("Foto barang", "Item photos"), pengelola: hsFotoPengelola(r) },
       ...isianTarifCooHs(),
     ],
     onSubmit: (v) => {
@@ -717,25 +749,34 @@ function bukaKotakHsCode(r, tabAwal) {
       const isi = [nama, kode, (v.catatan || "").trim(), lartasDariIsian(v), tarif.nilai, cooHs(v.coo), kategoriHs(v.kategori)];
       return (async () => {
         const galatTarif = perCoo.baru ? await simpanTarifPreferensiHs(kode, perCoo.baru, tarifCoo.tempelan) : null;
-        return galatTarif || (r ? simpanUbahHsCode(r.id, ...isi) : simpanHsCodeBaru(...isi));
+        if (galatTarif) return galatTarif;
+        // Nama berkas fotonya menyebut id HS Code-nya, jadi id baris baru dibuat di sini
+        const id = r ? r.id : v.foto.ada ? idAcakLampiran() : null;
+        const simpanBaris = () => (r ? simpanUbahHsCode(id, ...isi) : simpanHsCodeBaru(...isi, id));
+        return v.foto.ada ? hsFotoSimpan(id, v.foto, simpanBaris) : simpanBaris();
       })();
     },
   });
   tarifCoo = pasangTabTarifCoo();
 }
 
+// Kotaknya memakai hs-foto.js (modul tunda): biasanya sudah termuat, selain itu ditunggu
+function bukaHsCode(r, tabAwal) {
+  if (typeof hsFotoPengelola === "function") bukaKotakHsCode(r, tabAwal);
+  else muatModulTunda().then(() => bukaKotakHsCode(r, tabAwal), modulTundaGagal);
+}
 function tambahHsCodeBaru() {
-  if (requireEdit()) bukaKotakHsCode(null);
+  if (requireEdit()) bukaHsCode(null);
 }
 
 function editHsCode(id, tabAwal) {
   if (!requireEdit()) return;
   const r = hsCodeRows.find((x) => x.id === id);
-  if (r) bukaKotakHsCode(r, tabAwal);
+  if (r) bukaHsCode(r, tabAwal);
 }
 
-// Hasil: true = tersimpan, selain itu pesan galatnya (ditampilkan kotak isiannya)
-async function simpanHsCodeBaru(nama, kode, catatan, lartas, tarif, coo, kategori) {
+// Hasil: true = tersimpan, selain itu pesan galatnya (ditampilkan kotak isiannya). `id`: hanya bila fotonya sudah diunggah memakai id itu
+async function simpanHsCodeBaru(nama, kode, catatan, lartas, tarif, coo, kategori, id) {
   const { data, error, lartasDitinggal, tarifDitinggal, cooDitinggal, kategoriDitinggal } = await simpanHsDenganLartas(
     (row) => supabaseClient.from("hs_code_master").insert(row).select().single(),
     {
@@ -744,6 +785,7 @@ async function simpanHsCodeBaru(nama, kode, catatan, lartas, tarif, coo, kategor
       notes: catatan || null,
       created_by: authState.user ? authState.user.id : null,
       lartas: lartas || [],
+      ...(id ? { id } : {}),
       ...(tarif != null ? { tarif_bm: tarif } : {}),
       ...(coo ? { coo } : {}),
       ...(kategori ? { goods_category: kategori } : {}),
@@ -804,10 +846,11 @@ function deleteHsCode(id) {
   if (!requireEdit()) return;
   const r = hsCodeRows.find((x) => x.id === id);
   if (!r) return;
+  const foto = typeof hsFotoPunya === "function" ? hsFotoPunya(id).length : 0;
   showConfirm(
     {
       teks: tt("HS Code ini dihapus dari database dan tidak muncul lagi di pencarian.", "This HS Code is deleted from the database and no longer shows in searches."),
-      rincian: [[tt("Nama Barang", "Item Name"), r.item_name], ["HS Code", r.hs_code]],
+      rincian: [[tt("Nama Barang", "Item Name"), r.item_name], ["HS Code", r.hs_code], ...(foto ? [[tt("Foto", "Photos"), tt(`${foto} foto ikut dihapus`, `${foto} photo(s) deleted too`)]] : [])],
       catatan: tt("Jadwal yang sudah memakainya tidak berubah.", "Schedules already using it do not change."),
       permanen: true,
     },
@@ -823,6 +866,7 @@ function deleteHsCode(id) {
       }
       hsCodeRows = hsCodeRows.filter((x) => x.id !== id);
       versiHsCode++;
+      if (typeof hsFotoHapusMilik === "function") hsFotoHapusMilik(id);
       renderHsCodes();
       siarkanHsCodeBerubah();
       showToast(t("w.hs.code.untuk.dihapus", { x: r.item_name }), "dark");
@@ -845,8 +889,9 @@ const btnHsCodeAdd = $("#btnHsCodeAdd");
 if (btnHsCodeAdd) btnHsCodeAdd.addEventListener("click", tambahHsCodeBaru);
 const btnHsCodeRefresh = $("#btnHsCodeRefresh");
 if (btnHsCodeRefresh) btnHsCodeRefresh.addEventListener("click", loadHsCodes);
-/* Cetak & Unduh Excel ada di modul tunda (hscode-print.js) -- ditunggu
-   dulu; biasanya sudah termuat di latar sejak aplikasi dibuka. */
+/* Cetak, Unduh Excel (hscode-print.js) & Unduh Foto (hs-foto.js) ada di
+   modul tunda -- ditunggu dulu; biasanya sudah termuat di latar sejak
+   aplikasi dibuka. */
 function hsAlatTunda(nama) {
   return () =>
     muatModulTunda().then(
@@ -854,7 +899,7 @@ function hsAlatTunda(nama) {
       modulTundaGagal,
     );
 }
-[["#btnHsCodeCetak", "cetakHsCode"], ["#btnHsCodeExcel", "unduhExcelHsCode"]].forEach(([sel, nama]) => {
+[["#btnHsCodeCetak", "cetakHsCode"], ["#btnHsCodeExcel", "unduhExcelHsCode"], ["#btnHsCodeFoto", "hsFotoUnduhTampil"]].forEach(([sel, nama]) => {
   const el = $(sel);
   if (el) el.addEventListener("click", hsAlatTunda(nama));
 });

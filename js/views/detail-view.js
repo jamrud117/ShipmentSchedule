@@ -614,7 +614,10 @@ $("#btnDetailPrev").addEventListener("click", () => stepDetailView(-1));
 $("#btnDetailNext").addEventListener("click", () => stepDetailView(1));
 
 document.addEventListener("keydown", (e) => {
-  if (!isDetailOpen()) return;
+  /* Kotak yang dibuka dari panel ini (Dibutuhkan di Pabrik) di atasnya: Tab,
+     panah & Esc miliknya. Dikenali dari kotak yang menerima tombolnya: saat
+     Esc sampai di sini, kotaknya sudah mulai menutup. */
+  if (!isDetailOpen() || (e.target.closest && e.target.closest(".modal"))) return;
   /* Tab berputar DI DALAM pop-up (aria-modal): tidak tersesat ke halaman
      di belakang selubungnya. */
   if (e.key === "Tab") {

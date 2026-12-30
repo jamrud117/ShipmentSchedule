@@ -137,7 +137,6 @@ const SURAT_RUANG_METERAI = 32; // mm, di atas nama penanda tangan
 /* Jenis berkas foto lampiran yang ditawarkan pemilih berkas. Ditulis satu
    per satu (bukan "image/" + bintang): iPhone lalu mengubah foto HEIC
    menjadi JPEG sendiri saat dipilih. */
-const SURAT_FOTO_TERIMA = "image/jpeg,image/png,image/webp,image/gif,image/bmp";
 
 /* Nilai asuransi PIB yang dinyatakan Surat Pernyataan Nilai Asuransi:
    persen dari Nilai CFR (Cost and Freight), seperti kalimat suratnya. */
@@ -816,13 +815,13 @@ function renderSuratLampiran() {
           const f = l.foto;
           const gambar = f
             ? f.path
-              ? `<img data-surat-foto-path="${escapeAttr(f.path)}" alt="${escapeAttr(l.ket)}">`
+              ? `<img data-foto-path="${escapeAttr(f.path)}" alt="${escapeAttr(l.ket)}">`
               : `<img src="${escapeAttr(f.dataUrl)}" alt="${escapeAttr(l.ket)}">`
             : `<span class="sl-tanpa"><i class="bi bi-image" aria-hidden="true"></i>${escapeHtml(tt("Belum ada foto", "No photo yet"))}</span>`;
           return `<div class="sl-kartu${f ? "" : " is-tanpa-foto"}" data-sl="${i}">
-            <label class="sl-gambar" data-surat-foto-wadah title="${escapeAttr(f ? tt("Ganti foto", "Change photo") : tt("Pilih foto", "Choose a photo"))}">
+            <label class="sl-gambar" data-foto-wadah title="${escapeAttr(f ? tt("Ganti foto", "Change photo") : tt("Pilih foto", "Choose a photo"))}">
               ${gambar}
-              <input type="file" accept="${SURAT_FOTO_TERIMA}" data-sl-foto="${i}" class="visually-hidden" aria-label="${escapeAttr(tt(`Foto lampiran ${i + 1}`, `Attachment photo ${i + 1}`))}">
+              <input type="file" accept="${FOTO_TERIMA}" data-sl-foto="${i}" class="visually-hidden" aria-label="${escapeAttr(tt(`Foto lampiran ${i + 1}`, `Attachment photo ${i + 1}`))}">
             </label>
             <div class="sl-isi">
               <div class="sl-kepala">
@@ -841,7 +840,7 @@ function renderSuratLampiran() {
         })
         .join("")
     : `<div class="sl-kosong">${escapeHtml(tt("Belum ada foto. Tambahkan foto barang, atau seret ke sini.", "No photos yet. Add photos of the goods, or drag them here."))}</div>`;
-  if (typeof suratIsiGambarKecil === "function") suratIsiGambarKecil(box);
+  fotoIsiGambar(box);
 }
 
 // Daftar & label yang dirakit JS ditulis ulang (ganti bahasa)
@@ -861,12 +860,10 @@ function suratKetFotoBaru(file) {
   return suratKetFoto(String((file && file.name) || "").replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "));
 }
 
-const suratBolehGambar = (f) => !!f && (/^image\//i.test(f.type || "") || /\.(jpe?g|png|webp|gif|bmp|heic|heif)$/i.test(f.name || ""));
-
 /* Foto dipilih / diseret: diperkecil lalu ditambahkan (atau mengganti
    foto lampiran ke-`ganti`). Belum diunggah -- itu terjadi saat terbit. */
 async function suratTambahFoto(daftarBerkas, ganti) {
-  const berkas = [...(daftarBerkas || [])].filter(suratBolehGambar);
+  const berkas = [...(daftarBerkas || [])].filter(fotoBerkasGambar);
   if (!berkas.length) {
     showToast(tt("Pilih berkas gambar (JPG / PNG).", "Choose image files (JPG / PNG)."), "warning");
     return;

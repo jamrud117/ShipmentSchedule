@@ -1283,6 +1283,7 @@ function setLang(kode) {
   if (typeof rtGambarStatus === "function") rtGambarStatus();
   if (typeof skemaGambarStatus === "function") skemaGambarStatus();
   if (tampil("viewDocNum")) {
+    if (typeof dnMenu !== "undefined") dnMenu.gambar();
     if (typeof renderDocNumSubTabs === "function") renderDocNumSubTabs();
     if (typeof renderDocNumHistory === "function") renderDocNumHistory();
     if (typeof refreshDocNumPreview === "function" && typeof docNumActiveTab !== "undefined")

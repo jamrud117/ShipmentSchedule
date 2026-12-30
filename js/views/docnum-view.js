@@ -724,21 +724,6 @@ function dnTabAktifTerlihat(baris) {
   });
 }
 
-/* Baris tab JENIS dokumen (#docNumTabs) di ponsel juga digeser mendatar:
-   tab aktif di ujung kanan (PR, PO, Surat) -- dibuka dari tautan, sesudah
-   muat ulang, atau dari tombol "Buat PO dari PR Ini" -- ditengahkan lewat
-   scrollLeft barisnya sendiri (19 Des 2026; dulu tetap di luar layar). */
-function dnTabJenisTerlihat() {
-  requestAnimationFrame(() => {
-    const baris = document.getElementById("docNumTabs");
-    const aktif = baris && baris.querySelector(".docnum-tab.active");
-    if (!aktif || baris.scrollWidth <= baris.clientWidth) return;
-    const ra = aktif.getBoundingClientRect();
-    const rb = baris.getBoundingClientRect();
-    baris.scrollLeft += ra.left + ra.width / 2 - (rb.left + rb.width / 2);
-  });
-}
-
 /* Format invoice Local Sale: miliknya sendiri; belum pernah diatur = sama
    dengan Export yang berlaku. Mengubah format Export tidak ikut mengubahnya
    (formatNomorSimpan). */
@@ -3706,9 +3691,8 @@ function dnPrefetchLanjutan(total) {
   if (dnTabLainDiambil) return;
   dnTabLainDiambil = true;
   dnSaatSenggang(() => {
-    document.querySelectorAll("[data-docnum-tab]").forEach((tab) => {
-      const kunciTab = tab.dataset.docnumTab;
-      if (kunciTab !== docNumActiveTab && dnTabBoleh(kunciTab)) dnPrefetch(dnKeadaanTabBaru(kunciTab));
+    Object.keys(DN_MENU).forEach((tab) => {
+      if (tab !== docNumActiveTab && dnTabBoleh(tab)) dnPrefetch(dnKeadaanTabBaru(tab));
     });
   });
 }
@@ -4158,14 +4142,36 @@ $("#docNumHistory")?.addEventListener("click", (e) => {
 
 /* ---------- tab ---------- */
 
-function showDocNumTab(key) {
-  const tabs = document.querySelectorAll("[data-docnum-tab]");
-  const panels = document.querySelectorAll("[data-docnum-panel]");
-  if (!tabs.length) return;
+/* Jenis dokumennya sebagai menu kartu, seperti di Cek Dokumen
+   (ui/menu-kartu.js; 29 Des 2026). Dulu sederet tab yang di ponsel harus
+   digeser. Jenis yang tertutup bagi peran ini tidak ditampilkan. */
+const DN_MENU_KELOMPOK = { jual: ["Penjualan", "Sales"], beli: ["Pembelian", "Purchasing"], dana: ["Keuangan & Surat", "Finance & Letters"] };
+const DN_MENU = {
+  invoice: { kelompok: "jual", ikon: "bi-receipt", nama: ["Invoice", "Invoice"], ket: ["Export & Local Sale", "Export & Local Sale"] },
+  do: { kelompok: "jual", ikon: "bi-truck", nama: ["Delivery Order", "Delivery Order"], ket: ["Surat Jalan", "Delivery Note"] },
+  pr: { kelompok: "beli", ikon: "bi-clipboard-check", nama: ["PR", "PR"], ket: ["Purchase Request", "Purchase Request"] },
+  po: { kelompok: "beli", ikon: "bi-cart3", nama: ["PO", "PO"], ket: ["Purchase Order", "Purchase Order"] },
+  fund: { kelompok: "dana", ikon: "bi-cash-coin", nama: ["Pengajuan Dana", "Fund Request"], ket: ["Tagihan & Pajak", "Bills & Tax"] },
+  letter: { kelompok: "dana", ikon: "bi-envelope-paper", nama: ["Surat", "Letter"], ket: ["Bea Cukai & Umum", "Customs & General"] },
+};
+const dnMenu = menuKartu($("#docNumTabs"), {
+  kelompok: DN_MENU_KELOMPOK,
+  butir: DN_MENU,
+  data: "docnum-tab",
+  label: ["Jenis dokumen", "Document type"],
+  aktif: () => docNumActiveTab,
+  pilih: showDocNumTab,
+  boleh: dnTabBoleh,
+  // Jenis dokumen dipilih = mau mengisi: kursor langsung di isian kosong pertama
+  sesudahKlik: () => fokusIsianPertama(docNumPanelEl(docNumActiveTab)),
+});
+dnMenu.gambar();
 
-  // Kalau kunci tidak dikenal (mis. tab lama yang sudah dihapus) -- atau tertutup bagi peran ini (dnTabBoleh)
-  const known = Array.from(tabs).some((tab) => tab.dataset.docnumTab === key);
-  const active = known && dnTabBoleh(key) ? key : dnTabBawaan();
+function showDocNumTab(key) {
+  const panels = document.querySelectorAll("[data-docnum-panel]");
+
+  // Kunci tidak dikenal (mis. tab lama yang sudah dihapus), atau tertutup bagi peran ini
+  const active = dnTabBoleh(key) ? key : dnTabBawaan();
   /* Berpindah jenis dokumen menutup pop-up Ubah Isian yang masih
      terbuka (tanpa menyimpan) -- membiarkan dnEditingId hidup membuat
      simpanan berikutnya diam-diam menimpa nomor yang tadi dibuka. */
@@ -4195,11 +4201,7 @@ function showDocNumTab(key) {
        tidak sebanding dengan menggagalkan perpindahan tab. */
   }
 
-  tabs.forEach((tab) => {
-    tab.classList.toggle("active", tab.dataset.docnumTab === active);
-    tab.hidden = !dnTabBoleh(tab.dataset.docnumTab);
-  });
-  dnTabJenisTerlihat();
+  dnMenu.gambar();
   panels.forEach((p) =>
     p.classList.toggle("active", p.dataset.docnumPanel === active),
   );
@@ -4240,17 +4242,6 @@ function showDocNumTab(key) {
   docNumPage = 1;
   refreshDocNumPreview(active);
   renderDocNumHistory();
-}
-
-const docNumTabsEl = $("#docNumTabs");
-if (docNumTabsEl) {
-  docNumTabsEl.addEventListener("click", (e) => {
-    const btn = e.target.closest("[data-docnum-tab]");
-    if (!btn) return;
-    showDocNumTab(btn.dataset.docnumTab);
-    // Jenis dokumen dipilih = mau mengisi: kursor langsung di isian kosong pertama
-    fokusIsianPertama(docNumPanelEl(docNumActiveTab));
-  });
 }
 
 /* Mengubah tanggal berarti mengubah periode penomoran (bulan/tahun di

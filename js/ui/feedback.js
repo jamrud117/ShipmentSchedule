@@ -396,7 +396,11 @@ if ($("#confirmCancelBtn")) {
    field.tab = id tab-nya (tanpa itu: tab pertama), tabAwal = tab yang
    terbuka lebih dulu. Simpan membaca isian SEMUA tab, bukan hanya yang
    sedang terlihat. Kotaknya rata atas: tab-nya tidak berpindah tempat
-   walau tinggi isinya berbeda. Dipakai kotak HS Code (Detail | Tarif COO).
+   walau tinggi isinya berbeda. Dipakai kotak HS Code (Detail | Foto |
+   Tarif COO).
+
+   field.pengelola (type "berkas" & "foto"): memasang isinya sendiri di
+   wadahnya (pasang) dan menyerahkan nilainya saat Simpan (nilai).
 
    Galat boleh juga { galat, isian }: isian = key kotak yang salah -- tab-nya
    dibuka, kotaknya ditandai merah & difokus.
@@ -486,7 +490,8 @@ function showPrompt(opsi) {
       <div class="prompt-field"><span class="prompt-label">${escapeHtml(f.label)}</span>
         <dl class="dk-rincian" id="prompt_${f.key}" aria-live="polite"></dl></div>` : f.type === "sisip" ? `
       <div class="prompt-field" role="group" aria-labelledby="prompt_${f.key}_label"><span class="prompt-label" id="prompt_${f.key}_label">${escapeHtml(f.label)}</span>
-        <div class="prompt-sisip">${f.options.map((x) => `<button type="button" data-sisip="${escapeAttr(x.value)}" data-sisip-ke="${escapeAttr(f.ke)}"><code>${escapeHtml(x.value)}</code>${escapeHtml(x.label)}</button>`).join("")}</div></div>` : `
+        <div class="prompt-sisip">${f.options.map((x) => `<button type="button" data-sisip="${escapeAttr(x.value)}" data-sisip-ke="${escapeAttr(f.ke)}"><code>${escapeHtml(x.value)}</code>${escapeHtml(x.label)}</button>`).join("")}</div></div>` : f.type === "foto" ? `
+      <div class="prompt-field prompt-foto" id="prompt_${f.key}" role="group" aria-label="${escapeAttr(f.label)}"></div>` : `
       <div class="prompt-field${kelasLebar(f)}">
       ${
         f.type === "checks" && f.pilihSemua
@@ -552,9 +557,9 @@ function showPrompt(opsi) {
     : fields.map(isianHtml).join("");
   if (tabs.length) bukaTabPrompt(o.tabAwal || tabs[0].id);
 
-  // Lampiran: pengelolanya memasang daftar & pemilih berkasnya sendiri
+  // Lampiran & foto: pengelolanya memasang daftar & pemilih berkasnya sendiri
   fields.forEach((f) => {
-    if (f.type === "berkas" && f.pengelola) f.pengelola.pasang($("#prompt_" + f.key));
+    if (f.pengelola) f.pengelola.pasang($("#prompt_" + f.key));
   });
   fields.forEach((f) => {
     if (f.aksi) $(`#prompt_${f.key}_aksi`).addEventListener("click", f.aksi.onClick);
@@ -603,9 +608,9 @@ function showPrompt(opsi) {
 
   const bacaIsian = (f) => {
     if (/^(judul|teks|luaran|sisip)$/.test(f.type)) return undefined;
+    if (f.pengelola) return f.pengelola.nilai();
     const el = $("#prompt_" + f.key);
     if (f.type === "checks") return el ? [...el.querySelectorAll("input:checked:not([data-pilih-semua])")].map((c) => c.value) : [];
-    if (f.type === "berkas") return f.pengelola ? f.pengelola.nilai() : { lama: [], baru: [], dilepas: [] };
     if (f.type === "kartu") return el ? el.dataset.nilai : undefined;
     return el ? el.value : "";
   };
@@ -692,6 +697,11 @@ function aturPromptSibuk(sibuk, teks) {
   });
 }
 
+// Selama sibuk: tulisan di tombolnya diganti (mis. "Mengunggah foto 2/3…")
+function promptSibukTeks(teks) {
+  if (promptSibuk) $("#promptOk").lastChild.textContent = ` ${teks}`;
+}
+
 if (promptModalEl) {
   promptModalEl.addEventListener("shown.bs.modal", () => promptFokusAwal && promptFokusAwal());
   promptModalEl.addEventListener("hide.bs.modal", (e) => {
@@ -755,7 +765,7 @@ if (promptModalEl) {
     /* Tombol & kotak centang menjalankan dirinya sendiri: Enter di
        tombol lepas lampiran melepas lampiran itu, bukan menyimpan --
        dan Enter di tombol Batal membatalkan. */
-    if (e.target && e.target.closest && e.target.closest('button, a, input[type="checkbox"], .prompt-berkas')) return;
+    if (e.target && e.target.closest && e.target.closest('button, a, input[type="checkbox"], .prompt-berkas, .prompt-foto')) return;
     e.preventDefault();
     const isian = e.target && e.target.matches && e.target.matches(ISIAN_KETIK) ? e.target : null;
     const berikut = isian && !e.ctrlKey && !e.metaKey ? isianBerikutnya(isian, $("#promptFields")) : null;
@@ -771,19 +781,21 @@ if (promptModalEl) {
    setara dengan kotak yang sedang menunggu jawaban. Kotak berikutnya
    dinaikkan 20 tingkat per kotak yang masih terbuka, latarnya tepat di
    bawahnya (latar ditambahkan Bootstrap sesudah event ini, jadi
-   ditunggu satu microtask). */
+   ditunggu satu microtask). Panel detail jadwal (#detailSheet, 1060) ikut
+   dihitung: tanpa itu kotak yang dibuka dari dalamnya -- Dibutuhkan di
+   Pabrik -- tampil di belakangnya (29 Des 2026).
+
+   Elemen latar dipakai Bootstrap berulang kali untuk kotak yang sama:
+   tingkatnya selalu ditulis ulang. Yang tertinggal dari pembukaan
+   bertumpuk menutupi kotaknya sendiri saat nanti dibuka sendirian. */
 document.addEventListener("show.bs.modal", (e) => {
   const kotak = e.target;
-  const terbuka = [...document.querySelectorAll(".modal.show")].filter((m) => m !== kotak).length;
-  if (!terbuka) {
-    kotak.style.zIndex = "";
-    return;
-  }
-  const z = 1055 + 20 * terbuka;
-  kotak.style.zIndex = String(z);
+  const terbuka = [...document.querySelectorAll(".modal.show, #detailSheet.is-open")].filter((m) => m !== kotak).length;
+  const z = terbuka ? 1055 + 20 * terbuka : 0;
+  kotak.style.zIndex = z ? String(z) : "";
   Promise.resolve().then(() => {
-    const latar = document.querySelectorAll(".modal-backdrop");
-    if (latar.length) latar[latar.length - 1].style.zIndex = String(z - 5);
+    const latar = [...document.querySelectorAll(".modal-backdrop")].pop();
+    if (latar) latar.style.zIndex = z ? String(z - 5) : "";
   });
 });
 document.addEventListener("hidden.bs.modal", (e) => {

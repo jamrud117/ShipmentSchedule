@@ -34,6 +34,8 @@ const MODUL_TUNDA = [
   "js/ui/pilihan-tambah.js",
   "js/ui/pilih-pihak.js",
   "js/ui/jarak-pilihan.js",
+  // Menu pemilih jenis berbentuk kartu: Nomor Dokumen & Cek Dokumen
+  "js/ui/menu-kartu.js",
   "js/features/modal-fields.js",
   // Nama Shipper / Buyer / Customer & isian yang mengikutinya dari Master Data
   "js/features/pihak-jadwal.js",
@@ -141,6 +143,9 @@ const MODUL_TUNDA = [
   "js/features/fund-export-groupware.js",
   // Surat Bea Cukai: foto lampiran di Storage, isi & form, Word, unduh banyak surat sekaligus
   "js/features/zip.js",
+  // Memperkecil, menampilkan & melihat foto: dipakai foto surat dan foto barang HS Code
+  "js/features/foto.js",
+  "js/features/hs-foto.js",
   "js/features/surat-bc-foto.js",
   "js/features/surat-bc.js",
   "js/features/surat-bc-word.js",

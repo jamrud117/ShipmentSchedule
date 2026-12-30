@@ -342,6 +342,10 @@
 body:not(.punya-kerangka) .toast-stack {
   top: 12px;
 }
+/* Penampil foto terbuka: di bawah tombol-tombolnya */
+.foto-layar.show ~ .toast-stack {
+  top: 74px;
+}
 
 /* Kartu putih dengan rel warna jenis di kiri, lencana ikon bertinta,
    judul singkat + kalimatnya, tombol tutup, dan garis sisa waktu di
@@ -1800,8 +1804,444 @@ body:not(.punya-kerangka) .toast-stack {
 }
 
 /* ==================================================================
+   MENU KARTU (js/ui/menu-kartu.js): Cek Dokumen (#cekMenu) & Nomor
+   Dokumen (#docNumTabs)
+
+   Satu kartu per jenis, dikelompokkan. Semua kartu sama lebar (--n =
+   jumlah kartu satu kelompok, --kartu = kartu tersempit yang teksnya masih
+   utuh); kelompoknya turun baris utuh bila tempatnya sempit. Baris keduanya
+   keterangan jenisnya -- di Cek Dokumen berganti jadi hasilnya begitu
+   dokumennya diperiksa. Ponsel: hanya jenis yang dibuka yang tampak,
+   menekannya membuka daftarnya.
+================================================================== */
+.menu-kartu {
+  --kartu: 131px;
+  container-type: inline-size;
+  margin: 0 0 var(--sp-4);
+}
+#docNumTabs {
+  --kartu: 153px;
+}
+.menu-kartu-buka {
+  display: none;
+}
+.menu-kartu-daftar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+}
+.menu-kartu-grup {
+  flex: var(--n) 1 calc(var(--n) * var(--kartu) + (var(--n) - 1) * 8px);
+  min-width: 0;
+}
+.menu-kartu-judul {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 7px;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--pl-arus, var(--n-500));
+}
+.menu-kartu-judul::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--pl-garis, var(--n-200));
+}
+.menu-kartu-isi {
+  display: grid;
+  grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+  gap: 8px;
+}
+.menu-kartu-butir,
+.menu-kartu-buka {
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 9px;
+  border: 1px solid var(--pl-garis, var(--n-200));
+  border-radius: var(--r-lg);
+  background: var(--pl-permukaan, var(--surface));
+  color: var(--pl-navy, var(--tp-700));
+  text-align: left;
+  transition:
+    background-color 0.18s var(--pl-ease, ease),
+    border-color 0.18s var(--pl-ease, ease);
+}
+.menu-kartu-butir {
+  display: flex;
+}
+.menu-kartu-butir:hover:not(.active) {
+  border-color: var(--pl-navy-3, var(--n-300));
+  background: var(--pl-air-muda, var(--n-50));
+}
+.menu-kartu-butir:focus-visible,
+.menu-kartu-buka:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+.menu-kartu-ikon {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: var(--pl-kabut-2, var(--n-50));
+  font-size: 15px;
+}
+.menu-kartu-teks {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.menu-kartu-teks b,
+.menu-kartu-teks small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-kartu-teks b {
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.menu-kartu-teks small {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--pl-arus, var(--n-600));
+}
+.menu-kartu-teks small[class^="is-"] {
+  font-weight: 650;
+}
+.menu-kartu-teks .is-beda {
+  --di-navy: #ffb0a3;
+  color: var(--pl-merah, #b3261e);
+}
+.menu-kartu-teks .is-konfirmasi {
+  --di-navy: #ffc58a;
+  color: var(--pl-pemasok, #c2470f);
+}
+.menu-kartu-teks .is-cocok {
+  --di-navy: #8ee0b4;
+  color: var(--pl-hijau, #17734a);
+}
+/* Yang dibuka: navy penuh, sama dengan menu di sisi kiri; warna hasilnya lebih
+   terang (--di-navy). Mode gelap: kartunya terang, hasilnya warna tua. */
+.menu-kartu-butir.active {
+  border-color: transparent;
+  background: var(--pl-navy, var(--tp-700));
+  color: #fff;
+}
+.menu-kartu-butir.active .menu-kartu-ikon {
+  background: rgba(255, 255, 255, 0.14);
+}
+.menu-kartu-butir.active small {
+  color: inherit;
+  opacity: 0.86;
+}
+.menu-kartu-butir.active small[class^="is-"] {
+  color: var(--di-navy);
+  opacity: 1;
+}
+@media screen {
+  :root[data-tema="gelap"] .menu-kartu-butir.active {
+    color: #0b1d33;
+  }
+  :root[data-tema="gelap"] .menu-kartu-butir.active .menu-kartu-ikon {
+    background: rgba(11, 29, 51, 0.12);
+  }
+  :root[data-tema="gelap"] .menu-kartu-butir.active .is-beda {
+    --di-navy: #a3211a;
+  }
+  :root[data-tema="gelap"] .menu-kartu-butir.active .is-konfirmasi {
+    --di-navy: #a83c0b;
+  }
+  :root[data-tema="gelap"] .menu-kartu-butir.active .is-cocok {
+    --di-navy: #14683f;
+  }
+}
+/* Masih sebaris tetapi pas-pasan (layar ±1280px): dirapatkan sedikit */
+@container (min-width: 970px) and (max-width: 1063.98px) {
+  .menu-kartu-butir {
+    gap: 7px;
+    padding: 9px 7px;
+  }
+  .menu-kartu-ikon {
+    width: 28px;
+    height: 30px;
+  }
+  .menu-kartu-teks b {
+    font-size: 13px;
+  }
+  .menu-kartu-teks small {
+    font-size: 11px;
+  }
+}
+/* Nomor Dokumen di layar sedang: ketiga kelompoknya berdampingan, kartunya bertumpuk */
+@container (max-width: 969.98px) {
+  #docNumTabsDaftar:has(> :nth-child(3)) .menu-kartu-grup {
+    flex: 1 1 0;
+  }
+  #docNumTabsDaftar:has(> :nth-child(3)) .menu-kartu-isi {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 575.98px) {
+  /* Yang dibuka saja, daftarnya turun bila ditekan */
+  .menu-kartu {
+    margin-bottom: var(--sp-3);
+  }
+  .menu-kartu-buka {
+    display: flex;
+    width: 100%;
+  }
+  .menu-kartu-panah {
+    margin-left: auto;
+    padding: 0 4px;
+    transition: transform 0.18s var(--pl-ease, ease);
+  }
+  .menu-kartu.is-terbuka .menu-kartu-panah {
+    transform: rotate(180deg);
+  }
+  .menu-kartu-daftar {
+    display: none;
+  }
+  .menu-kartu.is-terbuka .menu-kartu-daftar {
+    display: grid;
+    margin-top: 12px;
+  }
+  .menu-kartu-isi {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* ==================================================================
+   PENAMPIL FOTO selayar penuh (js/features/foto.js)
+
+   Gelap di kedua tema: fotonya yang terang. Fotonya memenuhi panggung
+   (object-fit); diperbesar = seukuran aslinya dan panggungnya bisa digulir.
+================================================================== */
+.foto-layar {
+  background: #0a1422;
+}
+.foto-layar .modal-content {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: #eaf0f6;
+}
+.foto-kepala {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px 14px 26px;
+}
+.foto-judul {
+  flex: 1;
+  min-width: 0;
+}
+.foto-judul :is(h6, span) {
+  display: block;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.foto-judul h6 {
+  font-size: var(--t-lg);
+  font-weight: 700;
+  color: #fff;
+}
+.foto-judul span {
+  margin-top: 2px;
+  font-size: var(--t-sm);
+  font-variant-numeric: tabular-nums;
+  color: #a9b8c8;
+}
+.foto-tombol,
+.foto-geser {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+}
+.foto-tombol {
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.11);
+  font-size: var(--t-sm);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.foto-tombol:hover {
+  background: rgba(255, 255, 255, 0.22);
+}
+.foto-geser:hover {
+  background: rgba(10, 20, 34, 0.9);
+}
+.foto-tombol:disabled {
+  opacity: 0.55;
+}
+.foto-layar button:focus-visible {
+  outline: 2px solid var(--focus-ring-dark);
+  outline-offset: 2px;
+}
+.foto-tutup {
+  width: 38px;
+  padding: 0;
+  margin-left: 6px;
+}
+.foto-panggung {
+  position: relative;
+  display: flex;
+  min-height: 0;
+  padding: 0 76px 20px;
+  overflow: hidden;
+  touch-action: pan-y pinch-zoom;
+}
+.foto-panggung img {
+  width: 100%;
+  height: 100%;
+  margin: auto;
+  object-fit: scale-down;
+  cursor: zoom-in;
+  user-select: none;
+}
+.foto-panggung img:not([src]) {
+  visibility: hidden;
+}
+/* Gambar kecilnya dulu, selagi foto besarnya diunduh */
+.foto-panggung img.is-memuat {
+  object-fit: contain;
+  filter: blur(7px);
+  opacity: 0.75;
+}
+.foto-panggung.is-besar {
+  padding: 0;
+  overflow: auto;
+  touch-action: auto;
+}
+.foto-panggung.is-besar img {
+  flex: none;
+  height: auto;
+  max-width: none;
+  cursor: zoom-out;
+}
+.foto-pesan {
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  justify-items: center;
+  gap: 14px;
+  text-align: center;
+}
+.foto-pesan:not([hidden]) {
+  display: grid;
+}
+.foto-pesan p {
+  margin: 0;
+}
+/* Bisa berada di atas foto yang terang: beralas gelap sendiri */
+.foto-geser {
+  position: absolute;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  margin-top: -23px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 50%;
+  background: rgba(10, 20, 34, 0.62);
+  font-size: 1.15rem;
+}
+.foto-geser.is-kiri {
+  left: 16px;
+}
+.foto-geser.is-kanan {
+  right: 16px;
+}
+.foto-deret {
+  display: flex;
+  gap: 8px;
+  padding: 0 20px 18px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.foto-deret button {
+  position: relative;
+  flex: none;
+  width: 68px;
+  height: 51px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: var(--r-md);
+  background: rgba(255, 255, 255, 0.1);
+  opacity: 0.55;
+}
+.foto-deret button:first-child {
+  margin-left: auto;
+}
+.foto-deret button:last-child {
+  margin-right: auto;
+}
+.foto-deret button:hover {
+  opacity: 0.85;
+}
+.foto-deret button[aria-current="true"] {
+  opacity: 1;
+  box-shadow: inset 0 0 0 2px #fff;
+}
+.foto-deret img {
+  position: relative;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (max-width: 767.98px) {
+  .foto-kepala {
+    gap: 6px;
+    padding: 10px 10px 10px 16px;
+  }
+  .foto-tombol:not(#btnFotoLagi) {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    font-size: 1rem;
+  }
+  /* Diketuk = diperbesar, jadi tombolnya tidak perlu */
+  .foto-kepala :is(#btnFotoBesar, .foto-tombol span) {
+    display: none;
+  }
+  .foto-tutup {
+    margin-left: 0;
+  }
+  .foto-panggung {
+    padding: 0 0 14px;
+  }
+  .foto-geser.is-kiri {
+    left: 8px;
+  }
+  .foto-geser.is-kanan {
+    right: 8px;
+  }
+}
+
+/* ==================================================================
    SERET & LEPAS BERKAS KE SELURUH FORM (pasangZonaLepas, js/ui/dom.js)
-   Form jadwal, Pengajuan Dana & PO / PR: selagi berkas diseret di
+   Form jadwal, Pengajuan Dana, PO / PR & kotak HS Code: selagi berkas diseret di
    atasnya, seluruh form dibingkai + diberi selaput tipis, dan
    petunjuknya melayang di tengah layar (teks dari data-drop-teks, sudah
    dalam bahasa yang dipakai). Semuanya pointer-events: none -- sorotan

@@ -152,9 +152,9 @@ function unduhBerkas(isi, nama, jenis) {
   setTimeout(() => URL.revokeObjectURL(tautan.href), 1000);
 }
 // "HS CODE DDI 24 DEC 2026.xlsx": nama berkas dalam bahasa Inggris, seperti isinya
-function namaBerkasDdi(judul, iso) {
+function namaBerkasDdi(judul, iso, ekor = "xlsx") {
   const [tahun, bulan, tanggal] = iso.split("-");
-  return `${judul} DDI ${tanggal} ${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][bulan - 1]} ${tahun}.xlsx`;
+  return `${judul} DDI ${tanggal} ${["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"][bulan - 1]} ${tahun}.${ekor}`;
 }
 
 /* KOTAK JAM / BULAN: klik di mana saja membuka pemilih. <input type="date">

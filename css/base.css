@@ -43,7 +43,6 @@ html {
 .sheet-body,
 .cmdk-list,
 .sb-isi,
-.docnum-tabs,
 .dpb-tabs,
 .status-tab,
 .dr-langkah {
@@ -53,7 +52,6 @@ html {
 .sheet-body::-webkit-scrollbar,
 .cmdk-list::-webkit-scrollbar,
 .sb-isi::-webkit-scrollbar,
-.docnum-tabs::-webkit-scrollbar,
 .dpb-tabs::-webkit-scrollbar,
 .status-tab::-webkit-scrollbar,
 .dr-langkah::-webkit-scrollbar {

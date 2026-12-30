@@ -243,6 +243,30 @@ function buildDailyExportCopyRows(s, formatter) {
   return rows;
 }
 
+/* PERMINTAAN INSPEKSI: email ke Quality Team untuk satu kiriman IMPORT.
+   Tanggalnya In Factory (`factoryDate`); selama belum diisi memakai
+   Est. Delivery (`actual`) dan ditulis sebagai estimasi. */
+function buildInspectionRequestText(s) {
+  const daftarBarang = (s.items || [])
+    .map((it) => itemDisplayName(it))
+    .filter(Boolean);
+  if (!daftarBarang.length) return "";
+  return [
+    "Dear Quality Team,",
+    "",
+    "Mohon bantuannya untuk melakukan inspeksi kedatangan barang import berikut:",
+    "",
+    s.factoryDate
+      ? `Tanggal kedatangan : ${fmtDate(s.factoryDate)}`
+      : `Estimasi kedatangan : ${fmtDate(s.actual)}`,
+    `Nomor invoice : ${s.invoice || "-"}`,
+    "Nama barang :",
+    ...daftarBarang.map((nama) => `* ${nama}`),
+    "",
+    "Terima kasih atas bantuannya.",
+  ].join("\n");
+}
+
 /* INFO BARANG BARU — pesan siap kirim ke tim saat ada kiriman IMPORT
    baru, dibuat dari satu Card (bukan agregat seperti Report). Daftar
    barang ikut urutan Daftar Barang di Card itu, TANPA di-dedupe
@@ -543,6 +567,15 @@ const COPY_TEMPLATES = [
     // Sengaja tanpa `sheet` — bukan data tabel, tidak untuk Bulk Excel.
     getText: (s) => buildImportAnnouncementText(s),
     successMsg: () => t("v.template.info.barang.baru.berhasil.disalin.ke."),
+  },
+  {
+    id: "InspectionRequest",
+    get label() { return tt("Permintaan Inspeksi", "Inspection Request"); },
+    icon: "bi-file-earmark-text",
+    scope: "shipment",
+    modes: ["import"],
+    getText: (s) => buildInspectionRequestText(s),
+    successMsg: () => tt("Template Permintaan Inspeksi disalin.", "Inspection Request template copied."),
   },
   {
     id: "Report",

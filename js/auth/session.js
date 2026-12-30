@@ -412,12 +412,9 @@ function applyPermissions() {
   document.body.classList.toggle("hanya-popr", hanyaPoPr());
   // Form Surat Jalan tetap terbuka walau .is-viewer (auth.css)
   document.body.classList.toggle("boleh-sj", !boleh && bolehSj());
-  /* Tab Nomor Dokumen yang tertutup bagi peran ini (`docnum` di PERAN):
-     Finance hanya Invoice & Pengajuan Dana, Purchasing & Engineering hanya
-     PO & PR. Penegaknya dnTabBoleh (docnum-view.js). */
-  document.querySelectorAll("#docNumTabs [data-docnum-tab]").forEach((b) => {
-    b.hidden = !bolehBukaTabDocNum(b.dataset.docnumTab);
-  });
+  /* Menu jenis di Nomor Dokumen (modul tunda): hanya yang terbuka bagi peran
+     ini (`docnum` di PERAN; dnTabBoleh, docnum-view.js) */
+  if (typeof dnMenu !== "undefined") dnMenu.gambar();
   /* Halaman yang TERTUTUP untuk peran ini: body.tutup-<halaman>
      menyembunyikan tautannya (auth.css). Dari tabel PERAN, jadi peran
      baru tidak butuh aturan CSS baru. */

@@ -12,7 +12,8 @@
 
    UNDUH LAMPIRAN (cadanganLampiranUnduh): semua lampiran yang DIRUJUK
    data -- tahap Progres Dokumen & Dokumen Pelengkap jadwal, Bukti Bayar
-   Pengajuan Dana -- diunduh satu per satu lalu dikemas jadi satu .zip
+   Pengajuan Dana, foto surat bea cukai -- dan semua foto barang Database
+   HS Code (hs-foto.js) diunduh satu per satu lalu dikemas jadi satu .zip
    (tanpa kompresi: PDF & foto memang sudah terkompresi) berisi:
      manifest.json   path, nama, ukuran, jenis, SHA-256, dirujuk siapa;
                      juga lampiran yang dirujuk tapi TIDAK ADA di bucket
@@ -99,8 +100,9 @@ function clZipBaca(buf) {
 /* ---------------- lampiran yang dirujuk data ---------------- */
 
 /* Dari baris database (bentuk cadanganAmbilTabel): path -> { path, nama,
-   ukuran, tipe, dirujuk: [teks] }. */
-function clKumpulkanRujukan(jadwal, nomorDokumen) {
+   ukuran, tipe, dirujuk: [teks] }. fotoHs: berkas foto barang (hsFotoBerkas)
+   -- pemiliknya disebut nama berkasnya, bukan kolom di hs_code_master. */
+function clKumpulkanRujukan(jadwal, nomorDokumen, hsCode, fotoHs) {
   const peta = new Map();
   const tambah = (daftar, oleh) =>
     rapikanBerkas(daftar).forEach((b) => {
@@ -132,6 +134,8 @@ function clKumpulkanRujukan(jadwal, nomorDokumen) {
     // Foto lampiran Surat bea cukai (surat-bc-foto.js) -- di bucket yang sama
     if (Array.isArray(p.lampiran)) tambah(p.lampiran.map((l) => l && l.foto).filter((f) => f && f.path), [tt("Surat", "Letter"), r.doc_number].filter(Boolean).join(" "));
   });
+  const namaHs = new Map((hsCode || []).map((r) => [String(r.id), r.item_name]));
+  (fotoHs || []).forEach((f) => tambah([f], ["HS Code", namaHs.get(f.idHs)].filter(Boolean).join(" ")));
   return [...peta.values()].sort((a, b) => a.path.localeCompare(b.path));
 }
 
@@ -171,8 +175,8 @@ async function cadanganLampiranUnduh() {
   const ID = "btnCadanganLampiranUnduh";
   cadanganAturTombol(ID, true, tt("Mencari lampiran…", "Finding attachments…"));
   try {
-    const [jadwal, nomor] = await Promise.all([cadanganAmbilTabel("shipments"), cadanganAmbilTabel("document_numbers")]);
-    const daftar = clKumpulkanRujukan(jadwal || [], nomor || []);
+    const tabel = await Promise.all(["shipments", "document_numbers", "hs_code_master"].map((x) => cadanganAmbilTabel(x)));
+    const daftar = clKumpulkanRujukan(...tabel, await hsFotoBerkas());
     if (!daftar.length) {
       showToast(tt("Belum ada lampiran di data, jadi tidak ada yang perlu dicadangkan.", "The data has no attachments yet, so there is nothing to back up."), "info");
       return;

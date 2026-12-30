@@ -368,11 +368,7 @@ document.addEventListener("keydown", (e) => {
    ================================================================== */
 const TAB_PINTASAN = {
   schedule: { tombol: "#statusTab [data-status-tab]" },
-  docnum: {
-    tombol: "#docNumTabs [data-docnum-tab]",
-    // Purchasing / Engineering hanya PO & PR (tab lain disembunyikan auth.css)
-    boleh: (b) => (typeof dnTabBoleh === "function" ? dnTabBoleh(b.dataset.docnumTab) : true),
-  },
+  docnum: { tombol: "#docNumTabsDaftar [data-docnum-tab]" },
   form: { tombol: "#detailTabs [data-tab]" },
   checker: { tombol: "#cekMenuDaftar [data-cek-menu]" },
   master: { tombol: "#mdTabs [data-md-tab]" },
@@ -383,9 +379,7 @@ const TAB_PINTASAN = {
 function tabPintasanTombol(halaman) {
   const atur = TAB_PINTASAN[halaman];
   if (!atur) return [];
-  return [...document.querySelectorAll(atur.tombol)].filter(
-    (b) => !b.disabled && !b.closest("[hidden], .d-none") && (!atur.boleh || atur.boleh(b)),
-  );
+  return [...document.querySelectorAll(atur.tombol)].filter((b) => !b.disabled && !b.closest("[hidden], .d-none"));
 }
 
 // arah: 1 = berikutnya (PgDn), -1 = sebelumnya (PgUp). Mengembalikan tab yang dipilih, atau null.
