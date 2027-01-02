@@ -116,6 +116,7 @@
       <symbol id="ik-hscode" viewBox="0 0 24 24"><path d="M21 10V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l2-1.14" /> <path d="m7.5 4.27 9 5.15" /> <polyline points="3.29 7 12 12 20.71 7" /> <line x1="12" x2="12" y1="22" y2="12" /> <circle cx="18.5" cy="15.5" r="2.5" /> <path d="M20.27 17.27 22 19" /></symbol>
       <symbol id="ik-cek" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" /> <path d="M14 2v4a2 2 0 0 0 2 2h4" /> <path d="m9 15 2 2 4-4" /></symbol>
       <symbol id="ik-banding" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" /> <path d="m2 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z" /> <path d="M7 21h10" /> <path d="M12 3v18" /> <path d="M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2" /></symbol>
+      <symbol id="ik-kb" viewBox="0 0 24 24"><path d="M18 21V10a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v11" /> <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 1.132-1.803l7.95-3.974a2 2 0 0 1 1.837 0l7.948 3.974A2 2 0 0 1 22 8z" /> <path d="M6 13h12" /> <path d="M6 17h12" /></symbol>
       <symbol id="ik-hitung" viewBox="0 0 24 24"><rect width="16" height="20" x="4" y="2" rx="2" /> <path d="M8 6h8" /> <path d="M16 14v4" /> <path d="M16 10h.01" /> <path d="M12 10h.01" /> <path d="M8 10h.01" /> <path d="M12 14h.01" /> <path d="M8 14h.01" /> <path d="M12 18h.01" /> <path d="M8 18h.01" /></symbol>
       <symbol id="ik-masterlist" viewBox="0 0 24 24"><rect width="8" height="4" x="8" y="2" rx="1" ry="1" /> <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /> <path d="M12 11h4" /> <path d="M12 16h4" /> <path d="M8 11h.01" /> <path d="M8 16h.01" /></symbol>
       <symbol id="ik-master" viewBox="0 0 24 24"><path d="M15 13a3 3 0 1 0-6 0" /> <path d="M4 19.5v-15A2.5 2.5 0 0 1 6.5 2H19a1 1 0 0 1 1 1v18a1 1 0 0 1-1 1H6.5a1 1 0 0 1 0-5H20" /> <circle cx="12" cy="8" r="2" /></symbol>
@@ -519,6 +520,10 @@
           <a class="site-nav-link" href="#/banding" data-page="banding">
             <svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-banding"></use></svg><span data-i18n="nav.banding">Banding Quotation</span>
           </a>
+          <!-- Exim & petugas Bea Cukai; peran lain begitu modenya menyala (bolehBuka, session.js) -->
+          <a class="site-nav-link" href="#/kb" data-page="kb">
+            <svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-kb"></use></svg><span data-en="Bonded Zone">Kawasan Berikat</span>
+          </a>
           <a class="site-nav-link" href="#/hscode" data-page="hscode">
             <svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-hscode"></use></svg><span data-i18n="nav.hscode">HS Code</span>
           </a>
@@ -621,6 +626,10 @@
       </a>
       <a class="site-nav-link" href="#/cek" data-page="checker">
         <svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-cek"></use></svg><span data-i18n="nav.checker">Cek Dokumen</span>
+      </a>
+      <!-- Hanya petugas Bea Cukai, yang halamannya cuma ini (auth.css) -->
+      <a class="site-nav-link nav-bawah-kb" href="#/kb" data-page="kb">
+        <svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-kb"></use></svg><span data-en="Bonded Zone">Kawasan Berikat</span>
       </a>
       <button type="button" class="site-nav-link nav-bawah-lain" data-sb-buka aria-controls="appSidebar">
         <svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-menu"></use></svg><span data-en="More">Lainnya</span>
@@ -1092,16 +1101,9 @@
       </header>
 
       <main class="container page-main">
-        <nav class="cek-tabs" id="bqTabs" role="tablist" aria-label="Banding Quotation" data-en-aria="Compare Quotations">
-          <button type="button" class="cek-tab active" role="tab" id="bqTab-banding" data-bq-tab="banding" aria-selected="true" aria-controls="bqPane-banding">
-            <span class="cek-tab-text"><b data-en="Compare Quotations">Banding Quotation</b></span>
-          </button>
-          <button type="button" class="cek-tab" role="tab" id="bqTab-biaya" data-bq-tab="biaya" aria-selected="false" aria-controls="bqPane-biaya" tabindex="-1">
-            <span class="cek-tab-text"><b data-en="Cost Calculator">Hitung Biaya</b></span>
-          </button>
-        </nav>
+        <div class="menu-kartu" id="bqTabs"></div>
 
-        <div id="bqPane-banding" role="tabpanel" aria-labelledby="bqTab-banding">
+        <div id="bqPane-banding" role="tabpanel" aria-labelledby="bqTabs-banding">
         <section class="panel" id="bqPanelInvoice">
           <div class="panel-head">
             <h2>
@@ -1174,7 +1176,7 @@
         <!-- Tab HITUNG BIAYA: isian kirimannya di atas, biaya per pos di
              bawahnya. Isi dropdown, tabel & hasilnya digambar
              hitung-biaya-view.js; data-hb = nama isiannya (HB_ISIAN_AWAL). -->
-        <div id="bqPane-biaya" role="tabpanel" aria-labelledby="bqTab-biaya" hidden>
+        <div id="bqPane-biaya" role="tabpanel" aria-labelledby="bqTabs-biaya" hidden>
         <section class="panel">
           <div class="panel-head">
             <h2>
@@ -4483,6 +4485,25 @@ Kode Pos: 45193</textarea>
       </div>
     </div>
 
+    <!-- HALAMAN: KAWASAN BERIKAT (js/views/kb-view.js). Tab & isinya digambar
+         modulnya (MODUL_KB, core/modul.js), yang baru diunduh begitu halamannya dibuka -->
+    <div id="viewKb" class="d-none">
+      <header class="board">
+        <div class="container board-inner">
+          <div class="board-head">
+            <div>
+              <h1 class="board-title" data-en="Bonded Zone">Kawasan Berikat</h1>
+              <div class="board-sub" id="kbSub"></div>
+            </div>
+          </div>
+        </div>
+      </header>
+      <main class="container page-main">
+        <div class="menu-kartu" id="kbTabs"></div>
+        <div id="kbIsi" role="tabpanel"></div>
+      </main>
+    </div>
+
     <!-- HALAMAN: USER MANUAL (#/panduan), terbuka untuk semua peran. Isinya
          digambar views/panduan-view.js; teksnya tampil apa adanya, tanpa
          Title Case otomatis (data-tanpa-judul). -->
@@ -4848,6 +4869,12 @@ Kode Pos: 45193</textarea>
                   <option>USD</option>
                 </select>
               </div>
+              <!-- DOKUMEN PABEAN: baru tampil begitu perusahaannya Kawasan Berikat
+                   (segarkanBcForm, js/features/bc-jadwal.js) -->
+              <div class="s2 d-none" id="fJenisBcWrap">
+                <label class="form-label" for="fJenisBc" data-en="Customs Document">Dokumen Pabean</label>
+                <select class="form-select" id="fJenisBc"></select>
+              </div>
               <!-- Local Sale: No. Aju & No. SPPB BC 4.0 sebaris di bawah invoicenya
                    (terapkanJenisJualForm, js/features/jenis-jual.js) -->
               <div class="s4" id="fNoAjuKolom">
@@ -4990,7 +5017,7 @@ Kode Pos: 45193</textarea>
             </div>
           </div>
 
-          <div class="form-section-card form-section-card--ocean" id="fAngkutCard">
+          <div class="form-section-card form-section-card--ocean">
             <!-- Manifes BC 1.1 PDF -> Master B/L, No. Kontainer, No. Seal & Jenis Muatan (js/features/manifes-form.js) -->
             <div class="d-flex justify-content-between align-items-center mb-3">
               <div class="subsection-title">
@@ -5053,8 +5080,8 @@ Kode Pos: 45193</textarea>
               </div>
               <!-- Jenis Muatan, Kontainer, Seal & Tipe Kontainer hanya untuk
                    moda laut: disembunyikan dan dikosongkan saat moda udara
-                   (applyTransportLabels, modal-fields.js). Forwarder & PIC
-                   selalu berbagi satu baris (form.css). -->
+                   (applyTransportLabels, modal-fields.js): empat isian per
+                   baris, laut tiga baris dan udara dua. -->
               <div id="fMuatanWrap" data-khusus-ekspor>
                 <label class="form-label" for="fMuatan" data-i18n="f.jenis.muatan"
                   >Jenis Muatan</label
@@ -5109,6 +5136,18 @@ Kode Pos: 45193</textarea>
                 <input type="text" class="form-control" id="fVehicleNo" autocomplete="off"
                   placeholder="Nomor kendaraan / polisi" data-en-ph="Vehicle / plate number" />
                 <div class="form-text-note" id="fVehicleNoKet" role="status" data-en="Taken from the Delivery Note." hidden>Diambil dari Surat Jalan.</div>
+              </div>
+              <!-- Nama / nomor lain untuk pelayaran yang sama, dipakai Cek Dokumen
+                   (samaLewatAlias, core/data-pabean.js); labelnya applyTransportLabels -->
+              <div data-khusus-ekspor>
+                <label class="form-label" id="lblAliasVessel" for="fAliasVessel">Alias Voyager</label>
+                <input type="text" class="form-control" id="fAliasVessel" autocomplete="off"
+                  placeholder="Sama dengan aslinya" data-en-ph="Same as the original" />
+              </div>
+              <div data-khusus-ekspor>
+                <label class="form-label" id="lblAliasVoyage" for="fAliasVoyage">Alias Voyage</label>
+                <input type="text" class="form-control" id="fAliasVoyage" autocomplete="off"
+                  placeholder="Sama dengan aslinya" data-en-ph="Same as the original" />
               </div>
               <div id="fForwarderWrap">
                 <label class="form-label" for="fForwarder" data-i18n="f.nama.forwarder"
@@ -5867,6 +5906,8 @@ Kode Pos: 45193</textarea>
                 </div>
               </div>
               <!-- BM, PPN, PPH & PDRI (jumlah ketiganya) sebaris; cara hitungnya di tombol "?" judul bagian. Tarif BM per barang (Daftar Barang). -->
+              <!-- BC 2.3: yang ditangguhkan & tidak dipungut (segarkanBcForm) -->
+              <div class="s12 form-text-note fg-note" id="bcPungutanKet" role="status" hidden></div>
             </div>
           </div>
 
@@ -7001,6 +7042,8 @@ Kode Pos: 45193</textarea>
     <script src="js/core/data-pabean.js"></script>
     <script src="js/core/mapping.js"></script>
     <script src="js/core/customs.js"></script>
+    <!-- Kawasan Berikat: saklar, tanggal berlaku & dokumen pabean tiap jadwal -->
+    <script src="js/core/kawasan-berikat.js"></script>
     <script src="js/core/route-model.js"></script>
     <!-- MESIN PREDIKSI. Urutannya mengikuti ketergantungan: data dulu,
          lalu pemilih aturan, lalu lapis 0-4, lalu penerapan ke data. -->

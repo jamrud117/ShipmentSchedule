@@ -229,7 +229,37 @@ function tanggalResponNpe(respon) {
   return r ? excelValueToISODate(r["TANGGAL RESPON"]) : "";
 }
 
+/* DRAFT BC 2.3 (impor ke Kawasan Berikat). Lembar & kolomnya sama dengan
+   PIB; yang berbeda pihaknya (3 pengusaha Kawasan Berikat, 5 pemasok),
+   kantornya (KODE KANTOR = kantor pengawas, kantor bongkarnya kolom
+   sendiri), dan izinnya ikut jadi dokumen (920). Disamakan di buku
+   kerjanya, jadi pembaca & pemeriksaan PIB memakainya apa adanya.
+   true = BC 2.3; memanggilnya dua kali tidak mengubah apa pun lagi. */
+function samakanBc23(wb) {
+  const h = sheetRows(wb, "HEADER")[0] || {};
+  if (String(Number(excelStr(h["KODE DOKUMEN"])) || bcDariAju(h["NOMOR AJU"])) !== "23") return false;
+  const ubah = (nama, fn) => {
+    if (!wb.Sheets[nama]) return;
+    const [kepala = [], ...baris] = XLSX.utils.sheet_to_json(wb.Sheets[nama], { header: 1, defval: null });
+    const kolom = (k) => kepala.findIndex((x) => kunciKolomExcel(x) === k);
+    wb.Sheets[nama] = XLSX.utils.aoa_to_sheet([kepala].concat(fn(baris, kolom)));
+  };
+  ubah("HEADER", (baris, kolom) => {
+    const [kantor, bongkar] = [kolom("KODE KANTOR"), kolom("KODE KANTOR BONGKAR")];
+    if (kantor >= 0 && bongkar >= 0) baris.forEach((b) => (b[kantor] = b[bongkar] = b[bongkar] || b[kantor]));
+    return baris;
+  });
+  ubah("ENTITAS", (baris, kolom) => {
+    const kode = kolom("KODE ENTITAS");
+    const jadi = { 3: ["1"], 5: ["9", "10"] };
+    return baris.flatMap((b) => (jadi[excelStr(b[kode])] || [b[kode]]).map((k) => b.map((v, i) => (i === kode ? k : v))));
+  });
+  ubah("DOKUMEN", (baris, kolom) => baris.filter((b) => excelStr(b[kolom("KODE DOKUMEN")]) !== "920"));
+  return true;
+}
+
 function parseBcExcelWorkbook(wb) {
+  const bc23 = samakanBc23(wb);
   const notes = [];
   const header = sheetRows(wb, "HEADER")[0] || {};
   const respon = sheetRows(wb, "RESPON");
@@ -281,7 +311,7 @@ function parseBcExcelWorkbook(wb) {
   const modeHint =
     header["KODE JENIS EKSPOR"] != null
       ? "export"
-      : header["KODE JENIS IMPOR"] != null
+      : bc23 || header["KODE JENIS IMPOR"] != null
         ? "import"
         : "";
 

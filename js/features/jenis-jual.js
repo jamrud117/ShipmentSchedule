@@ -9,7 +9,7 @@
 
    Form Local Sale hanya memuat yang dipakai penjualan dalam negeri:
      - No. Aju, No. SPPB & tanggalnya: dokumen BC 4.0, karena customernya
-       di Kawasan Berikat (1 Jan 2027). Isian & kolom yang sama dengan No.
+       di Kawasan Berikat (1 Jan 2027; dokumen lainnya di bc-jadwal.js). Isian & kolom yang sama dengan No.
        PEB Export, berlabel lain, sebaris di bawah invoicenya;
      - isian khusus export ([data-khusus-ekspor]: B/L-AWB, kapal,
        kontainer, ...) dan tab Kepabeanan & Data PEB disembunyikan.
@@ -88,16 +88,17 @@ function terapkanJenisJualForm() {
   $("#lblParty").textContent = lbl.party;
   $("#lblDocNo").textContent = lbl.docNo;
   $("#lblDocDate").textContent = lbl.docDate;
-  $("#fDocNo").placeholder = lokal ? tt("Nomor SPPB BC 4.0", "BC 4.0 SPPB number") : ekspor ? tt("Nomor PEB", "PEB number") : t("ph.nomor.sppb");
-  $("#fNoAju").placeholder = lokal ? tt("Nomor aju BC 4.0", "BC 4.0 AJU number") : t("ph.nomor.aju");
+  // Local Sale: contohnya menyebut dokumennya (segarkanBcForm, bc-jadwal.js)
+  $("#fDocNo").placeholder = ekspor ? tt("Nomor PEB", "PEB number") : t("ph.nomor.sppb");
+  $("#fNoAju").placeholder = t("ph.nomor.aju");
   const aju = $("#fNoAjuKolom");
-  aju.className = lokal ? "s6" : "s4";
   const sesudahAju = $(lokal ? "#fDocNoKolom" : "#fAlamatPihakKolom");
-  if (aju.nextElementSibling !== sesudahAju) sesudahAju.before(aju);
+  if (aju.nextElementSibling !== sesudahAju) sesudahAju.before($("#fJenisBcWrap"), aju);
 
   $$("#viewForm [data-harga-mata]").forEach((el) => (el.textContent = judulHargaBarang(el.dataset.hargaMata)));
   applyTransportLabels();
   tulisJudulForm();
+  segarkanBcForm();
   syncFormStep();
 }
 

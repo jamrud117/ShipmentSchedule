@@ -431,7 +431,7 @@ function buildDeliverySchedule(s, ops, ctx) {
     const sesudah = advanceLeg(cur, ops.pibWait, "pibWait", ctx);
     langkah.push({
       key: "pibWait",
-      label: tt("Menunggu PIB diajukan (perkiraan)", "Waiting for the PIB to be filed (estimated)"),
+      label: tt(`Menunggu ${namaBc(bcJadwal(s))} diajukan (perkiraan)`, `Waiting for the ${namaBc(bcJadwal(s))} to be filed (estimated)`),
       days: ops.pibWait,
       unit: legUnitLabel("pibWait"),
       from: cur,
@@ -452,7 +452,7 @@ function buildDeliverySchedule(s, ops, ctx) {
       const m = (PREDICTION_CONFIG.milestones || []).find((x) => x.key === gk);
       langkah.push({
         key: "wait_" + gk,
-        label: tt("Menunggu ", "Waiting for ") + ((m && m.label) || gk),
+        label: tt("Menunggu ", "Waiting for ") + (m ? labelMilestone(m, s) : gk),
         days: null,
         from: cur,
         to: tgl,
@@ -699,7 +699,7 @@ function predictDelivery(src) {
     date: hasil.date,
     range: rentang,
     source: digeser ? "today" : sumber,
-    sourceLabel: (PREDICTION_SOURCE_LABEL[sumber] || sumber) + (digeser ? tt(", dihitung dari hari ini", ", counted from today") : ""),
+    sourceLabel: (PREDICTION_SOURCE_LABEL[sumber] || labelMilestone({ key: sumber, label: sumber }, s)) + (digeser ? tt(", dihitung dari hari ini", ", counted from today") : ""),
     confidence: predictionConfidencePercent({
       baseKey: baseKey,
       routeResolved: rute.routeResolved,

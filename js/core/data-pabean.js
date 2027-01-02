@@ -220,8 +220,17 @@ const DP_GRUP = [
     // Ditampilkan di tab Dokumen & Umum: di samping Invoice, jenis penjualan paling depan
     k: "dokumen", tab: "", judul: ["Dokumen", "Documents"], isian: [
       { k: "jenisJual", label: ["Jenis Penjualan", "Sales Type"], dok: "peb", jenis: "pilihan", pilihan: "jenisJual" },
+      // Kode dokumen yang dipilih sendiri; kosong = menurut setelan Kawasan Berikat (bcJadwal, core/kawasan-berikat.js)
+      { k: "jenisBc", label: ["Dokumen Pabean", "Customs Document"] },
       { k: "packingListNomor", label: ["No. Packing List", "Packing List No."] },
       { k: "packingListTanggal", label: ["Tanggal Packing List", "Packing List Date"], jenis: "tanggal" },
+    ],
+  },
+  {
+    // Di kartu Transportasi & Forwarder tab Dokumen & Umum (samaLewatAlias, di bawah)
+    k: "angkut", tab: "", judul: ["Transportasi", "Transport"], isian: [
+      { k: "aliasVessel", label: ["Alias Vessel", "Vessel Alias"] },
+      { k: "aliasVoyage", label: ["Alias Voyage", "Voyage Alias"] },
     ],
   },
 ];
@@ -394,6 +403,7 @@ function rapikanDataPabean(dp) {
     if (dpAda(v)) hasil[f.k] = v;
   }));
   if (hasil.jenisJual !== JUAL_LOKAL) delete hasil.jenisJual; // Export = tanpa isian
+  if (!BC_DOK[hasil.jenisBc]) delete hasil.jenisBc;
   const pihak = {};
   DP_PIHAK.forEach((p) => {
     const sumber = (d.pihak && d.pihak[p.k]) || {};
@@ -428,6 +438,31 @@ function rapikanDataPabeanBarang(dp) {
 }
 
 const adaDataPabean = (dp) => Object.keys(rapikanDataPabean(dp)).length > 0;
+
+/* ALIAS KAPAL. Satu pelayaran kadang bernomor voyage dua (KI80F0N = 2607N),
+   atau kapalnya bernama dua, dan tiap dokumen menulis yang berbeda. Isian
+   Alias di form jadwal membuat keduanya dianggap sama di semua pemeriksaan
+   Cek Dokumen; beberapa alias dipisah koma, dan di rute transit berlaku untuk
+   setiap kapalnya. Kosong = hanya nama aslinya. */
+const ALIAS_KAPAL = { vessel: "aliasVessel", voyage: "aliasVoyage" };
+const aliasKapal = (s, isian) => String(((s && s.dataPabean) || {})[ALIAS_KAPAL[isian]] || "").split(/\s*[,;]\s*/).filter(Boolean);
+/* Tulisan a & b berbeda: sama menurut alias jadwalnya? -> alias yang
+   menyamakannya, "" = tetap berbeda. `kunci` membakukan tulisannya. */
+function samaLewatAlias(s, isian, a, b, kunci) {
+  const alias = aliasKapal(s, isian);
+  if (!alias.length) return "";
+  // No. Flight jadwal boleh bertanggal: "GA880/04JUL" juga GA880
+  const asli = [s, ...routeStopList(s)].flatMap((x) => [x[isian], String(x[isian] || "").split("/")[0]]).map(kunci).filter(Boolean);
+  const cari = (v) => alias.find((x) => kunci(x) === kunci(v)) || "";
+  const dikenal = (v) => !!cari(v) || asli.includes(kunci(v));
+  return dikenal(a) && dikenal(b) ? cari(b) || cari(a) : "";
+}
+// Catatan baris pemeriksaannya: alias yang menyamakan (`lewat`), atau yang tercatat di jadwal bila tetap berbeda
+function catatanAlias(s, lewat) {
+  const daftar = lewat || aliasKapal(s, "vessel").concat(aliasKapal(s, "voyage"));
+  if (!daftar.length) return "";
+  return lewat ? tt(`Cocok dengan alias di jadwal: ${daftar.join(", ")}.`, `Matches the alias on the schedule: ${daftar.join(", ")}.`) : tt(`Alias di jadwal: ${daftar.join(", ")}.`, `Alias on the schedule: ${daftar.join(", ")}.`);
+}
 const adaDataPabeanBarang = (dp) => Object.keys(rapikanDataPabeanBarang(dp)).length > 0;
 
 /* NILAI BAWAAN PER BARANG. PIB: Metode Penentuan Nilai Pabean METODE 1
@@ -476,7 +511,7 @@ function gabungDataPabeanBarang(lama, baru) {
 }
 
 /* ---------------- NILAI BAWAAN ----------------
-   konteks: { mode, transport, party, pihak, lokal, riwayat }. Header per moda (laut /
+   konteks: { mode, transport, party, pihak, lokal, kb, riwayat }. Header per moda (laut /
    udara, impor / ekspor), pihak perusahaan, Transaksi: valuta USD &
    jenis transaksi LAI. Pengirim (impor) & pembeli (ekspor) bernama sama
    dengan Shipper / Buyer jadwal -- shipper impor yang dikenal
@@ -547,7 +582,8 @@ function dpBawaan(konteks) {
       Object.assign(d, udara
         ? { kantorMuat: "050100", pelabuhanEkspor: "IDCGK", kantorEkspor: "050100", jenisEkspor: "4", caraBayar: "14" }
         : { kantorMuat: "040300", pelabuhanEkspor: "IDTPP", kantorEkspor: "040300", jenisEkspor: "1", caraBayar: "9", keteranganBayar: "LAINNYA" });
-      Object.assign(d, { kategoriEkspor: "10", caraDagang: "15", komoditas: "2", barangKiriman: "T", curah: "2" });
+      // 41 - TPB DARI KAWASAN BERIKAT begitu perusahaannya Kawasan Berikat (konteks.kb), sebelumnya 10 - UMUM
+      Object.assign(d, { kategoriEkspor: k.kb ? "41" : "10", caraDagang: "15", komoditas: "2", barangKiriman: "T", curah: "2" });
     }
     // Bank Devisa Hasil Ekspor bawaan: TRANSAKSI_TUNAI (referensi bank CEISA, 18 Des 2026)
     d.bankDevisa = "TRANSAKSI_TUNAI";
@@ -656,7 +692,7 @@ function terapkanBawaan(dp, bawaanBaru, bawaanLama) {
    jadwal lewat fungsi-fungsi ini. `s` = jadwal, atau bentuk yang sama
    dari isian form (data-pabean-form.js). */
 
-const dpKonteksJadwal = (s) => ({ mode: s.mode, transport: s.transport, party: s.party, pihak: (s.dataPabean || {}).pihak, lokal: jadwalLokal(s) });
+const dpKonteksJadwal = (s) => ({ mode: s.mode, transport: s.transport, party: s.party, pihak: (s.dataPabean || {}).pihak, lokal: jadwalLokal(s), kb: kbBerlaku(kbTanggalPabean(s)) });
 // Data PIB/PEB yang berlaku: yang tersimpan, isian kosongnya diisi nilai bawaan
 const dpEfektif = (s) => terapkanBawaan(s.dataPabean, dpBawaan(dpKonteksJadwal(s)), null);
 
@@ -686,7 +722,7 @@ function dpNilaiHitung(s) {
   if (s.mode !== "export") {
     // Tarif per barang (item.dataPabean.tarifBm) menang; kolom jadwal lama hanya cadangan, 0 = tidak diisi (tarif-hs.js)
     const tarif = angka(s.tarif) || 5;
-    hasil.pungutan = hitungPungutanFasilitas(Object.assign({ items: s.items || [], freightUsd: freight, asuransiUsd: asuransi, ndpbm, tarifBm: tarif }, s.pungutanManual));
+    hasil.pungutan = hitungPungutanFasilitas(Object.assign({ items: s.items || [], freightUsd: freight, asuransiUsd: asuransi, ndpbm, tarifBm: tarif, kb: pakaiBc23(s) }, s.pungutanManual));
   }
   return hasil;
 }

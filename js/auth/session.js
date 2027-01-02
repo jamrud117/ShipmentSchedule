@@ -44,6 +44,15 @@ const authState = { user: null, profile: null, siap: false };
    hs-foto.js; kebijakan Storage di migration-foto-hs-semua-peran.sql) --
    karena itu "hscode" ada di daftar halaman setiap peran.
 
+     beacukai  -- (2 Jan 2027) petugas Bea Cukai / Pajak: hanya MELIHAT IT
+                  Inventory & dokumen BC di halaman Kawasan Berikat ("kb"),
+                  seperti kewajiban Pasal 19 PER-19/BC/2018. Jadwal, nomor
+                  dokumen, dana & harga tertutup, juga di database
+                  (boleh_baca_kb, migration-kawasan-berikat.sql).
+
+   "kb" sendiri tidak ditulis di daftar peran lain: ia terbuka untuk semuanya
+   begitu mode Kawasan Berikat menyala (bolehBuka).
+
    `docnum` = tab Nomor Dokumen yang terbuka bagi peran itu (tanpa isian
    = semua tab): Finance hanya Invoice & Pengajuan Dana, Purchasing,
    Engineering & PPIC hanya PR & PO. Tab yang tidak boleh DIAJUKAN peran itu
@@ -54,8 +63,9 @@ const authState = { user: null, profile: null, siap: false };
    form-router.js. "form" (tambah/ubah jadwal), "accounts", "checker"
    (Cek PIB/PEB -- memeriksa draft CEISA sebelum diajukan) dan "banding"
    (Banding Quotation -- harga semua vendor) adalah pekerjaan EXIM: tidak
-   pernah masuk daftar peran hanya-baca. "schedule" ada di SEMUA peran:
-   ke sanalah router melempar balik alamat yang tertutup. User Manual
+   pernah masuk daftar peran hanya-baca. "schedule" ada di semua peran
+   selain beacukai: ke sanalah router melempar balik alamat yang tertutup
+   (rumahPeran). User Manual
    terbuka untuk semua peran tanpa ditulis di sini (HALAMAN_SEMUA_PERAN).
 
    `ket` = keterangan di pemilih peran halaman Akun.
@@ -126,6 +136,12 @@ const PERAN = {
     aturTanggalPabrik: true,
     halaman: ["overview", "schedule", "hscode", "masterlist"],
     get ket() { return tt("hanya melihat; bisa mengisi Dibutuhkan di Pabrik", "view only; can set Needed at Factory"); },
+  },
+  beacukai: {
+    get label() { return tt("Bea Cukai", "Customs"); },
+    ubah: false,
+    halaman: ["kb"],
+    get ket() { return tt("petugas Bea Cukai: hanya melihat IT Inventory dan dokumen Kawasan Berikat", "customs officer: can only view IT Inventory and bonded zone documents"); },
   },
   /* BELUM DIAKTIFKAN: setiap akun baru (pemicu handle_new_user,
      migration-keamanan.sql) -- pendaftaran Supabase terbuka untuk umum,
@@ -206,11 +222,15 @@ const HALAMAN_SEMUA_PERAN = ["panduan"];
 /* Boleh MEMBUKA sebuah halaman? (membuka, bukan mengubah) */
 function bolehBuka(halaman) {
   if (HALAMAN_SEMUA_PERAN.includes(halaman)) return true;
+  if (halaman === "kb" && kbSetelan.aktif && peranSaya() !== "nonaktif") return true;
   const daftar = aturanPeran().halaman;
   // Sub-halaman ikut izin induknya (HALAMAN_INDUK, form-router.js): Name Plate = Nomor Dokumen
   const kunci = (typeof HALAMAN_INDUK !== "undefined" && HALAMAN_INDUK[halaman]) || halaman;
   return !daftar || daftar.indexOf(kunci) >= 0;
 }
+
+// Halaman utama peran ini: alamat kosong & alamat yang tertutup berakhir di sini
+const rumahPeran = () => (bolehBuka("schedule") ? "#/" : "#/kb");
 
 function currentRoleLabel() {
   if (!authState.profile) return "—";
@@ -605,6 +625,7 @@ async function handleLoginSubmit() {
   await loadShipments();
   routerSesudahMuat();
   if (typeof realtimeMulai === "function") realtimeMulai();
+  kbMuat(); // saklar Kawasan Berikat (core/kawasan-berikat.js)
   // Migrasi database yang belum dijalankan diketahui sebelum mengisi form (data/skema.js)
   if (typeof periksaSkemaDb === "function") periksaSkemaDb();
 }

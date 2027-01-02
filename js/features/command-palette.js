@@ -30,6 +30,7 @@ const CMDK_COMMANDS = [
   { type: "cmd", halaman: "masterlist", icon: "ik:masterlist", get title() { return tt("Buka Masterlist", "Open Masterlist"); }, get hint() { return tt("Kuota fasilitas Masterlist dan pemakaiannya", "Masterlist quota and how much is used"); }, run: () => (location.hash = "#/masterlist") },
   { type: "cmd", halaman: "banding", icon: "ik:banding", get title() { return tt("Banding Quotation", "Compare Quotations"); }, get hint() { return tt("Unggah invoice, lalu bandingkan tagihannya dengan vendor lain", "Upload an invoice and compare its charges with other vendors"); }, run: () => (location.hash = "#/banding") },
   { type: "cmd", halaman: "banding", icon: "ik:hitung", get title() { return tt("Hitung Biaya Import / Export", "Import / Export Cost Calculator"); }, get hint() { return tt("Freight, biaya lokal, dan pajak sebuah kiriman", "Freight, local charges and taxes of a shipment"); }, run: () => (location.hash = "#/banding/biaya") },
+  { type: "cmd", halaman: "kb", icon: "ik:kb", get title() { return tt("Buka Kawasan Berikat", "Open Bonded Zone"); }, get hint() { return tt("Dokumen BC, IT Inventory, dan koneksi CEISA", "BC documents, IT Inventory and the CEISA connection"); }, run: () => (location.hash = "#/kb") },
   { type: "cmd", halaman: "accounts", icon: "ik:akun", get title() { return tt("Kelola Akun", "Manage Accounts"); }, get hint() { return tt("Pengguna & peran", "Users & roles"); }, run: () => (location.hash = "#/akun") },
   { type: "cmd", halaman: "panduan", icon: "ik:panduan", get title() { return tt("Buka User Manual", "Open User Manual"); }, get hint() { return tt("Panduan memakai setiap halaman, langkah demi langkah", "How to use every page, step by step"); }, run: () => (location.hash = "#/panduan") },
   { type: "cmd", halaman: "schedule", icon: "ik:tukar", get title() { return tt("Ganti buku Import / Export", "Switch Import / Export book"); }, get hint() { return tt("Pindah antar mode", "Switch between modes"); }, run: () => switchMode(activeMode === "import" ? "export" : "import") },
@@ -334,6 +335,8 @@ document.addEventListener("keydown", (e) => {
      Form jadwal     Dokumen & Umum / Daftar Barang / Kepabeanan & Biaya /
                      Data PIB-PEB
      Cek Dokumen     PIB/PEB / BL/AWB / Manifes / COO / ISPM / ...
+     Banding         Banding Quotation / Hitung Biaya
+     Kawasan Berikat Kesiapan / Koneksi CEISA / Dokumen BC / IT Inventory
      Masterlist      Per baris / Per PIB
      User Manual     Bab demi bab
    Halaman tanpa deret tab tidak menahan tombolnya.
@@ -356,6 +359,8 @@ const TAB_PINTASAN = {
   docnum: { tombol: "#docNumTabsDaftar [data-docnum-tab]" },
   form: { tombol: "#detailTabs [data-tab]" },
   checker: { tombol: "#cekMenuDaftar [data-cek-menu]" },
+  banding: { tombol: "#bqTabsDaftar [data-bq-tab]" },
+  kb: { tombol: "#kbTabsDaftar [data-kb-tab]" },
   master: { tombol: "#mdTabs [data-md-tab]" },
   masterlist: { tombol: "#viewMasterlist .mst-seg [data-mst-tampilan]" },
   panduan: { tombol: "#viewPanduan .pd-menu-bab" },

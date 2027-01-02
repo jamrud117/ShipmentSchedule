@@ -131,6 +131,8 @@ const DOC_STEP_MANIFEST = {
    `perluDikejar`: billing yang belum dibayar jadi tugas di Ringkasan. */
 const DOC_STEP_BILLING = {
   key: "billing",
+  // BC 2.3 tidak menagih apa pun; penjualan dari Kawasan Berikat hanya BC 2.5 yang dibayar
+  berlaku: (s) => ["20", "25"].includes(bcJadwal(s)),
   label: "Billing",
   full: () => tt("Billing / bukti bayar", "Billing / proof of payment"),
   bisaDraft: true,
@@ -157,7 +159,8 @@ const DOC_STEP_BILLING = {
 /* SPJM — Surat Pemberitahuan Jalur Merah.
 
    Terbit hanya kalau PIB (Local Sale: BC 4.0) jatuh ke JALUR MERAH
-   (pemeriksaan fisik & dokumen), sebelum SPPB. Jalur lain tidak punya
+   (pemeriksaan fisik & dokumen), sebelum SPPB -- kecuali BC 2.3: di sana
+   sesudah SPPB, karena barangnya diperiksa di pabrik (docStepsForDasar). Jalur lain tidak punya
    tahap ini, jadi tahapnya BERSYARAT (`berlaku`, disaring docStepsFor()
    seperti Asuransi): muncul begitu jalur Merah dicatat di PIB / BC 4.0 /
    Billing / SPPB (docIsianJalur, jalurOf), hilang lagi kalau jalurnya
@@ -168,6 +171,17 @@ function pakaiSpjm(s) {
   return typeof jalurOf === "function" && jalurOf(s) === "merah";
 }
 const fullSppb = () => tt("Surat Persetujuan Pengeluaran Barang", "Goods Release Approval (SPPB)");
+/* SPPD -- hanya BC 2.3: barangnya sudah masuk & dibongkar di Kawasan Berikat.
+   Inilah yang menutup BC 2.3, bukan SPPB (izin keluar dari pelabuhan). */
+const DOC_STEP_SPPD = {
+  key: "sppd",
+  label: "SPPD",
+  full: () => tt("Selesai dibongkar di Kawasan Berikat (SPPD)", "Unloaded in the bonded zone (SPPD)"),
+  berlaku: pakaiBc23,
+  tanggalDokumen: true,
+};
+// Nama dokumen pabean jadwal itu sendiri: PIB / BC 2.3, BC 4.0 / BC 2.7 / BC 2.5 / BC 4.1
+const labelBcJadwal = (s) => namaBc(bcJadwal(s));
 const DOC_STEP_SPJM = {
   key: "spjm",
   label: "SPJM",
@@ -228,10 +242,18 @@ const DOC_STEPS_IMPORT = [
      halaman dimuat. Teks biasa -- termasuk hasil t() -- akan terkunci
      di bahasa saat itu, dan ganti bahasa tidak lagi mengubahnya.
      stepText() memanggil fungsinya saat ditampilkan. */
-  { key: "pib", label: "PIB", full: () => t("c.pemberitahuan.impor.barang"), bisaDraft: true, labelDraft: labelDraftPabean, labelAsli: labelAsliPabean },
+  {
+    key: "pib",
+    label: labelBcJadwal,
+    full: (s) => (pakaiBc23(s) ? `${ketBc("23")} (BC 2.3)` : t("c.pemberitahuan.impor.barang")),
+    bisaDraft: true,
+    labelDraft: labelDraftPabean,
+    labelAsli: labelAsliPabean,
+  },
   DOC_STEP_BILLING,
   DOC_STEP_SPJM,
   { key: "sppb", label: "SPPB", full: fullSppb },
+  DOC_STEP_SPPD,
 ];
 
 /* Export: tanpa E-COO (lihat DOC_STEP_ECOO). COO & Fumigasi sama-sama
@@ -278,6 +300,10 @@ const DOC_STEPS_EXPORT = [
      CI/PL -> DO -> BC 4.0 -> Diterima
      jalur merah (dicatat di BC 4.0): CI/PL -> DO -> BC 4.0 -> SPJM -> SPPB
 
+   Begitu kita sendiri Kawasan Berikat dokumennya milik kita & wajib: BC 2.7
+   (customer di Kawasan Berikat), BC 2.5 (selain itu, + Billing) atau BC 4.1
+   -- tahap yang sama, kunci tersimpannya tetap "bc40" (labelBcJadwal).
+
    Barang yang sudah diterima sebelum tahap BC 4.0 ada tidak mendadak jadi
    "belum lengkap": tahapnya baru tampil di sana begitu dicatat, atau begitu
    No. Aju / No. SPPB-nya diisi. */
@@ -291,8 +317,8 @@ const DOC_STEPS_LOKAL = [
   { key: "sj", label: "DO", full: () => tt("Surat Jalan (Delivery Order)", "Delivery Order") },
   {
     key: "bc40",
-    label: "BC 4.0",
-    full: () => tt("Pemasukan barang ke Kawasan Berikat (BC 4.0)", "Goods entering a bonded zone (BC 4.0)"),
+    label: labelBcJadwal,
+    full: (s) => (bcJadwal(s) === "40" ? tt("Pemasukan barang ke Kawasan Berikat (BC 4.0)", "Goods entering a bonded zone (BC 4.0)") : `${ketBc(bcJadwal(s))} (${labelBcJadwal(s)})`),
     berlaku: pakaiBc40,
     optional: true,
     bisaDraft: true,
@@ -300,6 +326,7 @@ const DOC_STEPS_LOKAL = [
     labelAsli: labelAsliPabean,
     tanggalDokumen: true,
   },
+  DOC_STEP_BILLING,
   DOC_STEP_SPJM,
   // tanggalDokumen: yang ditanyakan tanggal dokumennya; berSppb: bawaannya Tanggal SPPB jadwal
   { key: "sppb", label: "SPPB", full: fullSppb, berlaku: pakaiSpjm, tanggalDokumen: true, berSppb: true },
@@ -474,12 +501,20 @@ function petunjukFumigasi(s) {
 function docStepsForDasar(s) {
   if ((s && s.mode) === "export") return jadwalLokal(s) ? DOC_STEPS_LOKAL : DOC_STEPS_EXPORT;
 
-  const tanpaAta = DOC_STEPS_IMPORT.filter((x) => x.key !== "berth");
-  const ata = DOC_STEPS_IMPORT.find((x) => x.key === "berth");
-  const iSppb = tanpaAta.findIndex((x) => x.key === "sppb");
-  if (!ata || iSppb < 0) return DOC_STEPS_IMPORT;
-  return [...tanpaAta.slice(0, iSppb + 1), ata, ...tanpaAta.slice(iSppb + 1)];
+  return pakaiBc23(s) ? DOC_STEPS_URUT.bc23 : DOC_STEPS_URUT.pib;
 }
+/* Urutan gambar buku Import: kedatangan sesudah SPPB, dan di BC 2.3 SPJM
+   juga -- jalur merahnya diperiksa sesudah barang keluar dari pelabuhan. */
+const DOC_STEPS_URUT = (() => {
+  const geser = (daftar, kunci, sesudah) => {
+    const tahap = daftar.find((x) => x.key === kunci);
+    const sisa = daftar.filter((x) => x !== tahap);
+    sisa.splice(sisa.findIndex((x) => x.key === sesudah) + 1, 0, tahap);
+    return sisa;
+  };
+  const pib = geser(DOC_STEPS_IMPORT, "berth", "sppb");
+  return { pib, bc23: geser(pib, "spjm", "berth") };
+})();
 
 /* Kurir ekspres (FedEx/DHL/UPS — lihat isKurirEkspres() di bawah)
    tidak menerbitkan Manifest BC 1.1: proses kepabeanannya sendiri
@@ -862,18 +897,23 @@ const docHintDariAju = (st, s) =>
    clearance (PREDICTION_CONFIG.customsLanes) dan belajar per jalur.
 
    Local Sale: di BC 4.0 yang terdaftar saja, tanpa MITA; jalurnya
-   menentukan tahap sesudahnya (DOC_STEPS_LOKAL). */
+   menentukan tahap sesudahnya (DOC_STEPS_LOKAL). Dokumen Kawasan Berikat
+   lain pun hanya hijau atau merah. */
 function docIsianJalur(s, st) {
   const bc40 = st.key === "bc40";
-  const jalur = (PREDICTION_CONFIG.customsLanes || []).filter((l) => !(bc40 && l.key === "mita"));
+  const bc23 = pakaiBc23(s);
+  const nama = labelBcJadwal(s);
+  const jalur = (PREDICTION_CONFIG.customsLanes || []).filter((l) => !((bc40 || bc23) && l.key === "mita"));
   return {
     key: "jalur",
-    label: bc40 ? tt("Jalur BC 4.0", "BC 4.0 lane") : tt("Jalur PIB", "PIB lane"),
+    label: tt(`Jalur ${nama}`, `${nama} lane`),
     type: "select",
     value: jalurOf(s),
     options: [{ value: "", label: tt("Belum diketahui", "Not known yet") }, ...jalur.map((l) => ({ value: l.key, label: l.label }))],
     ck: bc40
       ? tt("Di Jalur Merah, tahap sesudahnya SPJM lalu SPPB. Selain itu langsung Diterima.", "On the Red Lane, the next steps are SPJM and then SPPB. Otherwise it goes straight to Received.")
+      : bc23
+      ? tt("Di Jalur Merah, barangnya diperiksa di pabrik. Ada tahap SPJM sebelum SPPD.", "On the Red Lane, the goods are inspected at the factory. There is an SPJM step before SPPD.")
       : tt(
           "Dipakai untuk memperkirakan lama proses sampai SPPB. Di Jalur Merah ada tahap SPJM sebelum SPPB.",
           "Used to estimate how long it takes until SPPB. The Red Lane has an SPJM step before SPPB.",
@@ -1239,8 +1279,8 @@ function progresDariDokumenPabean(parsed, mode) {
   else if (String(f.noAju || "").trim() && !nomorDaftar) out[tahapDok] = { date: sah(tanggalDariAju(f.noAju)) || hariIni, draft: true };
   if (mode === "import") {
     if (sah(p.sppb)) {
-      // SPPB terbit = billing sudah dibayar; tanggal bayarnya tidak ada di berkas -> tanggal SPPB
-      out.billing = { date: sah(p.billing) || p.sppb };
+      // SPPB terbit = billing sudah dibayar; tanggal bayarnya tidak ada di berkas -> tanggal SPPB. BC 2.3 tanpa billing
+      if (bcDariAju(f.noAju) !== "23") out.billing = { date: sah(p.billing) || p.sppb };
       out.sppb = { date: p.sppb };
     }
     if (sah(p.spjm)) out.spjm = { date: p.spjm };
@@ -1297,11 +1337,12 @@ function catatProgresImporForm(parsed) {
     else if (baru.jalur && !lama.jalur && !lama.draft) progresImporForm[k] = { ...lama, jalur: baru.jalur };
   });
   formDocProgress = progres;
-  const langkah = docStepsFor({ mode: activeMode, transport: $("#fTransport").value });
+  const kini = { mode: activeMode, transport: $("#fTransport").value, noAju: $("#fNoAju").value, dataPabean: draftDataPabean };
+  const langkah = docStepsFor(kini);
   const teks = berubah.map((k) => {
     const st = langkah.find((x) => x.key === k);
     const e = progres[k];
-    const nama = st ? stepText(st.label, { transport: $("#fTransport").value }) : k.toUpperCase();
+    const nama = st ? stepText(st.label, kini) : k.toUpperCase();
     const jalur = e.jalur ? jalurInfo(e.jalur) : null;
     // Tahap berkosakata sendiri: "Billing dibayar", bukan sekadar "Billing"
     const kata = !e.draft ? kataTahap(st, {}) : null;

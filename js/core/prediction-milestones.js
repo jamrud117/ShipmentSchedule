@@ -391,18 +391,21 @@ function highestMilestoneOf(s) {
 /* SISA MILESTONE yang belum dikonfirmasi, urut alur kepabeanan.
    Diminta tampil di layar: "apa lagi yang kurang". */
 
+// Nama milestone kiriman ini: dokumen pabeannya sendiri (PIB, atau BC 2.3 di Kawasan Berikat)
+const labelMilestone = (m, s) => (m.key === "pib" ? namaBc(bcJadwal(s)) : m.label);
+
 function remainingMilestonesOf(s) {
-  const urut = ["berth", "manifest", "pib", "billing", "sppb"];
+  // BC 2.3 tanpa Billing
+  const urut = ["berth", "manifest", "pib", ...(pakaiBc23(s) ? [] : ["billing"]), "sppb"];
   return urut
     .map((k) => (PREDICTION_CONFIG.milestones || []).find((m) => m.key === k))
     .filter(Boolean)
     .filter((m) => !milestoneDateOf(s, m.step))
-    .map((m) => ({ key: m.key, label: m.label }));
+    .map((m) => ({ key: m.key, label: labelMilestone(m, s) }));
 }
 const PREDICTION_SOURCE_LABEL = {
   get actual() { return tt("In Factory (Aktual)", "In Factory (Actual)"); },
-  sppb: "SPPB",
-  pib: "PIB",
+  sppb: "SPPB", // pib: nama dokumennya sendiri (labelMilestone)
   manifest: "Manifest",
   eta: "ETA",
   billing: "Billing BC 2.0",

@@ -880,66 +880,6 @@
 }
 
 /* ==================================================================
-   TAB DUA HALAMAN Banding Quotation (#bqTabs): rel kabut, yang aktif pil navy
-================================================================== */
-.cek-tabs {
-  display: flex;
-  gap: 4px;
-  margin: 0 0 var(--sp-4);
-  padding: 8px 10px;
-  border: 1px solid var(--pl-garis, var(--n-200));
-  border-radius: var(--pl-r-lembar, 14px);
-  background: var(--pl-kabut-2, var(--n-50));
-  overflow-x: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-}
-.cek-tabs::-webkit-scrollbar {
-  display: none;
-}
-.cek-tab {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  padding: 7px 15px;
-  border: 0;
-  border-radius: 9px;
-  background: transparent;
-  cursor: pointer;
-  transition:
-    background-color 0.18s var(--pl-ease, ease),
-    color 0.18s var(--pl-ease, ease);
-}
-.cek-tab-text b {
-  font-size: 13.5px;
-  font-weight: 650;
-  line-height: 1.25;
-  color: var(--pl-arus, var(--n-600));
-  white-space: nowrap;
-}
-.cek-tab:hover:not(.active) {
-  background: var(--pl-permukaan, var(--surface));
-}
-.cek-tab:hover:not(.active) .cek-tab-text b {
-  color: var(--pl-navy, var(--tp-700));
-}
-.cek-tab.active {
-  background: var(--pl-navy, var(--tp-700));
-}
-.cek-tab.active .cek-tab-text b {
-  color: #fff;
-}
-.cek-tab:focus-visible {
-  outline: 2px solid var(--focus-ring);
-  outline-offset: 2px;
-}
-@media screen {
-  :root[data-tema="gelap"] .cek-tab.active .cek-tab-text b {
-    color: #0b1d33;
-  }
-}
-
-/* ==================================================================
    PEMERIKSAAN SELAIN PIB/PEB (js/views/cek-dokumen-view.js)
 
    Kotak berkas tersusun ACUAN -> DIPERIKSA (sama dengan urutan kolom
@@ -1290,20 +1230,6 @@ tr:hover .cdv-pensil,
   }
 }
 @media (max-width: 575.98px) {
-  /* Rel tab mengisi lebar layar (yang tidak muat tetap bisa digeser) */
-  .cek-tabs {
-    gap: 2px;
-    margin-bottom: var(--sp-3);
-    padding: 5px;
-  }
-  .cek-tab {
-    flex: 1 0 auto;
-    justify-content: center;
-    padding: 7px 8px;
-  }
-  .cek-tab-text b {
-    font-size: 12.5px;
-  }
   .cdv-temuan {
     padding: 10px var(--sp-4) 12px;
   }

@@ -2,9 +2,9 @@
 
 /* ==================================================================
    MENU KARTU -- memilih jenis di kepala sebuah halaman: satu kartu per
-   jenis (ikon, nama, keterangan), dikelompokkan. Dipakai Cek Dokumen
-   (#cekMenu) & Nomor Dokumen (#docNumTabs), jadi keduanya selalu serupa.
-   Modul tunda.
+   jenis (ikon, nama, keterangan), dikelompokkan. Dipakai Nomor Dokumen
+   (#docNumTabs), Cek Dokumen (#cekMenu), Banding Quotation (#bqTabs) &
+   Kawasan Berikat (#kbTabs), jadi semuanya selalu serupa. Modul tunda.
 
    Semua kartu sama lebar; kelompoknya turun baris utuh bila tempatnya
    sempit. Di ponsel hanya jenis yang dibuka yang tampak: menekannya membuka
@@ -21,6 +21,8 @@
      pilih(k)     membuka jenis itu (menggambar ulang menunya lewat gambar());
                   jenis lain yang DIKLIK = satu langkah: Kembali pulang ke
                   jenis sebelumnya (jejakLangkah, ui/jejak.js)
+     alamat(k)    pengganti pilih(k) bila tiap jenis punya alamat sendiri:
+                  router yang membuka halamannya & mencatat langkahnya
      boleh(k)     (pilihan) false = kartunya tidak ditampilkan (hak akses)
      tanda(k)     (pilihan) { kelas, teks } pengganti keterangannya, atau null
      panel(k)     (pilihan) id panel yang dibukanya
@@ -66,7 +68,8 @@ function menuKartu(wadah, opsi) {
     // Di ponsel daftarnya tertutup lagi sesudah memilih: fokusnya ke tombol pembukanya
     const tujuan = terbuka() ? "Buka" : `-${k}`;
     buka(false);
-    if (diklik && k !== opsi.aktif()) jejakLangkah(() => opsi.pilih(k));
+    if (opsi.alamat) location.hash = opsi.alamat(k);
+    else if (diklik && k !== opsi.aktif()) jejakLangkah(() => opsi.pilih(k));
     else opsi.pilih(k);
     if (diklik && opsi.sesudahKlik) opsi.sesudahKlik();
     else el(tujuan).focus();

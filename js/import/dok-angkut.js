@@ -785,9 +785,19 @@ function dkBl(doc) {
 function dkKapal(teks) {
   const s = dkTeks(teks).toUpperCase().replace(/^BY\s+/, "");
   if (!s || s.length > 48 || /SAME AS|CONSIGNEE|FREIGHT|SAID|CONTAIN|ORDER|WEIGHT|ATTN|TEL|FAX/.test(s)) return null;
-  const m = /^([A-Z][A-Z0-9 .'-]{2,38}?)\s*(?:\/\s*|\bV(?:OY)?\.?\s*|\s)([0-9]{2,4}[A-Z]{1,2}|[A-Z]{1,3}[0-9]{2,4}[A-Z]?|[0-9]{3,4}|[A-Z0-9]{2,3}\d{2,3}[A-Z0-9]{1,3})$/.exec(s);
+  const m = /^([A-Z][A-Z0-9 .'-]{2,38}?)\s*(?:\/\s*|\bV(?:OY(?:AGE)?)?\.?\s*|\s)([0-9]{2,4}[A-Z]{1,2}|[A-Z]{1,3}[0-9]{2,4}[A-Z]?|[0-9]{3,4}|[A-Z0-9]{2,3}\d{2,3}[A-Z0-9]{1,3})$/.exec(s);
   if (!m || !/[A-Z]{3,}/.test(m[1]) || /\d{5,}/.test(s)) return null;
   return { nama: dkTeks(m[1]).replace(/[\s/.-]+$/, ""), voyage: m[2], teks: s };
+}
+
+/* Isi kotak yang memang berjudul kapal: nomor voyage yang bentuknya tidak biasa
+   pun dipisah dari namanya ("CMA CGM TITAN / 0BXK4N1MA", "... 0HX4KN"), bukan
+   ikut jadi nama kapal. Tanpa nomor: namanya saja. "GA880/04JUL" = tanggal. */
+function dkKapalBerlabel(teks) {
+  const s = dkTeks(teks).replace(/[\s/]+$/, "");
+  const m = /^(.*[A-Z]{3}.*?)(\s*\/\s*|\s+V(?:OY(?:AGE)?)?\b[\s.]*|\s+)([A-Z0-9-]{3,12})$/i.exec(s);
+  const voyage = m && /\d/.test(m[3]) && !/^\d{1,2}-?[A-Z]{3}(?:-?\d{2,4})?$/i.test(m[3]) && (/\S/.test(m[2]) || (/[A-Z]/i.test(m[3]) && m[3].length > 4)) ? m[3] : "";
+  return dkKapal(s) || { nama: voyage ? m[1] : s, voyage, teks: s };
 }
 
 /* Kolom muatan B/L: merek (kiri) & uraian (tengah) di halaman 1 di bawah
@@ -1101,7 +1111,7 @@ function dkCoo(doc) {
     if (d) f.berangkat = F("3. Departure Date")(d.iso, berangkat[1]);
   }
   const kapal = /Vessel'?s?\s*name\s*\/?\s*Aircraft\s*(?:etc\.?)?\s*:?\s*([^\n]+)/i.exec(k3);
-  if (kapal && dkTeks(kapal[1])) f.kapal = F("3. Vessel's name/Aircraft")(dkKapal(kapal[1]) || { nama: dkTeks(kapal[1]), voyage: "", teks: dkTeks(kapal[1]) }, kapal[1]);
+  if (kapal && dkTeks(kapal[1])) f.kapal = F("3. Vessel's name/Aircraft")(dkKapalBerlabel(kapal[1]), kapal[1]);
   const pelabuhan = /Port\s*of\s*Discharge\s*:?\s*([^\n]+)/i.exec(k3);
   if (pelabuhan && dkTeks(pelabuhan[1])) f.pod = F("3. Port of Discharge")(dkTempat(pelabuhan[1], "laut") || { teks: dkTeks(pelabuhan[1]), kode: "", nama: dkTeks(pelabuhan[1]) }, pelabuhan[1]);
   const muat = /Port\s*of\s*(?:Loading|Shipment)\s*:?\s*([^\n]+)/i.exec(k3);
@@ -1310,7 +1320,7 @@ function dkEcoo(doc) {
   const brgkt = dkTanggal(nilai(/^Date\s+of\s+Departure$/i));
   if (brgkt) f.berangkat = F("Date of Departure")(brgkt.iso, brgkt.mentah);
   const kapal = tanpaStrip(nilai(/^Vessel\s+Name$/i));
-  if (kapal) f.kapal = F("Vessel Name")(dkKapal(kapal) || { nama: kapal, voyage: "", teks: kapal }, kapal);
+  if (kapal) f.kapal = F("Vessel Name")(dkKapalBerlabel(kapal), kapal);
   // Tagihan pihak ketiga: "Invoice Party" & "Invoice Country" terisi
   const pihakTagih = tanpaStrip(nilai(/^Invoice\s+Party$/i));
   const negaraTagih = tanpaStrip(nilai(/^Invoice\s+Country$/i));
@@ -1467,7 +1477,7 @@ function dkAsuransi(doc) {
   const klausul = hal.sel.filter((c) => /^[A-Z]{3}\d{3}\s+\S/.test(c.teks)).map((c) => c.teks);
   if (klausul.length) f.klausul = F("Conditions")(klausul, klausul.join("\n"));
   const kapal = diBawah(/^Vessel\s*\/\s*Aircraft/i, 1)[0];
-  if (kapal) f.kapal = F("Vessel/Aircraft")(dkKapal(kapal.teks) || { nama: kapal.teks, voyage: "", teks: kapal.teks }, kapal.teks);
+  if (kapal) f.kapal = F("Vessel/Aircraft")(dkKapalBerlabel(kapal.teks), kapal.teks);
   const berangkat = diBawah(/Sailing\s*\/\s*Departure/i, 1)[0];
   const tgl = berangkat && dkTanggal(berangkat.teks);
   if (tgl) f.berangkat = F("Sailing/Departure on or about")(tgl.iso, berangkat.teks);

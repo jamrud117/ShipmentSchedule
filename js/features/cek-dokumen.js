@@ -203,11 +203,34 @@ const cdTampilTempat = (e) => (!e ? "" : e.kode && e.teks && cdAlnum(e.teks) !==
 function cdKapal(v) {
   if (!v) return null;
   if (typeof v === "object") return v.nama || v.voyage ? v : null;
-  return (typeof dkKapal === "function" && dkKapal(String(v))) || { nama: cdTeks(v), voyage: "", teks: cdTeks(v) };
+  return dkKapalBerlabel(v);
 }
 const cdKunciKapal = (s) => cdAlnum(s).replace(/^MV|^MV\./, "");
 const cdKunciVoy = (s) => cdAlnum(s).replace(/^([A-Z]*)0+(?=\d)/, "$1");
 const cdTampilKapal = (k) => (!k ? "" : [k.nama, k.voyage].filter(Boolean).join(" / "));
+/* SARANA ANGKUT dua dokumen: tiap [isian, a, b] ("vessel" / "voyage") sama
+   tulisannya, atau sama menurut alias di jadwal terkaitnya (samaLewatAlias,
+   core/data-pabean.js). `catatan` = kalimat atau fungsi dari isian yang
+   berbeda. usulAlias = yang ditawarkan tombol Tambah Alias di barisnya
+   (cekAliasHtml, cek-jadwal.js). */
+const CD_KUNCI_SARANA = { vessel: cdKunciKapal, voyage: cdKunciVoy };
+function cdBandingSarana(s, pasangan, catatan, st) {
+  const hasil = pasangan
+    .filter(([isian, a, b]) => CD_KUNCI_SARANA[isian](a) !== CD_KUNCI_SARANA[isian](b))
+    .map(([isian, a, b]) => ({ isian, nilai: [a, b], alias: samaLewatAlias(s, isian, a, b, CD_KUNCI_SARANA[isian]) }));
+  const beda = hasil.filter((x) => !x.alias);
+  if (!beda.length) return { status: CD_ST.COCOK, catatan: hasil.length ? catatanAlias(s, hasil.map((x) => x.alias)) : "" };
+  const teks = typeof catatan === "function" ? catatan(beda.map((x) => x.isian)) : catatan;
+  return { status: st || CD_ST.BEDA, catatan: [teks, catatanAlias(s)].filter(Boolean).join(" "), usulAlias: Object.fromEntries(beda.map((x) => [x.isian, x.nilai])) };
+}
+// Nama kapal & voyage sekaligus; voyage yang tidak ditulis salah satunya tidak dipersoalkan
+function cdBandingKapal(s, a, b) {
+  const voy = !!a.voyage && !!b.voyage;
+  return cdBandingSarana(s, [["vessel", a.nama, b.nama], ...(voy ? [["voyage", a.voyage, b.voyage]] : [])], (beda) =>
+    beda.length > 1 ? tt("Nama kapal dan voyage berbeda.", "Both the vessel name and the voyage differ.")
+      : beda[0] === "voyage" ? tt("Nama kapal sama, voyage berbeda.", "Same vessel, different voyage.")
+        : voy ? tt("Voyage sama, nama kapal berbeda.", "Same voyage, different vessel name.") : tt("Nama kapal berbeda.", "Different vessel name."));
+}
 
 /* HS: digit; cocok pada awalan sepanjang kode terpendek (min. 4 digit) */
 const cdHsDigit = (s) => String(s || "").replace(/\D/g, "");
@@ -394,6 +417,7 @@ function cdBaris(ctx, d) {
     if (ctx.namaAcuanDok) baris.catatan = [baris.catatan, tt(`Tidak ditulis di ${ctx.namaAcuanDok}, jadi dibandingkan dengan jadwal.`, `Not on the ${ctx.namaAcuanDok}, so it is compared with the schedule.`)].filter(Boolean).join(" ");
   }
   if (hasil.selisih != null) baris.selisih = hasil.selisih;
+  if (hasil.usulAlias) baris.usulAlias = hasil.usulAlias;
   if (baris.kiri.manual || baris.kanan.manual) baris.manual = true;
   return baris;
 }
@@ -751,17 +775,11 @@ function cdCekAngkut(ctx) {
   // PENGANGKUTAN
   if (awb) {
     tambah({ seksi: "ANGKUT", kunci: "penerbangan", label: tt("Penerbangan", "Flight"), kiri: cdAtau({ v: C.kapal, s: sC("Vessel/Flight") }, J.penerbangan), kanan: A.penerbangan ? { v: A.penerbangan.v.no, s: A.penerbangan.s } : null,
-      banding: (a, b) => ({ status: cdKunciVoy(a).includes(cdKunciVoy(b)) || cdKunciVoy(b).includes(cdKunciVoy(a)) ? CD_ST.COCOK : CD_ST.BEDA }),
+      banding: (a, b) => (cdKunciVoy(a).includes(cdKunciVoy(b)) || cdKunciVoy(b).includes(cdKunciVoy(a)) ? { status: CD_ST.COCOK } : cdBandingSarana(ctx.jadwal, [["voyage", a, b]])),
       kosongKiri: tt("CIPL tidak mencantumkan nomor penerbangan.", "The CIPL states no flight number.") });
   } else {
     tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Kapal / Voyage", "Vessel / Voyage"), kiri: cdAtau({ v: cdKapal(C.kapal), s: sC("Vessel/Flight") }, J.kapal), kanan: A.kapal, urai: (v) => cdKapal(v), tampil: cdTampilKapal,
-      banding: (a, b) => {
-        const nama = cdKunciKapal(a.nama) === cdKunciKapal(b.nama);
-        const voy = !a.voyage || !b.voyage || cdKunciVoy(a.voyage) === cdKunciVoy(b.voyage);
-        if (nama && voy) return { status: CD_ST.COCOK };
-        if (!nama && !voy) return { status: CD_ST.BEDA, catatan: tt("Nama kapal dan voyage berbeda.", "Both the vessel name and the voyage differ.") };
-        return { status: CD_ST.BEDA, catatan: nama ? tt("Nama kapal sama, voyage berbeda.", "Same vessel, different voyage.") : tt("Voyage sama, nama kapal berbeda.", "Same voyage, different vessel name.") };
-      },
+      banding: (a, b) => cdBandingKapal(ctx.jadwal, a, b),
       kosongKiri: tt("CIPL tidak mencantumkan kapal.", "The CIPL states no vessel.") });
   }
   const moda = awb ? "udara" : "laut";
@@ -1142,16 +1160,16 @@ function cdCekManifest(ctx) {
       banding: (a, b) => {
         if (cdKunciVoy(a) === cdKunciVoy(b)) return { status: CD_ST.COCOK };
         if (/^[A-Z0-9]{2}$/.test(cdAlnum(b)) && cdAlnum(a).startsWith(cdAlnum(b))) return { status: CD_ST.KONFIRMASI, catatan: tt(`Manifes hanya menulis kode maskapai ${b}. Nomor penerbangan di AWB: ${a}.`, `The manifest only states the airline code ${b}. The flight number on the AWB: ${a}.`) };
-        return { status: CD_ST.BEDA };
+        return cdBandingSarana(ctx.jadwal, [["voyage", a, b]]);
       } });
   } else {
     // Tanpa kapal di B/L: kapal jadwal -- inward = yang TIBA di Indonesia (kartu Transit terakhir)
     const kapalJ = arahHarap === "INWARD" ? J.kapalTiba : J.kapal;
     const dariKapalJ = (k) => (kapalJ && kapalJ.v[k] ? { v: kapalJ.v[k], s: kapalJ.s, dariJadwal: true } : null);
     tambah({ seksi: "ANGKUT", kunci: "sarana", label: tt("Nama Kapal", "Vessel Name"), kiri: A.kapal ? { v: A.kapal.v.nama, s: A.kapal.s } : dariKapalJ("nama"), kanan: M.sarana,
-      banding: (a, b) => ({ status: cdKunciKapal(a) === cdKunciKapal(b) ? CD_ST.COCOK : CD_ST.BEDA }) });
+      banding: (a, b) => cdBandingSarana(ctx.jadwal, [["vessel", a, b]]) });
     tambah({ seksi: "ANGKUT", kunci: "voyage", label: "Voyage", kiri: A.kapal ? { v: A.kapal.v.voyage, s: A.kapal.s } : dariKapalJ("voyage"), kanan: M.voyage,
-      banding: (a, b) => (cdKunciVoy(a) === cdKunciVoy(b) ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA, catatan: tt("Voyage manifes berbeda dengan B/L.", "The manifest voyage differs from the B/L.") }) });
+      banding: (a, b) => cdBandingSarana(ctx.jadwal, [["voyage", a, b]], tt("Voyage manifes berbeda dengan B/L.", "The manifest voyage differs from the B/L.")) });
   }
   if (M.motherVessel && M.sarana && cdKunciKapal(M.motherVessel.v.nama) !== cdKunciKapal(M.sarana.v)) {
     tambah({ seksi: "INFO", kunci: "motherVessel", label: "Mother Vessel", kiri: null, kanan: { v: cdTampilKapal(M.motherVessel.v), s: M.motherVessel.s }, bisaUbah: false, kosongKiri: tt("Hanya di manifes.", "Only on the manifest.") });
@@ -1369,11 +1387,8 @@ function cdCekCoo(ctx) {
   tambah({ seksi: "ANGKUT", kunci: "berangkat", label: tt("Tanggal Berangkat (Kotak 3)", "Departure Date (Box 3)"), kiri: kiriBerangkat, kanan: K.berangkat, urai: cdUraiTanggal, tampil: cdTgl,
     banding: (a, b) => (a === b ? { status: CD_ST.COCOK } : tglA ? CD_BANDING.tanggal(a, b) : { status: CD_ST.KONFIRMASI, catatan: kiriBerangkat && kiriBerangkat.dariJadwal ? tt("Dibandingkan dengan ETD jadwal. Periksa lagi dengan B/L.", "Compared with the schedule's ETD. Check it against the B/L.") : tt("Dibandingkan dengan tanggal berangkat di CIPL, yang masih perkiraan. Periksa lagi dengan B/L.", "Compared with the CIPL's departure date, which is an estimate. Check it against the B/L.") }) });
   tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Kapal / Pesawat (Kotak 3)", "Vessel / Aircraft (Box 3)"), kiri: awb ? (A.penerbangan ? { v: { nama: (A.maskapai && A.maskapai.v.nama) || "", voyage: A.penerbangan.v.no }, s: A.penerbangan.s } : J.sarana) : A.kapal || (C.kapal ? { v: cdKapal(C.kapal), s: sC("Vessel/Flight") } : null) || J.sarana, kanan: K.kapal, urai: (v) => cdKapal(v), tampil: cdTampilKapal,
-    banding: (a, b) => {
-      const nama = cdKunciKapal(a.nama) === cdKunciKapal(b.nama) || (awb && cdKunciVoy(b.teks || b.nama || "").includes(cdKunciVoy(a.voyage)));
-      const voy = !a.voyage || !b.voyage || cdKunciVoy(a.voyage) === cdKunciVoy(b.voyage);
-      return nama && voy ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA, catatan: nama ? tt("Voyage berbeda.", "Different voyage.") : tt("Nama kapal berbeda.", "Different vessel name.") };
-    } });
+    // AWB: nomor penerbangannya saja sudah cukup; nama maskapai di kotak 3 sering disingkat
+    banding: (a, b) => (awb && (!b.voyage || cdKunciVoy(a.voyage) === cdKunciVoy(b.voyage)) && cdKunciVoy(b.teks || b.nama || "").includes(cdKunciVoy(a.voyage)) ? { status: CD_ST.COCOK } : cdBandingKapal(ctx.jadwal, a, b)) });
   const podA = awb ? A.tujuan : A.pod;
   tambah({ seksi: "ANGKUT", kunci: "pod", label: tt("Pelabuhan Bongkar (Kotak 3)", "Port of Discharge (Box 3)"), kiri: podA || (C.pod ? { v: cdTempat(C.pod), s: sC("Port of Discharge") } : null) || J.pod, kanan: K.pod, urai: (v) => cdTempat(v), tampil: cdTampilTempat, banding: CD_BANDING.tempat });
   const negaraDok = (podA && podA.v.negara) || (C.tujuanAkhir && (cdTempat(C.tujuanAkhir) || {}).negara) || "";
@@ -1500,13 +1515,9 @@ function cdCekAsuransi(ctx) {
 
   // PENGANGKUTAN
   if (!awb && !udaraJ) tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Kapal / Voyage", "Vessel / Voyage"), kiri: A.kapal || J.kapal, kanan: P.kapal, urai: (v) => cdKapal(v), tampil: cdTampilKapal,
-    banding: (a, b) => {
-      const nama = cdKunciKapal(a.nama) === cdKunciKapal(b.nama);
-      const voy = !a.voyage || !b.voyage || cdKunciVoy(a.voyage) === cdKunciVoy(b.voyage);
-      return nama && voy ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA, catatan: nama ? tt("Voyage berbeda.", "Different voyage.") : tt("Nama kapal berbeda.", "Different vessel name.") };
-    } });
+    banding: (a, b) => cdBandingKapal(ctx.jadwal, a, b) });
   else tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Pesawat / Penerbangan", "Aircraft / Flight"), kiri: A.penerbangan ? { v: A.penerbangan.v.no, s: A.penerbangan.s } : J.penerbangan, kanan: P.kapal ? { v: P.kapal.v.teks || P.kapal.v.nama, s: P.kapal.s } : null,
-    banding: (a, b) => ({ status: cdAlnum(b).includes(cdKunciVoy(a)) || cdKunciVoy(b) === cdKunciVoy(a) ? CD_ST.COCOK : CD_ST.KONFIRMASI }) });
+    banding: (a, b) => (cdAlnum(b).includes(cdKunciVoy(a)) ? { status: CD_ST.COCOK } : cdBandingSarana(ctx.jadwal, [["voyage", a, b]], "", CD_ST.KONFIRMASI)) });
   const tglA = cdAtau(awb ? (A.penerbangan && A.penerbangan.v.iso ? { v: A.penerbangan.v.iso, s: A.penerbangan.s } : A.tanggal) : A.tanggalOnBoard || A.tanggalTerbit, J.etd);
   const asalTgl = tglA && tglA.dariJadwal ? tt("ETD jadwal", "the schedule's ETD") : tt("tanggal dokumen angkut", "the transport document date");
   tambah({ seksi: "ANGKUT", kunci: "berangkat", label: tt("Berangkat Pada / Sekitar", "Sailing on or About"), kiri: tglA, kanan: P.berangkat, urai: cdUraiTanggal, tampil: cdTgl,

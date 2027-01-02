@@ -211,24 +211,37 @@ function realtimeTersedia() {
    Panggilan kedua tidak membuka kanal baru. */
 function realtimeMulai() {
   if (rtSaluran.length || !realtimeTersedia()) return false;
-  rtSaluran = RT_TABEL.map((tabel) => {
-    const sal = { tabel, ch: null, hidup: false, pernahHidup: false, putus: false, galat: "", mulai: Date.now() };
-    try {
-      /* wait: SUBSCRIBED baru dilaporkan sesudah server benar-benar
-         mengalirkan perubahan tabelnya -- tabel yang belum terdaftar
-         realtime dilaporkan sebagai CHANNEL_ERROR, bukan diam saja. */
-      let ch = supabaseClient.channel(`muatan-${tabel}`, { config: { postgres_changes_options: { wait: true } } });
-      ch = ch.on("postgres_changes", { event: "*", schema: "public", table: tabel }, (p) => rtSalurkan(tabel, rtKabar(tabel, p)));
-      if (tabel === "shipments") ch = ch.on("broadcast", { event: RT_SIARAN_JADWAL }, (pesan) => rtTerimaSiaranJadwal(pesan && pesan.payload));
-      sal.ch = ch;
-      ch.subscribe((status, err) => rtStatusSaluran(sal, status, err));
-    } catch (e) {
-      sal.galat = String((e && e.message) || e);
-      console.error(`Realtime ${tabel}:`, e);
-    }
-    return sal;
-  });
+  rtSaluran = RT_TABEL.map(rtBuka);
   rtGambarStatus();
+  return true;
+}
+function rtBuka(tabel) {
+  const sal = { tabel, ch: null, hidup: false, pernahHidup: false, putus: false, galat: "", mulai: Date.now() };
+  try {
+    /* wait: SUBSCRIBED baru dilaporkan sesudah server benar-benar
+       mengalirkan perubahan tabelnya -- tabel yang belum terdaftar
+       realtime dilaporkan sebagai CHANNEL_ERROR, bukan diam saja. */
+    let ch = supabaseClient.channel(`muatan-${tabel}`, { config: { postgres_changes_options: { wait: true } } });
+    ch = ch.on("postgres_changes", { event: "*", schema: "public", table: tabel }, (p) => rtSalurkan(tabel, rtKabar(tabel, p)));
+    if (tabel === "shipments") ch = ch.on("broadcast", { event: RT_SIARAN_JADWAL }, (pesan) => rtTerimaSiaranJadwal(pesan && pesan.payload));
+    sal.ch = ch;
+    ch.subscribe((status, err) => rtStatusSaluran(sal, status, err));
+  } catch (e) {
+    sal.galat = String((e && e.message) || e);
+    console.error(`Realtime ${tabel}:`, e);
+  }
+  return sal;
+}
+/* Tabel yang hanya dipakai satu halaman (kb_*, halaman Kawasan Berikat):
+   kanalnya baru dibuka begitu halaman itu dibuka, dan ikut dibuka lagi
+   sesudah masuk ulang. false = sudah terbuka. */
+function realtimeTambah(tabel) {
+  if (RT_TABEL.includes(tabel)) return false;
+  RT_TABEL.push(tabel);
+  if (rtSaluran.length) {
+    rtSaluran.push(rtBuka(tabel));
+    rtGambarStatus();
+  }
   return true;
 }
 
@@ -609,6 +622,8 @@ const RT_PENGATURAN = [
   { cocok: (k) => k === "fund-satu-mobil", muat: () => typeof smDicekBerubah === "function" && smDicekBerubah() },
   // Banding Quotation: kelompok tagihan & vendor yang dikecualikan (banding-view.js)
   { cocok: (k) => /^banding-/.test(k), muat: () => typeof bqSetelanBerubah === "function" && bqSetelanBerubah() },
+  // Saklar Kawasan Berikat (core/kawasan-berikat.js): papan, form & menu -- selalu
+  { kunci: () => KB_KUNCI, muat: () => kbMuat() },
   // Master Data Customer & Supplier (master-data.js): dipakai form jadwal & Nomor Dokumen -- selalu
   { cocok: (k) => /^master-(customer|supplier)$/.test(k), muat: () => typeof masterMuat === "function" && masterMuat(true) },
   // Anggaran Report per tahun ("anggaran-biaya-angkut-2026")

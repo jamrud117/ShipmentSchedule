@@ -153,6 +153,11 @@ function vesselNoun(transport) {
 function voyageNoun(transport) {
   return transport === "udara" ? tt("No. Flight", "Flight No.") : tt("No. Voyage", "Voyage No.");
 }
+// Isian alias kapal (samaLewatAlias, core/data-pabean.js): "Alias Voyager", "Alias Voyage", "Alias Flight"
+function labelAlias(isian, transport) {
+  const nama = isian === "vessel" ? vesselNoun(transport) : transport === "udara" ? "Flight" : "Voyage";
+  return tt(`Alias ${nama}`, `${nama} Alias`);
+}
 // "Pelabuhan Asal" -> "Terminal Asal" saat moda udara.
 function portNoun(which, transport, mode) {
   const lbl = MODE_LABELS[mode || activeMode];

@@ -173,18 +173,16 @@ function cfPihak({ P, A, C, namaAngkut, namaDok, tambah }) {
 
 /* ---------------- pengangkutan ---------------- */
 
-function cfAngkut({ P, A, C, J, awb, udara, moda, namaDok, berangkat, tambah, sC }) {
+function cfAngkut({ ctx, P, A, C, J, awb, udara, moda, namaDok, berangkat, tambah, sC }) {
   if (!udara) {
     tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Kapal / Voyage", "Vessel / Voyage"), kiri: cfAcuan(A.kapal, { v: cdKapal(C.kapal), s: sC("Vessel/Flight") }, J.kapal), kanan: P.kapal, urai: (v) => cdKapal(v), tampil: cdTampilKapal, kananWajib: false,
       banding: (a, b) => {
-        const nama = cdKunciKapal(a.nama) === cdKunciKapal(b.nama);
-        const voy = !a.voyage || !b.voyage || cdKunciVoy(a.voyage) === cdKunciVoy(b.voyage);
-        if (nama && voy) return a.voyage && !b.voyage ? { status: CD_ST.KONFIRMASI, catatan: tt(`Voyage ${a.voyage} belum ditulis.`, `Voyage ${a.voyage} is not stated.`) } : { status: CD_ST.COCOK };
-        return { status: CD_ST.BEDA, catatan: nama ? tt("Voyage berbeda.", "Different voyage.") : tt("Nama kapal berbeda.", "Different vessel name.") };
+        const hasil = cdBandingKapal(ctx.jadwal, a, b);
+        return hasil.status === CD_ST.COCOK && a.voyage && !b.voyage ? { status: CD_ST.KONFIRMASI, catatan: tt(`Voyage ${a.voyage} belum ditulis.`, `Voyage ${a.voyage} is not stated.`) } : hasil;
       } });
   } else {
     tambah({ seksi: "ANGKUT", kunci: "kapal", label: tt("Pesawat / Penerbangan", "Aircraft / Flight"), kiri: cfAcuan(A.penerbangan && { v: A.penerbangan.v.no, s: A.penerbangan.s }, { v: C.kapal, s: sC("Vessel/Flight") }, J.penerbangan), kanan: P.kapal ? { v: P.kapal.v.teks || P.kapal.v.nama, s: P.kapal.s } : null, kananWajib: false,
-      banding: (a, b) => ({ status: cdAlnum(b).includes(cdKunciVoy(a)) || cdKunciVoy(b) === cdKunciVoy(a) ? CD_ST.COCOK : CD_ST.KONFIRMASI }) });
+      banding: (a, b) => (cdAlnum(b).includes(cdKunciVoy(a)) ? { status: CD_ST.COCOK } : cdBandingSarana(ctx.jadwal, [["voyage", a, b]], "", CD_ST.KONFIRMASI)) });
   }
   tambah({ seksi: "ANGKUT", kunci: "pol", label: udara ? tt("Bandara Asal", "Airport of Departure") : tt("Pelabuhan Muat", "Port of Loading"), kiri: cfAcuan(awb ? A.asal : A.pol, { v: cdTempat(C.pol, moda), s: sC("Port of Loading") }, J.pol), kanan: P.pol, urai: (v) => cdTempat(v, moda), tampil: cdTampilTempat, banding: CD_BANDING.tempat, kananWajib: false });
 

@@ -836,7 +836,7 @@ function cdvBarisHtml(x, kiriLabel, kananLabel) {
     ? `<button type="button" class="cdv-pensil" data-cdv-ubah="${escapeAttr(x.kunci)}" title="${escapeAttr(tt("Betulkan nilai yang salah terbaca", "Correct a value read wrongly"))}" aria-label="${escapeAttr(tt(`Betulkan ${x.label}`, `Correct ${x.label}`))}"><i class="bi bi-pencil" aria-hidden="true"></i></button>`
     : "";
   return `<tr class="${kelas}${x.manual ? " is-manual" : ""}" data-cdv-kunci="${escapeAttr(x.kunci)}">
-      <td class="cek-kol-isian">${label}</td>
+      <td class="cek-kol-isian">${label}${cekAliasHtml(x)}</td>
       <td class="cek-kol-nilai" data-label="${escapeAttr(kiriLabel)}"><span class="cdv-nilai" data-tanpa-judul>${a}</span>${sumber(x.kiri)}</td>
       <td class="cek-kol-nilai" data-label="${escapeAttr(kananLabel)}"><span class="cdv-nilai" data-tanpa-judul>${b}</span>${sumber(x.kanan)}</td>
       <td class="cek-kol-hasil"><span class="cdv-hasil-sel">${cdvStatusHtml(x.status)}${pensil}</span>${selisih}</td>

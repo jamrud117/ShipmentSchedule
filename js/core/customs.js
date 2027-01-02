@@ -141,6 +141,8 @@ function nilaiSeriUsd(items) {
 const FASILITAS_PUNGUTAN = { BM: "BM", Masterlist: "BM", PPN: "PPN", PPH: "PPh" };
 const PUNGUTAN_KOLOM_DIBAYAR = 0;
 const PUNGUTAN_KOLOM_DIBEBASKAN = 4;
+// BC 2.3 (`kb`): Bea Masuk ditangguhkan (Ditunda), PPN & PPh tidak dipungut -- tidak ada yang dibayar
+const PUNGUTAN_KOLOM_KB = { BM: 2, PPN: 3, PPh: 3 };
 const KUNCI_PUNGUTAN = { BM: "bm", PPN: "ppn", PPh: "pph" };
 
 /* Kunci pilihan Dibayar / Dibebaskan per pungutan di data PIB barang
@@ -276,7 +278,7 @@ function hitungPungutanFasilitas(o) {
   const tabel = { BM: kosong(), PPN: kosong(), PPh: kosong() };
   seri.forEach((s) =>
     Object.keys(KUNCI_PUNGUTAN).forEach((j) => {
-      tabel[j][s.bebas[j] ? PUNGUTAN_KOLOM_DIBEBASKAN : PUNGUTAN_KOLOM_DIBAYAR] += s[KUNCI_PUNGUTAN[j]];
+      tabel[j][s.bebas[j] ? PUNGUTAN_KOLOM_DIBEBASKAN : o.kb ? PUNGUTAN_KOLOM_KB[j] : PUNGUTAN_KOLOM_DIBAYAR] += s[KUNCI_PUNGUTAN[j]];
     }),
   );
   tabel.BM = tabel.BM.map((x) => bulatkanBm(x));

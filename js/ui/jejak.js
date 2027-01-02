@@ -177,7 +177,7 @@ function jejakLapisan() {
 function jejakPenjaga() {
   const halaman = jejakTampak();
   if (halaman === "form") return penjagaForm();
-  return halaman === "nameplate" ? npPenjaga() : null;
+  return halaman === "nameplate" ? npPenjaga() : halaman === "kb" ? kbPenjaga() : null;
 }
 function jejakTanya(tanya, lanjut) {
   showConfirm(tanya.teks, () => {
@@ -202,11 +202,12 @@ function jejakDitahan(arah, hash) {
 
 // Halaman yang dibuka dari halaman lain: ke sanalah Kembali bila dibuka langsung dari alamatnya
 const JEJAK_INDUK = { form: "#/", nameplate: "#/docnum" };
+const jejakIndukKb = () => (/^#\/kb\/dokumen\/.+/.test(jejakAlamat()) ? "#/kb/dokumen" : ""); // satu dokumen BC -> daftarnya
 
 function kembaliHalaman() {
   const mundur = () => {
     if (jejakSebelum()) history.back();
-    else gantiHalaman(JEJAK_INDUK[jejakTampak()] || "#/");
+    else gantiHalaman(JEJAK_INDUK[jejakTampak()] || jejakIndukKb() || "#/");
   };
   const tanya = jejakPenjaga();
   if (tanya) return jejakTanya(tanya, mundur);
@@ -257,6 +258,7 @@ const JEJAK_JUDUL = {
   nameplate: () => "Name Plate",
   form: () => tt("Form Jadwal", "Schedule Form"),
   banding: (l) => (/biaya$/.test(l.hash) ? tt("Hitung Biaya", "Cost Calculator") : t("nav.banding")),
+  kb: (l) => (/inventory/.test(l.hash) ? "IT Inventory" : /dokumen/.test(l.hash) ? tt("Dokumen BC", "BC Documents") : tt("Kawasan Berikat", "Bonded Zone")),
   schedule: (l) => judulPapan((l.keadaan || {}).mode || activeMode),
   docnum: (l) => jejakJudulJenis(tt("Nomor Dokumen", "Document Numbers"), typeof DN_MENU !== "undefined" && DN_MENU, l),
   checker: (l) => jejakJudulJenis(t("nav.checker"), typeof CDV_CEK !== "undefined" && CDV_CEK, l),
@@ -267,7 +269,7 @@ function jejakJudulJenis(judul, butir, l) {
 }
 
 function jejakTombol() {
-  const induk = JEJAK_INDUK[jejakTampak()];
+  const induk = JEJAK_INDUK[jejakTampak()] || jejakIndukKb();
   const tujuan = jejakSebelum() || (induk && { hash: induk });
   const teks = tujuan ? tt("Kembali ke ", "Back to ") + JEJAK_JUDUL[halamanDariHash(tujuan.hash)](tujuan) : "";
   document.querySelectorAll("[data-mundur]").forEach((b) => {

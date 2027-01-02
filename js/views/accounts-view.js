@@ -167,8 +167,8 @@ function peranAkun(r) {
    berkas ini. */
 function urutanPilihanPeran() {
   // Hak paling sempit dulu; PPIC (lihat saja + buat PR) di bawah Purchasing / Engineering (PR & PO)
-  const dikenal = ["nonaktif", "viewer", "finance", "marketing", "ppic", "exim"];
-  return ["nonaktif", "viewer", "finance", "marketing", "ppic"]
+  const dikenal = ["nonaktif", "beacukai", "viewer", "finance", "marketing", "ppic", "exim"];
+  return ["nonaktif", "beacukai", "viewer", "finance", "marketing", "ppic"]
     .filter((p) => Object.prototype.hasOwnProperty.call(PERAN, p))
     .concat(Object.keys(PERAN).filter((p) => dikenal.indexOf(p) < 0))
     .concat(["exim"]);
@@ -193,7 +193,13 @@ async function changeAccountRole(id, peranBaru) {
 
   if (error) {
     console.error(error);
-    showToast(t("m.gagal.mengubah.peran.perubahan.dibatalkan"), "danger");
+    // Peran Bea Cukai baru ada di database sesudah migrasinya dijalankan
+    showToast(
+      peranBaru === "beacukai" && /22P02|23514/.test(error.code || "")
+        ? tt("Peran Bea Cukai belum ada di database. Jalankan migration-kawasan-berikat.sql di Supabase.", "The Customs role is not in the database yet. Run migration-kawasan-berikat.sql in Supabase.")
+        : t("m.gagal.mengubah.peran.perubahan.dibatalkan"),
+      "danger",
+    );
     renderAccounts();
     return;
   }

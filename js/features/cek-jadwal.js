@@ -289,6 +289,45 @@ function cekPakaiJadwal() {
   cekJalankan();
 }
 
+/* ---------- alias kapal ---------- */
+
+/* Kapal atau voyage yang berbeda di salah satu baris: aliasnya ditambahkan dari
+   baris itu juga (x.usulAlias = tulisan yang belum dikenal jadwalnya), tersimpan
+   di jadwal terkaitnya, lalu berlaku untuk semua pemeriksaan (samaLewatAlias,
+   core/data-pabean.js). */
+const cekAliasHtml = (x) =>
+  x.usulAlias && cekJadwal(cdvKeadaan.tab) && canEdit()
+    ? `<button type="button" class="cek-letak" data-cek-alias="${escapeAttr(x.kunci)}"><i class="bi bi-plus-lg" aria-hidden="true"></i><b>${escapeHtml(tt("Tambah Alias", "Add Alias"))}</b></button>`
+    : "";
+function cekTambahAlias(kunci) {
+  const { tab, hasil } = cdvKeadaan;
+  const s = cekJadwal(tab);
+  const baris = ((tab === "pabean" ? (cekKeadaan.hasil || {}).checks : (hasil[tab] || {}).rows) || []).find((x) => x.kunci === kunci && x.usulAlias);
+  if (!s || !baris) return;
+  const kotak = (isian, nama) => {
+    const kenal = [s[isian]].concat(aliasKapal(s, isian)).map(kunciAlnum);
+    const baru = [...new Set(baris.usulAlias[isian] || [])].filter((v) => kunciAlnum(v) && !kenal.includes(kunciAlnum(v)));
+    return { key: isian, label: nama, value: aliasKapal(s, isian).concat(baru).join(", "), placeholder: tt("Sama dengan aslinya", "Same as the original"), lebar: "setengah" };
+  };
+  showPrompt({
+    title: tt("Tambah Alias", "Add Alias"),
+    icon: "bi-tag",
+    rincian: [[tt("Di Jadwal", "On the Schedule"), carrierNameFromShipment(s) || "—"]],
+    fields: [kotak("vessel", labelAlias("vessel", s.transport)), kotak("voyage", labelAlias("voyage", s.transport))],
+    onSubmit: async (v) => {
+      const dataPabean = rapikanDataPabean(Object.assign({}, s.dataPabean, { aliasVessel: v.vessel, aliasVoyage: v.voyage }));
+      if (!(await persistFields(s.id, { dataPabean }))) return;
+      s.dataPabean = dataPabean;
+      cekJadwalBerubah();
+      showToast(tt("Alias tersimpan di jadwalnya.", "Alias saved to the schedule."), "success");
+    },
+  });
+}
+$("#viewChecker").addEventListener("click", (e) => {
+  const tombol = e.target.closest("[data-cek-alias]");
+  if (tombol) cekTambahAlias(tombol.dataset.cekAlias);
+});
+
 /* ---------- kartunya ---------- */
 
 /* Satu kartu untuk semua pemeriksaan: dipindah ke panel yang dibuka. `gambar` =

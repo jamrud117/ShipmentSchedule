@@ -253,7 +253,8 @@ body.tutup-accounts .site-nav-link[data-page="panduan"]::after {
 .user-chip-role.is-finance,
 .user-chip-role.is-purchasing,
 .user-chip-role.is-engineering,
-.user-chip-role.is-ppic {
+.user-chip-role.is-ppic,
+.user-chip-role.is-beacukai {
   color: var(--pl-arus);
 }
 .user-chip-avatar {
@@ -3096,6 +3097,7 @@ table.item-table thead th,
   #viewMasterlist,
   #viewBanding,
   #viewNamePlate,
+  #viewKb,
   #viewAccounts,
   #viewForm {
     animation: pl-halaman-masuk 0.24s var(--pl-ease) both;

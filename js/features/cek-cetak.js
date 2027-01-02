@@ -539,7 +539,7 @@ function ppData(k) {
   const jaminan = (L.jaminan || [])[0] || {};
 
   return {
-    isPeb, dok: isPeb ? "peb" : "pib", decl, bc, h, pihak, docs, barang, kontainer, kemasan, pernyataan,
+    isPeb, dok: isPeb ? "peb" : "pib", nama: cekJenisDraft(decl), decl, bc, h, pihak, docs, barang, kontainer, kemasan, pernyataan,
     aju: s(h["NOMOR AJU"]) || s((bc.fields || {}).noAju) || s(decl.aju),
     tglAju: h["TANGGAL AJU"] || h["TANGGAL PENGAJUAN"] || h["TANGGAL PERNYATAAN"],
     nomorDaftar: s(h["NOMOR DAFTAR"]), tglDaftar: h["TANGGAL DAFTAR"],
@@ -1113,7 +1113,8 @@ function ppLembarKoreksi(m, temuan, res, k) {
     const s = ppTeks(mesinNilai(x.left_source)) || (res.cipl ? "CIPL" : "Jadwal");
     return /^(Schedule|Jadwal)$/i.test(s) ? "Jadwal" : s;
   };
-  const letak = (tm) => [...new Set(tm.slot.map((s) => ppLabelSlot(s, m.dok)).filter(Boolean))].join("; ") || ppTeks(mesinIsian(tm.x.field, true));
+  const bc23 = m.decl.bc23; // tanpa lembar drafnya: nama isiannya, bukan nomor kolom PIB
+  const letak = (tm) => (!bc23 && [...new Set(tm.slot.map((s) => ppLabelSlot(s, m.dok)).filter(Boolean))].join("; ")) || ppTeks(mesinIsian(tm.x.field, true));
   const jadwal = res.jadwal;
   const pembanding = [
     jadwal ? `Jadwal: ${[ppTeks(jadwal.party), ppTeks(jadwal.invoice), ppTeks(jadwal.noAju)].filter(Boolean).join(" · ")}` : "",
@@ -1133,13 +1134,13 @@ function ppLembarKoreksi(m, temuan, res, k) {
     <colgroup><col style="width:9mm"><col style="width:46mm"><col style="width:40mm"><col style="width:40mm"><col></colgroup>
     <thead>
       <tr><th colspan="5" class="pp-kop">
-        <div class="pp-judul">LEMBAR KOREKSI DRAFT ${m.isPeb ? "PEB" : "PIB"}</div>
+        <div class="pp-judul">LEMBAR KOREKSI DRAFT ${m.nama}</div>
         ${ppBaris("Nomor Pengajuan", escapeHtml(m.aju || ""))}
         ${ppBaris("Berkas draft", escapeHtml(k.berkasDraft ? k.berkasDraft.name : ""))}
         ${ppBaris("Dibandingkan dengan", escapeHtml(pembanding.join(" / ") || "-"))}
         ${ppBaris("Hasil", escapeHtml(`${res.overall} — ${temuan.length} isian tidak sesuai`))}
         ${ppBaris("Dicetak", escapeHtml(dicetak))}
-        <div class="pp-petunjuk">Isian yang <mark class="pp-stb">distabilo oranye</mark> di lembar draft tidak sesuai dengan dokumen pembanding. Nomor merah kecil di sebelahnya merujuk ke daftar di bawah. Mohon draft diperbaiki sesuai kolom <b>Seharusnya</b>.</div>
+        <div class="pp-petunjuk">${bc23 ? "Isian di bawah ini tidak sesuai dengan dokumen pembanding." : `Isian yang <mark class="pp-stb">distabilo oranye</mark> di lembar draft tidak sesuai dengan dokumen pembanding. Nomor merah kecil di sebelahnya merujuk ke daftar di bawah.`} Mohon draft diperbaiki sesuai kolom <b>Seharusnya</b>.</div>
       </th></tr>
       <tr class="pp-kepala-kolom"><th class="pp-c">No</th><th>Letak di draft</th><th>Isi draft</th><th>Seharusnya</th><th>Keterangan</th></tr>
     </thead>
@@ -1184,10 +1185,11 @@ function cekCetakHtml(k) {
   const m = ppData(k);
   const temuan = ppTemuan(res, m.isPeb);
   const pn = ppPenanda(temuan);
-  const halaman = m.isPeb ? ppHalamanPeb(m, pn) : ppHalamanPib(m, pn);
+  // BC 2.3: bentuk cetaknya bukan PIB, jadi lembar koreksinya saja
+  const halaman = m.decl.bc23 ? [] : m.isPeb ? ppHalamanPeb(m, pn) : ppHalamanPib(m, pn);
   halaman.push(ppLembarKoreksi(m, temuan, res, k));
   return `<!doctype html><html lang="id"><head><meta charset="utf-8">
-<title>${escapeHtml(`Draft ${m.isPeb ? "PEB" : "PIB"} ${m.aju || ""} - koreksi`)}</title>
+<title>${escapeHtml(`Draft ${m.nama} ${m.aju || ""} - koreksi`)}</title>
 <style>${ppCss()}</style></head><body>${halaman.join("\n")}</body></html>`;
 }
 
@@ -1199,10 +1201,10 @@ function cekCetakDraft() {
   }
   const html = cekCetakHtml(k);
   const m = ppData(k);
-  const judul = `Draft ${m.isPeb ? "PEB" : "PIB"} ${m.aju || ""} - koreksi`.replace(/\s+/g, " ");
+  const judul = `Draft ${m.nama} ${m.aju || ""} - koreksi`.replace(/\s+/g, " ");
   // Pratinjau & cetak di kotak cetak aplikasi (ui/cetak-modal.js), tanpa jendela pop-up
   return bukaModalCetak({
-    jenis: tt(`Draf ${m.isPeb ? "PEB" : "PIB"} + Lembar Koreksi`, `${m.isPeb ? "PEB" : "PIB"} Draft + Correction Sheet`),
+    jenis: m.decl.bc23 ? tt(`Lembar Koreksi ${m.nama}`, `${m.nama} Correction Sheet`) : tt(`Draf ${m.nama} + Lembar Koreksi`, `${m.nama} Draft + Correction Sheet`),
     nomor: m.aju || "",
     judulBerkas: judul,
     muat: async () => html,

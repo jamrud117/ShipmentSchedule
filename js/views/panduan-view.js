@@ -45,18 +45,22 @@ const pdSusunKata = (daftar) => (daftar.length < 2 ? daftar.join("") : daftar.sl
 /* ---------- untuk peran siapa ---------- */
 
 const PD_PERAN = Object.keys(PERAN).filter((p) => p !== "nonaktif");
-const pdPeranBab = (b) => PD_PERAN.filter((p) => !b.halaman || !PERAN[p].halaman || PERAN[p].halaman.includes(b.halaman));
+// Petugas Bea Cukai bukan karyawan: keterangannya tidak menyebut mereka di tiap bab, cukup tabel peran & bab Kawasan Berikat
+const PD_KARYAWAN = PD_PERAN.filter((p) => p !== "beacukai");
+// Seperti bolehBuka (session.js) untuk peran mana pun: Kawasan Berikat terbuka untuk semua begitu modenya menyala
+const pdTerbuka = (p, halaman) => !PERAN[p].halaman || PERAN[p].halaman.includes(halaman) || (halaman === "kb" && kbSetelan.aktif);
+const pdPeranBab = (b) => PD_KARYAWAN.filter((p) => !b.halaman || pdTerbuka(p, b.halaman));
 const pdPeranBagian = (b, s) =>
-  pdPeranBab(b).filter((p) => (!s.ubah || PERAN[p].ubah) && (!s.tab || !PERAN[p].docnum || PERAN[p].docnum.includes(s.tab)));
+  pdPeranBab(b).filter((p) => (!s.ubah || PERAN[p].ubah) && (!s.peran || s.peran.includes(p)) && (!s.tab || !PERAN[p].docnum || PERAN[p].docnum.includes(s.tab)));
 
 /* "Untuk Exim dan Finance", atau "Untuk semua peran selain Viewer" bila yang
    tidak termasuk lebih sedikit. Kosong bila untuk semua peran, atau sama
    dengan yang sudah tertulis di kepala babnya (`induk`). */
 function pdAksesHtml(peran, induk) {
-  if (peran.length === PD_PERAN.length || (induk && peran.length === induk.length)) return "";
+  if (peran.length === PD_KARYAWAN.length || (induk && peran.length === induk.length)) return "";
   const saya = peran.includes(peranSaya());
   const label = (daftar) => pdSusunKata(daftar.map((p) => PERAN[p].label));
-  const bukan = PD_PERAN.filter((p) => !peran.includes(p));
+  const bukan = PD_KARYAWAN.filter((p) => !peran.includes(p));
   const teks = bukan.length < peran.length ? tt("Untuk semua peran selain ", "For every role except ") + label(bukan) : tt("Untuk ", "For ") + label(peran);
   return `<p class="pd-akses${saya ? "" : " is-tutup"}"><i class="bi ${saya ? "bi-person-check" : "bi-lock"}" aria-hidden="true"></i> ${escapeHtml(teks)}</p>`;
 }
@@ -83,11 +87,11 @@ const pdCatatanHtml = (x, jenis) =>
    dari hak akses yang sebenarnya. */
 function pdTabelPeran() {
   const nama = (h) => pdT((PANDUAN_ISI.find((b) => b.halaman === h && b.id !== "detail") || { judul: [h, h] }).judul);
-  const halaman = ["overview", "schedule", "docnum", "checker", "banding", "hscode", "master", "masterlist", "accounts"];
+  const halaman = ["overview", "schedule", "docnum", "checker", "banding", "hscode", "master", "masterlist", "accounts", "kb"];
   return `<table class="pd-tabel"><thead><tr><th scope="col">${escapeHtml(tt("Peran", "Role"))}</th><th scope="col">${escapeHtml(tt("Halaman yang Terbuka", "Pages They Can Open"))}</th><th scope="col">${escapeHtml(tt("Yang Bisa Dilakukan", "What They Can Do"))}</th></tr></thead><tbody>${PD_PERAN.map((p) => {
     const a = PERAN[p];
     return `<tr><th scope="row">${escapeHtml(a.label)}${p === peranSaya() ? ` <span class="pd-saya">${escapeHtml(tt("Peran Anda", "Your Role"))}</span>` : ""}</th>
-      <td>${escapeHtml(a.halaman ? pdSusunKata(halaman.filter((h) => a.halaman.includes(h)).map(nama)) : tt("Semua halaman", "Every page"))}</td>
+      <td>${escapeHtml(a.halaman ? pdSusunKata(halaman.filter((h) => pdTerbuka(p, h)).map(nama)) : tt("Semua halaman", "Every page"))}</td>
       <td>${escapeHtml(a.ket.charAt(0).toUpperCase() + a.ket.slice(1))}</td></tr>`;
   }).join("")}</tbody></table>`;
 }
@@ -340,6 +344,11 @@ function showPanduanView(hash) {
   pdTuju.scrollIntoView({ block: "start" });
   pdNyalakanMenu();
 }
+
+// Mode Kawasan Berikat dinyalakan, atau setelannya baru tiba dari server: keterangan perannya ikut (pdTerbuka)
+kbSaatBerubah(() => {
+  if (pdBab !== null && !$("#viewPanduan").classList.contains("d-none")) renderPanduan();
+});
 
 /* ---------- gambar besar ---------- */
 

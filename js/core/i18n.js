@@ -1269,6 +1269,7 @@ function setLang(kode) {
   if (tampil("viewMasterlist") && typeof renderMasterlist === "function") renderMasterlist();
   if (tampil("viewNamePlate") && typeof npGambar === "function") npGambar();
   if (tampil("viewBanding") && typeof bqGambar === "function") bqGambar();
+  if (tampil("viewKb") && typeof kbGantiBahasa === "function") kbGantiBahasa();
   if (tampil("viewPanduan") && typeof renderPanduan === "function") renderPanduan();
   // Cek PIB/PEB: pemeriksaannya dijalankan ulang -- baris dari data jadwal ikut bahasa
   if (tampil("viewChecker") && typeof cekJalankan === "function") cekJalankan();

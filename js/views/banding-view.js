@@ -140,17 +140,27 @@ function showBandingView(tab) {
   if (tab === "biaya") hbTampilkan();
 }
 
+// Menunya (ui/menu-kartu.js); alamatnya yang menentukan jenis yang dibuka
+const BQ_MENU = {
+  banding: { kelompok: "vendor", ikon: "bi-arrow-left-right", nama: ["Banding Quotation", "Compare Quotations"], ket: ["Harga Antar Vendor", "Prices Across Vendors"] },
+  biaya: { kelompok: "kiriman", ikon: "bi-calculator", nama: ["Hitung Biaya", "Cost Calculator"], ket: ["Import & Export", "Import & Export"] },
+};
+const bqMenu = menuKartu(bqEl("bqTabs"), {
+  kelompok: { vendor: ["Vendor", "Vendors"], kiriman: ["Kiriman", "Shipments"] },
+  butir: BQ_MENU,
+  data: "bq-tab",
+  label: ["Banding Quotation atau Hitung Biaya", "Compare Quotations or Cost Calculator"],
+  aktif: () => bqHal.tab,
+  alamat: (tab) => (tab === "biaya" ? "#/banding/biaya" : "#/banding"),
+  panel: (tab) => `bqPane-${tab}`,
+});
 function bqGambarTab() {
   const biaya = bqHal.tab === "biaya";
-  document.querySelectorAll("[data-bq-tab]").forEach((b) => {
-    const aktif = b.dataset.bqTab === bqHal.tab;
-    b.classList.toggle("active", aktif);
-    b.setAttribute("aria-selected", String(aktif));
-    b.tabIndex = aktif ? 0 : -1;
-    bqEl(b.getAttribute("aria-controls")).hidden = !aktif;
-  });
-  bqEl("bqJudul").textContent = biaya ? tt("Hitung Biaya Import & Export", "Import & Export Cost Calculator") : tt("Banding Quotation", "Compare Quotations");
-  if (biaya) bqEl("bqSub").textContent = "";
+  bqMenu.gambar();
+  Object.keys(BQ_MENU).forEach((tab) => (bqEl(`bqPane-${tab}`).hidden = tab !== bqHal.tab));
+  bqEl("bqJudul").textContent = tt(...BQ_MENU[bqHal.tab].nama);
+  // Kalimatnya selalu sebaris, jadi menunya tidak naik-turun saat berganti (bqGambar mengisi yang satunya)
+  if (biaya) bqEl("bqSub").textContent = tt("Freight, biaya lokal, dan pajak import & export", "Freight, local charges and tax for import & export");
 }
 
 // Pengajuan Dana berubah (realtime, docnum-view.js): salinan bersamanya sudah dipasangi barisnya
@@ -990,19 +1000,6 @@ async function bqUnduhExcel() {
       d.lines.splice(Number(el.closest("[data-bq-baris]").dataset.bqBaris), 1);
       bqGambar();
     }
-  });
-
-  // Tab: klik & panah kiri / kanan (pola tablist); alamatnya yang menentukan tab-nya
-  const pindah = (tab) => (location.hash = tab === "biaya" ? "#/banding/biaya" : "#/banding");
-  bqEl("bqTabs").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-bq-tab]");
-    if (b) pindah(b.dataset.bqTab);
-  });
-  bqEl("bqTabs").addEventListener("keydown", (e) => {
-    if (!["ArrowLeft", "ArrowRight"].includes(e.key)) return;
-    e.preventDefault();
-    pindah(bqHal.tab === "biaya" ? "banding" : "biaya");
-    bqEl(`bqTab-${bqHal.tab === "biaya" ? "banding" : "biaya"}`).focus();
   });
 
   pasangZonaLepas(bqEl("bqPanelInvoice"), {

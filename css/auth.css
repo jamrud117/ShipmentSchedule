@@ -337,6 +337,11 @@ body.tutup-master .site-nav-link[data-page="master"],
 body.tutup-masterlist .site-nav-link[data-page="masterlist"],
 body.tutup-checker .site-nav-link[data-page="checker"],
 body.tutup-banding .site-nav-link[data-page="banding"],
+body.tutup-kb .site-nav-link[data-page="kb"],
+body.tutup-schedule .site-nav-link[data-page="schedule"],
+/* Notifikasinya tentang jadwal */
+body.tutup-schedule .notif-pemicu,
+body:not(.is-beacukai) .nav-bawah-kb,
 body.tutup-accounts .site-nav-link[data-page="accounts"],
 /* Pintasan N (jadwal baru) di kaki halaman */
 body.tutup-form .pintasan-form {
@@ -609,6 +614,11 @@ body.is-viewer .status-select {
 .user-chip-avatar.is-ppic {
   background: var(--w-bg-fde7e4);
   color: var(--w-teks-9a3412);
+}
+.acct-avatar.is-beacukai,
+.user-chip-avatar.is-beacukai {
+  background: var(--w-bg-e7f0ff);
+  color: var(--w-teks-1d4ed8);
 }
 /* Hitungan akun nonaktif di kepala halaman Akun: warna peringatan --
    akun yang belum dibuka EXIM bisa saja didaftarkan orang luar. */

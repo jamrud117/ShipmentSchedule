@@ -960,7 +960,7 @@ function dfUrai(berkas, jenis) {
   const rute = (x) => /^(.*?)\s+(?:from|ex|dari)\s+(.+?)\s+(?:to|ke)\s+(.+)$/i.exec(x);
   taruh("kapal", ambil("kapal", (x) => {
     const s = (rute(x) || [x, x])[1].replace(/\s+&\s+/g, " / ").replace(/^\s*(?:M\s*\/?\s*V|KM|MT)\b\.?\s*/i, "").replace(/\b(?:VOY(?:AGE)?|V)\s*\.?\s*(?:NO\.?)?\s*[:.-]?\s*(?=[A-Z]{0,2}\d)/i, "V.");
-    const k = dkKapal(s) || { nama: s.replace(/[\s/]+$/, ""), voyage: "", teks: x };
+    const k = dkKapalBerlabel(s);
     return k.voyage || !voyage ? k : Object.assign({}, k, { voyage: voyage.v });
   }) || (voyage && { v: { nama: "", voyage: voyage.v, teks: voyage.v }, s: voyage.s, r: voyage.r }));
   // "From" / "To" juga dipakai untuk alamat surat: hanya diterima bila isinya memang nama tempat

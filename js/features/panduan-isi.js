@@ -17,6 +17,7 @@
              langkah = bernomor sama dengan penanda di gambarnya
              ubah    = hanya peran yang boleh mengubah data (EXIM)
              tab     = tab Nomor Dokumen yang dibahas (peran yang membukanya)
+             peran   = [peran] yang bisa mengerjakannya, bila lebih dari EXIM
              tabel   = "peran" | "pintasan" (dirakit panduan-view.js)
              tanya   = [[pertanyaan], [jawaban]]
 
@@ -583,6 +584,7 @@ const PANDUAN_ISI = [
           ["Ringkasan tiap bagian. Tekan satu bagian untuk melompat ke barisnya.", "A summary of each section. Press one to jump to its rows."],
           ["<b>Cetak Draft</b> menandai isian yang salah dengan stabilo. <b>Salin Temuan</b> menyalin daftarnya untuk dikirim ke PPJK.", "<b>Print Draft</b> highlights the wrong fields. <b>Copy Findings</b> copies the list to send to your PPJK."],
         ],
+        tips: ["Sesudah perusahaan menjadi Kawasan Berikat, draft BC 2.3 dari CEISA diperiksa dengan cara yang sama.", "Once the company is a bonded zone, BC 2.3 drafts from CEISA are checked the same way."],
       },
       {
         id: "lain", judul: ["B/L, Manifes, COO, dan Asuransi", "B/L, Manifest, COO and Insurance"], foto: "cek-bl",
@@ -614,6 +616,19 @@ const PANDUAN_ISI = [
           ["Salah tulis di draftnya sendiri juga ditandai: nomor sertifikat yang berbeda di lampiran, atau berat seperti <span class='pd-nomor'>1,053,00</span>.", "Mistakes within the draft are marked too: a different certificate number on the attachment, or a weight such as <span class='pd-nomor'>1,053,00</span>."],
         ],
       },
+      {
+        id: "alias", judul: ["Kapal atau Voyage yang Punya Alias", "Vessels and Voyages With an Alias"], foto: "cek-alias",
+        teks: ["Satu pelayaran kadang punya dua nomor voyage, dan tiap dokumen menulis yang berbeda. Alias membuat keduanya dianggap sama.", "One sailing sometimes has two voyage numbers, and each document uses a different one. An alias makes them count as the same."],
+        langkah: [
+          ["Nama kapal atau voyage yang berbeda tampil <b>Tidak Cocok</b>.", "A different vessel name or voyage shows as <b>Mismatch</b>."],
+          ["Pelayarannya memang sama? Tekan <b>Tambah Alias</b>. Kotaknya sudah terisi tulisan di dokumennya, jadi tinggal <b>Simpan</b>.", "Is it the same sailing? Press <b>Add Alias</b>. The box already holds what the document says, so just press <b>Save</b>."],
+        ],
+        butir: [
+          ["Aliasnya tersimpan di jadwal dan berlaku untuk semua pemeriksaan: PIB/PEB, B/L, manifes, COO, asuransi, ISPM, dan fumigasi.", "The alias is saved on the schedule and applies to every check: PIB/PEB, B/L, manifest, COO, insurance, ISPM and fumigation."],
+          ["Bisa juga diisi di form jadwal, di kotak <b>Alias Voyager</b> dan <b>Alias Voyage</b>. Lebih dari satu? Pisahkan dengan koma.", "You can also enter it on the schedule form, in <b>Voyager Alias</b> and <b>Voyage Alias</b>. More than one? Separate them with commas."],
+          ["Dikosongkan berarti hanya nama aslinya yang dipakai. Selain nama asli dan aliasnya tetap <b>Tidak Cocok</b>.", "Left empty, only the original name is used. Anything other than the original name and its aliases still shows as <b>Mismatch</b>."],
+        ],
+      },
     ],
   },
   {
@@ -643,6 +658,7 @@ const PANDUAN_ISI = [
         id: "hitung", judul: ["Hitung Biaya", "Cost Calculator"], foto: "hitung",
         teks: ["Perkiraan freight, biaya lokal, dan pajak. Tarifnya diambil dari invoice yang sudah pernah Anda bayar.", "An estimate of freight, local charges and taxes. Rates come from invoices you have already paid."],
         langkah: [
+          ["Pilih <b>Hitung Biaya</b> di menu halaman Banding Quotation.", "Choose <b>Cost Calculator</b> in the menu of the Compare Quotations page."],
           ["Isi barang, nilai, berat, dan ukurannya. Angka abu-abu terisi sendiri dan boleh diganti.", "Enter the goods, value, weight and size. Grey figures are filled in for you and can be replaced."],
           ["Totalnya, dipisah antara biaya pengiriman dan pajak.", "The total, split into shipping costs and taxes."],
           ["Salin ringkasannya untuk email, atau unduh Excel-nya.", "Copy the summary for an email, or download it as Excel."],
@@ -772,6 +788,106 @@ const PANDUAN_ISI = [
           ["<b>Pulihkan Lampiran</b> hanya menambah berkas yang belum ada.", "<b>Restore Attachments</b> only adds files that are missing."],
         ],
         penting: ["Jangan mengubah nama lembar, judul kolom, atau lembar tersembunyi <b>_skema</b> di berkas Excel cadangan.", "Do not change the sheet names, column titles or the hidden <b>_skema</b> sheet in the backup file."],
+      },
+    ],
+  },
+  {
+    id: "kb", judul: ["Kawasan Berikat", "Bonded Zone"], halaman: "kb", alamat: "#/kb",
+    isi: ["Bersiap sebelum izinnya terbit, lalu dokumen BC, IT Inventory, dan laporan untuk Bea Cukai.", "Get ready before the permit is issued, then BC documents, IT Inventory and the customs reports."],
+    bagian: [
+      {
+        id: "siap", judul: ["Bersiap dan Menyalakan", "Getting Ready and Turning It On"], foto: "kb-siap", ubah: true,
+        teks: ["Selama mode ini mati, bagian lain aplikasi tidak berubah sama sekali. Jadi semuanya bisa diisi dan dicoba lebih dulu.", "While this mode is off, the rest of the app does not change at all, so everything can be filled in and tried out first."],
+        langkah: [
+          ["<b>Data Perusahaan</b>: isi izin, kantor pabean pengawas, kode perusahaan, dan penanda tangannya. Semua dokumen BC memakainya.", "<b>Company Data</b>: enter the permit, supervising customs office, company code and signatory. Every BC document uses them."],
+          ["<b>Daftar Kesiapan</b>: centang yang sudah beres. Yang berlingkaran diperiksa aplikasi sendiri; menekannya membuka tempat mengerjakannya.", "<b>Readiness List</b>: tick what is done. The app checks the ones with a circle itself; pressing one opens the place to do it."],
+          ["Tekan <b>Nyalakan</b> begitu izinnya terbit, lalu isi tanggal berlakunya. Jadwal sebelum tanggal itu tetap memakai aturan lama.", "Press <b>Turn On</b> once the permit is issued, then enter its effective date. Schedules before that date keep the old rules."],
+        ],
+        penting: ["Database-nya dipasang sekali dengan <b>migration-kawasan-berikat.sql</b> di Supabase. Syarat izin dan peraturannya bisa berubah, jadi pastikan lagi ke kantor Bea Cukai.", "The database is installed once with <b>migration-kawasan-berikat.sql</b> in Supabase. Permit requirements and regulations can change, so confirm them with the customs office."],
+        tips: ["Mode ini bisa dimatikan lagi kapan saja. Dokumen dan stoknya tetap tersimpan.", "The mode can be turned off again at any time. Its documents and stock stay saved."],
+      },
+      {
+        id: "jadwal", judul: ["Yang Berubah di Jadwal", "What Changes in the Schedules"], foto: "kb-jadwal", ubah: true,
+        teks: ["Dokumen, tahap, dan pungutannya mengikuti tanggal berlaku tanpa perlu diatur satu per satu.", "Documents, steps and duties follow the effective date, with nothing to set one by one."],
+        langkah: [
+          ["<b>Dokumen Pabean</b> terisi sendiri: BC 2.3 untuk Import, BC 2.7 untuk Local Sale. Ganti di sini kalau berbeda.", "<b>Customs Document</b> fills itself in: BC 2.3 for Import, BC 2.7 for Local Sale. Change it here if it differs."],
+          ["Nama tabnya ikut berganti, misalnya <b>Data BC 2.3</b>.", "The tab's name follows, for example <b>BC 2.3 Data</b>."],
+        ],
+        butir: [
+          ["Import BC 2.3: Bea Masuk ditangguhkan, PPN dan PPh tidak dipungut. Tidak ada Billing, dan selesainya saat SPPD.", "Import with BC 2.3: import duty is deferred, PPN and PPh are not collected. There is no Billing, and it ends with the SPPD."],
+          ["Local Sale: BC 2.7 ke customer di Kawasan Berikat, BC 2.5 ke customer lain, BC 4.1 untuk barang asal dalam negeri.", "Local Sale: BC 2.7 to customers in a bonded zone, BC 2.5 to other customers, BC 4.1 for domestic-origin goods."],
+          ["Export tetap memakai PEB, dengan kategori barang dari Kawasan Berikat.", "Exports still use the PEB, with the category for goods from a bonded zone."],
+        ],
+        tips: ["Di panel detail jadwal, <b>Buka BC 2.3</b> membuat dokumennya, atau membukanya kalau sudah ada.", "In the schedule's detail panel, <b>Open BC 2.3</b> creates the document, or opens it if it already exists."],
+      },
+      {
+        id: "dokumen", judul: ["Daftar Dokumen BC", "The BC Document List"], foto: "kb-dokumen",
+        teks: ["BC 2.3, 2.5, 2.6.1, 2.6.2, 2.7, 4.0, dan 4.1 dibuat dan dipantau di satu tempat.", "BC 2.3, 2.5, 2.6.1, 2.6.2, 2.7, 4.0 and 4.1 are created and followed in one place."],
+        langkah: [
+          ["<b>Buat Dokumen</b>, untuk peran EXIM: pilih jenisnya, lalu jadwal yang mau disalin. Barang, pemasok, dan pengangkutnya ikut terisi.", "<b>Create Document</b>, for the EXIM role: choose the type, then the schedule to copy. Its items, supplier and transport are filled in."],
+          ["Cari nomor aju, nomor daftar, atau nama. Saring menurut jenis dan status.", "Search by AJU number, registration number or name. Filter by type and status."],
+          ["Tekan barisnya untuk membuka dokumennya.", "Press a row to open the document."],
+          ["Menu titik tiga, juga untuk EXIM: <b>Ambil dari Excel CEISA</b> memasukkan dokumen yang sudah dibuat di portal.", "The three-dot menu, also for EXIM: <b>Import a CEISA Excel File</b> brings in documents already made on the portal."],
+        ],
+      },
+      {
+        id: "formulir", judul: ["Mengisi Formulirnya", "Filling In the Form"], foto: "kb-formulir", ubah: true,
+        teks: ["Susunannya sama dengan layar isian CEISA 4.0.", "It is laid out like the CEISA 4.0 entry screens."],
+        langkah: [
+          ["Yang masih kurang dihitung selagi diisi. Buka daftarnya, lalu tekan satu baris untuk menuju kotaknya.", "What is still missing is counted as you fill it in. Open the list and press a line to go to its box."],
+          ["Sembilan bagian bernomor. Titik oranye berarti belum lengkap.", "Nine numbered sections. An orange dot means something is missing."],
+          ["<b>Ambil Nomor</b> memberi nomor aju berikutnya. Nomor dari portal bisa ditempel di sini.", "<b>Get a Number</b> gives the next AJU number. A number from the portal can be pasted here."],
+          ["<b>Simpan</b>, atau <kbd>Ctrl</kbd> <kbd>S</kbd>. Boleh disimpan sebelum lengkap.", "<b>Save</b>, or <kbd>Ctrl</kbd> <kbd>S</kbd>. It can be saved before it is complete."],
+        ],
+        tips: ["Untuk BC 2.5 dan BC 2.7, <b>Isi Bahan Baku dari Konversi</b> merinci bahannya dari pemasukan yang paling lama.", "For BC 2.5 and BC 2.7, <b>Fill Materials from Conversions</b> lists the materials from the oldest receipts first."],
+      },
+      {
+        id: "ceisa", judul: ["Mengirim ke CEISA 4.0", "Sending to CEISA 4.0"], foto: "kb-ceisa", ubah: true,
+        teks: ["Ada dua cara: mengunggah Excel-nya di portal, atau host to host langsung dari sini.", "There are two ways: upload the Excel file on the portal, or send host to host straight from here."],
+        langkah: [
+          ["Pilih caranya. <b>Unggah Excel</b> langsung bisa dipakai tanpa memasang apa pun.", "Choose the way. <b>Excel Upload</b> works straight away with nothing to install."],
+          ["Unduh satu Excel dokumen BC dari portal, lalu pilih di sini. Dokumen berikutnya memakai susunan kolom dan kode yang sama.", "Download one BC document's Excel file from the portal and choose it here. Later documents use the same columns and codes."],
+          ["<b>Host to Host</b>: ikuti langkahnya sekali, lalu tekan <b>Uji Sambungan</b>. Kata sandi portal hanya disimpan di Supabase.", "<b>Host to Host</b>: follow the steps once, then press <b>Test Connection</b>. The portal password is kept only in Supabase."],
+        ],
+        penting: ["Kedua cara ini belum pernah dicoba ke server Beacukai. Cocokkan dulu dengan contoh dari portal, dan mulai host to host di lingkungan uji coba sebagai Draft.", "Neither way has been tried against the customs servers yet. Match a sample from the portal first, and start host to host in the trial environment as a Draft."],
+      },
+      {
+        id: "status", judul: ["Sesudah Dokumennya Terdaftar", "After the Document Is Registered"], foto: "kb-status", ubah: true,
+        teks: ["Nomor aju, nomor SPPB, dan tahapnya ikut tertulis di jadwalnya.", "The AJU number, SPPB number and steps are written to its schedule too."],
+        langkah: [
+          ["<b>Catat Status</b>: isi nomor daftar, SPPB, dan tanggalnya dari respon Bea Cukai. Lewat host to host, tombolnya <b>Cek Status</b>.", "<b>Record Status</b>: enter the registration number, SPPB and dates from the customs response. With host to host, the button is <b>Check Status</b>."],
+          ["Begitu barangnya keluar atau diterima, tekan <b>Catat ke IT Inventory</b>.", "Once the goods have left or arrived, press <b>Record in IT Inventory</b>."],
+        ],
+        tips: ["Dokumen yang sudah dikirim terkunci. Untuk membetulkannya, kembalikan dulu statusnya ke <b>Draft</b>.", "A document that has been sent is locked. To correct it, set its status back to <b>Draft</b> first."],
+      },
+      {
+        id: "stok", judul: ["Mencatat Pergerakan Barang", "Recording Goods Movements"], foto: "kb-mutasi", peran: ["exim", "ppic"],
+        teks: ["IT Inventory menghitung saldo dari semua yang tercatat di <b>Buku Mutasi</b>.", "IT Inventory works out balances from everything recorded in the <b>Movement Ledger</b>."],
+        langkah: [
+          ["<b>Belum Dicatat</b>: dokumen BC dan PEB yang barangnya sudah bergerak. Tekan <b>Catat</b>, cocokkan kode dan jumlahnya, lalu simpan.", "<b>Not Recorded Yet</b>: BC documents and PEBs whose goods have moved. Press <b>Record</b>, check the codes and quantities, then save."],
+          ["<b>Catat</b> untuk kejadian lain: produksi, penyesuaian, pemusnahan, atau stock opname. Bahan baku produksi terisi dari konversinya.", "<b>Record</b> for anything else: production, adjustments, destruction or a stock-take. Production fills in its materials from the conversion."],
+          ["Salah catat? Tekan <b>Batalkan</b> dan tulis alasannya. Saldonya kembali, dan catatannya tetap terbaca.", "Recorded something wrong? Press <b>Cancel</b> and give the reason. The balance is restored and the record stays readable."],
+        ],
+      },
+      {
+        id: "barang", judul: ["Daftar Barang dan Konversi", "Items and Conversions"], foto: "kb-barang", peran: ["exim", "ppic"],
+        teks: ["Isi sekali sebelum mode dinyalakan: daftar barang, saldo awal, lalu konversinya.", "Fill these in once before turning the mode on: the items, their opening balances, then the conversions."],
+        langkah: [
+          ["Menu titik tiga: <b>Unduh Templat Excel</b>, isi, lalu <b>Unggah Barang &amp; Saldo Awal</b>. Hasil stock opname diunggah dari menu yang sama.", "The three-dot menu: <b>Download Excel Template</b>, fill it in, then <b>Upload Items &amp; Opening Balances</b>. Stock-take results are uploaded from the same menu."],
+          ["Saldo tiap barang saat ini.", "Each item's current balance."],
+          ["Lihat mutasinya, ubah, atau hapus barang yang belum pernah dipakai.", "View its movements, edit it, or delete an item that has never been used."],
+          ["<b>Konversi</b>: bahan baku untuk membuat satu barang jadi, beserta persen yang terbuang.", "<b>Conversions</b>: the materials needed to make one finished item, with the percentage wasted."],
+        ],
+      },
+      {
+        id: "laporan", judul: ["Laporan untuk Bea Cukai", "Reports for Customs"], foto: "kb-laporan",
+        teks: ["Tujuh laporan wajib, selalu dihitung dari buku mutasi.", "The seven required reports, always worked out from the movement ledger."],
+        langkah: [
+          ["Pilih laporannya.", "Choose the report."],
+          ["Pilih periodenya.", "Choose the period."],
+          ["<b>Unduh</b> laporan ini, atau <b>Unduh Semua</b> dalam satu Excel.", "<b>Download</b> this report, or <b>Download All</b> in one Excel file."],
+        ],
+        tips: ["Petugas Bea Cukai bisa membukanya sendiri. Buatkan akun di halaman Akun, lalu pilih peran <b>Bea Cukai</b>. Akun itu hanya bisa melihat dokumen BC dan IT Inventory.", "Customs officers can open them on their own. Create an account on the Accounts page and give it the <b>Customs</b> role. That account can only view BC documents and IT Inventory."],
       },
     ],
   },

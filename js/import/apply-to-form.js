@@ -1004,7 +1004,7 @@ function setelPackingListBaris1(pl, tanggal) {
   if (typeof draftDataPabean !== "object" || !draftDataPabean) return false;
   if (pl) draftDataPabean.packingListNomor = pl;
   if (tanggal) draftDataPabean.packingListTanggal = tanggal;
-  if (typeof isiPackingListForm === "function") isiPackingListForm();
+  if (typeof isiPabeanUmumForm === "function") isiPabeanUmumForm();
   return !!(pl || tanggal);
 }
 
@@ -1031,7 +1031,7 @@ function terapkanInvoiceImpor(entri, src, rencana) {
     if (typeof draftDataPabean === "object" && draftDataPabean) {
       delete draftDataPabean.packingListNomor;
       delete draftDataPabean.packingListTanggal;
-      if (typeof isiPackingListForm === "function") isiPackingListForm();
+      if (typeof isiPabeanUmumForm === "function") isiPabeanUmumForm();
     }
     if (typeof bukaInvoiceForm === "function") bukaInvoiceForm([]);
   }

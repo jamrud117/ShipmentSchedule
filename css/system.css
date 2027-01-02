@@ -71,8 +71,7 @@ h1, h2, h3, h4, h5, h6,
   .docnum-subtabs,
   .np-contoh,
   .dpb-tabs,
-  .status-tab,
-  .cek-tabs {
+  .status-tab {
     mask-image: linear-gradient(90deg, transparent, #000 var(--tepi-kiri), #000 calc(100% - var(--tepi-kanan)), transparent);
     animation: tepi-memudar linear both;
     animation-timeline: scroll(self inline);

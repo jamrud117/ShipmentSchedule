@@ -142,6 +142,7 @@ function buildDetailHtml(s) {
   const uang = (n) => fmtMata(n, mataJadwal(s));
   // Baris khusus export di jadwal Local Sale: hanya bila terisi
   const barisEkspor = (nilai, label, isi) => (!lokal || hasMeaningfulValue(nilai)) && detailBaris(label, isi || escapeHtml(dispVal(nilai)));
+  const alias = ["vessel", "voyage"].map((k) => aliasKapal(s, k).join(", ")).filter(Boolean).join(" / ");
   const calc = computeCustoms(s);
   const dok = dokPelengkapJadwal(s);
   /* Status yang BERLAKU, dengan nama per buku (Export: Delivered), sama
@@ -326,6 +327,8 @@ function buildDetailHtml(s) {
     <div class="subsection-title"><i class="bi bi-file-earmark-text"></i> ${tt("Dokumen &amp; Umum", "Documents &amp; General")}</div>
     ${detailDaftar([
       detailBaris("No. Aju", escapeHtml(dispVal(s.noAju))),
+      // Kawasan Berikat: dokumennya dibuka, atau dibuat dari jadwal ini bila belum ada
+      canEdit() && bcDibuat(s) && detailBaris(tt("Dokumen BC", "BC Document"), `<a href="#/kb/dokumen/baru-${bcDibuat(s)}-${encodeURIComponent(s.id)}">${escapeHtml(tt(`Buka ${namaBc(bcDibuat(s))}`, `Open ${namaBc(bcDibuat(s))}`))}</a>`),
       ...detailBarisInvoice(s),
       barisEkspor(s.masterBL, udara ? "Master AWB" : "Master B/L", detailNomorTanggal(s.masterBL, s.masterBLDate)),
       barisEkspor(s.houseBL, udara ? "House AWB" : "House B/L", detailNomorTanggal(s.houseBL, s.houseBLDate)),
@@ -343,6 +346,7 @@ function buildDetailHtml(s) {
     ${detailDaftar([
       !lokal && detailBaris(tt("Moda Transportasi", "Transport Mode"), udara ? tt("Udara", "Air") : tt("Laut", "Sea")),
       barisEkspor(carrierNameFromShipment(s), vesselNoun(s.transport) + (isTransitRoute(s) ? tt(" (Leg Terakhir)", " (Last Leg)") : "")),
+      alias && detailBaris("Alias", escapeHtml(alias)),
       // Peti kemas, segel, tipe & jenis muatan hanya kiriman laut
       !udara && barisEkspor(s.container, tt("No. Kontainer", "Container No.")),
       !udara && barisEkspor(s.seal, tt("No. Seal", "Seal No.")),
@@ -607,6 +611,10 @@ document.addEventListener("click", (e) => {
   if (btn) aturTanggalPabrik(btn.dataset.aturButuh);
 });
 
+// Tautan ke halaman lain di dalam panel (mis. dokumen BC-nya): panelnya ditutup
+$("#detailViewBody").addEventListener("click", (e) => {
+  if (e.target.closest('a[href^="#/"]') && !e.ctrlKey && !e.metaKey) closeDetailView();
+});
 $("#btnDetailClose").addEventListener("click", closeDetailView);
 $("#btnDetailCloseFoot").addEventListener("click", closeDetailView);
 detailScrimEl.addEventListener("click", closeDetailView);

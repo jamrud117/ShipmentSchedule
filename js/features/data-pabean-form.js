@@ -41,7 +41,7 @@ function dataPabeanForm() {
 
 /* ---------------- nilai bawaan ---------------- */
 
-const dpbKonteksBawaan = () => ({ mode: activeMode, transport: $("#fTransport").value, party: $("#fParty").value, pihak: draftDataPabean.pihak, lokal: formLokal(), riwayat: true });
+const dpbKonteksBawaan = () => ({ mode: activeMode, transport: $("#fTransport").value, party: $("#fParty").value, pihak: draftDataPabean.pihak, lokal: formLokal(), kb: kbBerlaku(kbTanggalPabean(jadwalBcForm())), riwayat: true });
 
 /* awal: form baru dibuka -- isian kosong saja yang diisi. Diulang
    sampai bawaannya tetap: bawaan bersambung (Shipper -> Pengirim ->
@@ -91,7 +91,7 @@ function bukaDataPabeanForm() {
   dpbBawaanKini = null;
   dpbNamaSumber = null;
   segarkanBawaanDataPabean(true);
-  isiPackingListForm();
+  isiPabeanUmumForm();
   renderDataPabeanForm();
 }
 
@@ -234,7 +234,7 @@ function dpbJadwalForm() {
   const dokInvoice = typeof dokInvoiceForm === "function" ? dokInvoiceForm() : null;
   const ringkas = dokInvoice ? ringkasDokInvoice(dokInvoice) : null;
   return {
-    mode: activeMode, transport: $("#fTransport").value, party: $("#fParty").value.trim(), noAju: $("#fNoAju").value.trim(),
+    ...jadwalBcForm(), transport: $("#fTransport").value, party: $("#fParty").value.trim(), noAju: $("#fNoAju").value.trim(),
     invoice: ringkas ? ringkas.invoice : $("#fInvoice").value.trim(), invoiceDate: ringkas ? ringkas.invoiceDate : $("#fInvoiceDate").value,
     ...(dokInvoice ? { dokInvoice } : {}),
     masterBL: $("#fMasterBL").value.trim(), masterBLDate: $("#fMasterBLDate").value,
@@ -514,9 +514,7 @@ function renderDataPabeanForm() {
   const wadah = $("#dataPabeanIsi");
   const deret = $("#dpbTabs");
   if (!wadah || !deret) return;
-  const nama = activeMode === "export" ? "Data PEB" : "Data PIB";
-  if ($("#tabDataPabeanLabel")) $("#tabDataPabeanLabel").textContent = tt(nama, activeMode === "export" ? "PEB Data" : "PIB Data");
-  if ($("#dpbJudul")) $("#dpbJudul").textContent = tt(nama, activeMode === "export" ? "PEB Data" : "PIB Data");
+  segarkanBcForm(); // nama tab & judulnya
   draftDataPabean = rapikanDataPabean(draftDataPabean);
   const daftar = dpbTabDaftar(activeMode);
   if (!daftar.some(([k]) => k === dpbTabAktif)) dpbTabAktif = "header";
@@ -549,15 +547,13 @@ function pilihTabDataPabean(k, fokus) {
   else if (fokus === "tab") fokuskan($(`#dpbTabs [data-dpb-tab="${k}"]`));
 }
 
-/* ---------------- No. & Tgl Packing List (tab Dokumen & Umum) ---------------- */
+/* ---------------- Data PIB/PEB yang diisi di tab Dokumen & Umum ---------------- */
 
-function isiPackingListForm() {
-  if ($("#fPackingList")) $("#fPackingList").value = draftDataPabean.packingListNomor || "";
-  if ($("#fPackingListDate")) $("#fPackingListDate").value = draftDataPabean.packingListTanggal || "";
-}
-[["#fPackingList", "packingListNomor"], ["#fPackingListDate", "packingListTanggal"]].forEach(([sel, k]) => {
+const DPB_ISIAN_UMUM = [["#fPackingList", "packingListNomor"], ["#fPackingListDate", "packingListTanggal"], ["#fAliasVessel", "aliasVessel"], ["#fAliasVoyage", "aliasVoyage"]];
+const isiPabeanUmumForm = () => DPB_ISIAN_UMUM.forEach(([sel, k]) => ($(sel).value = draftDataPabean[k] || ""));
+DPB_ISIAN_UMUM.forEach(([sel, k]) => {
   const el = $(sel);
-  if (el) el.addEventListener("input", () => (draftDataPabean[k] = el.value));
+  el.addEventListener("input", () => (draftDataPabean[k] = el.value));
 });
 
 /* ---------------- Negara & Alamat Shipper / Buyer (tab Dokumen & Umum) ----------------
@@ -731,7 +727,7 @@ function terapkanDataPabeanImpor(dataJadwal, dataBarang) {
     it.dataPabean = gabungDataPabeanBarang(it.dataPabean, dp);
     n += 1;
   });
-  isiPackingListForm();
+  isiPabeanUmumForm();
   renderDataPabeanForm();
   return n;
 }

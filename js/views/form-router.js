@@ -13,6 +13,7 @@ const PAGE_VIEWS = {
   schedule: "#viewList",
   docnum: "#viewDocNum",
   nameplate: "#viewNamePlate",
+  kb: "#viewKb",
   panduan: "#viewPanduan",
   form: "#viewForm",
 };
@@ -156,6 +157,7 @@ function halamanDariHash(hash) {
   if (/^#\/edit\/.+/.test(hash)) return "form";
   if (/^#\/nameplate\/.+/.test(hash)) return "nameplate";
   if (/^#\/panduan(\/|$)/.test(hash)) return "panduan";
+  if (/^#\/kb(\/|$)/.test(hash)) return "kb";
   return HALAMAN_HASH[hash] || "schedule";
 }
 
@@ -172,12 +174,14 @@ function router() {
      data di halaman yang hanya boleh dibaca disembunyikan lewat
      body.is-viewer dan ditolak requireEdit() serta RLS.
 
-     Dilempar balik ke Jadwal -- satu-satunya halaman yang terbuka untuk
-     semua peran, jadi lemparannya tidak mungkin berputar. Alamat yang
-     tertutup itu tidak tertinggal di jejaknya (gantiHalaman). */
+     Dilempar balik ke halaman utama perannya (rumahPeran: Jadwal, atau
+     Kawasan Berikat untuk petugas Bea Cukai) -- selalu terbuka untuknya,
+     jadi lemparannya tidak mungkin berputar. Alamat yang tertutup itu tidak
+     tertinggal di jejaknya (gantiHalaman). */
   const halaman = halamanDariHash(hash);
   if (!bolehBuka(halaman)) {
-    showToast(
+    // "#/" = alamat kosong, bukan halaman yang dimintanya
+    if (halaman !== "schedule") showToast(
       halaman === "form"
         ? t("m.hanya.peran.exim.yang.boleh.mengubah.jadwal")
         : halaman === "accounts"
@@ -185,7 +189,7 @@ function router() {
           : tt("Halaman ini tidak tersedia untuk peran Anda.", "This page is not available for your role."),
       "danger",
     );
-    gantiHalaman("#/");
+    gantiHalaman(rumahPeran());
     return;
   }
 
@@ -259,6 +263,12 @@ function bukaHalaman(halaman, hash, lalu) {
   // User Manual: terbuka untuk semua peran
   if (halaman === "panduan") {
     showPanduanView(hash);
+    return;
+  }
+
+  // Kawasan Berikat: kesiapan, dokumen BC, IT Inventory & koneksi CEISA
+  if (halaman === "kb") {
+    showKbView(hash);
     return;
   }
 

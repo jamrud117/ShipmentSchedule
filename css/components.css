@@ -1804,8 +1804,9 @@ body:not(.punya-kerangka) .toast-stack {
 }
 
 /* ==================================================================
-   MENU KARTU (js/ui/menu-kartu.js): Cek Dokumen (#cekMenu) & Nomor
-   Dokumen (#docNumTabs)
+   MENU KARTU (js/ui/menu-kartu.js): Nomor Dokumen (#docNumTabs), Cek
+   Dokumen (#cekMenu), Banding Quotation (#bqTabs) & Kawasan Berikat
+   (#kbTabs)
 
    Satu kartu per jenis, dikelompokkan. Semua kartu sama lebar (--n =
    jumlah kartu satu kelompok, --kartu = kartu tersempit yang teksnya masih
@@ -1821,6 +1822,9 @@ body:not(.punya-kerangka) .toast-stack {
 }
 #docNumTabs {
   --kartu: 153px;
+}
+:is(#bqTabs, #kbTabs) {
+  --kartu: 196px;
 }
 .menu-kartu-buka {
   display: none;
@@ -2015,8 +2019,9 @@ body:not(.punya-kerangka) .toast-stack {
     display: grid;
     margin-top: 12px;
   }
+  /* Dua sebaris selama teksnya utuh; yang sendirian selebar barisnya */
   .menu-kartu-isi {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, var(--kartu)), 1fr));
   }
 }
 

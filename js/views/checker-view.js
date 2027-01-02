@@ -333,7 +333,8 @@ async function cekBacaDraft(file) {
     catatan = r.catatan || [];
   } else wb = bacaExcel(await file.arrayBuffer(), EximEngine.XLSX_DECL_READ_OPTS);
   if (!wb.Sheets.HEADER) throw new Error(tt("Berkas ini tidak punya lembar HEADER. Pilih Excel draft PIB/PEB dari CEISA, atau PDF-nya.", "This file has no HEADER sheet. Choose the PIB/PEB draft Excel from CEISA, or its PDF."));
-  const decl = EximEngine.extractDeclaration(wb);
+  const bc23 = samakanBc23(wb); // sebelum dibaca: pihak & kantornya disamakan dengan PIB
+  const decl = Object.assign(EximEngine.extractDeclaration(wb), { bc23 });
   if (decl.type !== "PIB" && decl.type !== "PEB") throw new Error(tt("Berkas ini tidak dikenali sebagai PIB atau PEB.", "This file was not recognised as a PIB or PEB."));
   // Barang draft urut menurut SERI BARANG (baris sheet BARANG tidak selalu berurutan) -- sama dengan impor ke form
   const urutDiBerkas = (decl.items || []).map((d) => String(d.no));
@@ -347,6 +348,7 @@ async function cekBacaDraft(file) {
   let bc = null;
   try {
     bc = parseBcExcelWorkbook(wb);
+    if (bc) bc.bc23 = bc23;
     if (bc && pdf) bc.source = "pdf";
   } catch (e) {
     console.warn("parseBcExcelWorkbook:", e);
@@ -1165,7 +1167,7 @@ function cekBlokBarang(no, it, kd, bc, sumber, isPib) {
    (cek-cetak.js). Keterangan Pembayaran & nomor/tanggal transaksi tidak
    ada di Excel CEISA, jadi tidak dibandingkan. */
 const CEK_DP_SEKSI = { header: "HEADER", angkut: "TRANSPORT", kemasan: "PACKING", transaksi: "VALUE", jaminan: "VALUE", pernyataan: "HEADER", dokumen: "DOCUMENT" };
-const CEK_DP_TANPA = new Set(["keteranganBayar", "transaksiNomor", "transaksiTanggal", "jenisJual"]);
+const CEK_DP_TANPA = new Set(["keteranganBayar", "transaksiNomor", "transaksiTanggal", "jenisJual", "jenisBc", "aliasVessel", "aliasVoyage"]);
 
 // Data PIB/PEB draft (jadwal + per Seri Barang), sekali per draft & jenis
 function cekDpDraft(bc, mode) {
@@ -2001,20 +2003,24 @@ function cekBarisJadwal(s, decl, bc, opsi) {
         const kapal = (v) => cekKunci(v).replace(/^(?:M V|MV|M T|MT|KM|K M|SS)\s+/, "");
         const kv = kapal(leg.vessel);
         const kn = kapal(nama);
-        const voyageSama = kunciAlnum(leg.voyage) === kunciAlnum(nomor);
+        // Tulisannya berbeda: alias kapal / voyage di jadwalnya bisa menyamakannya (samaLewatAlias)
+        const lewat = { vessel: "", voyage: "" };
+        const alias = (isian, a, b, kunci) => (lewat[isian] = samaLewatAlias(s, isian, a, b, kunci));
         let sama;
         let catatan = "";
         if (leg.transport === "udara") {
           // Nol di depan nomor penerbangan tidak dihitung: OZ0761 = OZ761 (kunciPenerbangan)
           const P = kunciPenerbangan;
-          sama = (!!P(nomor) && P(leg.voyage) === P(nomor)) || P(kiri) === P(kanan) || P(leg.voyage) === P(kanan);
-          if (sama) catatan = tt("Spasi, tanda baca, dan angka 0 di depan nomor penerbangan diabaikan (OZ0761 = OZ761).", "Spaces, punctuation and leading zeros in the flight number are ignored (OZ0761 = OZ761).");
+          sama = (!!P(nomor) && P(leg.voyage) === P(nomor)) || P(kiri) === P(kanan) || P(leg.voyage) === P(kanan) || !!alias("voyage", leg.voyage, nomor || kanan, P);
+          if (sama && !lewat.voyage) catatan = tt("Spasi, tanda baca, dan angka 0 di depan nomor penerbangan diabaikan (OZ0761 = OZ761).", "Spaces, punctuation and leading zeros in the flight number are ignored (OZ0761 = OZ761).");
         } else {
-          const kapalSama = !!kv && !!kn && (kv === kn || kv.includes(kn) || kn.includes(kv));
-          sama = kapalSama && (voyageSama || (!kunciAlnum(leg.voyage) && !kunciAlnum(nomor)));
+          const kapalSama = (!!kv && !!kn && (kv === kn || kv.includes(kn) || kn.includes(kv))) || !!alias("vessel", leg.vessel, nama, kapal);
+          const voyageSama = kunciAlnum(leg.voyage) === kunciAlnum(nomor) || !!alias("voyage", leg.voyage, nomor, kunciAlnum);
+          sama = kapalSama && voyageSama;
           if (!sama) catatan = kapalSama ? tt("Nama kapal sama, voyage berbeda.", "Same vessel, different voyage.") : tt("Nama kapal berbeda.", "Different vessel name.");
         }
-        tambah("TRANSPORT", "kapal", field, sama ? "MATCH" : "MISMATCH", kiri, kanan, gabung(keteranganLeg, catatan), ext);
+        catatan = gabung(catatan, sama ? catatanAlias(s, Object.values(lewat).filter(Boolean)) : catatanAlias(s));
+        tambah("TRANSPORT", "kapal", field, sama ? "MATCH" : "MISMATCH", kiri, kanan, gabung(keteranganLeg, catatan), sama ? ext : Object.assign({ usulAlias: { vessel: [nama], voyage: [nomor] } }, ext));
       }
     }
   }
@@ -2205,12 +2211,13 @@ const CEK_PUNGUTAN_JENIS = { BM: "BM", BMKITE: "BM KITE", "BM KITE": "BM KITE", 
 const CEK_PUNGUTAN_JADWAL = { BM: "bm", PPN: "ppn", PPh: "pph" };
 
 // Tabel pungutan draft: { BM: [6 kolom], ... }; null bila drafnya tidak memuat sheet PUNGUTAN
-function cekPungutanDraft(lembar) {
-  const baris = (lembar && lembar.pungutan) || [];
+function cekPungutanDraft(bc) {
+  const baris = (bc && bc.lembar && bc.lembar.pungutan) || [];
+  const kolomFasilitas = bc && bc.bc23 ? { [kbFasilitas("tunda")]: PUNGUTAN_KOLOM_KB.BM, [kbFasilitas("tdp")]: PUNGUTAN_KOLOM_KB.PPN } : CEK_KOLOM_FASILITAS;
   const tabel = {};
   baris.forEach((x) => {
     const j = CEK_PUNGUTAN_JENIS[String(x["KODE JENIS PUNGUTAN"] == null ? "" : x["KODE JENIS PUNGUTAN"]).trim().toUpperCase()];
-    const kol = CEK_KOLOM_FASILITAS[String(x["KODE FASILITAS TARIF"] == null ? "" : x["KODE FASILITAS TARIF"]).trim()];
+    const kol = kolomFasilitas[String(x["KODE FASILITAS TARIF"] == null ? "" : x["KODE FASILITAS TARIF"]).trim()];
     if (!j || kol == null) return;
     tabel[j] = tabel[j] || [0, 0, 0, 0, 0, 0];
     tabel[j][kol] += Number(x["NILAI PUNGUTAN"]) || 0;
@@ -2242,8 +2249,9 @@ function cekBarisRupiah(s, bc, isPeb) {
     Object.assign(cekBarisBaru("VALUE", tt("Jadwal", "Schedule"))(field, status, kiri, kanan, catatan, { numeric: true }), { kunci, dariJadwal: cekAda(kiri) });
   // Tanpa sheet PUNGUTAN tidak ada yang bisa dibandingkan: tetap INFO walau pungutan isian wajib
   const info = (catatan) => [Object.assign(baris("dp:pungutan", tt("Pungutan (BM, PPN, PPh)", "Duties & taxes (BM, PPN, PPh)"))("INFO", "", "", catatan), { tetapInfo: true })];
-  const draft = cekPungutanDraft(bc && bc.lembar);
+  const draft = cekPungutanDraft(bc);
   if (!draft) return info(tt("Draft ini tidak punya lembar PUNGUTAN, jadi BM, PPN, dan PPh tidak dibandingkan.", "This draft has no PUNGUTAN sheet, so BM, PPN and PPh are not compared."));
+  if (bc.bc23) return cekPungutanBc23(s, draft, baris);
 
   const bulat2 = (v) => Math.round(v * 100) / 100;
   const jenis = Object.keys(CEK_PUNGUTAN_JADWAL);
@@ -2303,6 +2311,17 @@ function cekBarisRupiah(s, bc, isPeb) {
     banding(`TOTAL.${B}`, bulat2(jenis.reduce((n, j) => n + (tabelJadwal[j][B] || 0), 0)), totalDraft(B), [dasarBebas, catatanTotal].join(" "), false),
   ];
   return [...dibayar, ...dibebaskan, ...total];
+}
+
+// BC 2.3: BM ditangguhkan, PPN & PPh tidak dipungut -- dihitung dari barang jadwalnya, tidak ada yang diisi di form
+function cekPungutanBc23(s, draft, baris) {
+  const jadwal = cekPungutanJadwal(Object.assign({}, s, { dataPabean: Object.assign({}, s.dataPabean, { jenisBc: "23" }) })).tabel;
+  return Object.entries(PUNGUTAN_KOLOM_KB).map(([j, kolom]) => {
+    const kunci = `pungutan.${j}.${kolom}`;
+    const [kiri, kanan] = [jadwal[j][kolom] || 0, (draft[j] || [])[kolom] || 0];
+    const sama = Math.abs(kiri - kanan) <= 1;
+    return Object.assign(baris(`dp:${kunci}`, dpLabelKunci(kunci))(sama ? "MATCH" : "MISMATCH", kiri, kanan, sama ? "" : tt("Dihitung dari barang, tarif, dan NDPBM di jadwal.", "Worked out from the schedule's items, rates and NDPBM.")), { diff: Math.round((kiri - kanan) * 100) / 100 });
+  });
 }
 
 /* DOKUMEN LAIN -- dokumen di sheet DOKUMEN draft yang tidak punya baris
@@ -2918,6 +2937,8 @@ const CEK_WAJIB = {
     "valuta", "ndpbm", "incoterm", "nilai", "kontainer", "kemasan", "merekKemasan", "bruto", "netto",
     // 37-44 Dibayar & Dibebaskan
     "pungutan.BM.0", "pungutan.BM.4", "pungutan.PPN.0", "pungutan.PPN.4", "pungutan.PPh.0", "pungutan.PPh.4", "pungutan.TOTAL.0", "pungutan.TOTAL.4",
+    // BC 2.3: ditangguhkan & tidak dipungut (cekPungutanBc23)
+    "pungutan.BM.2", "pungutan.PPN.3", "pungutan.PPh.3",
     // 31-36 tiap barang (34: tarif BM & PPh)
     "barang.hs", "barang.kode", "barang.uraian", "barang.merek", "barang.tipe", "barang.ukuran", "barang.spek", "barang.kondisi", "barang.negara",
     "barang.fasilitas", "barang.tarifBm", "barang.tarifPph", "barang.qty", "barang.satuan", "barang.netto", "barang.kemasan", "barang.nilai",
@@ -2988,9 +3009,16 @@ function cekKunciKanon(x, isPeb) {
   return CEK_KANON_MESIN[f] || null;
 }
 
-function cekTerapkanWajib(checks, isPeb, adaJadwal) {
-  const dok = isPeb ? "PEB" : "PIB";
-  const wajib = CEK_WAJIB[dok];
+/* Draft BC 2.3 (samakanBc23, excel-bc.js) diperiksa dengan aturan PIB.
+   Namanya sendiri, dan isian PIB yang memang tidak ada di sana tidak
+   dipermasalahkan. */
+const cekJenisDraft = (decl) => (decl.bc23 ? namaBc("23") : decl.type);
+const CEK_TANPA_BC23 = /^dp:(?:jenisPib|jenisImpor|caraBayar|transaksiJenis|ikb|pembayaran|pihak\.(?:pemusatan\..+|importir\.(?:api|status)|pemilik\.hubungan))$/;
+
+function cekTerapkanWajib(checks, decl, adaJadwal) {
+  const isPeb = decl.type === "PEB";
+  const dok = cekJenisDraft(decl);
+  const wajib = CEK_WAJIB[decl.type];
   // Pembandingnya CIPL (bukan jadwal): yang tidak dicetak CIPL bukan kesalahan draft
   const dariCipl = (x) => x.left_source === "CIPL" || (!adaJadwal && !x.left_source);
   checks.forEach((x) => {
@@ -3092,8 +3120,10 @@ async function cekJalankan() {
           : cekBarisUrutanBarang(((s && s.items) || []).map((it) => ({ nama: itemDisplayName(it), uraian: rapiBagianNama(it.namaBarang) })), decl, bc, JADWAL)),
     );
     res.checks.push(...cekBarisFasilitas(s, decl));
+    if (decl.bc23) res.checks = res.checks.filter((x) => !CEK_TANPA_BC23.test(x.kunci || ""));
+    res.type = cekJenisDraft(decl);
     // Isian bertanda di PDF PIB/PEB wajib sama (MISMATCH); isian lain hanya INFO
-    cekTerapkanWajib(res.checks, decl.type === "PEB", !!s);
+    cekTerapkanWajib(res.checks, decl, !!s);
     E.summarize(res);
     res.jadwal = s;
     res.saranHs = cekSaranHs(res);
@@ -3381,7 +3411,7 @@ function cekBarisHtml(x, kiriLabel, kananLabel) {
   const sumber = asal && x.left_source !== kiriLabel ? `<span class="cek-sumber">${escapeHtml(asal)}</span>` : "";
   const catatan = mesinCatatan(x.expected_note);
   return `<tr class="${kelas}">
-      <td class="cek-kol-isian"><span class="cek-isian">${escapeHtml(mesinIsian(x.field))}</span>${catatan ? `<span class="cek-catatan">${teksUtuhHtml(catatan)}</span>` : ""}${cekLetakHtml(x)}</td>
+      <td class="cek-kol-isian"><span class="cek-isian">${escapeHtml(mesinIsian(x.field))}</span>${catatan ? `<span class="cek-catatan">${teksUtuhHtml(catatan)}</span>` : ""}${cekLetakHtml(x)}${cekAliasHtml(x)}</td>
       <td class="cek-kol-nilai" data-label="${escapeAttr(asal || kiriLabel)}">${a}${sumber}</td>
       <td class="cek-kol-nilai" data-label="${escapeAttr(kananLabel)}">${b}</td>
       <td class="cek-kol-hasil">${cekStatusHtml(x.status)}${selisih}</td>
@@ -3573,7 +3603,7 @@ function cekRingkasDraft() {
   if (!d) return "";
   const nilai = d.type === "PEB" ? d.fob : d.cif;
   return [
-    d.type,
+    cekJenisDraft(d),
     d.aju ? `Aju ${d.aju}` : "",
     tt(`${d.items.length} barang`, `${d.items.length} ${d.items.length === 1 ? "item" : "items"}`),
     nilai != null ? `${d.currency || ""} ${cekAngka(nilai)}`.trim() : "",

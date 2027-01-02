@@ -112,6 +112,8 @@ function applyTransportLabels() {
      supaya urutan katanya bisa berbeda antar bahasa. */
   $("#lblVesselText").textContent = t("c.nama.sarana", { x: vesselNoun(transport) });
   $("#lblVoyageText").textContent = voyageNoun(transport);
+  $("#lblAliasVessel").textContent = labelAlias("vessel", transport);
+  $("#lblAliasVoyage").textContent = labelAlias("voyage", transport);
   // Pelabuhan -> Terminal saat moda udara; Local Sale: kota asal & tujuan
   const lokal = formLokal();
   $("#lblOrigin").textContent = lokal ? tt("Kota Asal", "Origin City") : portNoun("origin", transport);
@@ -132,7 +134,6 @@ function applyTransportLabels() {
      dalam kontainer. Udara -> Jenis Muatan & Kontainer disembunyikan dan
      dikosongkan, supaya tidak ada isian laut nyasar ikut tersimpan pada
      jadwal pesawat (kartu & detail juga tidak menampilkannya). */
-  $("#fAngkutCard").classList.toggle("is-udara", air);
   ["#fMuatanWrap", "#fContainerWrap", "#fSealWrap", "#fContainerTypeWrap"].forEach((sel) => $(sel).classList.toggle("d-none", air));
   if (air) {
     ["#fContainer", "#fSeal", "#fContainerType", "#fMuatan"].forEach((sel) => ($(sel).value = ""));
@@ -194,7 +195,12 @@ function initAutoDutyFlags() {
   const tanpaCoo = Object.assign({}, dasar, { abaikanCoo: true });
   const el = { BM: $("#fBM"), PPN: $("#fPPN"), PPh: $("#fPPH") };
   const isi = (e) => nilaiKotakAngka("#" + e.id);
-  const calon = (bmManual) => [dasar, tanpaCoo, polos].map((o) => hitungPungutanFasilitas(Object.assign({ bmManual }, o)));
+  /* Jadwal yang tersimpan sebagai PIB lalu menjadi BC 2.3, atau sebaliknya:
+     angkanya tetap otomatis. Kembali ke PIB hanya bila ketiganya 0 (BC 2.3
+     tidak membayar apa pun); satu saja yang 0 berarti memang diketik. */
+  const dariBc23 = (kbSetelan.aktif || bcDariAju($("#fNoAju").value) === "23") && Object.values(el).every((x) => !isi(x));
+  const dokumenLain = dasar.kb || dariBc23 ? [Object.assign({}, dasar, { kb: !dasar.kb })] : [];
+  const calon = (bmManual) => [dasar, tanpaCoo, polos, ...dokumenLain].map((o) => hitungPungutanFasilitas(Object.assign({ bmManual }, o)));
   /* PPN cara lama -- dibulatkan dari jumlahnya, sebelum PPN dibulatkan
      per seri seperti CEISA: jadwal yang tersimpan dengan angka itu tetap
      otomatis (ikut dihitung ulang), bukan dianggap diketik. */
@@ -252,6 +258,7 @@ function dasarPungutanForm() {
        di Daftar Barang -- tarif-hs.js); barang tanpa tarif = 5% bawaan.
        "0" berarti 0% (mis. FTA). */
     tarifBm: TARIF_BM_BAWAAN,
+    kb: bcForm() === "23", // ditangguhkan & tidak dipungut: kolom Dibayar nol (bc-jadwal.js)
   };
 }
 
@@ -347,6 +354,7 @@ function recalcCustoms() {
   aturAjuConsigneeNote();
   // HS Code, kondisi & negara asal barang menentukan lartas & petunjuk COO (dok-pelengkap.js)
   if (typeof segarkanLartasForm === "function") segarkanLartasForm();
+  segarkanBcForm();
 }
 
 /* NO. AJU KIRIMAN KURIR BERNILAI RENDAH = "CONSIGNEE NOTE".

@@ -408,16 +408,14 @@
   font-weight: 400;
 }
 
-/* KARTU TRANSPORTASI: Forwarder & PIC selalu berbagi satu baris
-   setengah-setengah. Laut = Moda, Sarana, Voyage, Jenis Muatan /
-   Kontainer, Seal, Tipe Kontainer, No. Kendaraan / Forwarder, PIC.
-   Udara (Jenis Muatan & isian peti kemas disembunyikan, modal-fields.js)
-   = Moda, Sarana, No. Flight, No. Kendaraan / Forwarder, PIC. Hanya di
-   layar lebar -- di bawahnya kisi sudah dua kolom/satu kolom. */
-@media (min-width: 1080px) {
-  #fAngkutCard #fForwarderWrap,
-  #fAngkutCard #fForwarderPicWrap {
-    grid-column: span 6;
+/* Laptop kecil (1366px berskala 125% = 1093px): nama forwarder yang panjang
+   tetap utuh, lebarnya diambil dari PIC yang selalu pendek. */
+@media (min-width: 1080px) and (max-width: 1279.98px) {
+  #fForwarderWrap {
+    grid-column: span 4;
+  }
+  #fForwarderPicWrap {
+    grid-column: span 2;
   }
 }
 /* Ringkasan delay mengisi sisa baris Update ETA / ETD (.fl-tanggal) dan
@@ -2414,9 +2412,6 @@ body.mode-export .factory-field {
 @media (min-width: 1080px) {
   .is-lokal .fgrid > #fPartyKolom {
     grid-column: span 6;
-  }
-  .is-lokal #fAngkutCard :is(#fForwarderWrap, #fForwarderPicWrap) {
-    grid-column: span 3;
   }
 }
 

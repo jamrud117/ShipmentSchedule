@@ -15,6 +15,8 @@
                                                    tangan, customer, ...
      Masterlist, Masterlist - Baris, Masterlist - Realisasi
      HS Code
+     KB - Dokumen, Barang, Konversi, Mutasi,       dokumen BC & IT Inventory halaman
+     Stock Opname, Riwayat                         Kawasan Berikat (bila tabelnya ada)
      Akun                                          catatan saja (lihat PULIHKAN)
    Lembar "Info" di depan meringkas isinya; lembar tersembunyi "_skema"
    mencatat JENIS tiap kolom supaya pemulihan mengembalikan nilai PERSIS:
@@ -41,6 +43,9 @@
      = daftar lamanya dikembalikan.
    - Nomor urut dokumen hanya DINAIKKAN (set_document_counter), tidak
      pernah diturunkan -- nomor yang sudah terbit tidak terbit dua kali.
+   - Buku mutasi IT Inventory hanya DITAMBAH yang hilang, dengan cara mana
+     pun (kb_pulihkan_mutasi): barisnya tidak bisa ditimpa di database.
+     Riwayat perubahannya (kb_log) catatan saja.
    - Akun tidak dipulihkan: kata sandi tidak pernah ada di cadangan; akun
      dibuat ulang lewat panel Daftarkan akun baru.
    - Kolom yang belum dikenal database (migrasinya belum dijalankan)
@@ -64,7 +69,8 @@ const CADANGAN_TAK_SAH_XML = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFF
 
 /* Tabel yang dicadangkan. kunci = primary key / kunci unik (upsert),
    urut = urutan baris di lembarnya (supaya enak dibaca), anak = barisnya
-   milik satu jadwal (diganti per jadwal, id dari database). */
+   milik satu jadwal (diganti per jadwal, id dari database), opsional = wajar
+   belum ada di database, jadi tidak disebut saat mengunduh. */
 const CADANGAN_TABEL = {
   shipments: { kunci: ["id"], urut: ["mode", "created_at"], lembar: () => tt("Jadwal", "Schedules") },
   shipment_items: { kunci: ["id"], urut: ["shipment_id", "urutan"], anak: "shipment_id", lembar: () => tt("Jadwal - Barang", "Schedule Items") },
@@ -78,6 +84,13 @@ const CADANGAN_TABEL = {
   hs_code_master: { kunci: ["id"], urut: ["item_name"], lembar: () => "HS Code" },
   // Tarif preferensi per HS Code & jenis COO (migration-tarif-preferensi.sql; belum ada = dilewati)
   hs_tarif_preferensi: { kunci: ["id"], urut: ["hs_code", "skema"], lembar: () => tt("HS Code - Tarif Preferensi", "HS Code - Preferential Tariff") },
+  // Kawasan Berikat (migration-kawasan-berikat.sql); mutasi & riwayat urut kejadian: pembatalan sesudah yang dibatalkannya
+  kb_barang: { kunci: ["kode"], urut: ["kode"], opsional: true, lembar: () => tt("KB - Barang", "KB - Items") },
+  kb_dokumen: { kunci: ["id"], urut: ["created_at"], opsional: true, lembar: () => tt("KB - Dokumen", "KB - Documents") },
+  kb_konversi: { kunci: ["id"], urut: ["kode_jadi", "kode_bahan"], opsional: true, lembar: () => tt("KB - Konversi", "KB - Conversions") },
+  kb_mutasi: { kunci: ["id"], urut: ["nomor"], opsional: true, lembar: () => tt("KB - Mutasi", "KB - Movements") },
+  kb_opname: { kunci: ["id"], urut: ["tanggal", "kode_barang"], opsional: true, lembar: () => tt("KB - Stock Opname", "KB - Stock-take") },
+  kb_log: { kunci: ["id"], urut: ["id"], opsional: true, lembar: () => tt("KB - Riwayat", "KB - History") },
   profiles: { kunci: ["id"], urut: ["role", "email"], lembar: () => tt("Akun", "Accounts") },
 };
 
@@ -90,6 +103,8 @@ const CADANGAN_GRUP = [
   { kunci: "masterlist", nama: () => "Masterlist", tabel: ["masterlists", "masterlist_items", "masterlist_usages"] },
   { kunci: "jadwal", nama: () => tt("Jadwal", "Schedule"), tabel: ["shipments", "shipment_items", "shipment_route_stops"] },
   { kunci: "docnum", nama: () => tt("Nomor Dokumen", "Document Numbers"), tabel: ["document_numbers", "document_number_counters"] },
+  { kunci: "kb", nama: () => tt("Kawasan Berikat", "Bonded Zone"), tabel: ["kb_barang", "kb_konversi", "kb_dokumen", "kb_mutasi", "kb_opname"] },
+  { kunci: "kblog", nama: () => tt("Riwayat Kawasan Berikat", "Bonded Zone History"), tabel: ["kb_log"], hanyaCatatan: true },
   { kunci: "akun", nama: () => tt("Akun", "Accounts"), tabel: ["profiles"], hanyaCatatan: true },
 ];
 const CADANGAN_URUT_LEMBAR = [
@@ -104,6 +119,12 @@ const CADANGAN_URUT_LEMBAR = [
   "masterlist_usages",
   "hs_code_master",
   "hs_tarif_preferensi",
+  "kb_dokumen",
+  "kb_barang",
+  "kb_konversi",
+  "kb_mutasi",
+  "kb_opname",
+  "kb_log",
   "profiles",
 ];
 
@@ -374,7 +395,7 @@ async function cadanganUnduh() {
       cadanganAturTombol("btnCadanganUnduh", true, tt(`Mengambil ${CADANGAN_TABEL[tb].lembar()}…`, `Fetching ${CADANGAN_TABEL[tb].lembar()}…`));
       const baris = await cadanganAmbilTabel(tb);
       if (baris) isi[tb] = baris;
-      else belumAda.push(tb);
+      else if (!CADANGAN_TABEL[tb].opsional) belumAda.push(tb);
     }
     cadanganAturTombol("btnCadanganUnduh", true, tt("Menyusun Excel…", "Building Excel…"));
     const info = { dibuat: new Date().toISOString(), oleh: cadanganNamaSaya() };
@@ -809,6 +830,22 @@ async function cadanganPulihkanNomorUrut(baris, lap, maju) {
   }
 }
 
+/* BUKU MUTASI Kawasan Berikat: hanya ditambah, lewat fungsi database-nya
+   sendiri -- nomor, pencatat & tanda batalnya kembali persis seperti aslinya. */
+async function cadanganPulihkanMutasi(baris, lap, maju) {
+  for (let i = 0; i < baris.length; i += CADANGAN_PER_KIRIM) {
+    const potong = baris.slice(i, i + CADANGAN_PER_KIRIM);
+    const { data: masuk, error } = await supabaseClient.rpc("kb_pulihkan_mutasi", { p_baris: potong });
+    if (error && cadanganGalatPutus(error)) throw error;
+    if (error) lap.gagal.push({ kunci: `${potong[0].nomor}–${potong[potong.length - 1].nomor}`, pesan: cadanganPesanGalat(error) });
+    else {
+      lap.baru += masuk;
+      lap.dilewati += potong.length - masuk;
+    }
+    maju(i + potong.length, baris.length);
+  }
+}
+
 /* Memulihkan halaman-halaman yang dipilih. kemajuan(teks) dipanggil
    sepanjang jalan. Mengembalikan laporan { cara, waktu, tabel: [...] }. */
 async function cadanganPulihkan(cad, grupDipilih, cara, kemajuan) {
@@ -881,6 +918,7 @@ async function cadanganPulihkanGrup(cad, grupDipilih, cara, alat) {
       const lap = mulai(tb);
       tulisMaju(`${lap.lembar}…`);
       if (tb === "document_number_counters") await cadanganPulihkanNomorUrut(isi, lap, maju(lap));
+      else if (tb === "kb_mutasi") await cadanganPulihkanMutasi(isi, lap, maju(lap));
       else await cadanganPulihkanTabel(tb, isi, cara, lap, maju(lap));
     }
   }
@@ -1008,6 +1046,7 @@ function cadanganRingkasGrup(cad, g) {
     docnum: () => [j("document_numbers", "nomor", "number", "numbers"), j("document_number_counters", "nomor urut", "counter", "counters")],
     masterlist: () => [j("masterlists", "dokumen", "document", "documents"), j("masterlist_items", "baris", "line", "lines"), j("masterlist_usages", "realisasi", "usage", "usages")],
     pengaturan: () => [j("report_settings", "pengaturan", "setting", "settings")],
+    kb: () => [j("kb_dokumen", "dokumen BC", "BC document", "BC documents"), j("kb_barang", "barang", "item", "items"), j("kb_mutasi", "mutasi", "movement", "movements")],
     // Cadangan lama tanpa lembar tarif preferensi: tidak disebut "0 tarif preferensi"
     hscode: () =>
       [j("hs_code_master", "HS Code", "HS Code", "HS Codes")].concat(

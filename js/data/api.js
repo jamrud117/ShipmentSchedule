@@ -761,6 +761,7 @@ async function updateShipmentRecord(id, payload, items, stops, asal, opsi) {
   return Object.assign({}, jadwal, tulisBarang ? { items: barang } : {}, tulisTransit ? { routeStops: transit } : {});
 }
 
+// -> true bila tersimpan; gagal sudah diberitahukan di sini
 async function persistFields(id, patch) {
   const row = {};
   Object.keys(patch).forEach((camel) => {
@@ -780,6 +781,7 @@ async function persistFields(id, patch) {
     );
     loadShipments();
   }
+  return !error;
 }
 
 /* TANGGAL DIBUTUHKAN DI PABRIK -- satu-satunya isian jadwal yang boleh

@@ -41,6 +41,8 @@ const MODUL_TUNDA = [
   "js/features/pihak-jadwal.js",
   // Jadwal Export: jenis penjualan Export | Local Sale & isian formnya
   "js/features/jenis-jual.js",
+  // Dokumen pabean jadwal (PIB | BC 2.3, BC 4.0 | 2.7 | 2.5 | 4.1) begitu perusahaannya Kawasan Berikat
+  "js/features/bc-jadwal.js",
   "js/features/item-table.js",
   "js/features/barang-tampilan.js",
   "js/features/item-samakan.js",
@@ -194,9 +196,24 @@ const MODUL_PANDUAN = ["js/features/panduan-gambar.js", "js/features/panduan-isi
    pekerja js/import/laporan-pekerja.js, bukan halaman. */
 const MODUL_LAPORAN = ["js/import/laporan-berat.js", "js/features/laporan-berat-nilai.js", "js/features/laporan-berat-form.js", "js/features/laporan-berat-review.js"];
 
+/* KAWASAN BERIKAT (#/kb, views/kb-view.js): aturan & formulir dokumen BC,
+   berkas & sambungan CEISA, IT Inventory. Memakai pembaca Excel, Master Data
+   & kotak isian modul tunda, jadi menunggunya dulu. */
+const MODUL_KB = [
+  "js/features/kb-aturan.js",
+  "js/features/kb-data.js",
+  "js/features/kb-dokumen.js",
+  "js/features/kb-ceisa.js",
+  "js/features/kb-inventory.js",
+  "js/views/kb-view.js",
+  "js/views/kb-dokumen-view.js",
+  "js/views/kb-inventory-view.js",
+];
+
 let modulTundaJanji = null;
 let modulPanduanJanji = null;
 let modulLaporanJanji = null;
+let modulKbJanji = null;
 /* Sudah termuat? Penanda: fungsi dari berkas TERAKHIR di daftar (dijalankan
    berurutan, jadi semua sebelumnya juga sudah). Juga benar bila modulnya
    dimuat cara lain (rangkaian uji memuat semuanya sekaligus). */
@@ -256,10 +273,13 @@ const muatModulPanduan = () => (modulPanduanJanji = modulPanduanJanji || Promise
 const muatModulLaporan = () =>
   typeof lbrDariBerkas === "function" ? Promise.resolve(true) : (modulLaporanJanji = modulLaporanJanji || Promise.all([pasangGaya("css/laporan-berat.css"), pasangSkrip(MODUL_LAPORAN)]));
 
+const muatModulKb = () => (modulKbJanji = modulKbJanji || Promise.all([pasangGaya("css/kawasan-berikat.css"), muatModulTunda().then(() => pasangSkrip(MODUL_KB))]));
+
 /* Pemuat modul yang masih kurang untuk menggambar sebuah halaman; null =
    sudah siap (router, form-router.js & layar pembuka, session.js). */
 function pemuatModulHalaman(halaman) {
   if (halaman === "panduan") return typeof showPanduanView === "function" ? null : muatModulPanduan;
+  if (halaman === "kb") return typeof kbGambarInventory === "function" ? null : muatModulKb;
   return MODUL_TUNDA_HALAMAN.has(halaman) && !modulTundaTermuat() ? muatModulTunda : null;
 }
 

@@ -83,12 +83,13 @@ body {
 #viewHsCode,
 #viewAccounts,
 #viewChecker,
-#viewNamePlate {
+#viewNamePlate,
+#viewKb {
   flex: 1;
   display: flex;
   flex-direction: column;
 }
-:is(#viewMaster, #viewMasterlist, #viewHsCode, #viewAccounts, #viewChecker, #viewNamePlate) > main {
+:is(#viewMaster, #viewMasterlist, #viewHsCode, #viewAccounts, #viewChecker, #viewNamePlate, #viewKb) > main {
   flex: 1 0 auto;
 }
 

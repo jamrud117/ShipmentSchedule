@@ -97,8 +97,9 @@ const NUMERIC_FIELDS = [
   "pph",
 ];
 
+// Data PIB/PEB tidak di FIELD_MAP: isinya dirapikan sendiri (shipmentToRow, rowToShipment)
 function columnFor(camelField) {
-  return FIELD_MAP[camelField] || camelField;
+  return camelField === "dataPabean" ? "data_pabean" : FIELD_MAP[camelField] || camelField;
 }
 
 /* Kolom teks yang di database NOT NULL DEFAULT '' -- isian kosong dikirim

@@ -399,8 +399,9 @@ if ($("#confirmCancelBtn")) {
    walau tinggi isinya berbeda. Dipakai kotak HS Code (Detail | Foto |
    Tarif COO).
 
-   field.pengelola (type "berkas" & "foto"): memasang isinya sendiri di
-   wadahnya (pasang) dan menyerahkan nilainya saat Simpan (nilai).
+   field.pengelola (type "berkas", "foto" & "isi" -- wadah kosong yang isinya
+   bebas, mis. daftar barang kb-inventory-view.js): memasang isinya sendiri
+   di wadahnya (pasang) dan menyerahkan nilainya saat Simpan (nilai).
 
    Galat boleh juga { galat, isian }: isian = key kotak yang salah -- tab-nya
    dibuka, kotaknya ditandai merah & difokus.
@@ -490,8 +491,8 @@ function showPrompt(opsi) {
       <div class="prompt-field"><span class="prompt-label">${escapeHtml(f.label)}</span>
         <dl class="dk-rincian" id="prompt_${f.key}" aria-live="polite"></dl></div>` : f.type === "sisip" ? `
       <div class="prompt-field" role="group" aria-labelledby="prompt_${f.key}_label"><span class="prompt-label" id="prompt_${f.key}_label">${escapeHtml(f.label)}</span>
-        <div class="prompt-sisip">${f.options.map((x) => `<button type="button" data-sisip="${escapeAttr(x.value)}" data-sisip-ke="${escapeAttr(f.ke)}"><code>${escapeHtml(x.value)}</code>${escapeHtml(x.label)}</button>`).join("")}</div></div>` : f.type === "foto" ? `
-      <div class="prompt-field prompt-foto" id="prompt_${f.key}" role="group" aria-label="${escapeAttr(f.label)}"></div>` : `
+        <div class="prompt-sisip">${f.options.map((x) => `<button type="button" data-sisip="${escapeAttr(x.value)}" data-sisip-ke="${escapeAttr(f.ke)}"><code>${escapeHtml(x.value)}</code>${escapeHtml(x.label)}</button>`).join("")}</div></div>` : f.type === "foto" || f.type === "isi" ? `
+      <div class="prompt-field${f.type === "foto" ? " prompt-foto" : ""}" id="prompt_${f.key}" role="group" aria-label="${escapeAttr(f.label)}"></div>` : `
       <div class="prompt-field${kelasLebar(f)}">
       ${
         f.type === "checks" && f.pilihSemua
