@@ -2,20 +2,25 @@
 
 /* ==================================================================
    FOTO BARANG DI DATABASE HS CODE (29 Des 2026) -- modul tunda, sesudah
-   foto.js. Semua peran yang boleh membuka halaman HS Code melihat &
-   mengunduh fotonya; menambah & melepasnya khusus EXIM.
+   foto.js. SEMUA PERAN melihat, mengunduh & menambah fotonya (1 Jan 2027);
+   yang bukan EXIM hanya bisa melepas foto yang diunggahnya sendiri.
 
    TANPA KOLOM BARU DI DATABASE: fotonya di bucket lampiran yang sudah ada
    (js/data/lampiran.js), dan NAMA BERKASNYA yang menyebut milik HS Code
-   mana. Jadi tidak ada migrasi yang harus dijalankan, dan dua orang yang
-   menambah foto ke HS Code yang sama tidak saling menimpa.
+   mana & siapa pengunggahnya. Dua orang yang menambah foto ke HS Code yang
+   sama tidak saling menimpa.
 
-     hs-foto/<id HS Code>_<waktu>-<acak>.jpg         sisi terpanjang 1600 px
-     hs-foto-kecil/<nama yang sama>                  320 px, untuk tabel & ubin
+     hs-foto/<id HS Code>_<waktu>-<pengunggah><acak>.jpg   sisi terpanjang 1600 px
+     hs-foto-kecil/<nama yang sama>                        320 px, untuk tabel & ubin
 
    <waktu> = jam unggahnya (basis 36), jadi urut nama = urut unggah; foto
    pertama yang tampil di tabel. Seluruh daftarnya diambil sekali saat
    halaman HS Code dibuka (hsFotoMuat).
+
+   DI DATABASE dijaga kebijakan Storage, bukan tampilannya: EXIM seperti
+   lampiran lain; peran lain oleh migration-foto-hs-semua-peran.sql (menambah
+   hanya ke kedua folder itu, menghapus hanya miliknya). Sebelum migrasinya
+   dijalankan unggahan mereka ditolak, dengan pesan yang menyebut berkasnya.
 
    Diunggah saat Simpan, sebelum baris HS Code-nya ditulis; yang dilepas
    dihapus sesudah barisnya tersimpan (hsFotoSimpan) -- Batal tidak
@@ -28,7 +33,8 @@ const HS_FOTO_SISI = 1600; // px, sisi terpanjang sesudah diperkecil (±200-400 
 const HS_FOTO_SISI_KECIL = 320;
 const HS_FOTO_MUTU = 0.82; // mutu JPEG
 const HS_FOTO_MAKS = 10; // per HS Code
-const RE_HS_FOTO = /^([^_/]+)_[0-9a-z]+-[0-9a-z]+\.jpg$/;
+const BERKAS_MIGRASI_HS_FOTO = "migration-foto-hs-semua-peran.sql";
+const RE_HS_FOTO = /^([^_/]+)_[0-9a-z]+-([0-9a-z]+)\.jpg$/; // 1 = id HS Code, 2 = pengunggah + acak
 
 let hsFotoPeta = null; // Map id HS Code -> [{ path, kecil, ukuran }]; null = belum dimuat
 let hsFotoGagal = false;
@@ -36,6 +42,9 @@ let hsFotoJanji = null; // permintaan yang sedang berjalan, dipakai bersama
 
 const hsFotoKecil = (path) => path.replace(HS_FOTO_FOLDER, HS_FOTO_FOLDER_KECIL);
 const hsFotoPunya = (id) => (hsFotoPeta && hsFotoPeta.get(String(id))) || [];
+// Pengunggahnya, di nama berkasnya: delapan huruf pertama id akunnya
+const hsFotoPengunggah = () => String((authState.user || {}).id || "").replace(/[^0-9a-z]/gi, "").slice(0, 8).toLowerCase();
+const hsFotoBolehLepas = (f) => canEdit() || (!!hsFotoPengunggah() && RE_HS_FOTO.exec(f.path.split("/").pop())[2].startsWith(hsFotoPengunggah()));
 // "ALUMINIUM INGOT - 76012000": nama berkas unduhannya
 const hsFotoNama = (r) => fotoNamaBerkas([r.item_name, r.hs_code].filter(Boolean).join(" - "));
 
@@ -102,7 +111,7 @@ function hsFotoSel(r) {
   }
   const foto = hsFotoPunya(r.id);
   if (!foto.length) {
-    return `<button type="button" class="hs-foto-tambah" data-hs-foto-tambah title="${escapeAttr(tt("Tambah foto", "Add a photo"))}" aria-label="${tt("Tambah foto", "Add a photo of")} ${nama}"><i class="bi bi-camera" aria-hidden="true"></i></button><span class="hs-foto-tanpa">\u2014</span>`;
+    return `<button type="button" class="hs-foto-tambah" data-hs-foto-tambah title="${escapeAttr(tt("Tambah foto", "Add a photo"))}" aria-label="${tt("Tambah foto", "Add a photo of")} ${nama}"><i class="bi bi-camera" aria-hidden="true"></i></button>`;
   }
   const siap = fotoTautanSiap(foto[0].kecil);
   const judul = foto.length > 1 ? tt(`Lihat ${foto.length} foto`, `View ${foto.length} photos`) : tt("Lihat foto", "View photo");
@@ -121,7 +130,6 @@ function hsFotoIsiSel() {
   fotoIsiGambar(kotak);
 }
 function hsFotoGambarSel(tr, r) {
-  tr.classList.toggle("ada-foto", hsFotoPunya(r.id).length > 0);
   tr.querySelector(".hs-kol-foto").innerHTML = hsFotoSel(r);
 }
 
@@ -134,7 +142,26 @@ function hsFotoLihat(id) {
     ket: r.hs_code,
     daftar: hsFotoPunya(id).map((f) => ({ path: f.path, kecil: f.kecil, nama })),
     zip: `${nama}.zip`,
-    ubah: canEdit() ? () => editHsCode(r.id, "foto") : null,
+    ubah: () => hsFotoUbah(r.id),
+  });
+}
+
+/* Menambah & melepas foto: EXIM di kotak Ubah HS Code (tab Foto); peran lain
+   kotak yang isinya hanya foto -- data HS Code-nya tidak mereka ubah. */
+function hsFotoUbah(id) {
+  if (canEdit()) return editHsCode(id, "foto");
+  const r = hsCodeRows.find((x) => String(x.id) === String(id));
+  if (!r) return;
+  showPrompt({
+    title: tt("Foto Barang", "Item Photos"),
+    icon: "bi-camera",
+    rincian: [[tt("Nama Barang", "Item Name"), r.item_name], ["HS Code", r.hs_code]],
+    fields: [{ key: "foto", type: "foto", label: tt("Foto barang", "Item photos"), pengelola: hsFotoPengelola(r) }],
+    onSubmit: (v) => v.foto.ada && hsFotoSimpan(r.id, v.foto, () => {
+      hsFotoIsiSel();
+      showToast(tt("Foto tersimpan.", "Photos saved."), "dark");
+      return true;
+    }),
   });
 }
 
@@ -143,7 +170,7 @@ $("#hsCodeList").addEventListener("click", (e) => {
   if (!b) return;
   const id = b.closest("[data-hscode]").dataset.hscode;
   if ("hsFotoLihat" in b.dataset) hsFotoLihat(id);
-  else if ("hsFotoTambah" in b.dataset) editHsCode(id, "foto");
+  else if ("hsFotoTambah" in b.dataset) hsFotoUbah(id);
   else {
     hsFotoGagal = false;
     hsFotoIsiSel();
@@ -151,7 +178,7 @@ $("#hsCodeList").addEventListener("click", (e) => {
   }
 });
 
-/* ---------------- tab Foto kotak Tambah / Ubah HS Code ----------------
+/* ---------------- isian Foto: kotak Tambah / Ubah HS Code & kotak Foto Barang ----------------
 
    Pengelola isian showPrompt (type "foto"): foto yang sudah ada, yang baru
    dipilih (disimpan di memori sampai Simpan), dan yang dilepas. Foto masuk
@@ -167,6 +194,8 @@ function hsFotoPengelola(r) {
   let mengolah = 0;
   let olahan = Promise.resolve(); // foto yang masih disiapkan: Simpan menunggunya
   const jumlah = () => lama.length + baru.length;
+  // Nama & kodenya seperti yang sedang diketik di kotak HS Code; kotak Foto Barang: seperti tersimpan
+  const barang = () => ($("#prompt_nama") ? { item_name: $("#prompt_nama").value.trim(), hs_code: $("#prompt_kode").value } : r);
 
   // Gambar yang batal dipakai dilepas dari memori; yang tersimpan masih ditampilkan tabelnya
   const lepasMemori = (f) => f.tersimpan || [f.url, f.urlKecil].forEach((u) => URL.revokeObjectURL(u));
@@ -174,7 +203,11 @@ function hsFotoPengelola(r) {
   const ubin = (isi, i) => `<div class="hsf-ubin" data-foto-wadah>
       <button type="button" class="hsf-lihat" data-hsf-lihat="${i}" title="${escapeAttr(tt("Lihat besar", "View larger"))}" aria-label="${escapeAttr(tt(`Lihat foto ${i + 1}`, `View photo ${i + 1}`))}">${isi}</button>
       ${i >= lama.length ? `<span class="hsf-baru">${tt("Baru", "New")}</span>` : ""}
-      <button type="button" class="hsf-lepas" data-hsf-lepas="${i}" title="${escapeAttr(tt("Hapus foto ini", "Remove this photo"))}" aria-label="${escapeAttr(tt(`Hapus foto ${i + 1}`, `Remove photo ${i + 1}`))}"><i class="bi bi-trash3" aria-hidden="true"></i></button>
+      ${
+        i >= lama.length || hsFotoBolehLepas(lama[i])
+          ? `<button type="button" class="hsf-lepas" data-hsf-lepas="${i}" title="${escapeAttr(tt("Hapus foto ini", "Remove this photo"))}" aria-label="${escapeAttr(tt(`Hapus foto ${i + 1}`, `Remove photo ${i + 1}`))}"><i class="bi bi-trash3" aria-hidden="true"></i></button>`
+          : ""
+      }
     </div>`;
   const tambah = (ikon, judul, ket, atribut) => `<label class="hsf-tambah"><i class="bi ${ikon}" aria-hidden="true"></i><b>${escapeHtml(judul)}</b>${ket ? `<small>${escapeHtml(ket)}</small>` : ""}
       <input type="file" class="visually-hidden" ${atribut}></label>`;
@@ -192,11 +225,12 @@ function hsFotoPengelola(r) {
           tambah(sentuh ? "bi-images" : "bi-plus-lg", sentuh ? tt("Pilih Foto", "Choose Photos") : tt("Tambah Foto", "Add Photos"), sentuh ? "" : tt("Pilih, seret, atau tempel (Ctrl+V)", "Choose, drag or paste (Ctrl+V)"), `accept="${FOTO_TERIMA}" multiple`)
     }</div>
     <p class="prompt-hint" data-tanpa-judul>${escapeHtml(
-      tt(`Paling banyak ${HS_FOTO_MAKS} foto. Foto pertama tampil di tabel. Foto baru diunggah saat disimpan.`, `Up to ${HS_FOTO_MAKS} photos. The first one shows in the table. New photos are uploaded when you save.`),
+      tt(`Paling banyak ${HS_FOTO_MAKS} foto. Foto pertama tampil di tabel. Foto baru diunggah saat disimpan.`, `Up to ${HS_FOTO_MAKS} photos. The first one shows in the table. New photos are uploaded when you save.`) +
+        (lama.every(hsFotoBolehLepas) ? "" : tt(" Foto dari orang lain hanya bisa dihapus Exim.", " Photos from other people can only be removed by Exim.")),
     )}</p>`;
     const tab = $("#promptTab-foto");
-    if (jumlah()) tab.dataset.jumlah = jumlah();
-    else delete tab.dataset.jumlah;
+    if (tab && jumlah()) tab.dataset.jumlah = jumlah();
+    else if (tab) delete tab.dataset.jumlah;
     fotoIsiGambar(wadah);
   };
 
@@ -253,10 +287,10 @@ function hsFotoPengelola(r) {
         const b = e.target.closest("button");
         if (!b || promptSibuk) return;
         if (b.dataset.hsfLihat) {
-          const nama = fotoNamaBerkas([$("#prompt_nama").value.trim(), $("#prompt_kode").value].filter(Boolean).join(" - "));
+          const nama = hsFotoNama(barang());
           return void fotoLihat({
-            judul: $("#prompt_nama").value.trim() || tt("Foto Barang", "Item Photos"),
-            ket: $("#prompt_kode").value,
+            judul: barang().item_name || tt("Foto Barang", "Item Photos"),
+            ket: barang().hs_code,
             daftar: lama.map((f) => ({ path: f.path, kecil: f.kecil, nama })).concat(baru.map((f) => ({ url: f.url, urlKecil: f.urlKecil, blob: f.blob, nama }))),
             mulai: Number(b.dataset.hsfLihat),
             zip: `${nama}.zip`,
@@ -304,7 +338,7 @@ async function hsFotoUnggah(id, baru) {
   try {
     for (const [i, f] of baru.entries()) {
       promptSibukTeks(tt(`Mengunggah foto ${i + 1}/${baru.length}…`, `Uploading photo ${i + 1}/${baru.length}…`));
-      const path = `${HS_FOTO_FOLDER}${id}_${(Date.now() + i).toString(36)}-${Math.random().toString(36).slice(2, 10) || "0"}.jpg`;
+      const path = `${HS_FOTO_FOLDER}${id}_${(Date.now() + i).toString(36)}-${hsFotoPengunggah()}${Math.random().toString(36).slice(2, 10) || "0"}.jpg`;
       const foto = { path, kecil: hsFotoKecil(path), ukuran: f.blob.size };
       naik.push(foto);
       const [besar, kecil] = await Promise.all([storageLampiran().upload(path, f.blob, opsi), storageLampiran().upload(foto.kecil, f.blobKecil, opsi)]);
@@ -329,6 +363,9 @@ async function hsFotoSimpan(id, foto, simpanBaris) {
     naik = await hsFotoUnggah(id, foto.baru);
   } catch (e) {
     console.error(e);
+    if (!canEdit() && /row-level security|policy|unauthori[sz]ed|403/i.test(String(e.message || e.error || e)))
+      return tt(`Foto belum bisa diunggah dari akun ini. Minta admin menjalankan ${BERKAS_MIGRASI_HS_FOTO} di Supabase.`,
+        `This account can't upload photos yet. Ask the admin to run ${BERKAS_MIGRASI_HS_FOTO} in Supabase.`);
     return pesanGalatLampiran(e, tt("Foto", "The photo"));
   }
   const lepas = new Set(foto.dilepas.map((f) => f.path));

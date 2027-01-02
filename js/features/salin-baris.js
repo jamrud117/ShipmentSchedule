@@ -50,8 +50,11 @@ const SALIN_DAFTAR = [
     label: { nomor: () => "PO No.", tanggal: () => tt("Tanggal PO", "PO Date") },
   },
   {
-    wadah: "#vehicleList", baris: ".veh-baris", isian: "input", kunci: (el) => (el.matches('[data-dn="receivedBy"], [data-veh-sopir]') ? "sopir" : "nopol"),
-    label: { nopol: () => t("f.no.kendaraan"), sopir: () => tt("Sopir", "Driver") },
+    wadah: "#vehicleList", baris: ".veh-baris", isian: "input",
+    kunci: (el) => (el.matches("[data-veh-muat]") ? "muat" : el.matches('[data-dn="receivedBy"], [data-veh-sopir]') ? "sopir" : "nopol"),
+    // Barang yang dibawa berbeda di tiap mobil
+    unik: (tr, k) => k === "muat",
+    label: { nopol: () => t("f.no.kendaraan"), sopir: () => tt("Sopir", "Driver"), muat: () => tt("Barang", "Items") },
   },
   // Surat Bea Cukai: invoice, fungsi barang, barang Temporary Export, keterangan foto
   { wadah: "#suratInvoiceList", baris: "[data-si]", isian: "[data-si-f]", kunci: "siF", label: { nomor: () => tt("No. Invoice", "Invoice No."), tanggal: () => tt("Tanggal Invoice", "Invoice Date") } },

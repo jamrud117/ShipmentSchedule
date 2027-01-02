@@ -158,7 +158,7 @@ function wordTabel(kolomMm, baris, o) {
       return `<w:tr>${trPr ? `<w:trPr>${trPr}</w:trPr>` : ""}${sel
         .map((isi, c) => {
           const x = isi && typeof isi === "object" ? isi : { isi };
-          const shade = x.shade || (kepala ? "F0F0F0" : "");
+          const shade = kepala ? "F0F0F0" : "";
           return `<w:tc><w:tcPr><w:tcW w:w="${MM(kolomMm[c])}" w:type="dxa"/>${shade ? `<w:shd w:val="clear" w:color="auto" w:fill="${shade}"/>` : ""}${x.vAlign ? `<w:vAlign w:val="${x.vAlign}"/>` : ""}</w:tcPr>${x.isi || wordPar("")}</w:tc>`;
         })
         .join("")}</w:tr>`;

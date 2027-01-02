@@ -77,8 +77,7 @@ window.addEventListener("DOMContentLoaded", initApp);
    Di luar initApp() dengan sengaja: tidak bergantung pada sesi login
    atau data jadwal sama sekali, cuma pada tinggi gulir halaman —
    boleh langsung aktif begitu skrip dimuat, tidak perlu menunggu
-   initApp() selesai (yang bisa berhenti lebih dulu kalau sesi login
-   tidak ada, lihat baris 24-25 di atas).
+   initApp() selesai (yang berhenti lebih dulu kalau tidak ada sesi login).
 
    Ambang 320px: kira-kira satu kartu jadwal plus sebagian bilah
    kendali — cukup jauh supaya tombolnya tidak berkedip muncul-hilang
@@ -100,43 +99,53 @@ if (btnScrollTop) {
 /* TINGGI BILAH YANG MENEMPEL -> scroll-padding (lihat css/base.css).
    Diukur, bukan ditebak: bilah kendali daftar jadwal dua atau tiga
    baris tergantung lebar layar & bahasa. Bilah simpan form diukur
-   sampai dasar layar (kotak putihnya + jarak di bawahnya). */
+   sampai dasar layar (kotak putihnya + jarak di bawahnya).
+
+   scroll-padding ditulis LANGSUNG ke <html>, bukan lewat variabel CSS di
+   sana: variabel di gaya <html> yang berubah membuat gaya SELURUH halaman
+   dihitung ulang (±3.500 elemen, sepertiga kerja tombol buka semua --
+   kepala kolom papan disembunyikan begitu ada jadwal yang dibuka). Yang
+   ditulis karena itu selalu angka px, tanpa var(). Variabel yang masih
+   dipakai ditulis ke elemen yang membacanya saja. */
 if (typeof ResizeObserver === "function") {
-  const ukurLengket = {
+  const bilahLengket = {
     // Yang menempel di daftar jadwal kini bilah atas papan (tab status & kepala kolom)
-    "--lengket-kendali": () => $(".papan-atas"),
-    "--lengket-form-atas": () => $(".page-form-header"),
+    kendali: $(".papan-atas"),
+    formAtas: $(".page-form-header"),
     // Bilah milik form jadwal; halaman Name Plate punya bilah berkelas sama yang letaknya lebih dulu
-    "--lengket-form-bawah": () => $("#viewForm .page-form-actions-inner"),
+    formBawah: $("#viewForm .page-form-actions-inner"),
     // Tiket Nomor Berikutnya (ponsel & tablet): memanjang saat nomornya terbit
-    "--lengket-tiket": () => $(".dn-tiket"),
+    tiket: $(".dn-tiket"),
+  };
+  const tinggiLengket = {}; // 0 = halamannya sedang tersembunyi
+  const layarLebar = window.matchMedia("(min-width: 768px)");
+  const tulisGaya = (el, sifat, nilai) => {
+    if (el && el.style.getPropertyValue(sifat) !== nilai) el.style.setProperty(sifat, nilai);
+  };
+  const terapkanLengket = () => {
+    const { kendali, formAtas, formBawah, tiket } = tinggiLengket;
+    const html = document.documentElement;
+    // Bilah papan menempel di bawah bilah atas aplikasi (--topbar-h; 0 di desktop)
+    const atas = kendali && layarLebar.matches ? parseFloat(getComputedStyle(html).getPropertyValue("--topbar-h")) + kendali : formAtas;
+    tulisGaya(html, "scroll-padding-top", atas ? `${atas + 12}px` : "");
+    tulisGaya(html, "scroll-padding-bottom", formBawah ? `${formBawah + 12}px` : "");
+    if (formBawah) tulisGaya(btnScrollTop, "--lengket-form-bawah", formBawah + "px");
+    if (tiket) [btnScrollTop, $("#viewDocNum .page-docnum-body")].forEach((el) => tulisGaya(el, "--lengket-tiket", tiket + "px"));
   };
   /* Semua tinggi DIBACA dulu (dari ukuran yang sudah dibawa pengamatnya,
-     bukan offsetHeight), baru DITULIS -- dan hanya yang berubah.
-     Variabel di :root diwarisi seluruh halaman: menulisnya lalu membaca
-     tinggi bilah berikutnya memaksa gaya & tata letak seluruh halaman
-     dihitung di tengah skrip (±12ms saat aplikasi dibuka). */
+     bukan offsetHeight), baru DITULIS -- dan hanya yang berubah:
+     menulis lalu membaca tinggi bilah berikutnya memaksa tata letak
+     dihitung di tengah skrip. */
   const amatiLengket = new ResizeObserver((daftar) => {
-    const tulis = [];
     daftar.forEach(({ target, borderBoxSize }) => {
-      const ukuran = borderBoxSize && borderBoxSize[0] ? borderBoxSize[0].blockSize : target.offsetHeight;
-      if (!ukuran) return; // halamannya sedang tersembunyi
-      const nama = Object.keys(ukurLengket).find((k) => ukurLengket[k]() === target);
-      let tinggi = ukuran;
-      if (nama === "--lengket-form-bawah") {
-        const baris = target.parentElement;
-        tinggi += baris ? parseFloat(getComputedStyle(baris).paddingBottom) || 0 : 0;
-      }
-      tulis.push([nama, Math.round(tinggi) + "px"]);
+      const nama = Object.keys(bilahLengket).find((k) => bilahLengket[k] === target);
+      let tinggi = borderBoxSize && borderBoxSize[0] ? borderBoxSize[0].blockSize : target.offsetHeight;
+      if (tinggi && nama === "formBawah") tinggi += parseFloat(getComputedStyle(target.parentElement).paddingBottom) || 0;
+      tinggiLengket[nama] = Math.round(tinggi);
     });
-    const akar = document.documentElement.style;
-    tulis.forEach(([nama, nilai]) => {
-      if (akar.getPropertyValue(nama) !== nilai) akar.setProperty(nama, nilai);
-    });
+    terapkanLengket();
   });
-  Object.values(ukurLengket).forEach((cari) => {
-    const el = cari();
-    if (el) amatiLengket.observe(el);
-  });
+  Object.values(bilahLengket).forEach((el) => el && amatiLengket.observe(el));
+  layarLebar.addEventListener("change", terapkanLengket);
 }
 segarkanTombolAtas();

@@ -257,7 +257,7 @@ function cardBodySplitHtml(s, totals) {
   const lokal = jadwalLokal(s);
   const bruto = `${fmtNum(totals.totalBruto)} Kg`;
   const kendaraan = infoItemHtml("bi-truck-front", escapeHtml(tt("No. Kendaraan", "Vehicle No.")),
-    escapeHtml(dispVal(s.vehicleNo)) + (lokal ? `<br><span class="muted-value">${t("f.total.bruto")}: ${bruto}</span>` : ""));
+    escapeHtml(dispVal(nopolJadwal(s))) + (lokal ? `<br><span class="muted-value">${t("f.total.bruto")}: ${bruto}</span>` : ""));
   return `
     <div class="ship-body-split">
     <div class="info-grid">
@@ -494,11 +494,9 @@ function cardDokumenHtml(s, lencana, kelasLencana) {
   return `<div class="ship-dokumen">${lencana ? `<div class="${kelasLencana}">${lencana}</div>` : ""}${progres}</div>`;
 }
 
-/* Nomor dokumen & No. Aju: label huruf biasa, nomornya monospace. */
+/* No. SPPB (Import, BC 4.0 Local Sale) / No. PEB & No. Aju: label huruf biasa, nomornya monospace. */
 function cardRefsHtml(s) {
-  const lbl = ML();
-  if (jadwalLokal(s) && !hasMeaningfulValue(s.docNo) && !hasMeaningfulValue(s.noAju)) return ""; // tanpa PEB
-  return `<div class="po-code"><span class="po-ref"><span class="po-ref-label">${lbl.docNo}:</span> ${escapeHtml(dispVal(s.docNo))}</span><span class="po-ref"><span class="po-ref-label">No. Aju:</span> ${escapeHtml(dispVal(s.noAju))}</span></div>`;
+  return `<div class="po-code"><span class="po-ref"><span class="po-ref-label">${labelJadwal(s).docNo}:</span> ${escapeHtml(dispVal(s.docNo))}</span><span class="po-ref"><span class="po-ref-label">No. Aju:</span> ${escapeHtml(dispVal(s.noAju))}</span></div>`;
 }
 
 /* ==================================================================
@@ -587,7 +585,7 @@ function ketTanggalPapan(s, iso) {
    "Telat 3 Hari" (merah). Yang sudah tiba menyebut In Factory. */
 function selActualPapan(s, d) {
   const lbl = ML();
-  let ket = "";
+  let ket;
   let kelas = "";
   let judul = "";
   if (s.mode !== "export" && isArrived(s)) {
@@ -630,7 +628,7 @@ function papanRuteHtml(s) {
   const maju = Math.round(Math.max(0, Math.min(1, laneProgress(s))) * 1000) / 10;
   const keadaan = isArrived(s) ? "tiba" : effectiveStatus(s) === "delayed" ? "delay" : "tepat";
   const transit = isTransitRoute(s) ? routeStopList(s).length : 0;
-  const kapal = jadwalLokal(s) ? s.vehicleNo : carrierNameFromShipment(s);
+  const kapal = jadwalLokal(s) ? nopolJadwal(s) : carrierNameFromShipment(s);
   const ketGaris = isArrived(s)
     ? tt("Sudah tiba", "Arrived")
     : tt(`Perjalanan ${Math.round(maju)}%`, `Journey ${Math.round(maju)}%`);
@@ -704,6 +702,8 @@ function namaBarangUnik(s) {
         rincian (namaBarangInfoHtml), jadi sel ini tinggal pemasok &
         invoice dan sorotannya tidak terhalang.
      3. Nomor invoice (redup) & tanda kebutuhan / lartas.
+     4. Selama mencari: di mana yang dicari ketemu, bila tidak terbaca di
+        baris ini ("Polis Asuransi EKD2273805", core/cari-jadwal.js).
    Tanpa pemasok: nama barang yang jadi judul; tanpa keduanya: "—". */
 function papanBarangHtml(s) {
   const semua = namaBarangUnik(s);
@@ -725,9 +725,17 @@ function papanBarangHtml(s) {
   const inv = hasMeaningfulValue(s.invoice) ? `<div class="pr-sub"><span class="pr-inv">${escapeHtml(s.invoice)}</span>${dobel}</div>` : "";
   return `<div class="pr-barang${adaPihak ? "" : " pr-barang--tanpa-pihak"}"${sisa > 0 ? ` title="${escapeAttr(semua.join("\n"))}"` : ""}>
         ${pihak}
-        <div class="pr-isi">${nama ? `<div class="pr-nama-wadah">${nama}</div>` : ""}${inv}</div>
+        <div class="pr-isi">${nama ? `<div class="pr-nama-wadah">${nama}</div>` : ""}${inv}${papanCocokHtml(s, semua.slice(0, NAMA_PAPAN_MAKS))}</div>
         ${papanTandaHtml(s)}
       </div>`;
+}
+function papanCocokHtml(s, namaTampil) {
+  const kata = kataCariPapan();
+  const letak = kata && cariLetak(s, kata, [
+    s.party, s.invoice, ...namaTampil, pelabuhanPapan(s.origin, s.transport).teks, pelabuhanPapan(s.destination, s.transport).teks,
+    jadwalLokal(s) ? nopolJadwal(s) : carrierNameFromShipment(s), jadwalLokal(s) && "Local Sale", statusLabel(effectiveStatus(s), s.mode),
+  ]);
+  return letak ? `<div class="pr-cocok"><i class="bi bi-search" aria-hidden="true"></i><span>${cariLetakHtml(letak)}</span></div>` : "";
 }
 
 /* Progres dokumen sebagai balok: satu balok per tahap yang berlaku
@@ -922,11 +930,11 @@ function collapsedDatesHtml(s) {
 function isiRincianSelesai(s) {
   /* Tanggal yang MEMBUATNYA selesai (kolomPenyebabTiba): Export = ETD
      yang berlaku (kapal berangkat), bukan Stuffing; Import = In Factory. */
-  const meta = `<div class="collapsed-meta"><span class="po-ref po-ref--tiba"><span class="po-ref-label">${ML().arrivedStat}:</span> <b>${fmtDate(
+  const meta = `<div class="collapsed-meta"><span class="po-ref"><span class="po-ref-label">${ML().arrivedStat}:</span> <b>${fmtDate(
     s.mode === "export" ? effectiveEtd(s) : s.factoryDate,
   )}</b></span></div>`;
   const rincian = `
-      <div class="ship-journey ship-journey--selesai"><div class="lane">${buildLaneHtml(s)}</div>${collapsedDatesHtml(s)}</div>
+      <div class="ship-journey"><div class="lane">${buildLaneHtml(s)}</div>${collapsedDatesHtml(s)}</div>
       ${cardBodySplitHtml(s, itemTotals(s))}
       ${cardDokumenHtml(s, buildTags(s), "tag-row tag-row--collapsed")}`;
   return { meta, rincian };

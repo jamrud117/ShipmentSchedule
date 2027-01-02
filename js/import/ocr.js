@@ -1791,7 +1791,7 @@ async function ocrBacaSiap(siap, opsi) {
   /* Halaman yang TIDAK diputar tetapi hampir tak terbaca: mungkin terbalik 180°. Diuji
      cepat; bila versi terbaliknya jelas lebih baik, halaman dibaca ulang terbalik. */
   const pra = siap.pra;
-  if (pra && !pra.putar && hasil.jumlahKata >= 20 && hasil.kepercayaan < 55 && o.ujiTerbalik !== false) {
+  if (pra && !pra.putar && hasil.jumlahKata >= 20 && hasil.kepercayaan < 55) {
     lapor({ tahap: "arah" });
     const kecil = ocrPerkecilBw(pra.bw, pra.w, pra.h, OCR_ARAH_PITA);
     const [skorIni, skorBalik] = await Promise.all([
@@ -1821,7 +1821,6 @@ async function ocrBacaSiapArah(siap, o, lapor, kolam) {
     kata = ulang.kata;
   }
   const baris = ocrSusunBaris(kata);
-  const angka = kata.filter((k) => ocrMiripUang(ocrNorm(k.t)));
   return {
     baris,
     teks: baris.map((b) => b.teks).join("\n"),
@@ -1832,10 +1831,8 @@ async function ocrBacaSiapArah(siap, o, lapor, kolam) {
     miring: pra.miring,
     putar: pra.putar || 0,
     jumlahKata: kata.length,
-    angkaRagu: angka.filter((k) => !k.pasti && (k.c < OCR_RAGU || !ocrAngkaSah(ocrNorm(k.t)))).map((k) => ocrNorm(k.t)),
     angkaDiulang: ulang.diulang,
     angkaDiubah: ulang.diubah,
-    kataDiisi: gabung.diisi,
     angkaSengketa: gabung.sengketa,
     pekerja: kolam.length,
   };

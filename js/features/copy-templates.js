@@ -190,7 +190,7 @@ function buildDailyImportCopyRows(s, formatter) {
       formatter.text(s.factoryTime), // 19 IN FACTORY TIME
       formatter.text(muatanDailyImport(s)), // 20 LCL/FCL (udara: LCL)
       formatter.text(kontainerKiriman(s)), // 21 CONTAINER (udara: kosong)
-      formatter.text(s.vehicleNo), // 22 NO. POL — nomor kendaraan
+      formatter.text(nopolJadwal(s)), // 22 NO. POL — nomor kendaraan
       formatter.text(s.incoterm), // 23 INCOTERM
       formatter.text(s.notes), // 24 NOTES
     ];
@@ -243,30 +243,6 @@ function buildDailyExportCopyRows(s, formatter) {
   return rows;
 }
 
-/* PERMINTAAN INSPEKSI: email ke Quality Team untuk satu kiriman IMPORT.
-   Tanggalnya In Factory (`factoryDate`); selama belum diisi memakai
-   Est. Delivery (`actual`) dan ditulis sebagai estimasi. */
-function buildInspectionRequestText(s) {
-  const daftarBarang = (s.items || [])
-    .map((it) => itemDisplayName(it))
-    .filter(Boolean);
-  if (!daftarBarang.length) return "";
-  return [
-    "Dear Quality Team,",
-    "",
-    "Mohon bantuannya untuk melakukan inspeksi kedatangan barang import berikut:",
-    "",
-    s.factoryDate
-      ? `Tanggal kedatangan : ${fmtDate(s.factoryDate)}`
-      : `Estimasi kedatangan : ${fmtDate(s.actual)}`,
-    `Nomor invoice : ${s.invoice || "-"}`,
-    "Nama barang :",
-    ...daftarBarang.map((nama) => `* ${nama}`),
-    "",
-    "Terima kasih atas bantuannya.",
-  ].join("\n");
-}
-
 /* INFO BARANG BARU — pesan siap kirim ke tim saat ada kiriman IMPORT
    baru, dibuat dari satu Card (bukan agregat seperti Report). Daftar
    barang ikut urutan Daftar Barang di Card itu, TANPA di-dedupe
@@ -289,6 +265,30 @@ function buildImportAnnouncementText(s) {
     "",
     "",
     `ETD : ${fmtDate(effectiveEtd(s))}, ETA : ${fmtDate(effectiveEta(s))}, Estimasi sampai pabrik : ${fmtDate(s.actual)}`,
+  ].join("\n");
+}
+
+/* PERMINTAAN INSPEKSI: email ke Quality Team untuk satu kiriman IMPORT.
+   Tanggalnya In Factory (`factoryDate`); selama belum diisi memakai
+   Est. Delivery (`actual`) dan ditulis sebagai estimasi. */
+function buildInspectionRequestText(s) {
+  const daftarBarang = (s.items || [])
+    .map((it) => itemDisplayName(it))
+    .filter(Boolean);
+  if (!daftarBarang.length) return "";
+  return [
+    "Dear Quality Team,",
+    "",
+    "Mohon bantuannya untuk melakukan inspeksi kedatangan barang import berikut:",
+    "",
+    s.factoryDate
+      ? `Tanggal kedatangan : ${fmtDate(s.factoryDate)}`
+      : `Estimasi kedatangan : ${fmtDate(s.actual)}`,
+    `Nomor invoice : ${s.invoice || "-"}`,
+    "Nama barang :",
+    ...daftarBarang.map((nama) => `* ${nama}`),
+    "",
+    "Terima kasih atas bantuannya.",
   ].join("\n");
 }
 
@@ -456,10 +456,10 @@ function buildReportCopyText() {
   return [REPORT_SAPAAN, "", REPORT_PENGANTAR, "", blocks.join("\n\n")].join("\n");
 }
 
-/* JALUR MERAH DI REPORT: nama barang jadwal yang PIB-nya jalur merah
-   (jalurOf) diberi fill merah -- sama dengan sorotan "Text Highlight
-   Color: Red" di Outlook, jadi penerima langsung melihat barang mana
-   yang diperiksa fisik. background-color dibaca Outlook baru/web,
+/* JALUR MERAH DI REPORT: nama barang jadwal yang PIB-nya (Local Sale:
+   BC 4.0-nya) jalur merah (jalurOf) diberi fill merah -- sama dengan
+   sorotan "Text Highlight Color: Red" di Outlook, jadi penerima langsung
+   melihat barang mana yang diperiksa fisik. background-color dibaca Outlook baru/web,
    mso-highlight dibaca Outlook desktop (Word). Warna teksnya sengaja
    tidak diatur: ikut teks surel, jadi mode gelap Outlook tetap
    menuliskannya terang di atas merah, seperti sorotan bawaannya. Versi

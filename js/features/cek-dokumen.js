@@ -238,11 +238,15 @@ function cdTeksCari(s) {
   return cdTeks(s).toUpperCase().replace(/\bTYRES?\b/g, "TIRE").replace(/\bMOULDS?\b/g, "MOLD").replace(/[_,;:()"']/g, " ").replace(/\s+/g, " ");
 }
 /* Baris uraian yang membuka satu barang: jumlah + satuan ("1 SET ...", "14 PACKAGES ...") */
-const CD_AWAL_BARANG = /^\s*\d+(?:[.,]\d+)?\s*(?:SETS?|PCS?|PIECES?|EA|UNITS?|BOX(?:ES)?|PKGS?|PACKAGES?|CTNS?|CARTONS?|ROLLS?|BAGS?|DRUMS?|PALLETS?|CASES?|NOS?|LOTS?)\b/i;
-/* Satu barang acuan di teks dokumen -> { rasio, baris, kata, hilang } */
-function cdCariBarang(teksAcuan, barisDok) {
+const CD_SATUAN_BARANG = "SETS?|PCS?|PCE|PIECES?|EA|EACH|UNITS?|NIU|NOS?|LOTS?|ROLLS?|SHEETS?|COILS?|PAIRS?";
+const CD_SATUAN_KEMASAN = "BOX(?:ES)?|PKGS?|PACKAGES?|CTNS?|CARTONS?|BAGS?|DRUMS?|PALLETS?|CASES?|CRATES?|BUNDLES?";
+const CD_AWAL_BARANG = new RegExp(`^\\s*\\d+(?:[.,]\\d+)*\\s*(?:${CD_SATUAN_BARANG}|${CD_SATUAN_KEMASAN})\\b`, "i");
+/* Satu barang acuan di teks dokumen -> { rasio, i, baris, hilang }; `i` = urutan
+   baris dokumen yang paling mirip. Beberapa baris sama miripnya: pilih(p, q)
+   yang menentukan. */
+function cdCariBarang(teksAcuan, barisDok, pilih) {
   const kata = [...new Set(cdKataBarang(teksAcuan))];
-  if (!kata.length) return { rasio: null, baris: "" };
+  if (!kata.length) return { rasio: null, i: -1, baris: "" };
   const semua = cdTeksCari((barisDok || []).join(" "));
   const tanpaSpasi = semua.replace(/\s+/g, "");
   const ada = (k) => semua.includes(k) || tanpaSpasi.includes(k);
@@ -254,15 +258,86 @@ function cdCariBarang(teksAcuan, barisDok) {
     const r = u.replace(/\s+/g, "");
     return kata.filter((k) => u.includes(k) || r.includes(k)).length;
   };
-  let terbaik = { skor: -1, teks: "" };
-  (barisDok || []).forEach((b, i) => {
-    const lanjut = (barisDok || [])[i + 1] || "";
+  const calon = (barisDok || []).map((b, i) => {
+    const lanjut = barisDok[i + 1] || "";
     const sendiri = hitung(b);
     const berdua = lanjut ? hitung(b + " " + lanjut) : sendiri;
-    const skor = sendiri * 100 + berdua;
-    if (sendiri && skor > terbaik.skor) terbaik = { skor, teks: berdua > sendiri ? `${b} ${lanjut}` : b };
+    return { i, skor: sendiri && sendiri * 100 + berdua, teks: berdua > sendiri ? `${b} ${lanjut}` : b };
   });
-  return { rasio, baris: terbaik.teks, kata, hilang: kata.filter((k) => !ada(k)) };
+  const terbaik = calon.filter((x) => x.skor).sort((p, q) => q.skor - p.skor || (pilih ? pilih(p, q) : 0) || p.i - q.i)[0] || { i: -1, teks: "" };
+  return { rasio, i: terbaik.i, baris: terbaik.teks, hilang: kata.filter((k) => !ada(k)) };
+}
+
+/* ---------------- jumlah & satuan barang ----------------
+
+   Barang acuan ditulis seperti di dokumennya: jumlah & satuannya di depan
+   nama ("1 SET TYRE MOLD ..."), dari Qty & Unit jadwal atau CIPL-nya. Jumlah
+   itu dibandingkan dengan yang tertulis di baris dokumennya. */
+const CD_RE_SATUAN = new RegExp(`^(?:${CD_SATUAN_BARANG})$`, "i");
+const CD_RE_KEMASAN = new RegExp(`^(?:${CD_SATUAN_KEMASAN}|BX|PK|CT|CS|CR|PX)$`, "i");
+
+// Satuan menurut artinya: SETS = SET, EA = PCS, CASES = CS
+function cdSatuan(x) {
+  const asli = cdTeks(x).toUpperCase();
+  const baku = EximEngine.canonUnit(asli);
+  return baku !== asli ? baku : (dkJenisKemasan(asli) || {}).kode || baku;
+}
+
+/* Semua jumlah bersatuan di sebaris teks -> [{ qty, satuan, kode, awal, akhir }].
+   "95V" & "12PR" bukan jumlah barang, kecuali itu memang satuan barang
+   acuannya (KG, MTR); nomor urut "2. SET ..." juga bukan. */
+function cdJumlahDi(teks, kodeAcuan) {
+  const pola = /(^|[^A-Z0-9/*.,-])(\d[\d.,]*)\s*\)?\s*(?:\([A-Z ]+\)\s*)?([A-Z]+)/gi;
+  const hasil = [];
+  for (let m = pola.exec(teks); m; m = pola.exec(teks)) {
+    if (/[.,]$/.test(m[2])) continue;
+    const awal = !teks.slice(0, m.index + m[1].length).trim();
+    const akhir = /^(?:\(S\))?[\s).,;:]*$/i.test(teks.slice(pola.lastIndex));
+    const kode = cdSatuan(m[3]);
+    const satuan = CD_RE_SATUAN.test(m[3]) && (awal || !/^NO$/i.test(m[3]));
+    if (satuan || kode === kodeAcuan || (awal && CD_RE_KEMASAN.test(m[3]))) hasil.push({ qty: dkAngka(m[2]), satuan: m[3].toUpperCase(), kode, awal, akhir });
+  }
+  return hasil;
+}
+
+// Nama barang tanpa jumlahnya sendiri, bila jumlah itu ikut diketik di depan namanya
+function cdNamaBarang(b) {
+  const [x] = cdJumlahDi(b.nama, cdSatuan(b.satuan));
+  return x && x.awal && x.qty === b.qty ? b.nama.replace(/^\s*\d[\d.,]*\s*[A-Z]+(?:\(S\))?\s*/i, "") : b.nama;
+}
+const cdTulisJumlah = (x) => (x.qty > 0 ? `${cdAngkaTeks(x.qty)} ${x.satuan || ""}`.trim() : "");
+// "1 SET TYRE MOLD ..."
+const cdTulisBarang = (b) => [cdTulisJumlah(b), cdNamaBarang(b)].filter(Boolean).join(" ");
+
+/* Jumlah barang `b` di baris dokumennya: yang satuannya sama, lalu yang di
+   awal atau di akhir baris. Yang termasuk namanya ("8 PCS SEGMENT") bukan
+   jumlahnya. null = tidak ditulis. */
+function cdJumlahBaris(teks, b) {
+  const kode = cdSatuan(b.satuan);
+  const semua = cdJumlahDi(teks, kode);
+  cdJumlahDi(cdNamaBarang(b), kode).forEach((x) => {
+    const i = semua.map((y) => y.qty === x.qty && y.kode === x.kode).lastIndexOf(true);
+    if (i >= 0) semua.splice(i, 1);
+  });
+  return semua.find((x) => x.kode === kode) || semua.find((x) => x.awal) || semua.find((x) => x.akhir) || null;
+}
+
+/* Jumlah acuan vs jumlah di dokumennya, masing-masing { qty, satuan }. Yang
+   berbeda hanya PCS dengan UNIT (sama-sama satuan hitung) atau satuan barang
+   dengan kemasannya (CASE, PACKAGE): dikonfirmasi, belum tentu salah. */
+function cdBandingJumlah(a, d, acuan, namaDok) {
+  const [x, y] = [cdSatuan(a.satuan), cdSatuan(d.satuan)];
+  const jumlah = a.qty === d.qty;
+  const satuan = !x || !y || x === y;
+  if (jumlah && satuan) return { status: CD_ST.COCOK, catatan: "" };
+  const hitung = (k) => k === "PCE" || k === "NIU";
+  const mirip = !satuan && (CD_RE_KEMASAN.test(a.satuan) !== CD_RE_KEMASAN.test(d.satuan) || (jumlah && hitung(x) && hitung(y)));
+  const [apa, what, kiri, kanan] = satuan
+    ? ["Jumlahnya", "The quantity differs", cdTulisJumlah(a), cdTulisJumlah(d)]
+    : jumlah
+      ? ["Satuannya", "The unit differs", a.satuan, d.satuan]
+      : ["Jumlah dan satuannya", "The quantity and unit differ", cdTulisJumlah(a), cdTulisJumlah(d)];
+  return { status: mirip ? CD_ST.KONFIRMASI : CD_ST.BEDA, catatan: tt(`${apa} berbeda: ${kiri}${a.ket || ""} di ${acuan}, ${kanan} di ${namaDok}.`, `${what}: ${kiri}${a.ket || ""} on the ${acuan}, ${kanan} on the ${namaDok}.`) };
 }
 
 /* ---------------- baris hasil ---------------- */
@@ -304,8 +379,8 @@ function cdBaris(ctx, d) {
   const adaKanan = cdAda(kananV);
   if (d.status) hasil = d.status(kiriV, kananV, adaKiri, adaKanan);
   if (!hasil) {
-    if (!adaKiri && !adaKanan) hasil = { status: CD_ST.NA, catatan: d.kosongDua || tt("Tidak tercantum di kedua dokumen.", "Not stated on either document.") };
-    else if (!adaKiri) hasil = { status: d.kiriWajib ? CD_ST.KURANG : CD_ST.NA, catatan: d.kosongKiri || tt(`Tidak ditulis di ${ctx.namaAcuan}, jadi tidak bisa dibandingkan.`, `Not on the ${ctx.namaAcuan}, so it can't be compared.`) };
+    if (!adaKiri && !adaKanan) hasil = { status: CD_ST.NA, catatan: tt("Tidak tercantum di kedua dokumen.", "Not stated on either document.") };
+    else if (!adaKiri) hasil = { status: CD_ST.NA, catatan: d.kosongKiri || tt(`Tidak ditulis di ${ctx.namaAcuan}, jadi tidak bisa dibandingkan.`, `Not on the ${ctx.namaAcuan}, so it can't be compared.`) };
     else if (!adaKanan) hasil = { status: d.kananWajib === false ? CD_ST.NA : CD_ST.KURANG, catatan: d.kosongKanan || tt(`Tidak tercantum di ${ctx.namaDok}.`, `Not stated on the ${ctx.namaDok}.`) };
     else hasil = d.banding(kiriV, kananV);
   }
@@ -439,7 +514,6 @@ function cdAcuanCipl(cipl, detail) {
     bruto: brutoTercetak != null ? brutoTercetak : cipl.total_gross,
     brutoJumlah: cipl.total_gross,
     neto: netoTercetak != null ? netoTercetak : cipl.total_net,
-    netoJumlah: cipl.total_net,
     // Volume yang TERCETAK di CIPL ("MEASUREMENT : 6.304 M³") didahulukan; tanpa itu dihitung dari dimensinya
     volume: d.volumeTercetak != null ? d.volumeTercetak : d.volume,
     volumeTeks: d.volumeTercetak != null ? d.volumeTeks || "" : "",
@@ -722,7 +796,7 @@ function cdCekAngkut(ctx) {
   if (awb) {
     const dimTeks = (a) => (a || []).map((d) => `${d.p} × ${d.l} × ${d.t} ${String(d.satuan || "CM").toLowerCase()} × ${d.n}`).join("; ");
     const keCm = (d) => ({ MM: 0.1, CM: 1, M: 100, INCH: 2.54, IN: 2.54 }[String(d.satuan || "CM").toUpperCase()] || 1);
-    tambah({ seksi: "KEMASAN", kunci: "dimensi", label: tt("Dimensi", "Dimensions"), kiri: { v: C.dimensi && C.dimensi.length ? C.dimensi : null, s: sC((C.dimensi[0] || {}).teks || "Size") }, kanan: A.dimensi, bisaUbah: false, tampil: dimTeks,
+    tambah({ seksi: "KEMASAN", kunci: "dimensi", label: tt("Dimensi", "Dimensions"), kiri: { v: C.dimensi && C.dimensi.length ? C.dimensi : null, s: sC(((C.dimensi || [])[0] || {}).teks || "Size") }, kanan: A.dimensi, bisaUbah: false, tampil: dimTeks,
       banding: (a, b) => {
         const kunci = (x) => x.map((d) => `${[d.p, d.l, d.t].map((v) => Math.round(v * keCm(d))).sort((p, q) => p - q).join("x")}*${d.n}`).sort().join("|");
         return kunci(a) === kunci(b) ? { status: CD_ST.COCOK } : { status: CD_ST.BEDA };
@@ -782,7 +856,7 @@ function cdCekAngkut(ctx) {
   return { rows, ringkas: cdRingkas(rows), namaAcuan: cdNamaAcuan(namaAcuan, rows), namaDok };
 }
 
-/* HS & uraian: tiap barang acuan dicari di uraian dokumen */
+/* HS, lalu tiap barangnya (cdBarisUraian) */
 function cdBarisBarang(ctx, rows, C, A, namaDok, opsi) {
   const o = opsi || {};
   const tambah = (d) => rows.push(cdBaris(ctx, d));
@@ -801,15 +875,18 @@ function cdBarisBarang(ctx, rows, C, A, namaDok, opsi) {
     kosongKiri: tt(`${o.acuan || "CIPL"} tidak mencantumkan HS Code per barang.`, `The ${o.acuan || "CIPL"} states no HS Code per item.`),
     kananWajib: o.hsWajib !== undefined ? o.hsWajib : false,
     banding: (a, b) => {
-      const digit = o.hsDigit || null;
-      const dokTanpaAcuan = b.filter((x) => !a.some((y) => cdSamaHs(x, y, digit)));
-      const acuanTanpaDok = a.filter((y) => !b.some((x) => cdSamaHs(x, y, digit)));
-      if (!dokTanpaAcuan.length && !acuanTanpaDok.length) return { status: CD_ST.COCOK, catatan: digit ? tt(`Dibandingkan ${digit} digit pertama.`, `Compared on the first ${digit} digits.`) : tt("Dibandingkan sebanyak digit kode yang lebih pendek.", "Compared over as many digits as the shorter code has.") };
+      const dokTanpaAcuan = b.filter((x) => !a.some((y) => cdSamaHs(x, y)));
+      const acuanTanpaDok = a.filter((y) => !b.some((x) => cdSamaHs(x, y)));
+      if (!dokTanpaAcuan.length && !acuanTanpaDok.length) return { status: CD_ST.COCOK, catatan: tt("Dibandingkan sebanyak digit kode yang lebih pendek.", "Compared over as many digits as the shorter code has.") };
       if (dokTanpaAcuan.length) return { status: CD_ST.BEDA, catatan: tt(`${dokTanpaAcuan.join(", ")} di ${namaDok} tidak ada di acuan.`, `${dokTanpaAcuan.join(", ")} on the ${namaDok} is not in the reference.`) };
       return { status: CD_ST.KONFIRMASI, catatan: tt(`${acuanTanpaDok.join(", ")} tidak disebut di ${namaDok}.`, `${acuanTanpaDok.join(", ")} is not mentioned on the ${namaDok}.`) };
     } });
-  const barisDok = A.uraian ? A.uraian.v : [];
-  const barang = C.barang || [];
+  cdBarisUraian(ctx, rows, C.barang || [], A.uraian, namaDok, o);
+}
+
+/* Barang acuan dipasangkan dengan baris uraian dokumennya ->
+   { perBaris, pasangan: [{ rasio, i, baris, hilang, dasar }] } (cdCariBarang) */
+function cdPasangkan(barang, barisDok) {
   /* URAIAN UMUM. B/L ekspor lazim hanya menulis uraian dasar ("8 PACKAGES
      TYRE MOLD FULL SET") tanpa pola / ukuran / mold tiap barang. Bila tak
      satu pun kata khas bernomor milik barang CIPL -- maupun kata lain yang
@@ -826,99 +903,167 @@ function cdBarisBarang(ctx, rows, C, A, namaDok, opsi) {
   const kataDok = cdKataBarang(barisDok.join(" "));
   const umum = barisDok.length > 0 && barang.some((b) => kataRinci(b).length) && !barang.some((b) => kataRinci(b).some(adaDiDok)) &&
     !kataDok.some((k) => /\d/.test(k) && /[/.-]/.test(k) && bentuk.has(bentukDari(k)));
+  /* Nama yang sama di beberapa baris: dahulukan baris yang belum dipakai
+     barang lain, lalu yang jumlahnya sama. */
+  const dipakai = new Set();
+  const jumlahLain = (b, teks) => {
+    const x = cdJumlahBaris(teks, b);
+    return Number(!x || x.qty !== b.qty);
+  };
+  const perBaris = !umum && barisDok.filter((x) => CD_AWAL_BARANG.test(x)).length >= 2;
+  if (!perBaris) {
+    const cari = (b, nama) => {
+      const r = cdCariBarang(nama, barisDok, (p, q) => dipakai.has(p.i) - dipakai.has(q.i) || jumlahLain(b, p.teks) - jumlahLain(b, q.teks));
+      if (r.i >= 0) dipakai.add(r.i);
+      return r;
+    };
+    return { perBaris, pasangan: barang.map((b) => {
+      let r = cari(b, b.nama);
+      if (umum && b.dasar && !(r.rasio >= 0.8)) {
+        const rd = cari(b, b.dasar);
+        if (rd.rasio >= 0.8) r = Object.assign(rd, { dasar: true });
+      }
+      // Jumlahnya di baris sendiri, di atas namanya: "1 SET" lalu "TYRE MOLD ..."
+      const atas = barisDok[r.i - 1] || "";
+      if (CD_AWAL_BARANG.test(atas) && /^\s*\S+\s*[A-Z]+(?:\(S\))?(?:\s+OF)?[\s:.]*$/i.test(atas) && !CD_AWAL_BARANG.test(r.baris)) r.baris = `${atas} ${r.baris}`;
+      return r;
+    }) };
+  }
   /* URAIAN BERBARIS (satu barang satu baris, "1 SET TYRE MOLD ..."): kata
      khas satu barang harus ada di SATU baris (atau baris lanjutannya), bukan
      dikumpulkan dari baris barang lain -- kalau tidak, ukuran yang salah di
      satu baris tertutupi ukuran yang sama di baris barang lain. Barang yang
      semua katanya ada di satu baris dinilai di baris itu; sisanya dipasangkan
      dengan baris terbaik yang belum dipakai (satu baris satu barang). */
-  const perBaris = !umum && barisDok.filter((x) => CD_AWAL_BARANG.test(x)).length >= 2;
+  const ada = (kata, teks) => {
+    const u = cdTeksCari(teks);
+    const rapat = u.replace(/\s+/g, "");
+    return kata.filter((k) => u.includes(k) || rapat.includes(k));
+  };
+  const calon = barisDok.map((x, i) => {
+    const lanjut = barisDok[i + 1] || "";
+    // Baris lanjutan = sambungan uraian, bukan barang berikutnya atau keterangan (HS, invoice, total)
+    const sambung = lanjut && !CD_AWAL_BARANG.test(lanjut) && !/^\s*(?:HS\b|H\.S\.|INV|INVOICE|P\/?O\b|TOTAL|NET|GROSS|SAY\b|FREIGHT|SHIPPER|\*|\d[\d.,]*\s*(?:KGS?|KGM|TONS?|MTRS?)\b)/i.test(lanjut);
+    return { i, teks: sambung ? `${x} ${lanjut}` : x, pendek: sambung && !/[A-Z]{3}/i.test(lanjut) };
+  });
   const tugas = new Map();
-  if (perBaris) {
-    const calon = barisDok.map((x, i) => {
-      const lanjut = barisDok[i + 1] || "";
-      // Baris lanjutan = sambungan uraian, bukan barang berikutnya atau keterangan (HS, invoice, total)
-      const sambung = lanjut && !CD_AWAL_BARANG.test(lanjut) && !/^\s*(?:HS\b|H\.S\.|INV|INVOICE|P\/?O\b|TOTAL|NET|GROSS|SAY\b|FREIGHT|SHIPPER|\*)/i.test(lanjut);
-      return { i, teks: sambung ? `${x} ${lanjut}` : x };
-    });
-    const nilai = barang.map((b) => {
-      const kata = [...new Set(cdKataBarang(b.nama))];
-      return calon.map((c) => {
-        const u = cdTeksCari(c.teks);
-        const r2 = u.replace(/\s+/g, "");
-        const ada = kata.filter((k) => u.includes(k) || r2.includes(k));
-        return { c, ada, kata, n: kata.length ? ada.length / kata.length : 0 };
-      });
-    });
-    const dipakai = new Set();
-    nilai.forEach((daftar, bi) => {
-      const penuh = daftar.filter((x) => x.kata.length && x.n === 1).sort((p, q) => dipakai.has(p.c.i) - dipakai.has(q.c.i))[0];
-      if (penuh) {
-        tugas.set(bi, penuh);
-        dipakai.add(penuh.c.i);
-      }
-    });
-    const pasangan = [];
-    nilai.forEach((daftar, bi) => {
-      if (!tugas.has(bi)) daftar.forEach((x) => x.ada.length && pasangan.push({ bi, x }));
-    });
-    pasangan.sort((p, q) => q.x.n - p.x.n || p.x.c.i - q.x.c.i);
-    pasangan.forEach((p) => {
-      if (tugas.has(p.bi) || dipakai.has(p.x.c.i)) return;
-      tugas.set(p.bi, p.x);
-      dipakai.add(p.x.c.i);
-    });
-  }
-  let ketemu = 0;
-  barang.forEach((b, i) => {
-    let r = cdCariBarang(b.nama, barisDok);
-    if (perBaris && r.rasio != null) {
-      const x = tugas.get(i);
-      r = x ? { rasio: x.n, baris: x.c.teks, kata: x.kata, hilang: x.kata.filter((k) => !x.ada.includes(k)) } : { rasio: 0, baris: "", kata: r.kata, hilang: r.kata || [] };
-    }
-    let dasar = false;
-    if (umum && b.dasar && (r.rasio == null || r.rasio < 0.8)) {
-      const rd = cdCariBarang(b.dasar, barisDok);
-      if (rd.rasio != null && rd.rasio >= 0.8) {
-        r = rd;
-        dasar = true;
-      }
-    }
-    if (r.rasio != null && r.rasio >= 0.8) ketemu++;
-    tambah({
-      seksi: "BARANG",
-      grup: "BARANG",
-      kunci: `barang-${i + 1}`,
-      label: tt(`Barang ${b.no || i + 1}`, `Item ${b.no || i + 1}`),
-      kiri: { v: b.nama, s: { dok: o.acuan || "CIPL", kotak: tt(`Barang ${b.no || i + 1}`, `Item ${b.no || i + 1}`) }, dariJadwal: !!o.dariJadwal },
-      kanan: barisDok.length ? { v: r.rasio > 0 ? r.baris : "", s: A.uraian.s } : null,
-      bisaUbah: false,
-      kosongKanan: barisDok.length ? tt(`Tidak ditemukan di uraian ${namaDok}.`, `Not found in the ${namaDok} description.`) : tt(`Uraian barang ${namaDok} tidak terbaca.`, `The ${namaDok} goods description was not read.`),
-      status: () => {
-        if (!barisDok.length) return { status: CD_ST.KURANG, catatan: tt(`Uraian barang ${namaDok} tidak terbaca.`, `The ${namaDok} goods description was not read.`) };
-        if (r.rasio == null) return { status: CD_ST.NA, catatan: tt(`Nama barang ${o.acuan || "CIPL"} terlalu umum untuk dicari.`, `The ${o.acuan || "CIPL"} item name is too generic to look up.`) };
-        if (dasar) return { status: CD_ST.COCOK, catatan: tt(`${namaDok} hanya menulis uraian umum, tanpa ${b.rinci} tiap barang. Yang cocok: "${b.dasar}".`, `The ${namaDok} only gives a general description, without ${b.rinci} for each item. It matches "${b.dasar}".`) };
-        const persen = Math.round(r.rasio * 100);
-        /* Hampir semua kata ada, tetapi yang hilang kode bernomor: ukuran
-           ("245/45R18") = BEDA, kode lain (mold, model) = KONFIRMASI. */
-        const hilangKode = (r.hilang || []).filter((k) => /\d/.test(k));
-        if (r.rasio >= 0.5 && hilangKode.length) {
-          const ukuran = hilangKode.filter((k) => /\d\/\d|\d[X×*]\d/.test(k));
-          const daftar = hilangKode.join(", ");
-          return ukuran.length
-            ? { status: CD_ST.BEDA, catatan: tt(`${daftar} tidak ada di baris ${namaDok} yang paling mirip.`, `${daftar} is not on the closest ${namaDok} line.`) }
-            : { status: CD_ST.KONFIRMASI, catatan: tt(`${daftar} tidak ada di baris ${namaDok} yang paling mirip (${persen}% katanya sama).`, `${daftar} is not on the closest ${namaDok} line (${persen}% of its words match).`) };
-        }
-        if (r.rasio >= 0.8) return { status: CD_ST.COCOK, catatan: persen < 100 ? tt(`${persen}% katanya sama.`, `${persen}% of its words match.`) : "" };
-        if (r.rasio >= 0.5) return { status: CD_ST.KONFIRMASI, catatan: tt(`Hanya ${persen}% katanya ada di ${namaDok}.`, `Only ${persen}% of its words are on the ${namaDok}.`) };
-        return { status: CD_ST.BEDA, catatan: tt(`Tidak ada di uraian ${namaDok} (${persen}% katanya sama).`, `Not in the ${namaDok} description (${persen}% of its words match).`) };
-      },
+  const pakai = (bi, x) => {
+    tugas.set(bi, x);
+    dipakai.add(x.c.i);
+  };
+  const nilai = barang.map((b) => {
+    const kata = [...new Set(cdKataBarang(b.nama))];
+    return calon.map((c) => {
+      const cocok = ada(kata, c.teks);
+      return { c, cocok, n: kata.length ? cocok.length / kata.length : 0, lain: cocok.length ? jumlahLain(b, c.teks) : 1 };
     });
   });
-  if (barang.length) {
-    const r = rows[rows.length - barang.length - 1];
-    r.catatan = [r.catatan, tt(`${ketemu} dari ${barang.length} barang ${o.acuan || "CIPL"} ada di uraian ${namaDok}.`, `${ketemu} of ${barang.length} ${o.acuan || "CIPL"} item(s) are in the ${namaDok} description.`)].filter(Boolean).join(" ");
-  }
+  nilai.forEach((daftar, bi) => {
+    const penuh = daftar.filter((x) => x.n === 1).sort((p, q) => dipakai.has(p.c.i) - dipakai.has(q.c.i) || p.lain - q.lain)[0];
+    if (penuh) pakai(bi, penuh);
+  });
+  nilai
+    .flatMap((daftar, bi) => (tugas.has(bi) ? [] : daftar.filter((x) => x.cocok.length).map((x) => ({ bi, x }))))
+    .sort((p, q) => q.x.n - p.x.n || p.x.lain - q.x.lain || p.x.c.i - q.x.c.i)
+    .forEach((p) => {
+      if (!tugas.has(p.bi) && !dipakai.has(p.x.c.i)) pakai(p.bi, p.x);
+    });
+  return { perBaris, pasangan: barang.map((b, bi) => {
+    const kata = [...new Set(cdKataBarang(b.nama))];
+    const x = tugas.get(bi);
+    if (!kata.length) return { rasio: null, i: -1, baris: "" };
+    if (!x) return { rasio: 0, i: -1, baris: "", hilang: kata };
+    // Lanjutannya ikut ditampilkan bila menambah kata yang cocok atau hanya kode ("S03")
+    const sendiri = barisDok[x.c.i];
+    const utuh = x.c.pendek || ada(kata, sendiri).length < x.cocok.length;
+    return { rasio: x.n, i: x.c.i, baris: utuh ? x.c.teks : sendiri, hilang: kata.filter((k) => !x.cocok.includes(k)) };
+  }) };
+}
+
+/* Tiap barang acuan dicari di uraian dokumen: namanya, lalu jumlah &
+   satuannya. `o`: acuan (sebutannya), dariJadwal, baris (acuannya baris
+   uraian B/L, bukan daftar barang), sumber (asal nilainya, bawaan "Barang N"). */
+function cdBarisUraian(ctx, rows, barang, uraian, namaDok, o) {
+  const barisDok = uraian ? uraian.v : [];
+  const acuan = o.acuan || "CIPL";
+  const sebutan = (b, i) => tt(`Barang ${b.no || i + 1}`, `Item ${b.no || i + 1}`);
+  const { perBaris, pasangan } = cdPasangkan(barang, barisDok);
+
+  const nilaiNama = (b, r) => {
+    if (!barisDok.length) return { status: CD_ST.KURANG, catatan: tt(`Uraian barang ${namaDok} tidak terbaca.`, `The ${namaDok} goods description was not read.`) };
+    if (r.rasio == null) return { status: CD_ST.NA, catatan: tt(`Nama barang ${acuan} terlalu umum untuk dicari.`, `The ${acuan} item name is too generic to look up.`) };
+    if (r.dasar) return { status: CD_ST.COCOK, catatan: tt(`${namaDok} hanya menulis uraian umum, tanpa ${b.rinci} tiap barang. Yang cocok: "${b.dasar}".`, `The ${namaDok} only gives a general description, without ${b.rinci} for each item. It matches "${b.dasar}".`) };
+    const persen = Math.round(r.rasio * 100);
+    /* Hampir semua kata ada, tetapi yang hilang kode bernomor: ukuran
+       ("245/45R18") = BEDA, kode lain (mold, model) = KONFIRMASI. */
+    const hilangKode = (r.hilang || []).filter((k) => /\d/.test(k));
+    if (r.rasio >= 0.5 && hilangKode.length) {
+      const ukuran = hilangKode.filter((k) => /\d\/\d|\d[X×*]\d/.test(k));
+      const daftar = hilangKode.join(", ");
+      return ukuran.length
+        ? { status: CD_ST.BEDA, catatan: tt(`${daftar} tidak ada di baris ${namaDok} yang paling mirip.`, `${daftar} is not on the closest ${namaDok} line.`) }
+        : { status: CD_ST.KONFIRMASI, catatan: tt(`${daftar} tidak ada di baris ${namaDok} yang paling mirip (${persen}% katanya sama).`, `${daftar} is not on the closest ${namaDok} line (${persen}% of its words match).`) };
+    }
+    if (r.rasio >= 0.8) return { status: CD_ST.COCOK, catatan: persen < 100 ? tt(`${persen}% katanya sama.`, `${persen}% of its words match.`) : "" };
+    if (r.rasio >= 0.5) return { status: CD_ST.KONFIRMASI, catatan: tt(`Hanya ${persen}% katanya ada di ${namaDok}.`, `Only ${persen}% of its words are on the ${namaDok}.`) };
+    return { status: CD_ST.BEDA, catatan: tt(`Tidak ada di uraian ${namaDok} (${persen}% katanya sama).`, `Not in the ${namaDok} description (${persen}% of its words match).`) };
+  };
+  const nama = barang.map((b, i) => nilaiNama(b, pasangan[i]));
+  const cocok = nama.map((x) => x.status === CD_ST.COCOK);
+
+  /* Jumlah barang ke-i -> { status, catatan, tulis: false = tidak ditulis di
+     dokumennya }; null = tidak dinilai. Beberapa barang di satu baris ("14
+     SETS TYRE MOLD"): yang dibandingkan jumlah semuanya. */
+  const nilaiJumlah = (b, i) => {
+    const r = pasangan[i];
+    if (!cocok[i] && !(perBaris && r.rasio >= 0.5)) return null;
+    const d = cdJumlahBaris(r.baris, b);
+    if (!(b.qty > 0)) return d ? { catatan: tt(`Jumlahnya tidak tercatat di ${acuan}.`, `The ${acuan} has no quantity for it.`) } : null;
+    if (!d) return { tulis: false };
+    if (!perBaris && CD_RE_KEMASAN.test(d.satuan) && !CD_RE_KEMASAN.test(b.satuan)) return r.dasar ? null : { catatan: tt(`Yang ditulis di ${namaDok} jumlah kemasannya (${cdTulisJumlah(d)}), bukan jumlah barangnya.`, `The ${namaDok} states the number of packages (${cdTulisJumlah(d)}), not the item quantity.`) };
+    const kawan = cocok[i] ? barang.filter((x, j) => cocok[j] && pasangan[j].i === r.i) : [b];
+    if (kawan.length < 2) return cdBandingJumlah(b, d, acuan, namaDok);
+    if (kawan.some((x) => !(x.qty > 0) || cdSatuan(x.satuan) !== cdSatuan(b.satuan))) return { status: CD_ST.KONFIRMASI, catatan: tt(`${namaDok} menulis satu jumlah (${cdTulisJumlah(d)}) untuk ${kawan.length} barang yang satuannya tidak sama.`, `The ${namaDok} gives one quantity (${cdTulisJumlah(d)}) for ${kawan.length} items with different units.`) };
+    const jumlah = { qty: Math.round(kawan.reduce((n, x) => n + x.qty, 0) * 1000) / 1000, satuan: b.satuan, ket: tt(` untuk ${kawan.length} barang`, ` for ${kawan.length} items`) };
+    const hasil = cdBandingJumlah(jumlah, d, acuan, namaDok);
+    if (hasil.status === CD_ST.COCOK) hasil.catatan = tt(`Jumlahnya ${cdTulisJumlah(d)} untuk ${kawan.length} barang.`, `Its quantity is ${cdTulisJumlah(d)} for ${kawan.length} items.`);
+    return hasil;
+  };
+  const jumlah = barang.map(nilaiJumlah);
+  // Tak satu pun jumlah ditulis (lazim di AWB): cukup disebut sekali, di baris HS
+  const tanpaJumlah = jumlah.some((x) => x) && jumlah.every((x) => !x || x.tulis === false);
+
+  barang.forEach((b, i) => {
+    const r = pasangan[i];
+    const q = jumlah[i];
+    rows.push(cdBaris(ctx, {
+      seksi: "BARANG",
+      kunci: `barang-${i + 1}`,
+      label: o.baris ? tt(`Uraian ${i + 1}`, `Description ${i + 1}`) : sebutan(b, i),
+      kiri: { v: cdTulisBarang(b), s: o.sumber || { dok: acuan, kotak: sebutan(b, i) }, dariJadwal: !!o.dariJadwal },
+      kanan: barisDok.length ? { v: r.rasio > 0 ? r.baris : "", s: uraian.s } : null,
+      bisaUbah: false,
+      status: () => {
+        const n = nama[i];
+        if (!q) return n;
+        const catatan = q.tulis === false ? (tanpaJumlah ? "" : tt(`Jumlahnya tidak ditulis di ${namaDok}.`, `The ${namaDok} states no quantity for it.`)) : q.catatan;
+        const berat = [CD_ST.BEDA, CD_ST.KONFIRMASI].find((x) => x === n.status || x === q.status) || n.status;
+        return { status: berat, catatan: [n.catatan, catatan].filter(Boolean).join(" ") };
+      },
+    }));
+  });
+  if (!barang.length) return;
+  const hs = rows.find((x) => x.kunci === "hs");
+  const ada = pasangan.filter((r) => r.rasio >= 0.8).length;
+  const sama = jumlah.every((x) => x && x.status === CD_ST.COCOK);
+  const isi = o.baris
+    ? tt(`${ada} dari ${barang.length} baris uraian ${acuan} ada di ${namaDok}`, `${ada} of ${barang.length} ${acuan} description line(s) are on the ${namaDok}`)
+    : tt(`${ada} dari ${barang.length} barang ${acuan} ada di uraian ${namaDok}`, `${ada} of ${barang.length} ${acuan} item(s) are in the ${namaDok} description`);
+  hs.catatan = [
+    hs.catatan,
+    isi + (sama ? tt(", jumlah dan satuannya sama.", ", with the same quantity and unit.") : "."),
+    tanpaJumlah ? tt(`Jumlah tiap barang tidak ditulis di ${namaDok}.`, `The ${namaDok} states no item quantities.`) : "",
+  ].filter(Boolean).join(" ");
 }
 
 /* ---------------- 2. MANIFEST <- BL / AWB ---------------- */
@@ -1121,12 +1266,7 @@ function cdCekManifest(ctx) {
     }
   }
 
-  // BARANG: HS 4 digit, uraian & invoice
-  // Tanpa uraian B/L (jadwal terkait saja yang jadi acuan): nama barang jadwal
-  const barisUraianA = cdBarisJadiBarang(A.uraian ? A.uraian.v : []);
-  const barangJ = !barisUraianA.length && J.barang ? J.barang : null;
-  const acuanBarang = { barang: barangJ ? barangJ.v.map((b) => ({ no: b.no, nama: b.nama })) : barisUraianA };
-  acuanBarang.barang.forEach((b) => (b.hs = ""));
+  // BARANG: HS 4 digit, invoice & uraian
   const hsA = A.hs ? cdDaftarHs(A.hs.v).map((x) => x.slice(0, 4)) : [];
   tambah({ seksi: "BARANG", kunci: "hs", label: tt("Pos Tarif (HS 4 Digit)", "Tariff Heading (HS 4-Digit)"), kiri: A.hs ? { v: [...new Set(hsA)], s: A.hs.s } : J.hs ? { v: [...new Set(J.hs.v.map((x) => x.slice(0, 4)))], s: J.hs.s, dariJadwal: true } : null, kanan: M.posTarif, urai: (v) => cdDaftarHs(v).map((x) => x.slice(0, 4)),
     banding: (a, b) => {
@@ -1139,23 +1279,10 @@ function cdCekManifest(ctx) {
     },
     kosongKiri: tt(`${namaAcuan} tidak mencantumkan HS Code.`, `The ${namaAcuan} states no HS Code.`) });
   if (A.invoice || M.invoice) tambah({ seksi: "BARANG", kunci: "invoice", label: tt("No. Invoice di Uraian", "Invoice No. in Description"), kiri: cdAtau(A.invoice, J.invoice), kanan: M.invoice, banding: CD_BANDING.nomor, kananWajib: false, kosongKanan: tt("Manifes tidak mencantumkan nomor invoice.", "The manifest states no invoice number.") });
-  const barisM = M.uraian ? M.uraian.v : [];
-  let ketemu = 0;
-  acuanBarang.barang.forEach((b, i) => {
-    const r = cdCariBarang(b.nama, barisM);
-    if (r.rasio != null && r.rasio >= 0.8) ketemu++;
-    tambah({ seksi: "BARANG", kunci: `barang-${i + 1}`, label: tt(`Uraian ${i + 1}`, `Description ${i + 1}`), kiri: { v: b.nama, s: barangJ ? barangJ.s : A.uraian.s, dariJadwal: !!barangJ }, kanan: barisM.length ? { v: r.rasio > 0 ? r.baris : "", s: M.uraian.s } : null, bisaUbah: false,
-      status: () => {
-        if (!barisM.length) return { status: CD_ST.KURANG, catatan: tt("Uraian barang manifes tidak terbaca.", "The manifest goods description was not read.") };
-        if (r.rasio == null) return { status: CD_ST.NA, catatan: tt("Baris terlalu umum untuk dicari.", "The line is too generic to look up.") };
-        const p = Math.round(r.rasio * 100);
-        return r.rasio >= 0.8 ? { status: CD_ST.COCOK } : r.rasio >= 0.5 ? { status: CD_ST.KONFIRMASI, catatan: tt(`${p}% katanya sama.`, `${p}% of its words match.`) } : { status: CD_ST.BEDA, catatan: tt(`Tidak ada di uraian manifes (${p}% katanya sama).`, `Not in the manifest description (${p}% of its words match).`) };
-      } });
-  });
-  if (acuanBarang.barang.length) {
-    const r = rows.find((x) => x.kunci === "hs");
-    if (r) r.catatan = [r.catatan, tt(`${ketemu} dari ${acuanBarang.barang.length} baris uraian ${namaAcuan} ada di manifes.`, `${ketemu} of ${acuanBarang.barang.length} ${namaAcuan} description line(s) are on the manifest.`)].filter(Boolean).join(" ");
-  }
+  // Tanpa uraian B/L (jadwal terkait saja yang jadi acuan): barang jadwal
+  const barisA = cdBarisJadiBarang(A.uraian ? A.uraian.v : []);
+  if (barisA.length || !J.barang) cdBarisUraian(ctx, rows, barisA, M.uraian, tt("Manifes", "Manifest"), { acuan: namaAcuan, baris: true, sumber: A.uraian && A.uraian.s });
+  else cdBarisUraian(ctx, rows, J.barang.v, M.uraian, tt("Manifes", "Manifest"), { acuan: tt("Jadwal", "Schedule"), dariJadwal: true });
   return { rows, ringkas: cdRingkas(rows), namaAcuan: cdNamaAcuan(namaAcuan, rows), namaDok: tt("Manifes", "Manifest") };
 }
 
@@ -1175,7 +1302,12 @@ function cdBarisJadiBarang(baris) {
     }
     hasil.push(isi);
   });
-  return hasil.filter((v) => cdKataBarang(v).length >= 2).map((nama, i) => ({ no: i + 1, nama }));
+  // Jumlah di awal barisnya ("1 SET ...") dipisah dari namanya: ikut dibandingkan
+  return hasil.filter((v) => cdKataBarang(v).length >= 2).map((isi, i) => {
+    const [x] = cdJumlahDi(isi, "");
+    const b = { no: i + 1, nama: isi, qty: x && x.awal ? x.qty : 0, satuan: x && x.awal ? x.satuan : "" };
+    return Object.assign(b, { nama: cdNamaBarang(b) });
+  });
 }
 
 /* ---------------- 3. COO <- BL / AWB + CIPL ---------------- */
@@ -1282,20 +1414,13 @@ function cdCekCoo(ctx) {
     const grup = `BARANG-${b.no}`;
     const label = (id, en) => tt(id, en);
     const r = c ? cdCariBarang(c.nama, [b.uraian]) : { rasio: null };
-    tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-uraian`, label: label("Uraian", "Description"), kiri: c ? { v: c.nama, s: sB(tt(`Barang ${c.no}`, `Item ${c.no}`)), dariJadwal: jB } : null, kanan: { v: b.uraian, s: { dok: "COO", kotak: "7.", hal: b.hal } }, bisaUbah: false,
+    tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-uraian`, label: label("Uraian", "Description"), kiri: c ? { v: cdTulisBarang(c), s: sB(tt(`Barang ${c.no}`, `Item ${c.no}`)), dariJadwal: jB } : null, kanan: { v: b.uraian, s: { dok: "COO", kotak: "7.", hal: b.hal } }, bisaUbah: false,
       kosongKiri: tt(`Barang ini tidak ada di ${namaBarangAcuan} (urutan ke-${i + 1}).`, `This item is not in the ${namaBarangAcuan} (position ${i + 1}).`),
       status: (x, y, adaA) => (!adaA ? { status: ctx.cipl || jB ? CD_ST.BEDA : CD_ST.NA, catatan: ctx.cipl || jB ? tt(`${namaBarangAcuan} hanya memuat ${barangAcuan.length} barang.`, `The ${namaBarangAcuan} has only ${barangAcuan.length} item(s).`) : tt("Butuh CIPL untuk membandingkan barang.", "A CIPL is needed to compare items.") } : null),
       banding: () => (r.rasio >= 0.8 ? { status: CD_ST.COCOK } : r.rasio >= 0.5 ? { status: CD_ST.KONFIRMASI, catatan: tt(`${Math.round(r.rasio * 100)}% katanya sama.`, `${Math.round(r.rasio * 100)}% of its words match.`) } : { status: CD_ST.BEDA, catatan: tt(`Uraian di COO berbeda dengan barang ${namaBarangAcuan} di urutan yang sama.`, `The COO description differs from the ${namaBarangAcuan} item in the same position.`) }) });
-    const qtyK = b.kemasan ? b.kemasan : /^\s*(\d[\d,.]*)\s+([A-Z]+)/i.exec(b.uraian) ? { jumlah: dkAngka(/^\s*(\d[\d,.]*)/.exec(b.uraian)[1]), nama: /^\s*\d[\d,.]*\s+([A-Z]+)/i.exec(b.uraian)[1].toUpperCase() } : null;
-    if (c && qtyK) tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-qty`, label: label("Jumlah", "Quantity"), kiri: { v: `${cdAngkaTeks(c.qty)} ${c.satuan || ""}`.trim(), s: sB(tt(`Barang ${c.no}`, `Item ${c.no}`)), dariJadwal: jB }, kanan: { v: `${cdAngkaTeks(qtyK.jumlah)} ${qtyK.nama || qtyK.kode || ""}`.trim(), s: { dok: "COO", kotak: "7.", hal: b.hal } }, bisaUbah: false,
-      banding: (x, y) => {
-        const na = dkAngka(x);
-        const nb = dkAngka(y);
-        const ua = cdAlnum(x.replace(/^[\d.,\s]+/, "")).replace(/S$/, "");
-        const ub = cdAlnum(y.replace(/^[\d.,\s]+/, "")).replace(/S$/, "");
-        if (na !== nb) return { status: CD_ST.BEDA };
-        return ua === ub || !ua || !ub ? { status: CD_ST.COCOK } : { status: CD_ST.KONFIRMASI, catatan: tt("Satuan ditulis berbeda.", "The unit is written differently.") };
-      } });
+    const qtyK = c && (cdJumlahBaris(b.uraian, c) || (b.kemasan ? { qty: b.kemasan.jumlah, satuan: b.kemasan.nama || b.kemasan.kode || "" } : null));
+    if (qtyK) tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-qty`, label: label("Jumlah", "Quantity"), kiri: { v: cdTulisJumlah(c), s: sB(tt(`Barang ${c.no}`, `Item ${c.no}`)), dariJadwal: jB }, kanan: { v: cdTulisJumlah(qtyK), s: { dok: "COO", kotak: "7.", hal: b.hal } }, bisaUbah: false,
+      banding: () => cdBandingJumlah(c, qtyK, namaBarangAcuan, "COO") });
     const hsAcuan = (c && c.hs) || (hsAngkut.length === 1 ? hsAngkut[0] : "");
     tambah({ seksi: "BARANG", grup, kunci: `b${b.no}-hs`, label: "HS Code", kiri: hsAcuan ? { v: hsAcuan, s: c && c.hs ? sB(tt(`Barang ${c.no}`, `Item ${c.no}`)) : A.hs.s, dariJadwal: !!(c && c.hs && jB) } : null, kanan: b.hs ? { v: b.hs, s: { dok: "COO", kotak: "7.", hal: b.hal } } : null, urai: (v) => v, tampil: (v) => v, kananWajib: true,
       kosongKiri: tt("HS Code tidak tercantum di CIPL maupun B/L.", "No HS Code on the CIPL or the B/L."),

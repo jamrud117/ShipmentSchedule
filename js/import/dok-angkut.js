@@ -665,9 +665,7 @@ function dkBl(doc) {
   if (kapal) {
     const iKapal = baris.findIndex((r) => Math.abs(r.y - kapal.c.y) < 3);
     const sejajar = iKapal >= 0 ? baris[iKapal].isi.filter((x) => x.c.x0 > kapal.c.x0) : [];
-    const atasnya = baris.filter((r) => r.y > kapal.c.y + 2);
     const bawahnya = baris.filter((r) => r.y < kapal.c.y - 2);
-    if (atasnya.length) f.tempatTerima = F("Place of Receipt")(atasnya[atasnya.length - 1].isi[0].e, atasnya[atasnya.length - 1].isi[0].c.teks);
     if (sejajar[0]) f.pol = F("Port of Loading")(sejajar[0].e, sejajar[0].c.teks);
     if (bawahnya[0]) {
       const r = bawahnya[0].isi;
@@ -744,8 +742,6 @@ function dkBl(doc) {
   });
   const kemas = kandidatKemas.find((x) => !x.say && x.c.hal === 1) || kandidatKemas.find((x) => x.consist) || kandidatKemas[0];
   if (kemas) f.kemasan = F("No. of Packages", kemas.c.hal)(kemas.k, kemas.c.teks);
-  const say = kandidatKemas.find((x) => x.say);
-  if (say) f.kemasanSay = F("Total No. of Packages (in words)")(say.k, say.c.teks);
 
   // 5. Peti kemas & segel, layanan, ongkos angkut, tanggal
   const kontainer = [];
@@ -774,8 +770,6 @@ function dkBl(doc) {
   }
   const asli = /\b(ZERO|ONE|TWO|THREE)\s*\(\s*(\d)\s*\)/i.exec(teksDok);
   if (asli) f.salinan = F("No. of Original B/L")(Number(asli[2]), asli[0]);
-  if (/SAID\s+TO\s+CONTAIN/i.test(teksDok)) f.stc = F("Said to Contain")("SAID TO CONTAIN");
-  if (/SHIPPER'?S\s+LOAD\s+(?:AND|&)\s+COUNT/i.test(teksDok)) f.slac = F("Shipper's Load and Count")("SHIPPER'S LOAD AND COUNT");
 
   // 6. Merek, uraian, HS & invoice: kolom muatan halaman 1 + ATTACHED RIDER
   const { marks, uraian } = dkBlMuatan(doc, ySeparuh, nomor, yKaki);
@@ -973,7 +967,6 @@ function dkManifest(doc) {
     return {
       nama: nama === "-" ? "" : nama,
       npwp: id && /\d{8,}/.test(id[1]) ? id[1].replace(/\D/g, "") : "",
-      idTeks: id ? id[1] : "",
       alamat: kontakIdx >= 0 ? alamatKontak.slice(0, kontakIdx).trim() : alamatKontak,
       kontak: kontakIdx >= 0 ? alamatKontak.slice(kontakIdx).trim() : "",
       sama: /SAME\s+AS\s+(?:THE\s+)?CONSIGNEE/i.test(nama),

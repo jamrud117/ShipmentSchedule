@@ -42,45 +42,27 @@ function cmdkPerintah() {
   return CMDK_COMMANDS.filter((c) => bolehBuka(c.halaman));
 }
 
+// Pencarian yang sama dengan kotak cari papan: semua data jadwal kedua buku (core/cari-jadwal.js)
+const CMDK_MAKS_JADWAL = 12;
 function cmdkSearchShipments(q) {
-  if (!q) return [];
-  const needle = q.toLowerCase();
-  const rapat = tanpaPemisah(needle);
+  const kata = cariKata(q);
   const out = [];
-  ["import", "export"].forEach((mode) => {
-    (data[mode] || []).forEach((s) => {
-      const hay = [
-        s.party,
-        s.docNo,
-        s.noAju,
-        s.invoice,
-        s.masterBL,
-        s.houseBL,
-        s.vessel,
-        s.voyage,
-        s.container,
-        s.seal,
-        s.vehicleNo,
-        s.forwarder,
-        // Seluruh kolom barang CEISA -- lihat catatan di list.js.
-        ...(s.items || []).flatMap(teksCariBarang),
-      ]
-        .join(" ")
-        .toLowerCase();
-      // Tanda pisah diabaikan seperti di kotak cari papan ("B9123KXT" = "B 9123 KXT")
-      if (!hay.includes(needle) && !(rapat && tanpaPemisah(hay).includes(rapat))) return;
-      out.push({
-        type: "shipment",
-        mode,
-        sebutan: sebutanJadwal(s),
-        id: s.id,
-        icon: jadwalLokal(s) ? "bi-truck" : s.transport === "udara" ? "bi-airplane" : "bi-water",
-        title: dispVal(s.party),
-        hint: `${dispVal(s.docNo)} · ${dispVal(s.invoice)} · ${fmtDate(s.eta)}`,
-      });
+  for (const s of kata ? semuaKiriman() : []) {
+    if (!cariCocok(s, kata)) continue;
+    const letak = cariLetak(s, kata, [s.party, s.docNo, s.invoice]);
+    out.push({
+      type: "shipment",
+      mode: s.mode,
+      sebutan: sebutanJadwal(s),
+      id: s.id,
+      icon: jadwalLokal(s) ? "bi-truck" : s.transport === "udara" ? "bi-airplane" : "bi-water",
+      title: dispVal(s.party),
+      hint: [s.docNo, s.invoice, s.eta && fmtDate(s.eta)].filter(hasMeaningfulValue).join(" · "),
+      letak: letak ? cariLetakHtml(letak) : "",
     });
-  });
-  return out.slice(0, 12);
+    if (out.length === CMDK_MAKS_JADWAL) break;
+  }
+  return out;
 }
 
 function cmdkRender() {
@@ -129,7 +111,7 @@ function cmdkItemHtml(r, idx) {
       <span class="cmdk-item-icon">${ikonDari(r.icon)}</span>
       <span class="cmdk-item-main">
         <span class="cmdk-item-title">${escapeHtml(r.title)}</span>
-        <span class="cmdk-item-sub">${escapeHtml(r.hint)}</span>
+        <span class="cmdk-item-sub">${[escapeHtml(r.hint), r.letak].filter(Boolean).join(" · ")}</span>
       </span>
       ${tag}
     </button>`;
@@ -144,13 +126,16 @@ function cmdkRun(idx, langsungEdit) {
     r.run();
     return;
   }
-  if (r.mode !== activeMode) switchMode(r.mode);
   if (langsungEdit) {
-    location.hash = "#/edit/" + encodeURIComponent(r.id);
-  } else {
-    location.hash = "#/";
-    setTimeout(() => openDetailView(r.id), 60);
+    location.hash = "#/edit/" + encodeURIComponent(r.id); // router() berpindah buku bila perlu
+    return;
   }
+  // Pindah bukunya sesudah halaman yang ditinggalkan dicatat (ui/jejak.js)
+  location.hash = "#/";
+  setTimeout(() => {
+    if (r.mode !== activeMode) switchMode(r.mode);
+    openDetailView(r.id);
+  }, 60);
 }
 
 /* Yang difokus sebelum palet dibuka: ke sanalah fokus kembali kalau
@@ -280,8 +265,8 @@ document.addEventListener("keydown", (e) => {
       bolehBuka("form")
         ? t("m.pintasan.ctrl.k.cari.cepat.pencarian.n.jadwal.")
         : tt(
-            "Pintasan: Ctrl+K cari cepat · / pencarian · T kembali ke atas · Ctrl/Alt+PgUp/PgDn pindah tab · Ctrl+H riwayat No. Dokumen",
-            "Shortcuts: Ctrl+K quick search · / search · T back to top · Ctrl/Alt+PgUp/PgDn switch tabs · Ctrl+H Doc. Number history",
+            "Pintasan: Ctrl+K cari cepat · / pencarian · Alt+← halaman sebelumnya · T kembali ke atas · Ctrl/Alt+PgUp/PgDn pindah tab · Ctrl+H riwayat No. Dokumen",
+            "Shortcuts: Ctrl+K quick search · / search · Alt+← previous page · T back to top · Ctrl/Alt+PgUp/PgDn switch tabs · Ctrl+H Doc. Number history",
           ),
       "dark",
     );

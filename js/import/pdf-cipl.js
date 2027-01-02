@@ -667,7 +667,6 @@ function parseCiplPdfText(text, pagesItems) {
       package: pick("package") || packageFallback,
     },
     rawItems,
-    itemsKind: hasCi && hasPl ? "cipl" : hasCi ? "ci" : "pl",
     notes,
     modeHint,
     source: hasCi && hasPl ? "cipl-pdf" : hasCi ? "cipl-pdf-ci" : "cipl-pdf-pl",

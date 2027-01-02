@@ -224,7 +224,7 @@ function mstCetakKop(data, pertama, ukur) {
   return `<div class="so-awal"${ukur ? ' data-so-ukur="kop-pertama"' : ""}>
     <header class="so-kop">
       <img class="so-logo" src="${SJ_LOGO}" alt="">
-      <div class="so-perusahaan">
+      <div>
         <div class="so-nama-pt">${escapeHtml(SJ_PERUSAHAAN.nama)}</div>
         <div class="so-alamat">${escapeHtml(SJ_PERUSAHAAN.pusat)}</div>
         <div class="so-alamat">${escapeHtml(SJ_PERUSAHAAN.cabang)}</div>
@@ -246,13 +246,13 @@ function mstCetakKop(data, pertama, ukur) {
 }
 
 function mstCetakEkor(ukur) {
-  const ttd = (label) => `<div class="so-ttd">
+  const ttd = (label) => `<div>
       <div class="so-ttd-label">${escapeHtml(label)}</div>
       <div class="so-ttd-nama">( ............................................ )</div>
       <div class="so-ttd-tgl">Tanggal :</div>
     </div>`;
   return `<section class="so-ekor"${ukur ? ' data-so-ukur="ekor"' : ""}>
-    <div class="so-catatan">
+    <div>
       <div class="so-ttd-label">Catatan hasil opname :</div>
       <div class="so-garis"></div><div class="so-garis"></div><div class="so-garis"></div>
     </div>

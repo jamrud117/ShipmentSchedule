@@ -699,8 +699,10 @@ table.fund-lines select {
 /* KENDARAAN & SOPIR (Delivery Order): satu baris per mobil -- [nomor
    mobil][nama sopir] -- di bawah kepala berlabel dua (No. Kendaraan |
    Sopir + tombol "+ Nomor Mobil"). Begitu ada mobil tambahan
-   (.ada-extra, vehicle-list.js), lajur tombol hapus disisihkan di SEMUA
-   baris & kepalanya, supaya kotak-kotaknya tetap lurus ke bawah. */
+   (.ada-extra, vehicle-list.js), tiap baris bertambah kotak Barang (yang
+   dibawanya, do-muatan.js) & lajur tombol hapus -- di SEMUA baris &
+   kepalanya, supaya kotak-kotaknya tetap lurus ke bawah. Kotak nomor
+   mobilnya tidak berubah lebar. */
 .veh-kepala,
 .veh-baris {
   display: grid;
@@ -712,13 +714,24 @@ table.fund-lines select {
 }
 .dn-kendaraan.ada-extra .veh-kepala,
 .dn-kendaraan.ada-extra .veh-baris {
-  grid-template-columns: var(--lajur-nopol, minmax(0, 0.8fr)) minmax(0, 1.2fr) 20px;
+  grid-template-columns: var(--lajur-nopol, minmax(0, 1fr)) minmax(0, 1fr) minmax(0, 1fr) 20px;
 }
-/* "Sopir" & tombol "+ Nomor Mobil" boleh memakai lajur tombol hapus */
+/* Sopir | Barang + tombol "+ Nomor Mobil", di lajur kotaknya masing-masing */
 .veh-kepala > .fl-head {
   grid-column: 2 / -1;
 }
-.veh-baris > :nth-child(n + 3) {
+.ada-extra > .veh-kepala > .fl-head {
+  display: grid;
+  grid-template-columns: subgrid;
+  column-gap: normal;
+}
+.ada-extra > .veh-kepala :is([for="dn-do-muat"], .dn-tambah-mini) {
+  grid-area: 1 / 2 / auto / -1;
+}
+.ada-extra > .veh-kepala .dn-tambah-mini {
+  justify-self: end;
+}
+.veh-baris > .rm-row {
   margin-left: -10px;
 }
 .veh-baris input {
@@ -726,6 +739,91 @@ table.fund-lines select {
 }
 .veh-baris-extra {
   margin-top: 6px;
+}
+/* Kotak Barang; sebutannya di dalam kotak hanya di ponsel (kotaknya turun
+   ke bawah nomor mobilnya, jauh dari kepalanya) */
+.veh-muat {
+  position: relative;
+  margin: 0;
+}
+.dn-kendaraan:not(.ada-extra) :is(.veh-muat, [for="dn-do-muat"]),
+.veh-muat > span {
+  display: none;
+}
+
+/* PEMBAGIAN BARANG PER MOBIL (do-muatan.js): barangnya di kiri, mobil yang
+   membawanya di kanan -- satu sel sepanjang barang-barangnya, seperti di
+   cetakannya. Garis hanya antarmobil. */
+#doLinesKotak > .do-muatan {
+  margin-top: 20px;
+}
+.do-muatan-tabel {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  border-spacing: 0;
+  border-collapse: separate;
+  overflow: hidden;
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+.do-muatan-tabel td {
+  padding: 4px 12px;
+  vertical-align: middle;
+}
+.do-muatan-tabel tr:first-child > td:not(.do-muatan-mobil) {
+  padding-top: 8px;
+}
+.do-muatan-tabel tr:last-child > td:not(.do-muatan-mobil) {
+  padding-bottom: 8px;
+}
+.do-muatan-tabel tr.is-awal:not(:first-child) > td {
+  border-top: 1px solid var(--border);
+}
+.do-muatan-no {
+  width: 38px;
+  color: var(--n-500);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.do-muatan-qty {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+  color: var(--n-600);
+}
+.do-muatan-mobil {
+  width: 28%;
+  border-left: 1px solid var(--border);
+  background: var(--n-50);
+  text-align: center;
+}
+.do-muatan-mobil > :is(b, small) {
+  display: block;
+}
+.do-muatan-mobil > small {
+  color: var(--n-600);
+}
+.do-muatan-mobil.is-janggal {
+  background: var(--s-warn-bg);
+  color: var(--ts-warn);
+}
+.do-muatan-pesan {
+  display: grid;
+  gap: 4px;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--ts-warn);
+}
+.do-muatan-pesan:not(:empty) {
+  margin-top: 8px;
+}
+.do-muatan-pesan > span {
+  display: flex;
+  gap: 6px;
+}
+.do-muatan-pesan > .is-galat {
+  color: var(--ts-danger);
 }
 /* Tombol "+ Nomor Mobil" duduk di baris label (.fl-head, setinggi 22px),
    bukan di bawah kotaknya: baris pertama form tidak jadi lebih tinggi
@@ -1336,17 +1434,39 @@ table.fund-lines select {
     grid-template-columns: repeat(2, auto) minmax(0, 1fr) repeat(2, calc((100% - 54px) / 4));
   }
 }
-/* Ukuran kiriman (Berat | Volume | Storage): sekolom dengan baris di atasnya;
-   form yang barisnya dua-dua: tiga kolom penuh */
+/* Ukuran kiriman (CW / CBM, kadang dengan Storage) di kiri Rincian: satu kotak
+   seperempat baris, dua kotak setengahnya -- data-kotak = banyaknya, dari
+   fundSelaraskanUkuran (fund-lines.js). Form yang barisnya dua-dua: satu kotak
+   sepertiga baris, dua kotak & ponsel sebaris sendiri di atas Rincian. */
 .dn-ukuran {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  align-items: end;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   gap: 0 18px;
 }
+.fgrid > :is(.dn-ukuran[data-kotak="2"], .dn-ukuran[data-kotak="2"] + .dn-rincian) {
+  grid-column: span 6;
+}
+.fgrid > .dn-ukuran[data-kotak="1"] + .dn-rincian {
+  grid-column: span 9;
+}
+.fgrid > .dn-ukuran[data-kotak="0"] + .dn-rincian {
+  grid-column: 1 / -1;
+}
 @container dn-fund (max-width: 743.98px) {
-  .dn-ukuran {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+  .fgrid > .dn-ukuran[data-kotak="1"] {
+    grid-column: span 4;
+  }
+  .fgrid > .dn-ukuran[data-kotak="1"] + .dn-rincian {
+    grid-column: span 8;
+  }
+  .fgrid > :is(.dn-ukuran[data-kotak="2"], .dn-ukuran[data-kotak="2"] + .dn-rincian) {
+    grid-column: 1 / -1;
+  }
+}
+@container dn-fund (max-width: 499.98px) {
+  .fgrid > :is(.dn-ukuran[data-kotak="1"], .dn-ukuran[data-kotak="1"] + .dn-rincian) {
+    grid-column: 1 / -1;
   }
 }
 @container dn-fund (min-width: 1120px) {
@@ -1356,9 +1476,6 @@ table.fund-lines select {
   }
   .dn-tagihan:not(.is-rekening) + .dn-tagihan-tanggal {
     grid-template-columns: repeat(2, auto) repeat(3, minmax(0, 1fr));
-  }
-  .dn-ukuran {
-    grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
 
@@ -5637,22 +5754,13 @@ button.dn-bayar--lunas:hover {
   .docnum-panel.dn-do .dn-ttd-isian {
     grid-template-columns: minmax(0, 1fr);
   }
-  /* Berat | Volume, lalu Storage selebar baris: petunjuk "Jadwal: 1264.5" utuh */
-  .docnum-panel .dn-ukuran {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 16px 12px;
-  }
-  .docnum-panel .dn-ukuran > :last-child {
-    grid-column: 1 / -1;
-  }
 }
 /* PONSEL & JENDELA SEMPIT (< 768px) -- satu blok untuk ambang ini:
    - Export Excel: kotak pilihannya setinggi pemicu & tombol (target
      sentuh 44px, dashboard.css).
    - Tagihan Pengajuan Dana (.dn-tagihan-baris): No. Invoice & Customer
      berdampingan (ponsel: selebar baris), dua tanggal berdampingan; Nama
-     Bank & No. Resi, Mata Uang | Incoterms | Lampiran sebaris; ketiga
-     ukuran kiriman sebaris sejak 560px. */
+     Bank & No. Resi, Mata Uang | Incoterms | Lampiran sebaris. */
 @media (max-width: 767.98px) {
   /* Surat bea cukai: kartu lampiran foto satu per baris, gambar 88px */
   .sl-daftar {
@@ -5807,25 +5915,6 @@ button.dn-bayar--lunas:hover {
   flex: none;
   color: var(--n-400);
   font-size: 0.85em;
-}
-.np-kembali {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 12px 6px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-pill);
-  background: var(--surface);
-  color: var(--tp-600);
-  font-size: var(--t-sm);
-  font-weight: 600;
-  text-decoration: none;
-}
-.np-kembali:hover {
-  background: var(--p-50);
-  border-color: var(--p-200);
-  color: var(--tp-700);
 }
 .np-kabar-daftar:empty {
   display: none;
@@ -6715,7 +6804,7 @@ html[data-halaman="nameplate"] .fab-top {
 .dr-bidang.dr-lebar {
   grid-column: span 2;
 }
-/* Berat, volume, storage & incoterms: kotak biasa di kisi yang sama, digambar ulang bersama */
+/* CW / CBM, storage & incoterms: kotak biasa di kisi yang sama, digambar ulang bersama */
 .dr-ukuran {
   display: contents;
 }
@@ -7215,6 +7304,78 @@ html[data-halaman="nameplate"] .fab-top {
   }
   .dn-do-kisi.fgrid:has(> .dn-total:not(.d-none)) > .dn-do-alamat {
     grid-column: span 7;
+  }
+}
+/* DUA MOBIL ATAU LEBIH: barisnya bertambah kotak Barang di tempat yang
+   sama -- tombol "+ Nomor Mobil" tidak berpindah dari bawah penunjuk --,
+   dan daftar pembagiannya (.do-muatan) menyisip selebar form di bawah
+   baris itu: isian sesudahnya tetap mengisi sisa baris (dense). Hanya
+   yang terlalu sempit untuk tiga kotak (Lokal) yang dilebarkan. */
+@container dn-do (min-width: 600px) {
+  .dn-do-kisi.fgrid {
+    grid-auto-flow: dense;
+  }
+}
+@container dn-do (min-width: 600px) and (max-width: 759.98px) {
+  .dn-do-kisi.fgrid > .dn-do-kendaraan.ada-extra,
+  .dn-do-kisi.fgrid:has(> .dn-total:not(.d-none)) > .dn-do-kendaraan.ada-extra {
+    --lajur-nopol: minmax(0, 1fr);
+    grid-column: 1 / -1;
+  }
+  .dn-do-kisi.fgrid:has(> .dn-total:not(.d-none)) > .ada-extra ~ .dn-do-alamat {
+    grid-column: span 8;
+  }
+}
+@container dn-do (min-width: 1080px) {
+  .dn-do-kisi.fgrid:has(> .dn-total:not(.d-none)) > .dn-do-kendaraan.ada-extra {
+    --lajur-nopol: calc((100% + 18px) * 4 / 11 - 18px);
+    grid-column: span 11;
+  }
+  .dn-do-kisi.fgrid > .ada-extra ~ .dn-total {
+    grid-column: span 7;
+  }
+  .dn-do-kisi.fgrid:has(> .dn-total:not(.d-none)) > .ada-extra ~ .dn-do-alamat {
+    grid-column: 1 / -1;
+  }
+}
+@container dn-do (max-width: 479.98px) {
+  /* Ponsel: nomor mobil & sopir sebaris, barangnya di bawahnya */
+  .dn-kendaraan.ada-extra .veh-kepala,
+  .dn-kendaraan.ada-extra .veh-baris {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 20px;
+  }
+  .ada-extra > .veh-kepala > .fl-head {
+    display: flex;
+  }
+  .ada-extra [for="dn-do-muat"] {
+    display: none;
+  }
+  .ada-extra .veh-baris > :nth-child(2) {
+    grid-column: 2 / -1;
+  }
+  .ada-extra .veh-muat {
+    grid-column: 1 / 3;
+  }
+  .veh-muat > span {
+    position: absolute;
+    inset: 0 auto 0 12px;
+    display: flex;
+    align-items: center;
+    font-size: 0.74rem;
+    color: var(--n-500);
+    pointer-events: none;
+  }
+  .docnum-panel .veh-muat > .form-control {
+    padding-left: 62px;
+  }
+  .ada-extra .veh-baris-extra {
+    margin-top: 14px;
+  }
+  .do-muatan-tabel td {
+    padding-inline: 8px;
+  }
+  .do-muatan-qty {
+    display: none;
   }
 }
 /* Alamat Tujuan: dua baris, tumbuh mengikuti alamat dari Master Data */

@@ -4,8 +4,8 @@
 
 let accountRows = [];
 
-/* opsi.diam: disegarkan di latar (akun diubah pengguna lain, realtime):
-   daftar yang ada tetap tampil sampai yang baru tiba. */
+/* opsi.diam: disegarkan di latar (halaman dibuka lagi; akun diubah pengguna
+   lain, realtime): daftar yang ada tetap tampil sampai yang baru tiba. */
 let akunRtTunda = null;
 if (typeof realtimeDaftar === "function") {
   realtimeDaftar("profiles", () => {
@@ -59,7 +59,8 @@ function urutkanAkun(rows) {
     return i < 0 ? urutan.length : i;
   };
   const nama = (r) => String(r.full_name || r.username || r.email || "").trim();
-  return rows.slice().sort((a, b) => peringkat(a) - peringkat(b) || nama(a).localeCompare(nama(b), "id", { sensitivity: "base", numeric: true }));
+  const banding = pembandingTeks("id", { sensitivity: "base", numeric: true });
+  return rows.slice().sort((a, b) => peringkat(a) - peringkat(b) || banding(nama(a), nama(b)));
 }
 
 function renderAccounts() {
@@ -460,7 +461,7 @@ async function registerAccount() {
      perannya bisa dipilih dari daftar. */
   const idBaru = data && data.user && data.user.id;
   if (idBaru) {
-    let galatPeran = null;
+    let galatPeran;
     try {
       ({ error: galatPeran } = await supabaseClient.from("profiles").update({ role: "viewer" }).eq("id", idBaru));
     } catch (err) {
@@ -498,7 +499,7 @@ async function registerAccount() {
 function showAccountView() {
   showPage("accounts");
   window.scrollTo(0, 0);
-  loadAccounts();
+  loadAccounts({ diam: accountRows.length > 0 }); // dibuka lagi: daftar yang ada tetap tampil
   // Panel Cadangan data: kapan terakhir dicadangkan (features/cadangan-data.js)
   if (typeof cadanganSegarkan === "function") cadanganSegarkan();
 }

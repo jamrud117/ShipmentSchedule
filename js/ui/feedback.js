@@ -486,7 +486,7 @@ function showPrompt(opsi) {
   const labelHtml = (f, unsur) => (f.ck ? `<div class="prompt-label-ck">${unsur}${caraKerjaHtml(f.ck)}</div>` : unsur);
   const isianHtml = (f) => f.type === "teks" ? `
       <p class="prompt-field prompt-teks" id="prompt_${f.key}">${escapeHtml(f.value || "")}</p>` : f.type === "judul" ? `
-      <div class="prompt-field prompt-judul" id="prompt_${f.key}">${labelHtml(f, `<span class="prompt-label">${escapeHtml(f.label)}</span>`)}</div>` : f.type === "luaran" ? `
+      <div class="prompt-field" id="prompt_${f.key}">${labelHtml(f, `<span class="prompt-label">${escapeHtml(f.label)}</span>`)}</div>` : f.type === "luaran" ? `
       <div class="prompt-field"><span class="prompt-label">${escapeHtml(f.label)}</span>
         <dl class="dk-rincian" id="prompt_${f.key}" aria-live="polite"></dl></div>` : f.type === "sisip" ? `
       <div class="prompt-field" role="group" aria-labelledby="prompt_${f.key}_label"><span class="prompt-label" id="prompt_${f.key}_label">${escapeHtml(f.label)}</span>
@@ -530,7 +530,7 @@ function showPrompt(opsi) {
               )
               .join("")}</select>`
           : f.type === "textarea"
-          ? `<textarea class="login-input prompt-textarea" id="prompt_${f.key}" rows="${f.rows || 3}"
+          ? `<textarea class="login-input" id="prompt_${f.key}" rows="${f.rows || 3}"
                placeholder="${escapeAttr(f.placeholder || "")}">${escapeHtml(f.value || "")}</textarea>`
           : f.type === "password"
           ? `<div class="pwd-wrap">

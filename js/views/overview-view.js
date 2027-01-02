@@ -434,10 +434,7 @@ function renderOverview() {
       : tt("Semua terkendali hari ini", "Everything under control today");
   }
   if (sub) {
-    /* Dulu lewat presetCounts().all — sejak "Semua" berarti "belum
-       Arrived" (bukan lagi segala status), c.all bukan total lagi.
-       Dihitung langsung di sini supaya "N pengiriman" tetap TOTAL yang
-       sebenarnya, bukan cuma yang belum tiba. */
+    // "N pengiriman" = seluruh buku, termasuk yang sudah tiba
     const list = currentList();
     const totalSemua = list.length;
     const jatuhHariIni = list.filter(
@@ -475,7 +472,7 @@ function renderPredictionAccuracy() {
     gambarAkurasi(box, UJI_MUNDUR.hasil);
     return;
   }
-  box.innerHTML = `<div class="ov-muted">${tt("Menghitung dari riwayat…", "Calculating from history…")}</div>`;
+  box.innerHTML = `<div>${tt("Menghitung dari riwayat…", "Calculating from history…")}</div>`;
   if (akurasiTertunda || typeof shipmentsLoaded === "undefined" || !shipmentsLoaded) return;
   akurasiTertunda = true;
   // Bertahap (prediction-backtest.js): klik di tengah hitungan tetap ditanggapi

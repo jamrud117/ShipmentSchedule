@@ -278,7 +278,8 @@ body.tutup-accounts .site-nav-link[data-page="panduan"]::after {
   color: var(--pl-navy);
 }
 .app-topbar .cmd-trigger--ikon,
-.app-topbar .cmd-trigger--ikon:hover {
+.app-topbar .cmd-trigger--ikon:hover,
+.app-topbar .btn-back {
   background: transparent;
   border: 0;
   color: var(--pl-navy);
@@ -477,8 +478,7 @@ html[data-halaman="form"] body .fab-top {
 .btn.btn-primary-navy,
 .btn-save-primary,
 .btn-note-send,
-.btn-add-skb,
-.icon-btn.primary {
+.btn-add-skb {
   background: var(--pl-navy);
   border-color: var(--pl-navy);
   color: #fff;
@@ -488,8 +488,7 @@ html[data-halaman="form"] body .fab-top {
 .btn-primary-navy:hover:not(:disabled),
 .btn-save-primary:hover:not(:disabled),
 .btn-note-send:hover:not(:disabled),
-.btn-add-skb:hover:not(:disabled),
-.icon-btn.primary:hover:not(:disabled) {
+.btn-add-skb:hover:not(:disabled) {
   background: var(--pl-navy-3);
   border-color: var(--pl-navy-3);
   color: #fff;
@@ -584,7 +583,6 @@ a:hover {
   :root[data-tema="gelap"] .btn-save-primary,
   :root[data-tema="gelap"] .btn-note-send,
   :root[data-tema="gelap"] .btn-add-skb,
-  :root[data-tema="gelap"] .icon-btn.primary,
   :root[data-tema="gelap"] .site-nav-link.active {
     background: #eef2f6;
     border-color: #eef2f6;
@@ -1111,18 +1109,15 @@ a:hover {
   background: transparent;
   transform: none;
   contain-intrinsic-size: auto 86px;
-  --status-warna: var(--pl-biru-teks);
   --rute-warna: var(--pl-biru);
 }
 .ship-card.papan-baris:hover {
   box-shadow: none;
 }
 .ship-card.papan-baris.ship-card--delayed {
-  --status-warna: var(--pl-merah);
   --rute-warna: var(--pl-merah);
 }
 .ship-card.papan-baris.ship-card--arrived {
-  --status-warna: var(--pl-hijau);
   --rute-warna: var(--pl-hijau);
 }
 .ship-card.papan-baris.is-buka {
@@ -1256,6 +1251,33 @@ a:hover {
 .pr-inv {
   font-stretch: 92%;
   font-variant-numeric: tabular-nums;
+}
+/* Selama mencari: data yang cocok tapi tidak terbaca di barisnya */
+.pr-cocok {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin-top: 5px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--pl-navy);
+}
+.pr-cocok > i {
+  flex: none;
+  font-size: 10.5px;
+  color: var(--pl-arus);
+}
+.pr-cocok > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pr-cocok mark,
+.cmdk-item-sub mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  background: var(--pl-pasir);
+  color: inherit;
+  font-weight: 650;
 }
 .pr-tandaan {
   display: flex;
@@ -2097,9 +2119,8 @@ body.is-viewer .status-select.status-arrived {
   /* Kepala: judul & ikon cari sebaris, sakelar buku selebar layar di
      bawahnya. Kotak cari melebar sendiri saat disentuh / berisi
      (pola lama dashboard.css: .has-query dari syncSearchClear). */
-  .papan-judul {
+  #viewList .judul-halaman {
     flex: 1 1 auto;
-    min-width: 0;
   }
   #viewList .controlbar-row--top .search-box {
     order: 1;
@@ -2587,7 +2608,7 @@ body.is-viewer .status-select.status-arrived {
   #viewDocNum .board {
     padding-top: 14px;
   }
-  #viewDocNum .board-title {
+  #viewDocNum .judul-halaman {
     display: none;
   }
   #viewDocNum .dn-kepala-alat {
@@ -2725,17 +2746,14 @@ body.is-viewer .status-select.status-arrived {
   clip-path: inset(50%);
 }
 
-/* Ponsel: judul "Cek PIB/PEB" disembunyikan (menu bawah sudah
+/* Ponsel: judul "Cek Dokumen" disembunyikan (menu bawah sudah
    menyebutnya); kepingan kurs SELEBAR LAYAR -- nilainya mengisi, tombol
    Perbarui & tautan sheet di ujung kanan. */
 @media (max-width: 767.98px) {
   #viewChecker .board {
     padding-top: 14px;
   }
-  #viewChecker .board-title {
-    display: none;
-  }
-  #viewChecker .board-head > :first-child {
+  #viewChecker .judul-halaman {
     display: none;
   }
   #viewChecker .board-head .cek-kurs {

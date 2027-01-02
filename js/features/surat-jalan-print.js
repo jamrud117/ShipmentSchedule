@@ -151,30 +151,36 @@ function sjDaftarKendaraan(p) {
     });
 }
 
-/* MOBIL + SOPIRNYA. Dua mobil = dua sopir: tiap nomor mobil berpasangan
-   dengan sopirnya -- yang pertama `vehicle` + `receivedBy` (sopir =
-   "Diterima oleh" surat jalan: dialah yang menerima barang dari PPIC),
-   berikutnya `vehicleExtra` + `driverExtra` sejajar
-   (js/features/vehicle-list.js). Pasangan yang dua-duanya kosong dibuang;
-   nomor yang sama diketik dua kali dihitung sekali (pasangan pertama yang
-   dipakai). Dasar cetak per sopir (cetakSuratJalan), detail & form. */
+/* MOBIL + SOPIR + MUATANNYA. Dua mobil = dua sopir: tiap nomor mobil
+   berpasangan dengan sopirnya -- yang pertama `vehicle` + `receivedBy`
+   (sopir = "Diterima oleh" surat jalan: dialah yang menerima barang dari
+   PPIC), berikutnya `vehicleExtra` + `driverExtra` sejajar
+   (js/features/vehicle-list.js) -- dan nomor barang yang dibawanya
+   (`muat`: `vehicleItems`, do-muatan.js; "" = belum dibagi). Baris yang
+   semuanya kosong dibuang; nomor yang sama diketik dua kali dihitung
+   sekali: sopir pertama yang dipakai, muatannya disatukan. Dasar cetakan,
+   detail & form. */
 function sjDaftarMobil(p) {
   const sumber = p || {};
   const rapi = (v) => String(v == null ? "" : v).trim();
   const nopol = [].concat(sumber.vehicle == null ? "" : sumber.vehicle, sumber.vehicleExtra || []);
   const sopir = [].concat(sumber.receivedBy == null ? "" : sumber.receivedBy, sumber.driverExtra || []);
-  const lihat = new Set();
+  const muat = [].concat(sumber.vehicleItems || []);
+  const lihat = new Map(); // nomor mobil tanpa spasi -> mobilnya
   return nopol
-    .map((v, i) => ({ nopol: rapi(v), sopir: rapi(sopir[i]) }))
+    .map((v, i) => ({ nopol: rapi(v), sopir: rapi(sopir[i]), muat: rapi(muat[i]) }))
     .filter((m) => {
-      if (!m.nopol && !m.sopir) return false;
-      if (!m.nopol) return true;
+      if (!m.nopol) return !!(m.sopir || m.muat);
       const kunci = m.nopol.replace(/\s+/g, "").toUpperCase();
-      if (lihat.has(kunci)) return false;
-      lihat.add(kunci);
-      return true;
+      const sama = lihat.get(kunci);
+      if (sama) sama.muat = [sama.muat, m.muat].filter(Boolean).join(", ");
+      else lihat.set(kunci, m);
+      return !sama;
     });
 }
+
+// Qty & Unit sebuah barang dalam satu sel: "1 SET"
+const sjQty = (it) => [it.qty, it.satuan].filter((v) => v !== "" && v != null).join(" ");
 
 /* Qty & kemasan dijumlahkan per SATUAN, bukan ditotal buta.
    "3 SET" dan "2 BOX" tidak bisa dijumlahkan jadi 5 apa pun. */
@@ -192,17 +198,12 @@ function sjTotalPerSatuan(nilaiList) {
     if (/\d\s*[*x×]\s*\d/i.test(teks)) return;
     const m = teks.match(/^([\d.,]+)\s*(.*)$/);
     if (!m) return;
-    const angka = Number(m[1].replace(/\./g, "").replace(/,/g, ".")) || 0;
     const satuan = (m[2] || "").trim().toUpperCase();
-    peta.set(satuan, (peta.get(satuan) || 0) + angka);
+    peta.set(satuan, (peta.get(satuan) || 0) + parseLooseNumber(m[1]));
   });
   return Array.from(peta.entries())
-    .map(([satuan, jml]) => `${fmtQty(jml)} ${satuan}`.trim())
+    .map(([satuan, jml]) => `${fmtNum(jml)} ${satuan}`.trim())
     .join(" · ");
-}
-
-function fmtQty(n) {
-  return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
 }
 
 /* ------------------------------------------------------------------
@@ -256,7 +257,7 @@ function sjBarisManual(payload) {
     .filter((it) => String(it.nama || "").trim())
     .map((it) => ({
       nama: it.nama,
-      qty: [it.qty, it.satuan].filter((v) => v !== "" && v != null).join(" "),
+      qty: sjQty(it),
       /* Kolom Package dikosongkan: daftar manual tidak mencatat jumlah
          kemasan per barang. Keterangan bebasnya dipakai di sana supaya
          ruang itu tidak terbuang. */
@@ -271,7 +272,7 @@ function sjBarisBarang(shipment) {
     .filter((it) => (it.namaBarang || "").trim())
     .map((it) => ({
       nama: itemDisplayName(it),
-      qty: [it.qty, it.satuan].filter((v) => v !== "" && v != null).join(" "),
+      qty: sjQty(it),
       /* Kolom Package = jumlah + jenis kemasan ("1 BOX"), BUKAN kolom
          `package` yang di buku Export berisi dimensi peti (82*82*75).
          Surat jalan menyebut berapa kemasan yang diserahkan, bukan
@@ -345,13 +346,24 @@ document.addEventListener("focusin", (e) => {
 
    Tanpa mobil tetap ada SATU kotak kosong: tempat menulis nomor mobil
    dengan tangan. Tanpa baris sama sekali tidak ada sel (mengembalikan
-   string kosong). */
+   string kosong).
+
+   Hanya untuk surat jalan yang barangnya BELUM dibagi per mobil; yang
+   sudah (sjMuatan, do-muatan.js) memakai sjSelMuatan. */
 function sjSelNopol(mobil, rentang) {
   if (!(rentang > 0)) return "";
   const isi = (mobil.length ? mobil : [""])
     .map((v) => `<div class="sj-nopol-sel">${escapeHtml(v)}</div>`)
     .join("");
   return `<td class="sj-nopol" rowspan="${rentang}"><div class="sj-nopol-bagi">${isi}</div></td>`;
+}
+
+/* Sel mobil di sebelah barang yang DIBAWANYA (surat jalan yang sudah
+   dibagi): membentang tepat barang-barang itu. Barang di dua mobil = dua
+   nomor di selnya; barang tanpa mobil = sel kosong untuk ditulis tangan.
+   Dipakai kedua lembar (`kelas`: kolom Nopol Export / VEHICLE NO Lokal). */
+function sjSelMuatan(kelas, mobil, rentang) {
+  return `<td class="${kelas} sj-muatan" rowspan="${rentang}">${mobil.map((m) => escapeHtml(m.nopol)).join("<br>")}</td>`;
 }
 
 /* `ke` (opsional): lembar untuk SOPIR ke-`ke` (sjDaftarMobil). Lembarnya
@@ -372,23 +384,36 @@ function buildSuratJalanHtml(row, shipment, ke) {
 
   /* NOPOL: kolom di SAMPING baris barang, tidak ditarik sampai Total.
 
-     Rentangnya sebanyak baris barang (bukan baris barang + ruang kosong),
-     jadi di bawah barang terakhir kolom ini terbuka seperti kolom lain.
-     Mobil yang lebih banyak daripada barang menambah baris pelengkap
-     kosong -- tiap mobil butuh tinggi minimum supaya nomornya terbaca. */
-  const mobil = sjDaftarKendaraan(p);
+     Sudah dibagi per mobil: tiap mobil di samping barang yang dibawanya;
+     mobil yang tidak membawa apa pun di baris pelengkap sesudahnya.
+
+     Belum dibagi: satu sel berisi semua mobil. Rentangnya sebanyak baris
+     barang (bukan baris barang + ruang kosong), jadi di bawah barang
+     terakhir kolom ini terbuka seperti kolom lain. Mobil yang lebih banyak
+     daripada barang menambah baris pelengkap kosong -- tiap mobil butuh
+     tinggi minimum supaya nomornya terbaca. */
   const diterimaOleh = satu ? satu.sopir : p.receivedBy;
-  const jumlahBarisNopol = Math.max(baris.length, mobil.length);
-  const selNopol = sjSelNopol(mobil, jumlahBarisNopol);
+  const muatan = sjMuatan(p, baris.length);
+  const mobil = muatan ? muatan.mobil : sjDaftarKendaraan(p);
+  const selNopol = new Map(); // baris -> sel yang mulai di situ
+  let pelengkap;
+  if (muatan) {
+    muatan.kelompok.forEach((k) => selNopol.set(k.dari, sjSelMuatan("sj-nopol", k.mobil.map((j) => mobil[j]), k.n)));
+    muatan.kosong.forEach((m, k) => selNopol.set(baris.length + k, sjSelMuatan("sj-nopol", [m], 1)));
+    pelengkap = muatan.kosong.length;
+  } else {
+    pelengkap = Math.max(0, mobil.length - baris.length);
+    selNopol.set(0, sjSelNopol(mobil, baris.length + pelengkap));
+  }
   const barisPelengkap = Array.from(
-    { length: Math.max(0, mobil.length - baris.length) },
+    { length: pelengkap },
     (_, k) => `
       <tr class="sj-pelengkap">
         <td class="sj-no">&nbsp;</td>
         <td class="sj-nama"></td>
         <td class="sj-qty"></td>
         <td class="sj-pkg"></td>
-        ${baris.length === 0 && k === 0 ? selNopol : ""}
+        ${selNopol.get(baris.length + k) || ""}
       </tr>`,
   );
 
@@ -419,7 +444,7 @@ function buildSuratJalanHtml(row, shipment, ke) {
         <td class="sj-nama">${escapeHtml(b.nama)}</td>
         <td class="sj-qty">${escapeHtml(b.qty)}</td>
         ${selPkgUntuk.get(i) || ""}
-        ${i === 0 ? selNopol : ""}
+        ${selNopol.get(i) || ""}
       </tr>`,
   );
   /* SATU ruang kosong setinggi baris yang tersisa — bukan deretan
@@ -480,7 +505,7 @@ function buildSuratJalanHtml(row, shipment, ke) {
           <th class="sj-no">No</th>
           <th>Nama Barang / Deskripsi</th>
           <th class="sj-qty">Quantity</th>
-          <th class="sj-pkg">Package</th>
+          <th class="sj-pkg">Packages</th>
           <th class="sj-nopol">Nopol</th>
         </tr>
       </thead>
@@ -490,10 +515,9 @@ function buildSuratJalanHtml(row, shipment, ke) {
           <td class="sj-total-label" colspan="2">Total</td>
           <td class="sj-qty">${escapeHtml(totalQty)}</td>
           <td class="sj-pkg">${escapeHtml(totalPkg)}</td>
-          <!-- Sel kelima wajib ada walau kosong: tanpa ini baris Total
-               cuma punya empat kolom dari lima, dan sisi kanannya
-               kehilangan garis tabel. -->
-          <td></td>
+          <!-- Jumlah mobil di kolom Nopol. Selnya wajib ada walau kosong:
+               tanpa ini sisi kanan baris Total kehilangan garis tabel. -->
+          <td class="sj-total-mobil">${mobil.length ? `${mobil.length} Mobil` : ""}</td>
         </tr>
       </tfoot>
     </table>
@@ -556,9 +580,9 @@ function cetakSuratJalan(rowId) {
   /* Surat jalan Export memenuhi kertas A4: ruang kosong tabel dilebarkan
      (daftar yang panjang dirapatkan dulu) sampai tanda tangan jatuh di
      dasar halaman. Harus SESUDAH tata letak jadi -- ia mengukur -- jadi
-     lewat siapkan(). Lokal (21 Des 2026) tidak perlu: tabelnya sebanyak
-     barangnya dan tanda tangan turun sendiri lewat ruang lentur CSS. */
-  const siapkan = lokal ? undefined : (dok) => sjIsiKertas(dok);
+     lewat siapkan(). Lokal: tabelnya sebanyak barangnya dan tanda tangan
+     turun sendiri lewat ruang lentur CSS; yang panjang dirapatkan. */
+  const siapkan = lokal ? sjlPasKertas : sjIsiKertas;
   /* DUA MOBIL ATAU LEBIH (Export): satu surat jalan PER SOPIR -- lembar
      yang sama (semua barang & nopol), "Diterima oleh" = sopir itu; tiap
      sopir menandatangani lembarnya sendiri. Dipilih di kepala kotak
@@ -610,18 +634,33 @@ function cetakSuratJalan(rowId) {
    yang diubah. Mengembalikan jumlah piksel yang ditambahkan.
 
    Sebelum mengisi, daftar yang terlalu panjang untuk huruf normal
-   dirapatkan dulu (sjPasKertas). */
+   dirapatkan dulu (sjPasKertas). Tetap tidak muat: dibagi per lembar dengan
+   huruf normal (surat-jalan-lembar.js), dan lembar terakhirnya yang diisi. */
 function sjIsiKertas(dok) {
   const d = dok || document;
   sjPasKertas(d);
-  const isi = d.querySelector(".sj-fill");
-  if (!isi || sjSisaKertas(d) === null) return 0;
-  const tambah = Math.floor(sjSisaKertas(d) - SJ_SISA_AMAN_PX);
+  let lembar = d.querySelector(".sj-sheet");
+  if (!lembar) return 0;
+  if (sjLebihSelembar(lembar.querySelector(".sj-box"))) {
+    lembar.classList.remove(...SJ_TINGKAT_RAPAT);
+    lembar = sjBagiLembar(lembar, {
+      kotak: ".sj-box",
+      tabel: ".sj-items",
+      ekor: ".sj-fill",
+      judul: "SURAT JALAN",
+      nomor: lembar.querySelector(".sj-nomor").textContent,
+      sebut: (ke, dari) => `Lembar ${ke} dari ${dari}`,
+      sambung: (ke) => `Bersambung ke lembar ${ke}`,
+    }).pop();
+  }
+  const isi = lembar.querySelector(".sj-fill");
+  if (!isi || sjSisaKertas(lembar) === null) return 0;
+  const tambah = Math.floor(sjSisaKertas(lembar) - SJ_SISA_AMAN_PX);
   if (!(tambah > 0)) return 0;
   const semula = isi.getBoundingClientRect().height;
   isi.style.height = semula + tambah + "px";
   // Tabel kadang membulatkan tinggi barisnya; yang melewati batas aman ditarik kembali.
-  const lebih = SJ_SISA_AMAN_PX - sjSisaKertas(d);
+  const lebih = SJ_SISA_AMAN_PX - sjSisaKertas(lembar);
   if (lebih > 0) {
     isi.style.height = Math.max(semula, semula + tambah - Math.ceil(lebih)) + "px";
   }
@@ -632,11 +671,11 @@ function sjIsiKertas(dok) {
    kotak surat jalan. Tidak pernah negatif: isi yang melewati kertas
    memanjangkan kotaknya, jadi sisanya nol. null = bukan lembar surat
    jalan Export. */
-function sjSisaKertas(d) {
-  const kotak = d.querySelector(".sj-box");
-  const ttd = d.querySelector(".sj-sign");
+function sjSisaKertas(lembar) {
+  const kotak = lembar.querySelector(".sj-box");
+  const ttd = lembar.querySelector(".sj-sign");
   if (!kotak || !ttd) return null;
-  const jendela = d.defaultView || window;
+  const jendela = kotak.ownerDocument.defaultView;
   const angka = (v) => parseFloat(v) || 0;
   const gk = jendela.getComputedStyle(kotak);
   const dasar = kotak.getBoundingClientRect().bottom - angka(gk.borderBottomWidth) - angka(gk.paddingBottom);
@@ -653,8 +692,7 @@ function sjSisaKertas(d) {
    8,5pt, lalu 8pt dengan baris makin pendek) sampai barang, Total, dan
    tanda tangan kembali satu lembar -- sekitar 21, 26, dan 31 baris
    (lebih sedikit bila banyak nama barang yang membungkus). Yang masih
-   belum muat dibiarkan menyambung ke halaman berikutnya; judul kolomnya
-   berulang.
+   belum muat dibagi jadi beberapa lembar (surat-jalan-lembar.js).
 
    Kop, judul, dan blok penerima tidak ikut dikecilkan. Mengembalikan
    jumlah tingkat yang dipakai (0 = tidak dirapatkan). */
@@ -662,9 +700,9 @@ const SJ_TINGKAT_RAPAT = ["sj-rapat-1", "sj-rapat-2", "sj-rapat-3"];
 function sjPasKertas(dok) {
   const d = dok || document;
   const lembar = d.querySelector(".sj-sheet");
-  if (!lembar || !lembar.classList || sjSisaKertas(d) === null) return 0;
+  if (!lembar || sjSisaKertas(lembar) === null) return 0;
   let tingkat = 0;
-  while (tingkat < SJ_TINGKAT_RAPAT.length && sjSisaKertas(d) < SJ_SISA_AMAN_PX) {
+  while (tingkat < SJ_TINGKAT_RAPAT.length && sjSisaKertas(lembar) < SJ_SISA_AMAN_PX) {
     lembar.classList.add(SJ_TINGKAT_RAPAT[tingkat++]);
   }
   return tingkat;
@@ -726,9 +764,10 @@ function suratJalanCss() {
   .sj-box { min-height: calc(297mm - 25.4mm - 2px); }
 
   table { border-collapse: separate; border-spacing: 0; width: 100%; }
-  /* Baris tidak terbelah di batas halaman (daftar barang yang panjang). */
+  /* Baris tidak terbelah bila isinya diubah sendiri di kotak cetak sampai
+     melewati kertasnya. */
   tr { break-inside: avoid; page-break-inside: avoid; }
-${kopSuratCss()}
+${kopSuratCss()}${sjLembarCss()}
   /* Jarak atas lebih besar daripada garis kop tipis (1,4 mm di bawah
      garis tebal), supaya judul tidak terbaca menempel padanya. */
   .sj-title {
@@ -765,11 +804,9 @@ ${kopSuratCss()}
   .sj-meta td.sj-nomor { font-weight: 700; }
 
   /* TABEL BARANG: tiap sel menggambar garis BAWAH & KIRI-nya, jadi tiap
-     baris menutup dirinya sendiri -- daftar panjang yang menyambung ke
-     halaman berikutnya tetap tertutup di dasar halaman pertama. Judul
-     kolom menggambar tepi atasnya (juga saat berulang di halaman
-     berikutnya); tepi kanan digambar kolom terakhir (Nopol), bukan
-     tabelnya, supaya berhenti tepat di baris terakhir sebuah halaman. */
+     baris menutup dirinya sendiri -- juga baris terakhir lembar yang
+     bersambung. Judul kolom menggambar tepi atasnya; tepi kanan digambar
+     kolom terakhir (Nopol), bukan tabelnya. */
   .sj-items { table-layout: fixed; margin-top: 4mm; }
   .sj-items th, .sj-items td {
     border-bottom: var(--sj-line); border-left: var(--sj-line);
@@ -818,8 +855,8 @@ ${kopSuratCss()}
   .sj-qty { width: 25mm; text-align: center; }
   .sj-pkg { width: 25mm; text-align: center; }
   /* ISI BARIS DATA rata tengah HORIZONTAL dan VERTIKAL di semua kolom:
-     No, Nama Barang, Quantity, Package (Nopol punya aturan sendiri di
-     bawah). Nama barang yang membungkus membuat barisnya lebih tinggi --
+     No, Nama Barang, Quantity, Packages (Nopol punya aturan sendiri di
+     bawah), dan baris Total. Nama barang yang membungkus membuat barisnya lebih tinggi --
      tanpa ini nomor dan jumlahnya menempel di atas baris setinggi itu --
      dan sel kemasan yang membentang beberapa baris (satu box berisi tiga
      barang) jadi tepat di tengah rentangnya.
@@ -830,7 +867,9 @@ ${kopSuratCss()}
   .sj-items td.sj-no,
   .sj-items td.sj-nama,
   .sj-items td.sj-qty,
-  .sj-items td.sj-pkg { text-align: center; vertical-align: middle; }
+  .sj-items td.sj-pkg,
+  .sj-items td.sj-total-label,
+  .sj-items td.sj-total-mobil { text-align: center; vertical-align: middle; }
   /* KOLOM NOPOL.
 
      Ditulis td.sj-nopol, bukan .sj-nopol saja: aturan ".sj-items td" di
@@ -869,26 +908,27 @@ ${kopSuratCss()}
     white-space: normal; overflow: hidden;
   }
   .sj-nopol-sel + .sj-nopol-sel { border-top: var(--sj-line); }
+  /* Sudah dibagi per mobil: sel biasa di samping barangnya (tingginya
+     mengikuti barisnya, dua nomor pun muat) */
+  .sj-items td.sj-muatan { padding: 1mm; white-space: normal; }
   /* Jumlah per satuan boleh membungkus ("5 SET · 2 PCS"), tidak
-     terpotong. Daftar panjang yang menyambung ke halaman berikutnya:
-     baris Total hanya sekali, di akhir -- bukan diulang tiap halaman
-     seperti judul kolom. */
+     terpotong. Baris Total hanya sekali, di akhir -- kaki tabel bawaan
+     diulang peramban di dasar tiap halaman. */
   .sj-items tfoot { display: table-row-group; }
   .sj-items tfoot td {
     font-weight: 700; font-size: 10.5pt;
     padding-top: 2mm; padding-bottom: 2mm;
     white-space: normal;
   }
-  .sj-total-label { text-align: center; letter-spacing: 1px; }
+  .sj-total-label { letter-spacing: 1px; }
 
   /* Empat kotak tanda tangan berdampingan: tiap sel menggambar atas,
      kiri & bawah; sel terakhir menutup sisi kanannya karena tidak ada
      tetangga. Tanpa jarak bawah -- sjIsiKertas() menaruh kotak ini di
      dasar kertas.
 
-     Daftar yang tetap lebih dari satu lembar: tanda tangan tidak
-     terpisah sendirian di halaman berikutnya -- baris Total ikut turun
-     bersamanya. */
+     Isi yang diubah sendiri di kotak cetak sampai melewati kertasnya:
+     tanda tangan tidak turun sendirian -- baris Total ikut bersamanya. */
   .sj-sign {
     margin: 6mm 0 0; table-layout: fixed;
     break-before: avoid; page-break-before: avoid; break-inside: avoid;

@@ -30,11 +30,7 @@
   if (!login) return;
   // Tahun hak cipta di kaki layar masuk mengikuti tahun berjalan
   login.querySelectorAll(".login-tahun").forEach((el) => (el.textContent = String(new Date().getFullYear())));
-  let adaSesi = true;
-  let bahasa = "id";
-  let ingat = true;
-  let namaIngat = "";
-  let pesan = "";
+  let adaSesi, bahasa, ingat, namaIngat, pesan;
   try {
     adaSesi = Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
     bahasa = localStorage.getItem("exim.lang") === "en" ? "en" : "id";

@@ -509,13 +509,11 @@ function ciplXlFormal(wb, spek, mdw) {
      yang deskripsinya paling banyak baris (dibungkus selebar kolom Excel),
      teks yang lebih pendek di tengah barisnya. */
   const padIsi = tb.padBaris == null ? ttPx(8) : tb.padBaris;
-  /* Kolom tb.rataKiri (GOODS DESCRIPTION) rata kiri berjarak satu indent, seperti cetakannya.
-     Uang (angka.uang) rata tengah: formatnya (ciplRapikanUang) sudah membuat angka sekolom
-     selebar yang terlebar -- "USD" & digit sejajar, bloknya di tengah seperti cetakannya. */
-  const rataKiri = new Set(tb.rataKiri || []);
-  const indentBarang = (k) => (rataKiri.has(k) ? 1 : 0);
+  /* Semua kolom rata tengah. Uang (angka.uang): formatnya (ciplRapikanUang) sudah membuat
+     angka sekolom selebar yang terlebar -- "USD" & digit sejajar, bloknya di tengah seperti
+     cetakannya. */
   const nBarisBarang = Math.max(1, ...tb.baris.map((sel) => Math.max(1, ...sel.map((x, k) => (x && x.teks && !x.nilaiExcel
-    ? x.teks.flatMap((tx) => ttBungkus(tx, ukur(8.5), ruang(k + 1, k + 1, indentBarang(k)))).length : 1)))));
+    ? x.teks.flatMap((tx) => ttBungkus(tx, ukur(8.5), ruang(k + 1, k + 1))).length : 1)))));
   const tinggiBarang = ciplXlTinggiTeks(new Array(nBarisBarang).fill(8.5)) + padIsi + ttPx(1);
   const rBarangAwal = P.akhir + 1;
   tb.baris.forEach((sel) => {
@@ -523,18 +521,17 @@ function ciplXlFormal(wb, spek, mdw) {
     sel.forEach((x, k) => {
       const c = k + 1;
       if (x && x.angka) {
-        const inden = x.angka.uang ? 0 : indentBarang(k);
         // Uang diukur dari yang terlebar sekolom (a.ukur): sekolom sama ukuran hurufnya, tetap sejajar
-        const s = ttUkuranPas([x.angka.ukur || x.angka.teks], ukur(8.5), ruang(c, c, inden), 5) || 8.5;
+        const s = ttUkuranPas([x.angka.ukur || x.angka.teks], ukur(8.5), ruang(c, c), 5) || 8.5;
         const kali = tb.kali && tb.kali[k];
         const nilai = kali ? { formula: `${huruf(kali[0] + 1)}${r}*${huruf(kali[1] + 1)}${r}`, result: x.angka.v } : x.angka.v;
         ciplXlSel(ws, r, c, r, c, nilai,
-          { numFmt: x.angka.fmt, font: A(s), ha: !x.angka.uang && rataKiri.has(k) ? "left" : "center", indent: inden, va: "middle" });
+          { numFmt: x.angka.fmt, font: A(s), ha: "center", va: "middle" });
       } else if (x && x.nilaiExcel) {
         ciplXlSel(ws, r, c, r, c, x.nilaiExcel.v, { numFmt: x.nilaiExcel.fmt, font: A(8.5), ha: "center", va: "middle" });
       } else {
         ciplXlSel(ws, r, c, r, c, x && x.teks ? x.teks.join("\n") : "",
-          { font: A(8.5), ha: rataKiri.has(k) ? "left" : "center", indent: indentBarang(k), va: "middle", wrap: true });
+          { font: A(8.5), ha: "center", va: "middle", wrap: true });
       }
     });
     ciplXlGaris(ws, r, 1, r, nK, "bawah", { warna: W.garisBarang });

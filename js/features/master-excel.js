@@ -157,7 +157,7 @@ function mxBanding(jenis, entri) {
 }
 async function unggahExcelMaster(jenisTab, berkas) {
   let jenis = jenisTab;
-  let baca = null;
+  let baca;
   try {
     await ensureXLSX();
     const wb = bacaExcel(await berkas.arrayBuffer(), { type: "array" });

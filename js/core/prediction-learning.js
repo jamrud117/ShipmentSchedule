@@ -253,11 +253,9 @@ function ringkasSampel(sampel, prior, tipe, raguPrior) {
     samples: sampel.length,
     used: bersih.length,
     dropped: sampel.length - bersih.length,
-    effective: Math.round(totalBobot * 10) / 10,
     avg: Math.round(rata * 10) / 10,
     min: Math.min.apply(null, nilaiBersih),
     max: Math.max.apply(null, nilaiBersih),
-    stdError: Math.round((sd / Math.sqrt(totalBobot)) * 100) / 100,
   };
 }
 
@@ -619,21 +617,18 @@ function hitungTransitDariRiwayat(ctx, prior, info) {
       center: Math.round(nilai * 10) / 10,
       samples: geser.samples,
       used: geser.used,
-      effective: geser.samples,
       avg: Math.round(nilai * 10) / 10,
       min: hari,
       max: hari,
-      stdError: 0,
       scope: geser.scope,
       shift: Math.round(geser.nilai * 10) / 10,
-      routeSamples: rute.samples,
     };
   }
   if (rute.cukup && ctx.carrier) {
     const milikCarrier = terpakai.filter((x) => x.carrier === ctx.carrier);
     const perCarrier = ringkasSampel(milikCarrier, rute.exact, ctx.shipmentType);
     if (perCarrier.cukup) {
-      hasil = { ...perCarrier, prior: prior == null ? null : Math.round(prior * 10) / 10, routeDays: rute.exact, scope: "carrier" };
+      hasil = { ...perCarrier, prior: prior == null ? null : Math.round(prior * 10) / 10, scope: "carrier" };
     }
   }
 
@@ -703,7 +698,7 @@ function hitungOpsDariRiwayat(ctx, leg, prior) {
     const milikFwd = sampel.filter((x) => x.fwd === fwd);
     const perFwd = ringkasSampel(milikFwd, rute.exact, tipe);
     if (perFwd.cukup) {
-      hasil = { ...perFwd, prior: prior == null ? null : Math.round(prior * 10) / 10, routeDays: rute.exact, scope: "forwarder" };
+      hasil = { ...perFwd, prior: prior == null ? null : Math.round(prior * 10) / 10, scope: "forwarder" };
     }
   }
   PREDICTION_LEARN_CACHE.set(kunci, hasil);

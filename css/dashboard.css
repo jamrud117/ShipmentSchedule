@@ -1,11 +1,3 @@
-/* METRIK PAPAN */
-
-/* Rel warna status di tepi kiri — satu-satunya tempat warna status */
-
-/* Ubin terpilih = filter sedang aktif. */
-
-/* Dulu ada ikon corong di sini lewat content: "\F62A". Nomor glyph */
-
 /* BILAH KENDALI (cari / saring / urut / tampilan) */
 /* Bilah alat dibuat sebagai KOTAK, bukan pita selebar layar: latarnya
    sewarna halaman, alat-alatnya duduk di dalam kartu putih selebar
@@ -981,9 +973,6 @@ input:not(:placeholder-shown) ~ .search-clear[data-cari-hapus] {
     width: 100%;
     text-align: center;
   }
-  /* Bilah ringkasan TETAP 2x2 di ponsel, bukan satu kolom -- empat kartu
-     bertumpuk memakan hampir setinggi layar sebelum satu jadwal pun
-     terlihat. Jarak & ukuran angkanya di css/desain.css (bagian G). */
 }
 
 /* KEADAAN LAYAR: memuat, kosong, gagal */

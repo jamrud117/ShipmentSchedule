@@ -113,12 +113,14 @@
   border-color: #dbe5ef;
   color: #0b1d33;
 }
-.pd-cetak {
+.pd-cetak,
+.pd-sampul .btn-back {
   border-color: rgba(255, 255, 255, 0.45);
   background: transparent;
   color: #fff;
 }
-.pd-cetak:hover {
+.pd-cetak:hover,
+.pd-sampul .btn-back:hover {
   border-color: #fff;
   background: rgba(255, 255, 255, 0.1);
 }

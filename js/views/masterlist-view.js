@@ -688,6 +688,7 @@ function mstPerPib(baris) {
       });
     }),
   );
+  const banding = pembandingTeks(undefined, { numeric: true });
   return [...peta.values()]
     .map((g) => {
       const jadwal = mstJadwalUntukAju(g.aju);
@@ -704,7 +705,7 @@ function mstPerPib(baris) {
     .sort(
       (a, b) =>
         String(b.tanggal || "").localeCompare(String(a.tanggal || "")) ||
-        a.kunci.localeCompare(b.kunci, undefined, { numeric: true }),
+        banding(a.kunci, b.kunci),
     );
 }
 
@@ -928,7 +929,7 @@ function mstGambarTersedia(baris) {
       )} <button type="button" class="mst-taut" data-mst-lihat-status="habis">${escapeHtml(tt("Lihat di daftar", "See in the list"))}</button></span>`,
     );
   }
-  box.innerHTML = `<div class="mst-jenis-daftar">${barisHtml}</div>${kaki.length ? `<div class="mst-jenis-kaki">${kaki.join("")}</div>` : ""}`;
+  box.innerHTML = `<div>${barisHtml}</div>${kaki.length ? `<div class="mst-jenis-kaki">${kaki.join("")}</div>` : ""}`;
 }
 
 /* ---------- panel: dokumen masterlist ---------- */
@@ -1042,7 +1043,7 @@ function mstRincianRealisasiHtml(u, b) {
   const milikRealisasi = `
     <td class="mst-kol-angka" data-label="${escapeAttr(L.jumlah)}"${tinggi}>${escapeHtml(mstFmt(u.qty))} ${parsial}</td>
     <td class="mst-kol-angka" data-label="${escapeAttr(L.nilai)}"${tinggi}>${mstNilaiDb(u.invoice_value) != null ? escapeHtml(mstAngkaUang(u.invoice_value)) : `<span class="mst-redup">—</span>`}</td>
-    <td class="mst-rinci-catatan" data-label="${escapeAttr(L.catatan)}"${tinggi}>${u.notes ? escapeHtml(u.notes) : `<span class="mst-redup">—</span>`}</td>
+    <td data-label="${escapeAttr(L.catatan)}"${tinggi}>${u.notes ? escapeHtml(u.notes) : `<span class="mst-redup">—</span>`}</td>
     <td class="mst-ubah"${tinggi}><div class="hscode-actions">
       <button type="button" class="mst-pib-tambah" data-mst-tambah-pib="${id}" title="${escapeAttr(
         tt("Tambah PIB kiriman berikutnya ke realisasi ini", "Add the next shipment's PIB to this realization"),
@@ -1124,7 +1125,7 @@ function mstRincianBarisHtml(b) {
         <div class="mst-rinci-spek"><span class="mst-rinci-label">${escapeHtml(tt("Spesifikasi", "Specification"))}</span><p>${escapeHtml(b.spesifikasi || "—")}</p></div>
       </div>
       ${mstRincianNilaiHtml(b)}
-      <div class="mst-rinci-realisasi">
+      <div>
         <span class="mst-rinci-label">${escapeHtml(tt("Realisasi", "Realizations"))}</span>
         ${realisasi}
       </div>
@@ -1280,7 +1281,7 @@ function mstTabelPibHtml(kelompok) {
             <td class="mst-kol-jadwal" data-label="${escapeAttr(L.jadwal)}">${jadwal}</td>
             <td class="mst-kol-angka" data-label="${escapeAttr(L.baris)}">${escapeHtml(mstFmt(g.isi.length))}</td>
             <td class="mst-kol-angka" data-label="${escapeAttr(L.unit)}">${mstUnitPibHtml(g)}</td>
-            <td class="mst-kol-angka mst-kol-nilai" data-label="${escapeAttr(L.nilai)}">${mstNilaiPibHtml(g)}</td>
+            <td class="mst-kol-angka" data-label="${escapeAttr(L.nilai)}">${mstNilaiPibHtml(g)}</td>
             <td class="mst-kol-aksi"><div class="hscode-actions">
               <button type="button" class="icon-btn mst-ubah" data-mst-tanggal-pib="${kunci}" title="${escapeAttr(
                 tt("Atur tanggal PIB ini di semua catatannya", "Set this PIB's date on all its records"),
@@ -2343,7 +2344,7 @@ function mstAturDokumen(id, i) {
 
 async function mstSimpanDokumenPib(u, i, dokumen) {
   const pibs = mstPibs(u).map((p, j) => (j === i ? Object.assign({}, p, { dokumen }) : p));
-  let galat = null;
+  let galat;
   try {
     const h = await mstKirim((m) => supabaseClient.from("masterlist_usages").update(m[0]).eq("id", u.id), [mstKolomPib(pibs)]);
     galat = h.error;
@@ -2955,9 +2956,11 @@ async function mstUnduhExcel() {
 function mstBukaJadwal(id) {
   if (!id) return;
   if (mstDetailModal) mstDetailModal.hide();
-  if (activeMode !== "import") switchMode("import");
   location.hash = "#/";
-  setTimeout(() => openDetailView(id), 60);
+  setTimeout(() => {
+    if (activeMode !== "import") switchMode("import");
+    openDetailView(id);
+  }, 60);
 }
 
 /* Saringan berubah -> kembali ke halaman 1: halaman 3 dari hasil lama

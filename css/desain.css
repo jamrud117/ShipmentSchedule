@@ -197,13 +197,6 @@ button.site-nav-link {
 .board-title {
   margin: 0;
 }
-.board-label {
-  color: var(--tsec-600);
-  text-transform: none;
-  letter-spacing: 0;
-  font-size: var(--t-sm);
-  font-weight: 600;
-}
 .board-sub {
   font-size: var(--t-base);
   margin-top: 6px;
@@ -799,12 +792,6 @@ table.item-table th,
 .stat-line-value {
   font-family: var(--font-body);
   font-weight: 600;
-}
-
-/* Eyebrow di atas judul halaman mengulang apa yang sudah dikatakan
-   sidebar dan judulnya sendiri */
-.board-label {
-  display: none;
 }
 
 /* ==================================================================

@@ -927,9 +927,6 @@ table.item-table td.seri-col {
   width: 1%;
   white-space: nowrap;
 }
-table.item-table td.text-end {
-  text-align: right;
-}
 table.item-table input,
 table.item-table select {
   border: 1px solid var(--border-control);
@@ -2057,9 +2054,7 @@ tr.item-fac-row td {
   line-height: 1.35;
 }
 
-/* Kotak satuan kemasan di sebelah Total Package (mode Import). */
-
-/* Penanda isi kolom Kemasan yang formatnya belum benar. Sengaja HANYA */
+/* Kolom Kemasan yang formatnya belum benar */
 table.item-table input.pkg-invalid {
   border-color: var(--coral);
   background: var(--w-bg-fff6f6);
@@ -2167,8 +2162,7 @@ table.item-table input.pkg-invalid {
   font-size: 1rem;
 }
 
-/* Bilah simpan yang menempel di dasar layar */
-/* Bilah simpan yang MENGAMBANG */
+/* Bilah simpan yang mengambang di dasar layar */
 .page-form-actions-row {
   position: sticky;
   bottom: 0;

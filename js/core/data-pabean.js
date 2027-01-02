@@ -502,7 +502,7 @@ const DP_BARIS_KONTAK = /^\s*(ATTN|T\s*E\s*L|TEL|FAX|E-?\s*MAIL|TAX\s*ID)\b/i;
 const dpAlamatPeb = (teks) => String(teks || "").split(/\r?\n/).map((b) => b.trim()).filter((b) => b && !DP_BARIS_KONTAK.test(b)).join(" ");
 function dpSkemaPihakKetiga(party) {
   if (!dpAda(party) || typeof invSumberCustomer !== "function") return null;
-  let s = null;
+  let s;
   try {
     s = invSumberCustomer(party);
   } catch (e) {

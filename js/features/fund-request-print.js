@@ -338,7 +338,7 @@ function buildFundRequestHtml(row) {
    <table class="halaman">
     <thead><tr><td class="tepi-atas"></td></tr></thead>
     <tfoot><tr><td class="tepi-bawah"></td></tr></tfoot>
-    <tbody><tr><td class="isi-halaman">
+    <tbody><tr><td>
     ${kopSuratHtml()}
 
     <div class="judul">FUND REQUEST FORM</div>

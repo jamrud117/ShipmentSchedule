@@ -11,22 +11,25 @@ html {
      ada bilah yang menempel di atas/bawah. Tanpa ini kotaknya berhenti
      tepat DI BALIK bilah simpan form jadwal di ponsel (12 dari 69 kotak
      tertutup), atau di balik bilah kendali daftar jadwal saat menggulir
-     mundur. Tinggi bilahnya diukur app-init.js (--lengket-*), bukan
-     ditebak: bilah kendali bisa dua atau tiga baris. */
-  scroll-padding-top: calc(var(--topbar-h) + 12px);
+     mundur. Tinggi bilah papan & form diukur app-init.js dan ditulis
+     langsung ke gaya <html>; angka di bawah untuk halaman lain: bilah atas
+     ponsel & tablet (--topbar-h, 56px) + 12px. Sengaja angka, bukan var():
+     <html> yang berganti antara nilai ber-var() dan tidak membuat gaya
+     seluruh halaman dihitung ulang. */
+  scroll-padding-top: 68px;
 }
-/* Halaman yang tampil ditandai showPage() di <html data-halaman>, BUKAN
-   html:has(#viewList:not(.d-none)): :has() di <html> membuat SETIAP
-   d-none yang berganti di mana pun memeriksa ulang seluruh dokumen
-   (~1 ms per hitung gaya, terukur). */
-@media (min-width: 768px) {
-  html[data-halaman="schedule"] {
-    scroll-padding-top: calc(var(--topbar-h) + var(--lengket-kendali, 152px) + 12px);
+@media (min-width: 992px) {
+  html {
+    scroll-padding-top: 12px;
   }
 }
-html[data-halaman="form"] {
-  scroll-padding-top: calc(var(--lengket-form-atas, 62px) + 12px);
-  scroll-padding-bottom: calc(var(--lengket-form-bawah, 80px) + 12px);
+/* Tinggi tiket Nomor Berikutnya, ditulis app-init.js ke yang membacanya saja
+   (tombol ke atas & badan halaman Nomor Dokumen). Tidak diwariskan: gaya
+   seisi formnya tidak ikut dihitung ulang tiap tiketnya memanjang. */
+@property --lengket-tiket {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 100px;
 }
 
 /* Scrollbar disembunyikan, gulir tetap jalan. overflow-y: scroll ditahan agar lebar isi tidak bergeser antar halaman */
@@ -90,16 +93,11 @@ body {
 }
 
 /* Pola label struktur */
-.board-label,
 .panel-eyebrow {
   font-family: var(--font-display);
   font-size: var(--t-xs);
   font-weight: 700;
 }
-
-/* Penanda dokumen */
-
-/* Angka besar: Archivo, lebar digit rata */
 
 /* ---- Fokus keyboard: satu perlakuan untuk seluruh aplikasi ----
 

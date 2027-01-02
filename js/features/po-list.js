@@ -36,7 +36,7 @@ function poNoTambahKotak(nilai, tanggal) {
            value="${escapeAttr(nilai || "")}"
            placeholder="${escapeAttr(t("ph.nomor.po.pembeli"))}"
            aria-label="${escapeAttr(tt("Nomor PO tambahan", "Additional PO number"))}">
-    <input type="date" class="form-control po-tgl" data-po-tgl-extra
+    <input type="date" class="form-control" data-po-tgl-extra
            value="${escapeAttr(tanggal || "")}"
            aria-label="${escapeAttr(tt("Tanggal PO tambahan", "Additional PO date"))}">
     <button type="button" class="rm-row" data-po-del

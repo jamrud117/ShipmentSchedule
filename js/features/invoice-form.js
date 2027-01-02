@@ -227,7 +227,7 @@ function invoiceLainHtml(d, i) {
           "date",
         )}
         </div>
-        <div class="s12 form-text-note fg-note cipl-beda-ket" data-inv-beda role="status" hidden></div>
+        <div class="s12 form-text-note fg-note" data-inv-beda role="status" hidden></div>
         <div class="s12 fg-note inv-info">
           <div class="inv-rentang" data-inv-rentang hidden>
             <label class="inv-mulai-label" for="${id("invMulai")}">${escapeHtml(tt("Barang mulai ke-", "Items start at no."))}</label>

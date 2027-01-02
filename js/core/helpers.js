@@ -111,6 +111,11 @@ function tanggalLokal(d, locale, opsi) {
   return formatterIntl(Intl.DateTimeFormat, locale, opsi).format(d);
 }
 
+/* Pembanding untuk .sort() = a.localeCompare(b, locale, opsi). Dengan
+   opsi, localeCompare membangun Collator baru di SETIAP perbandingan
+   (600 nama: 11 ms, dengan yang disimpan 0,3 ms). Tanpa opsi sudah cepat. */
+const pembandingTeks = (locale, opsi) => formatterIntl(Intl.Collator, locale, opsi).compare;
+
 function fmtDateLong(d) {
   const dt = parseLocalDate(d);
   if (!dt) return tt("Tanggal Tidak Diketahui", "Unknown Date");
@@ -145,8 +150,10 @@ function jadwalLokal(s) {
 function mataJadwal(s) {
   return jadwalLokal(s) ? String(s.dataPabean.valuta || LOKAL_VALUTA) : "USD";
 }
-// Sebutan jenis jadwalnya di daftar, notifikasi & saran: Import / Export / Local Sale
-const sebutanJadwal = (s) => (s.mode !== "export" ? "Import" : jadwalLokal(s) ? "Local Sale" : "Export");
+// "import" | "export" | "lokal": kunci MODE_LABELS (config.js)
+const bukuJadwal = (s) => (s.mode !== "export" ? "import" : jadwalLokal(s) ? "lokal" : "export");
+// Sebutan jenis jadwalnya di daftar, notifikasi & saran
+const sebutanJadwal = (s) => ({ import: "Import", export: "Export", lokal: "Local Sale" })[bukuJadwal(s)];
 /* Nilai barang menurut mata uang jadwalnya (mataJadwal): USD "$1,234.50",
    IDR "Rp 1,234,000", lainnya "KRW 1,234". */
 function fmtMata(n, mata) {
@@ -264,8 +271,8 @@ function itemDisplayName(it) {
    terbanyak, lalu urutan terdekat), tiap barang sekali; skor di bawah
    `minimal` (bawaan 0,6) tidak dipasangkan -- lebih baik tanpa pasangan
    daripada menebak. `a`, `b`: daftar teks nama. Hasil: indeks pasangan
-   di `b` untuk tiap barang `a` (-1 = tanpa pasangan). `bolehA` /
-   `bolehB` (opsional): indeks yang boleh dipasangkan. */
+   di `b` untuk tiap barang `a` (-1 = tanpa pasangan). `bolehA`
+   (opsional): indeks `a` yang boleh dipasangkan. */
 function kataNamaBarang(teks) {
   const dasar = String(teks == null ? "" : teks)
     .toUpperCase()
@@ -282,7 +289,6 @@ function pasangkanNamaMirip(a, b, opsi) {
   const kataB = b.map(kataNamaBarang);
   const hasil = a.map(() => -1);
   const bolehA = (i) => !o.bolehA || o.bolehA(i);
-  const bolehB = (j) => !o.bolehB || o.bolehB(j);
   // Bobot kata: 1 / jumlah barang (kedua daftar) yang memuatnya; yang dimuat semua barang = 0
   const semua = kataA.concat(kataB).filter((k) => k.size);
   const df = new Map();
@@ -294,7 +300,7 @@ function pasangkanNamaMirip(a, b, opsi) {
     if (!bolehA(i) || !ka.size) return;
     const wa = berat(ka);
     kataB.forEach((kb, j) => {
-      if (!bolehB(j) || !kb.size) return;
+      if (!kb.size) return;
       let sama = 0;
       ka.forEach((x) => {
         if (kb.has(x)) sama += bobot(x);

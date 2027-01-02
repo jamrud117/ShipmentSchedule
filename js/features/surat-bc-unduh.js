@@ -101,7 +101,8 @@ function suratPilihLepas(tabAktif) {
 }
 
 function suratUrutUnduh(rows) {
-  return rows.slice().sort((a, b) => String(a.doc_date || "").localeCompare(String(b.doc_date || "")) || String(a.doc_number || "").localeCompare(String(b.doc_number || ""), "id", { numeric: true }));
+  const banding = pembandingTeks("id", { numeric: true });
+  return rows.slice().sort((a, b) => String(a.doc_date || "").localeCompare(String(b.doc_date || "")) || banding(String(a.doc_number || ""), String(b.doc_number || "")));
 }
 
 // Nama berkas di dalam ZIP tidak boleh kembar

@@ -194,14 +194,12 @@ function shipmentToRow(payload, mode) {
 // Baris dari Supabase (snake_case + items[] hasil join) -> objek shipment (camelCase)
 function rowToShipment(row) {
   const s = { id: row.id, mode: row.mode };
-  /* Versi baris & perubahan terakhirnya (migration-simpan-atomik.sql,
-     dinaikkan pemicu database tiap baris diubah). Bukan isian form:
-     tidak ada di FIELD_MAP, jadi tidak pernah ditulis balik. Form
-     membawanya ke simpan_jadwal untuk mendeteksi simpanan yang bentrok
-     (gabung-jadwal.js). Database tanpa migrasinya: null. */
+  /* Versi baris (migration-simpan-atomik.sql, dinaikkan pemicu database
+     tiap baris diubah). Bukan isian form: tidak ada di FIELD_MAP, jadi
+     tidak pernah ditulis balik. Form membawanya ke simpan_jadwal untuk
+     mendeteksi simpanan yang bentrok (gabung-jadwal.js). Database tanpa
+     migrasinya: null. */
   s.versi = row.versi == null || row.versi === "" ? null : Number(row.versi);
-  s.diubahPada = row.updated_at || "";
-  s.diubahOleh = row.updated_by || "";
   Object.keys(FIELD_MAP).forEach((camel) => {
     const col = FIELD_MAP[camel];
     let val = row[col];
@@ -367,4 +365,79 @@ function rowToStop(row) {
     arrivalDate: row.arrival_date || "",
     departureDate: row.departure_date || "",
   };
+}
+
+/* ---------------- nama kolom untuk manusia ---------------- */
+
+/* Nama isian per kolom database, ID & EN. Yang bergantung buku (Import /
+   Export / Local Sale, bukuJadwal) diambil dari MODE_LABELS (config.js). */
+const LABEL_KOLOM_JADWAL = {
+  transport: ["Moda Transportasi", "Transport Mode"],
+  no_aju: ["No. Aju", "No. Aju"],
+  invoice: ["No. Invoice", "Invoice No."],
+  invoice_date: ["Tanggal Invoice", "Invoice Date"],
+  master_bl: ["Master B/L-AWB", "Master B/L-AWB"],
+  master_bl_date: ["Tanggal Master B/L-AWB", "Master B/L-AWB Date"],
+  house_bl: ["House B/L-AWB", "House B/L-AWB"],
+  house_bl_date: ["Tanggal House B/L-AWB", "House B/L-AWB Date"],
+  needed_date: ["Dibutuhkan di Pabrik", "Needed at Factory"],
+  forwarder: ["Nama Forwarder", "Forwarder Name"],
+  forwarder_pic: ["PIC Forwarder", "Forwarder PIC"],
+  vessel: ["Vessel / Flight", "Vessel / Flight"],
+  voyage: ["No. Voyage / Flight", "Voyage / Flight No."],
+  container: ["No. Kontainer", "Container No."],
+  seal: ["No. Seal", "Seal No."],
+  container_type: ["Tipe Kontainer", "Container Type"],
+  vehicle_no: ["No. Kendaraan", "Vehicle No."],
+  muatan: ["Jenis Muatan", "Load Type"],
+  etd: ["ETD", "ETD"],
+  eta: ["ETA", "ETA"],
+  etd_time: ["Jam ETD", "ETD Time"],
+  eta_time: ["Jam ETA", "ETA Time"],
+  etd_update: ["ETD Revisi", "Revised ETD"],
+  eta_update: ["ETA Revisi", "Revised ETA"],
+  eta_mode: ["Cara ETA (Otomatis/Manual)", "ETA Mode (Auto/Manual)"],
+  delivery_mode: ["Cara Est. Delivery", "Est. Delivery Mode"],
+  status: ["Status", "Status"],
+  notes: ["Catatan", "Notes"],
+  notes_log: ["Kronologi Catatan", "Notes Log"],
+  doc_progress: ["Progres Dokumen", "Document Progress"],
+  incoterm: ["Incoterm", "Incoterm"],
+  freight: ["Freight", "Freight"],
+  insurance: ["Insurance", "Insurance"],
+  ndpbm: ["NDPBM", "NDPBM"],
+  tarif: ["Tarif BM", "Import Duty Rate"],
+  bm: ["BM", "Import Duty"],
+  ppn: ["PPN", "VAT"],
+  pph: ["PPH", "Income Tax"],
+  pi: ["PI", "PI"],
+  pi_date: ["Tanggal PI", "PI Date"],
+  ls: ["LS", "LS"],
+  ls_date: ["Tanggal LS", "LS Date"],
+  polis_asuransi: ["Polis Asuransi", "Insurance Policy"],
+  polis_asuransi_date: ["Tanggal Polis Asuransi", "Insurance Policy Date"],
+  package: ["Total Package", "Total Package"],
+  route_type: ["Tipe Rute", "Route Type"],
+  dokumen_pelengkap: ["PI, LS, Polis & Dokumen Lain", "PI, LS, Policies & Other Documents"],
+  data_pabean: ["Data PIB/PEB", "PIB/PEB Data"],
+  dokumen_invoice: ["Invoice & Packing List", "Invoice & Packing List"],
+  items: ["Daftar Barang", "Item List"],
+  routeStops: ["Terminal Transit", "Transit Terminals"],
+  mode: ["Buku (Import/Export)", "Book (Import/Export)"],
+};
+// Kolom yang namanya ikut buku: kunci MODE_LABELS
+const LABEL_KOLOM_BUKU = {
+  doc_no: "docNo",
+  doc_date: "docDate",
+  party: "party",
+  factory_date: "factoryDate",
+  factory_time: "factoryTime",
+  origin: "origin",
+  destination: "destination",
+  actual: "actual",
+};
+function labelKolomJadwal(kolom, buku) {
+  if (LABEL_KOLOM_BUKU[kolom]) return (MODE_LABELS[buku] || MODE_LABELS.import)[LABEL_KOLOM_BUKU[kolom]];
+  const l = LABEL_KOLOM_JADWAL[kolom];
+  return l ? tt(l[0], l[1]) : kolom;
 }

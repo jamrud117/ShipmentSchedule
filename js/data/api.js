@@ -155,6 +155,7 @@ async function loadShipments(opsi) {
   shipmentsLoaded = true;
   render();
   siapkanLartasLatar();
+  nopolMuat();
 
   await syncArrivedStatuses(baruTiba);
 }

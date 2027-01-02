@@ -1039,11 +1039,6 @@ const PREDICTION_CONFIG = {
   ---------------------------------------------------------------- */
   clearanceGates: ["pib", "billing"],
 
-  /* Milestone penanda stripping sudah selesai. Belum ada tahapnya di
-     stepper, jadi null: untuk LCL, stripping SELALU ikut dihitung.
-     Begitu tahapnya dibuat, cukup isi kuncinya di sini. */
-  strippingDoneStep: null,
-
   /* ----------------------------------------------------------------
      TINGKAT KEYAKINAN
 
@@ -1057,9 +1052,6 @@ const PREDICTION_CONFIG = {
     veryhigh: { get label() { return tt("Sangat Tinggi", "Very High"); }, level: 5, tone: "veryhigh" },
     final: { label: "Final", level: 6, tone: "final" },
   },
-
-  // Keyakinan Estimated Delivery saat sumbernya masih ETA saja.
-  etaConfidence: { auto: "low", manual: "medium" },
 
   /* ----------------------------------------------------------------
      LAPIS 1 — PENYESUAIAN CARRIER / FORWARDER

@@ -156,16 +156,18 @@ const DOC_STEP_BILLING = {
 
 /* SPJM — Surat Pemberitahuan Jalur Merah.
 
-   Terbit hanya kalau PIB-nya jatuh ke JALUR MERAH (pemeriksaan fisik &
-   dokumen), sebelum SPPB. Jalur lain tidak punya tahap ini, jadi tahapnya
-   BERSYARAT (`berlaku`, disaring docStepsFor() seperti Asuransi): muncul
-   begitu jalur Merah dicatat di PIB / Billing / SPPB (docIsianJalur,
-   jalurOf), hilang lagi kalau jalurnya dikoreksi. Entri yang sudah
-   tercatat TIDAK dihapus saat hilang -- ia muncul kembali bila jalurnya
-   kembali Merah. Tahap berkas biasa: tanggal diterima + lampiran. */
+   Terbit hanya kalau PIB (Local Sale: BC 4.0) jatuh ke JALUR MERAH
+   (pemeriksaan fisik & dokumen), sebelum SPPB. Jalur lain tidak punya
+   tahap ini, jadi tahapnya BERSYARAT (`berlaku`, disaring docStepsFor()
+   seperti Asuransi): muncul begitu jalur Merah dicatat di PIB / BC 4.0 /
+   Billing / SPPB (docIsianJalur, jalurOf), hilang lagi kalau jalurnya
+   dikoreksi. Entri yang sudah tercatat TIDAK dihapus saat hilang -- ia
+   muncul kembali bila jalurnya kembali Merah. Tahap berkas biasa: tanggal
+   diterima + lampiran. */
 function pakaiSpjm(s) {
   return typeof jalurOf === "function" && jalurOf(s) === "merah";
 }
+const fullSppb = () => tt("Surat Persetujuan Pengeluaran Barang", "Goods Release Approval (SPPB)");
 const DOC_STEP_SPJM = {
   key: "spjm",
   label: "SPJM",
@@ -229,7 +231,7 @@ const DOC_STEPS_IMPORT = [
   { key: "pib", label: "PIB", full: () => t("c.pemberitahuan.impor.barang"), bisaDraft: true, labelDraft: labelDraftPabean, labelAsli: labelAsliPabean },
   DOC_STEP_BILLING,
   DOC_STEP_SPJM,
-  { key: "sppb", label: "SPPB", full: () => tt("Surat Persetujuan Pengeluaran Barang", "Goods Release Approval (SPPB)") },
+  { key: "sppb", label: "SPPB", full: fullSppb },
 ];
 
 /* Export: tanpa E-COO (lihat DOC_STEP_ECOO). COO & Fumigasi sama-sama
@@ -267,12 +269,47 @@ const DOC_STEPS_EXPORT = [
   { key: "sailing", label: sailingLabel, full: sailingFull, peristiwa: true },
 ];
 
-/* LOCAL SALE: dijual di dalam negeri, jadi tanpa PEB, NPE, B/L & Manifest --
-   dokumennya CI/PL dan surat jalan, selesai begitu barangnya diterima. */
+/* LOCAL SALE: dijual di dalam negeri, jadi tanpa PEB, NPE, B/L & Manifest.
+   Customernya di Kawasan Berikat: barang masuk ke sana memakai BC 4.0
+   (1 Jan 2027), bernomor aju & ber-SPPB seperti PIB (isian No. Aju & No.
+   SPPB form Local Sale). Opsional -- customer di luar Kawasan Berikat
+   ditandai Tidak Dipakai. Urutannya (2 Jan 2027, permintaan pengguna):
+
+     CI/PL -> DO -> BC 4.0 -> Diterima
+     jalur merah (dicatat di BC 4.0): CI/PL -> DO -> BC 4.0 -> SPJM -> SPPB
+
+   Barang yang sudah diterima sebelum tahap BC 4.0 ada tidak mendadak jadi
+   "belum lengkap": tahapnya baru tampil di sana begitu dicatat, atau begitu
+   No. Aju / No. SPPB-nya diisi. */
+const BC40_SEJAK = "2027-01-01";
+function pakaiBc40(s) {
+  const p = docProgressOf(s);
+  return !!p.bc40 || !p.terima || (p.terima.date || p.terima.at || "") >= BC40_SEJAK || hasMeaningfulValue(s.noAju) || hasMeaningfulValue(s.docNo);
+}
 const DOC_STEPS_LOKAL = [
   DOC_STEPS_EXPORT[0],
   { key: "sj", label: "DO", full: () => tt("Surat Jalan (Delivery Order)", "Delivery Order") },
-  { key: "terima", label: () => tt("Diterima", "Received"), full: () => tt("Barang diterima customer", "Goods received by the customer"), peristiwa: true },
+  {
+    key: "bc40",
+    label: "BC 4.0",
+    full: () => tt("Pemasukan barang ke Kawasan Berikat (BC 4.0)", "Goods entering a bonded zone (BC 4.0)"),
+    berlaku: pakaiBc40,
+    optional: true,
+    bisaDraft: true,
+    labelDraft: labelDraftPabean,
+    labelAsli: labelAsliPabean,
+    tanggalDokumen: true,
+  },
+  DOC_STEP_SPJM,
+  // tanggalDokumen: yang ditanyakan tanggal dokumennya; berSppb: bawaannya Tanggal SPPB jadwal
+  { key: "sppb", label: "SPPB", full: fullSppb, berlaku: pakaiSpjm, tanggalDokumen: true, berSppb: true },
+  {
+    key: "terima",
+    label: () => tt("Diterima", "Received"),
+    full: () => tt("Barang diterima customer", "Goods received by the customer"),
+    peristiwa: true,
+    berlaku: (s) => !pakaiSpjm(s),
+  },
 ];
 
 /* Keberangkatan alat angkut. Istilahnya berbeda per moda, sama
@@ -540,7 +577,7 @@ function docStepCount(s) {
 /* TOOLTIP TAHAP: TANGGAL DITERIMA, bukan waktu konfirmasi.
 
    `date` = tanggal yang diisi saat mengonfirmasi (berkas: tanggal
-   diterima; Manifest/PIB/Billing/SPPB: tanggal dokumen yang juga
+   diterima; Manifest/PIB/BC 4.0/Billing/SPPB: tanggal dokumen yang juga
    dipakai prediksi; Berths/ATA & Sailing/ATD: tanggal kejadiannya).
    Entri lama yang dicatat sebelum tanggal itu ditanyakan hanya punya
    waktu konfirmasi -- ditulis apa adanya sebagai "dikonfirmasi", tidak
@@ -793,26 +830,27 @@ function docStepHtml(s, opsi) {
          Billing: diterima belum dibayar / sudah dibayar;
          Berths: estimasi / aktual (kataTahap);
      - tanggal: tanggal DITERIMA berkasnya (draft: tanggal draftnya;
-       Manifest/PIB/Billing/SPPB: tanggal dokumen yang dipakai prediksi;
+       Manifest/PIB/BC 4.0/Billing/SPPB: tanggal dokumennya;
        Billing dibayar: tanggal bayar; Berths/ATA & Sailing/ATD: tanggal
        kejadiannya, Berths estimasi: tanggal perkiraan -- boleh ke depan);
-     - jalur PIB (PIB terdaftar, Billing, SPPB);
+     - jalur (PIB & BC 4.0 yang terdaftar, Billing, SPPB);
      - lampiran berkas (tahap berkas, bukan kejadian).
    Tahap yang sudah terisi dibuka dengan isiannya, plus tombol "Batalkan
    tahap" -- HANYA tahap itu yang dibatalkan (lihat di bawah).
 ------------------------------------------------------------------ */
 
-/* Tanggal PIB / PEB bawaan = tanggal di nomor ajunya
+/* Tanggal PIB / PEB / BC 4.0 bawaan = tanggal di nomor ajunya
    ("000020POL85820261016024172" -> 16-10-2026, tanggalDariAju di
    helpers.js); tetap bisa diubah di kotaknya. Draftnya pun disusun pada
    hari ajunya dibuat. Tahap lain, nomor aju tidak lengkap, atau tanggal
    aju yang belum tiba -> "" (hari ini). */
 function docTanggalDariAju(st, s) {
-  if (st.key !== "pib" && st.key !== "peb") return "";
+  if (!["pib", "peb", "bc40"].includes(st.key)) return "";
   const tgl = tanggalDariAju(s && s.noAju);
   return tgl && tgl <= todayISO() ? tgl : "";
 }
 const docTanggalBawaan = (st, s) => docTanggalDariAju(st, s) || todayISO();
+const docTanggalSppb = (st, s, status) => (st.berSppb && status === "ada" && s.docDate && s.docDate <= todayISO() ? s.docDate : "");
 const docHintDariAju = (st, s) =>
   docTanggalDariAju(st, s) ? tt("Diambil dari tanggal di nomor aju. Ubah kalau berbeda.", "Taken from the date in the aju number. Change it if it differs.") : "";
 
@@ -821,26 +859,30 @@ const docHintDariAju = (st, s) =>
    Jalur (SPPJ) keluar sesaat setelah PIB diajukan; kalau PIB sudah
    dicentang sebelum jalurnya diketahui, Billing atau SPPB jadi
    kesempatan berikutnya. Mesin prediksi memakainya untuk lama
-   clearance (PREDICTION_CONFIG.customsLanes) dan belajar per jalur. */
-function docIsianJalur(s) {
+   clearance (PREDICTION_CONFIG.customsLanes) dan belajar per jalur.
+
+   Local Sale: di BC 4.0 yang terdaftar saja, tanpa MITA; jalurnya
+   menentukan tahap sesudahnya (DOC_STEPS_LOKAL). */
+function docIsianJalur(s, st) {
+  const bc40 = st.key === "bc40";
+  const jalur = (PREDICTION_CONFIG.customsLanes || []).filter((l) => !(bc40 && l.key === "mita"));
   return {
     key: "jalur",
-    label: tt("Jalur PIB", "PIB lane"),
+    label: bc40 ? tt("Jalur BC 4.0", "BC 4.0 lane") : tt("Jalur PIB", "PIB lane"),
     type: "select",
     value: jalurOf(s),
-    options: [
-      { value: "", label: tt("Belum diketahui", "Not known yet") },
-      ...(PREDICTION_CONFIG.customsLanes || []).map((l) => ({ value: l.key, label: l.label })),
-    ],
-    ck: tt(
-      "Dipakai untuk memperkirakan lama proses sampai SPPB. Di Jalur Merah ada tahap SPJM sebelum SPPB.",
-      "Used to estimate how long it takes until SPPB. The Red Lane has an SPJM step before SPPB.",
-    ),
+    options: [{ value: "", label: tt("Belum diketahui", "Not known yet") }, ...jalur.map((l) => ({ value: l.key, label: l.label }))],
+    ck: bc40
+      ? tt("Di Jalur Merah, tahap sesudahnya SPJM lalu SPPB. Selain itu langsung Diterima.", "On the Red Lane, the next steps are SPJM and then SPPB. Otherwise it goes straight to Received.")
+      : tt(
+          "Dipakai untuk memperkirakan lama proses sampai SPPB. Di Jalur Merah ada tahap SPJM sebelum SPPB.",
+          "Used to estimate how long it takes until SPPB. The Red Lane has an SPJM step before SPPB.",
+        ),
   };
 }
 
 /* Progres baru: tahap `stepKey` dicatat (`entri`), dengan jalur yang
-   dipilih. Jalur yang diisi ikut disamakan di tahap PIB/Billing/SPPB
+   dipilih. Jalur yang diisi ikut disamakan di tahap pencatat jalur
    lain yang sudah dicatat -- koreksi di SPPB tidak boleh kalah oleh
    jalur lama di PIB. "Belum diketahui" tidak menghapus apa pun. PIB yang
    masih draft belum berjalur, jadi tidak ikut disamakan. */
@@ -937,7 +979,7 @@ function bukaTahapDokumen(s, st) {
      Daftar tahapnya dibaca dari konfigurasi, bukan ditulis di sini.
   ------------------------------------------------------------------ */
   const milestone = predictionMilestoneForStep(st.key, s);
-  const tanyaJalur = !!milestone && TAHAP_PENCATAT_JALUR.indexOf(st.key) >= 0;
+  const tanyaJalur = (!!milestone || st.key === "bc40") && TAHAP_PENCATAT_JALUR.indexOf(st.key) >= 0;
   /* Billing (belum dibayar / dibayar) & Berths (estimasi / aktual) punya
      kosakata sendiri: `kata` menggantikan kalimat Draft / Asli. */
   const kata = kataTahap(st, s);
@@ -956,14 +998,14 @@ function bukaTahapDokumen(s, st) {
   const tanggalTersimpan = (stt) => !!(lama && statusLama === stt && lama.date);
   const tanggalUntuk = (stt) => {
     if (tanggalTersimpan(stt)) return lama.date;
-    return (kata && kata.bawaan && kata.bawaan(stt)) || docTanggalBawaan(st, s);
+    return (kata && kata.bawaan && kata.bawaan(stt)) || docTanggalSppb(st, s, stt) || docTanggalBawaan(st, s);
   };
   const labelTanggal = (stt) => {
     const khas = kata && (stt === "draft" ? kata.tglDraft : kata.tglAsli);
     if (khas) return khas;
     return stt === "draft"
       ? tt("Tanggal draft diterima", "Draft received date")
-      : milestone || st.peristiwa
+      : milestone || st.peristiwa || st.tanggalDokumen
         ? tt(`Tanggal ${label}`, `${label} date`)
         : st.bisaDraft
           ? tt("Tanggal asli diterima", "Original received date")
@@ -971,7 +1013,7 @@ function bukaTahapDokumen(s, st) {
   };
   const hintTanggal = (stt) =>
     (kata && kata.hint && kata.hint(stt, !tanggalTersimpan(stt) && !!(kata.bawaan && kata.bawaan(stt)))) ||
-    docHintDariAju(st, s) ||
+    (docTanggalSppb(st, s, stt) ? "" : docHintDariAju(st, s)) ||
     (tanggalMilestone(stt) ? t("s.kosongkan.kalau.tanggal.dokumennya.belum.diket") : "");
 
   /* Lampiran: tahap berkas saja (kejadian -- Berths/ATA, Sailing/ATD --
@@ -999,7 +1041,7 @@ function bukaTahapDokumen(s, st) {
       hintTanggal(statusAwal) ? { hint: hintTanggal(statusAwal) } : {},
     ),
   );
-  if (tanyaJalur) fields.push(docIsianJalur(s));
+  if (tanyaJalur) fields.push(docIsianJalur(s, st));
   if (pengelola) {
     fields.push({
       key: "berkas",
@@ -1087,8 +1129,8 @@ function bukaTahapDokumen(s, st) {
   });
 
   /* Isian mengikuti status yang dipilih: "Tidak dipakai" menyembunyikan
-     tanggal & lampiran, jalur hanya untuk PIB terdaftar, label & isi
-     tanggal bawaan berganti -- selama tanggalnya belum diubah sendiri. */
+     tanggal & lampiran, jalur hanya untuk PIB / BC 4.0 terdaftar, label &
+     isi tanggal bawaan berganti -- selama tanggalnya belum diubah sendiri. */
   const pilih = document.getElementById("prompt_pilih");
   const kotakTanggal = document.getElementById("prompt_tanggal");
   if (!pilih || !kotakTanggal) return;

@@ -54,7 +54,7 @@ async function isiRiwayatJadwal(el) {
     return;
   }
   const s = typeof kirimanDenganId === "function" ? kirimanDenganId(id) : null;
-  isi.innerHTML = riwayatDaftarHtml(data || [], (s && s.mode) || activeMode);
+  isi.innerHTML = riwayatDaftarHtml(data || [], s ? bukuJadwal(s) : activeMode);
 }
 
 /* Isi daftar A dikurangi isi daftar B (per kemunculan): "MOLD A · 2" yang
@@ -88,15 +88,15 @@ function riwayatDaftarUbahHtml(judul, lama, baru) {
   return `<li><span class="rw-label">${escapeHtml(judul)}</span> <span class="rw-daftar">${isi}</span></li>`;
 }
 
-function riwayatUbahanHtml(ubahan, mode) {
+function riwayatUbahanHtml(ubahan, buku) {
   const u = ubahan || {};
   const baris = [];
   Object.keys(u)
     .filter((k) => !/^(barang|transit)_(lama|baru)$/.test(k) && k !== "_salinan" && k !== "mode")
-    .sort((a, b) => labelKolomJadwal(a, mode).localeCompare(labelKolomJadwal(b, mode)))
+    .sort((a, b) => labelKolomJadwal(a, buku).localeCompare(labelKolomJadwal(b, buku)))
     .forEach((k) => {
       const v = u[k];
-      const label = escapeHtml(labelKolomJadwal(k, mode));
+      const label = escapeHtml(labelKolomJadwal(k, buku));
       if (!Array.isArray(v)) {
         baris.push(`<li><span class="rw-label">${label}</span> <span class="rw-ket">${escapeHtml(tt("diubah", "changed"))}</span></li>`);
         return;
@@ -105,12 +105,12 @@ function riwayatUbahanHtml(ubahan, mode) {
         `<li><span class="rw-label">${label}</span> <span class="rw-lama" data-tanpa-judul>${escapeHtml(nilaiKolomTampil(k, v[0]))}</span> <span class="rw-panah" aria-hidden="true">→</span><span class="visually-hidden">${escapeHtml(tt("menjadi", "to"))}</span> <span class="rw-baru" data-tanpa-judul>${escapeHtml(nilaiKolomTampil(k, v[1]))}</span></li>`,
       );
     });
-  if (u.barang_lama || u.barang_baru) baris.push(riwayatDaftarUbahHtml(labelKolomJadwal("items", mode), u.barang_lama, u.barang_baru));
-  if (u.transit_lama || u.transit_baru) baris.push(riwayatDaftarUbahHtml(labelKolomJadwal("routeStops", mode), u.transit_lama, u.transit_baru));
+  if (u.barang_lama || u.barang_baru) baris.push(riwayatDaftarUbahHtml(labelKolomJadwal("items", buku), u.barang_lama, u.barang_baru));
+  if (u.transit_lama || u.transit_baru) baris.push(riwayatDaftarUbahHtml(labelKolomJadwal("routeStops", buku), u.transit_lama, u.transit_baru));
   return baris.length ? `<ul class="rw-ubahan">${baris.join("")}</ul>` : "";
 }
 
-function riwayatDaftarHtml(rows, mode) {
+function riwayatDaftarHtml(rows, buku) {
   if (!rows.length) {
     return `<div class="form-text-note">${escapeHtml(tt("Belum ada perubahan yang tercatat.", "No changes recorded yet."))}</div>`;
   }
@@ -120,7 +120,7 @@ function riwayatDaftarHtml(rows, mode) {
       const siapa = String(r.oleh_nama || "").trim() || tt("Sistem / database", "System / database");
       return `<li class="rw-item">
         <div class="rw-kepala"><b data-tanpa-judul>${escapeHtml(siapa)}</b> <span class="rw-aksi">${escapeHtml(AKSI[r.aksi] || r.aksi)}</span> <time datetime="${escapeAttr(String(r.pada || ""))}">${escapeHtml(fmtWaktuJadwal(r.pada))}</time></div>
-        ${r.aksi === "ubah" ? riwayatUbahanHtml(r.ubahan, mode) : ""}
+        ${r.aksi === "ubah" ? riwayatUbahanHtml(r.ubahan, buku) : ""}
       </li>`;
     })
     .join("");

@@ -116,7 +116,7 @@ function buildDetailStopsHtml(s) {
       return `
       <div class="detail-stop-row">
         <span class="detail-stop-badge">${i + 1}</span>
-        <div class="detail-stop-body">
+        <div>
           <div class="detail-stop-name">${escapeHtml(dispVal(st.terminal))}</div>
           <div class="detail-stop-meta">
             <i class="bi ${air ? "bi-airplane" : "bi-water"}"></i> ${escapeHtml(dispVal(carrierNameFromShipment(st)))}
@@ -137,8 +137,8 @@ function buildDetailHtml(s) {
      juga dibuka dari notifikasi & penanda nomor ganda, yang bisa
      menunjuk jadwal di buku lain. */
   const mode = s.mode === "export" ? "export" : s.mode === "import" ? "import" : activeMode;
-  const lbl = MODE_LABELS[mode];
   const lokal = jadwalLokal(s);
+  const lbl = MODE_LABELS[lokal ? "lokal" : mode];
   const uang = (n) => fmtMata(n, mataJadwal(s));
   // Baris khusus export di jadwal Local Sale: hanya bila terisi
   const barisEkspor = (nilai, label, isi) => (!lokal || hasMeaningfulValue(nilai)) && detailBaris(label, isi || escapeHtml(dispVal(nilai)));
@@ -271,11 +271,11 @@ function buildDetailHtml(s) {
         ? escapeHtml(tt(`Berikutnya: ${stepText(langkahDok[idxDok].label, s)}`, `Next: ${stepText(langkahDok[idxDok].label, s)}`))
         : "";
   const pita = `
-    <div class="detail-header dv-pita">
+    <div class="detail-header">
       <div class="dv-pita-tanda">
         <span class="detail-badge-mode">${mode === "import" ? "Import" : lokal ? "Local Sale" : "Export"}</span>
         <span class="status-select ${statusClass(statusBerlaku)} detail-status">${escapeHtml(statusLabel(statusBerlaku, s.mode))}</span>
-        ${lokal && !hasMeaningfulValue(s.docNo) ? "" : `<span class="po-code"><span class="po-ref">${lbl.docNo}: ${escapeHtml(dispVal(s.docNo))}</span><span class="po-ref">${lbl.docDate}: ${fmtDate(s.docDate)}</span></span>`}
+        <span class="po-code"><span class="po-ref">${lbl.docNo}: ${escapeHtml(dispVal(s.docNo))}</span><span class="po-ref">${lbl.docDate}: ${fmtDate(s.docDate)}</span></span>
       </div>
       <div class="dv-petak-baris">
         ${petakTanggal("ETD", s.etd, s.etdUpdate, s.etdTime)}
@@ -325,7 +325,7 @@ function buildDetailHtml(s) {
     ${kartu(`
     <div class="subsection-title"><i class="bi bi-file-earmark-text"></i> ${tt("Dokumen &amp; Umum", "Documents &amp; General")}</div>
     ${detailDaftar([
-      barisEkspor(s.noAju, "No. Aju"),
+      detailBaris("No. Aju", escapeHtml(dispVal(s.noAju))),
       ...detailBarisInvoice(s),
       barisEkspor(s.masterBL, udara ? "Master AWB" : "Master B/L", detailNomorTanggal(s.masterBL, s.masterBLDate)),
       barisEkspor(s.houseBL, udara ? "House AWB" : "House B/L", detailNomorTanggal(s.houseBL, s.houseBLDate)),
@@ -348,7 +348,7 @@ function buildDetailHtml(s) {
       !udara && barisEkspor(s.seal, tt("No. Seal", "Seal No.")),
       !udara && barisEkspor(teksTipeKontainer(s.containerType), tt("Tipe Kontainer", "Container Type")),
       !udara && barisEkspor(s.muatan === "EMPTY" ? "Empty" : s.muatan, tt("Jenis Muatan", "Load Type")),
-      detailBaris(tt("No. Kendaraan", "Vehicle No."), escapeHtml(dispVal(s.vehicleNo))),
+      detailBaris(tt("No. Kendaraan", "Vehicle No."), escapeHtml(dispVal(nopolJadwal(s)))),
       !lokal && detailBaris(tt("Tipe Rute", "Route Type"), isTransitRoute(s)
         ? tt(`Transit (${jumlahSinggah} Terminal Singgah)`, `Transit (${jumlahSinggah} stopover terminal${jumlahSinggah === 1 ? "" : "s"})`)
         : "Direct"),

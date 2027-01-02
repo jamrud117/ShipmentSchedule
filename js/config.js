@@ -81,7 +81,7 @@ function emailFromUsername(username) {
    Namanya dipertahankan (MODE_LABELS) lewat getter di bawah supaya
    pemanggil yang sudah ada tidak perlu diubah. */
 function buildModeLabels() {
-  return {
+  const label = {
   import: {
     addBtn: t("f.tambah.jadwal.import"),
     section: t("f.daftar.jadwal.pengiriman.import"),
@@ -102,7 +102,6 @@ function buildModeLabels() {
     showDuty: true,
     modalTitleNew: t("f.tambah.jadwal.import"),
     modalTitleEdit: t("f.edit.jadwal.import"),
-    arrivedNoun: "arrived",
   },
   export: {
     addBtn: t("f.tambah.jadwal.export"),
@@ -122,9 +121,12 @@ function buildModeLabels() {
     showDuty: false,
     modalTitleNew: t("f.tambah.jadwal.export"),
     modalTitleEdit: t("f.edit.jadwal.export"),
-    arrivedNoun: "delivered",
   },
   };
+  /* Local Sale: buku Export juga, tetapi dokumen pabeannya BC 4.0 (customer
+     di Kawasan Berikat) -- bernomor SPPB, bukan PEB */
+  label.lokal = Object.assign({}, label.export, { docNo: label.import.docNo, docDate: label.import.docDate, party: tt("Nama Customer", "Customer Name") });
+  return label;
 }
 
 /* Getter: MODE_LABELS.import tetap bisa dibaca seperti objek biasa,
@@ -138,7 +140,11 @@ const MODE_LABELS = {
   get export() {
     return labelModeKini().export;
   },
+  get lokal() {
+    return labelModeKini().lokal;
+  },
 };
+const labelJadwal = (s) => MODE_LABELS[bukuJadwal(s)]; // label menurut jadwalnya sendiri, bukan buku yang dibuka
 
 /* LABEL SARANA PENGANGKUT & PELABUHAN MENGIKUTI MODA (requirement B) */
 function vesselNoun(transport) {

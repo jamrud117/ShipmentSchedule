@@ -154,15 +154,11 @@ function predictionTransitDays(ctx) {
       ? [rule.label || "", a.balik ? tt("arah sebaliknya", "reverse lane") : "", a.jenisLain ? tt("angka transit", "transit figure") : ""].filter(Boolean).join(" · ")
       : "",
     ruleReverse: a.balik,
-    ruleOtherRouteType: a.jenisLain,
     ruleFallback: a.cadangan,
     learned: belajar || null,
     learningProgress: riwayat && !riwayat.cukup ? riwayat : null,
-    carrierId: (carrier && carrier.id) || "",
     carrierLabel: (carrier && carrier.label) || "",
     carrierDays: tambahan,
-    // Carrier yang TERDETEKSI (beda dari penyesuaian carrier di atas)
-    detectedCarrier: ctx.carrier || "",
     ok: a.nilai != null || !!belajar,
   };
 }

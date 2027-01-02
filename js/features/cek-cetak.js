@@ -418,7 +418,7 @@ function ppKanvas(pn) {
     svg() {
       const jalur = [...garis].map(([w, d]) => `<path stroke-width="${w}" d="${d.join("")}"/>`).join("");
       return `<svg class="pp-hal" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 841.3" width="210mm" height="296.8mm">`
-        + `<g class="stb">${latar.join("")}</g><g class="grs" fill="none" stroke="#000">${jalur}</g><g class="tks">${tinta.join("")}</g></svg>`;
+        + `<g class="stb">${latar.join("")}</g><g fill="none" stroke="#000">${jalur}</g><g>${tinta.join("")}</g></svg>`;
     },
   };
 }
@@ -1101,7 +1101,7 @@ function ppHalamanPeb(m, pn) {
 
 /* ---------------- Lembar Koreksi ---------------- */
 
-const ppBaris = (label, isi) => `<div class="pp-b"><span class="pp-l">${label}</span><span class="pp-t2">:</span><span class="pp-v">${isi}</span></div>`;
+const ppBaris = (label, isi) => `<div class="pp-b"><span>${label}</span><span>:</span><span>${isi}</span></div>`;
 
 function ppLembarKoreksi(m, temuan, res, k) {
   const nilai = (x, sisi) => {

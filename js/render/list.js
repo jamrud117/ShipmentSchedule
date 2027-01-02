@@ -23,14 +23,6 @@ function sortDirection() {
   return "asc";
 }
 
-/* Tanda pisah dibuang supaya "PFSX-260480" dan "PFSX260480" saling
-   ketemu. Hanya dipakai sebagai pencocokan CADANGAN — pencarian apa
-   adanya tetap dicoba lebih dulu, supaya spasi yang sengaja diketik
-   pengguna masih berarti. */
-function tanpaPemisah(teks) {
-  return String(teks || "").replace(/[\s./_-]+/g, "");
-}
-
 /* SARINGAN RENTANG TANGGAL papan (js/features/date-range-picker.js):
    ambil() -> [dari, sampai, jenis]. Jenisnya "actual" (Est. Delivery di
    Import, Stuffing di Export -- bawaan), "etd", "eta", atau "factory" (In
@@ -68,81 +60,22 @@ function dateRangeBasisValue(s, basis) {
   return effectiveEta(s);
 }
 
-/* Pencarian menjangkau SEMUA yang terbaca di kartu & panel detail.
-
-   Master/House B/L-AWB WAJIB ikut: nomor itulah yang paling sering
-   dipakai mencari, entah dari e-mail forwarder atau dari dokumen di
-   tangan. Seluruh kolom barang CEISA ikut dicari (teksCariBarang):
-   orang gudang menelusuri kiriman lewat kode barang, tipe, ukuran, atau
-   nomor cetakan (Spesifikasi Lain), bukan cuma uraiannya. Nomor mobilnya
-   ikut: dengan atau tanpa spasi ("B9123KXT" = "B 9123 KXT", getFiltered). */
-function teksCariJadwal(s) {
-  return [
-    s.party,
-    s.docNo,
-    s.noAju,
-    s.invoice,
-    s.masterBL,
-    s.houseBL,
-    s.vessel,
-    s.voyage,
-    s.container,
-    s.seal,
-    s.vehicleNo,
-    s.forwarder,
-    s.forwarderPic,
-    s.origin,
-    s.destination,
-    s.incoterm,
-    s.muatan,
-    s.notes,
-    ...(s.items || []).flatMap((i) => teksCariBarang(i).concat(i.hsCode)),
-  ]
-    .join(" ")
-    .toLowerCase();
-}
-
-/* TEKS CARI DIINGAT SELAMA MENGETIK. Tiap ketukan menyaring SEMUA
-   jadwal, dan merakit teks semua kolom + barangnya (±13ms untuk 1.000
-   jadwal) berulang untuk data yang sama. Ingatannya dibuang setiap kali
-   daftar digambar ulang karena sebab lain (data berubah, ganti buku,
-   simpan form, kabar realtime) -- teks basi tidak pernah dipakai. */
-let teksCariIngat = new WeakMap();
 let renderDariCari = false;
-function teksCariIngatan(s) {
-  let x = teksCariIngat.get(s);
-  if (!x) {
-    x = { hay: teksCariJadwal(s), rapat: null };
-    teksCariIngat.set(s, x);
-  }
-  return x;
-}
-
 // Saringan Jenis Penjualan (buku Export): "" = semua, "ekspor", "lokal"
 function cocokJual(s) {
   const jual = activeMode === "export" ? $("#filterJual").value : "";
   return !jual || jadwalLokal(s) === (jual === "lokal");
 }
 
+// Yang diketik di kotak cari papan (core/cari-jadwal.js); null = kosong
+const kataCariPapan = () => cariKata($("#searchInput").value);
+
 // statusFilter: tab status yang dipilih; "" = semua status (cocokDiTabLain, quick-filters.js)
 function getFiltered(statusFilter = $("#filterStatus").value) {
-  const q = $("#searchInput").value.trim().toLowerCase();
-  const qRapat = tanpaPemisah(q);
+  const kata = kataCariPapan();
   const [dateFrom, dateTo, dateBasis] = papanRentang.ambil();
   return currentList().filter((s) => {
-    /* Nomor B/L, kontainer, dan HS Code kerap ditulis dengan tanda
-       pisah yang berbeda-beda ("PFSX-260480" vs "PFSX260480"), jadi
-       pencarian dicocokkan DUA KALI: apa adanya, dan setelah tanda
-       baca dibuang di kedua sisi. Teksnya hanya dirakit kalau memang
-       ada yang dicari. */
-    let matchQ = true;
-    if (q) {
-      const c = teksCariIngatan(s);
-      if (!c.hay.includes(q)) {
-        if (c.rapat == null) c.rapat = tanpaPemisah(c.hay);
-        matchQ = c.rapat.includes(qRapat);
-      }
-    }
+    const matchQ = !kata || cariCocok(s, kata);
     const matchStatus = cocokSaringanStatus(s, statusFilter);
 
     /* Rentang tanggal. Perbandingan memakai teks ISO (yyyy-mm-dd), yang
@@ -382,36 +315,47 @@ function pulihkanPenandaGulir(penanda) {
   if (geser) window.scrollBy({ top: geser, behavior: "instant" });
 }
 
-/* POSISI DAFTAR SEBELUM FORM JADWAL DIBUKA.
-
-   Form jadwal adalah halaman tersendiri (#/new, #/edit/<id>) yang dibuka
-   dari atas. Kembali ke daftar -- sesudah Simpan maupun Batal -- tampilan
-   dikembalikan ke posisi gulir SEBELUM form dibuka, bukan mengejar kartu
-   yang diubah: urutannya bisa berubah (ETD / ETA / Estimated Delivery
-   baru), tapi yang sedang dilihat pengguna tetap di tempatnya. Tinggi
-   tiap kartu diwariskan seperti render biasa (wariskanTinggiKartu),
-   supaya kartu di atas layar yang belum tergambar tidak menggesernya. */
-let posisiDaftarSebelumForm = null;
+/* POSISI DAFTAR SAAT DITINGGALKAN, dipulihkan saat pengguna kembali
+   (ui/jejak.js) -- sesudah form jadwal disimpan / dibatalkan, atau dari
+   halaman lain. Yang dituju posisi gulirnya, bukan kartu yang diubah:
+   urutannya bisa berubah (ETD / ETA / Estimated Delivery baru), tapi yang
+   sedang dilihat pengguna tetap di tempatnya. Tinggi tiap kartu diwariskan
+   seperti render biasa (wariskanTinggiKartu), supaya kartu di atas layar
+   yang belum tergambar tidak menggesernya. */
 function catatPosisiDaftar() {
-  if ($("#viewList").classList.contains("d-none")) return;
   /* Belum digulir: kembali ke puncak, tidak ada kartu di atas layar yang
-     tingginya perlu diwariskan. Membaca tinggi kartu di sini memaksa
-     seluruh halaman ditata (±20ms, mis. membuka tautan #/edit/<id>
-     langsung). */
-  if (!halamanTergulir) {
-    posisiDaftarSebelumForm = { y: 0, tinggi: new Map() };
-    return;
-  }
+     tingginya perlu diwariskan -- membacanya memaksa seluruh halaman
+     ditata (±20ms). */
   const tinggi = new Map();
+  if (!halamanTergulir) return { y: 0, tinggi };
   cardContainer.querySelectorAll(":scope > .ship-card").forEach((k) => tinggi.set(k.dataset.id, k.getBoundingClientRect().height));
-  posisiDaftarSebelumForm = { y: window.scrollY, tinggi };
+  return { y: window.scrollY, tinggi };
 }
-function pulihkanPosisiDaftar() {
-  const p = posisiDaftarSebelumForm;
-  posisiDaftarSebelumForm = null;
-  if (!p) return;
-  wariskanTinggiKartu(p);
-  window.scrollTo({ top: p.y, left: 0, behavior: "instant" });
+function pulihkanPosisiDaftar(posisi) {
+  wariskanTinggiKartu(posisi);
+  window.scrollTo({ top: posisi.y, left: 0, behavior: "instant" });
+}
+
+/* Buku, pencarian, saringan & halaman papan -- diingat ui/jejak.js, dan
+   dipasang lagi bila sementara itu diubah halaman lain (mis. tautan
+   Ringkasan ke papan yang tersaring). Digambar router() sesudahnya. */
+function papanKeadaan() {
+  return {
+    mode: activeMode, cari: $("#searchInput").value, status: $("#filterStatus").value, jual: $("#filterJual").value,
+    rentang: papanRentang.ambil(), tindakan: onlyNeedsAction, dobel: onlyInvoiceDobel, hal: currentPage,
+  };
+}
+function papanPulihkan(k) {
+  if (JSON.stringify(k) === JSON.stringify(papanKeadaan())) return;
+  if (k.mode !== activeMode) switchMode(k.mode);
+  $("#searchInput").value = k.cari;
+  $("#filterStatus").value = k.status;
+  $("#filterJual").value = k.jual;
+  papanRentang.setel(...k.rentang);
+  onlyNeedsAction = k.tindakan;
+  onlyInvoiceDobel = k.dobel;
+  currentPage = k.hal;
+  syncSearchClear();
 }
 
 /* FOKUS IKUT BERTAHAN.
@@ -489,7 +433,7 @@ function berlayarkanPapan() {
 
 function render() {
   if (!renderDariCari) {
-    teksCariIngat = new WeakMap();
+    cariLupakan();
     lupakanInvoiceDobel();
   }
   renderDariCari = false;
@@ -672,6 +616,7 @@ $("#paginationBar").addEventListener("change", (e) => {
 /* updateStats() sekarang tinggal di js/features/quick-filters.js — */
 
 let filterStatusPernahDisetel = false;
+const judulPapan = (mode) => (mode === "export" ? tt("Jadwal Export", "Export Schedule") : tt("Jadwal Import", "Import Schedule"));
 function applyModeLabels() {
   const lbl = ML();
   document.body.classList.toggle("mode-export", activeMode === "export");
@@ -692,8 +637,7 @@ function applyModeLabels() {
     `<option value="${FILTER_BERJALAN}">${tt("Berjalan", "In Progress")}</option>` +
     statusOptionsHtml(activeMode, "").replace(/ selected/g, "");
   // Judul papan ("Jadwal Import" / "Jadwal Export") & label tab Arrived/Delivered
-  const judulPapan = $("#papanJudul");
-  if (judulPapan) judulPapan.textContent = activeMode === "export" ? tt("Jadwal Export", "Export Schedule") : tt("Jadwal Import", "Import Schedule");
+  $("#papanJudul").textContent = judulPapan(activeMode);
   const tabTiba = document.querySelector('[data-status-tab="arrived"] .status-tab-label');
   if (tabTiba) tabTiba.textContent = statusLabel("arrived", activeMode);
   /* Pilihan yang sedang aktif dikembalikan setelah daftarnya diisi
@@ -788,7 +732,7 @@ const SAKELAR_BUKU_AMBANG = 1020;
 function aturSakelarBukuPapan(lebarPapan) {
   const sakelar = document.getElementById("sakelarBuku");
   const baris = document.querySelector("#papan .controlbar-row--bottom");
-  const judul = document.getElementById("papanJudul");
+  const judul = document.querySelector("#viewList .judul-halaman");
   const alat = document.querySelector("#papan .papan-alat");
   if (!sakelar || !baris || !judul || !alat || !(lebarPapan > 0)) return;
   const diPapan = lebarPapan >= SAKELAR_BUKU_AMBANG;

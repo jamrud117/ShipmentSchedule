@@ -94,7 +94,7 @@ const DN_LABEL_FIELD = {
   get amount() { return tt("Nilai", "Amount"); },
   get currency() { return tt("Mata Uang", "Currency"); },
   get incoterm() { return "Incoterms"; },
-  get beratKg() { return tt("Berat (kg)", "Weight (kg)"); }, // kotor; udara: berat tagih
+  get beratKg() { return tt("Berat Kotor (kg)", "Gross Weight (kg)"); }, // udara: CW (dndLabelIsian)
   get volumeCbm() { return "Volume (CBM)"; },
   get storageHari() { return tt("Storage (hari)", "Storage (days)"); },
   get purpose() { return tt("Keperluan", "Purpose"); },
@@ -395,8 +395,8 @@ const DN_DETAIL_TERPAKAI = new Set([
   "expenseType", "transactionType", "poSeri",
   // tampil bersama PO No. (nomor & tanggalnya berpasangan)
   "poDate", "poNoExtra", "poDateExtra",
-  // mobil kedua dst. & sopir tiap mobil tampil bersama Kendaraan & Sopir (vehicle-list.js)
-  "vehicleExtra", "driverExtra", "receivedBy",
+  // mobil kedua dst., sopir & barang tiap mobil tampil bersama Kendaraan & Sopir (vehicle-list.js, do-muatan.js)
+  "vehicleExtra", "driverExtra", "receivedBy", "vehicleItems",
   // penanda internal: moda kiriman surat, isian moda yang sudah dihapus
   "moda", "transportMode",
   // PO & PR: daftar PO diubah sendiri (tampil sebagai keterangan tabelnya), id PR tertaut (tampil: prNomor)
@@ -470,10 +470,12 @@ function dndDaftarPo(p) {
 /* Nomor mobil -- yang pertama dan yang tambahan, satu butir per mobil.
    Disaring sjDaftarKendaraan (surat-jalan-print.js), aturan yang sama
    dengan cetakan surat jalannya. */
-// Satu butir per mobil: "B 1234 XY · Budi" (nomor · sopirnya)
+// Satu butir per mobil: "B 1234 XY · Budi  Barang 1-6" (nomor · sopirnya, yang dibawanya)
 function dndDaftarKendaraan(p) {
   return sjDaftarMobil(p)
-    .map((m) => `<span class="dnd-butir">${escapeHtml([m.nopol || "—", m.sopir].filter(Boolean).join(" · "))}</span>`)
+    .map((m) => `<span class="dnd-butir">${escapeHtml([m.nopol || "—", m.sopir].filter(Boolean).join(" · "))}${
+      m.muat ? ` <span class="dnd-redup">${escapeHtml(tt(`Barang ${m.muat}`, `Items ${m.muat}`))}</span>` : ""
+    }</span>`)
     .join("");
 }
 
@@ -619,6 +621,7 @@ function dndLabelIsian(butir, r) {
   // Vendor berekening (JNE): isian No. Invoice-nya nomor rekening tujuan bayar
   if (butir.k === "invoiceNo" && typeof fundInvoiceBolehSama === "function" && fundInvoiceBolehSama((r.payload || {}).payee))
     return tt("Nomor Rekening", "Account Number");
+  if (butir.k === "beratKg" && /^Air/.test((r.payload || {}).transactionType)) return "CW (kg)";
   return dndLabel(butir.k);
 }
 
@@ -742,7 +745,7 @@ function dndBiayaHtml(r) {
         <td class="dnd-angka">${escapeHtml(polos(nilai[i]))}</td>
         <td class="dnd-tarif">${tarif || (nonPkp ? "PTKP" : "—")}</td>
         <td class="dnd-angka">${escapeHtml(polos(ppn[i]))}${tarif ? `<span class="dnd-tarif-kecil">${tarif}</span>` : ""}</td>
-        <td class="dnd-angka dnd-pph">${escapeHtml(polos(pph[i]))}${tarifPph ? `<span class="dnd-tarif-kecil">${tarifPph}</span>` : ""}</td>
+        <td class="dnd-angka">${escapeHtml(polos(pph[i]))}${tarifPph ? `<span class="dnd-tarif-kecil">${tarifPph}</span>` : ""}</td>
       </tr>`;
     };
     /* Beberapa dokumen: pos tampil di bawah judul dokumennya -- sama
@@ -771,7 +774,7 @@ function dndBiayaHtml(r) {
             <th class="dnd-angka">${escapeHtml(tt("Nilai", "Amount"))} ${satuan}</th>
             <th class="dnd-tarif">PPN</th>
             <th class="dnd-angka">PPN ${satuan}</th>
-            <th class="dnd-angka dnd-pph">PPH ${satuan}</th>
+            <th class="dnd-angka">PPH ${satuan}</th>
           </tr></thead>
           <tbody>${badan}</tbody>
         </table>

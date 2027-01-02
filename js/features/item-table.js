@@ -543,7 +543,7 @@ function renderItemTable() {
                list="packageUnitList" placeholder="${idx === 0 ? "BOX" : tt("↳ ikut", "↳ same")}"
                class="${idx > 0 && !(it.packing || "").trim() ? "is-ikut" : ""}">
       </td>
-      <td data-k="cbm" class="cbm-col${activeMode === "import" ? " d-none" : ""}" data-label="CBM (m³)">
+      <td data-k="cbm" class="${activeMode === "import" ? " d-none" : ""}" data-label="CBM (m³)">
         <input type="text" class="cbm-readonly" readonly value="${computeItemCbm(it)}" aria-label="CBM (m³)">
       </td>
       <td class="subtotal-col" data-k="subtotal" data-label="${escapeAttr(judulHargaBarang("f.subtotal.usd"))}"><input type="text" class="subtotal" readonly value="${fmtMata(parseLooseNumber(it.qty) * parseLooseNumber(it.harga), mataForm())}" aria-label="${escapeAttr(judulHargaBarang("f.subtotal.usd"))}"></td>

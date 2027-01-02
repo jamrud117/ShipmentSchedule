@@ -26,7 +26,7 @@
    terpotong di tengah.
 ================================================================== */
 
-const PD_EDISI = ["Edisi Desember 2026", "December 2026 Edition"];
+const PD_EDISI = ["Edisi Januari 2027", "January 2027 Edition"];
 const PD_SUDUT = ["", " pd-tanda--ka", " pd-tanda--kiba", " pd-tanda--kaba"]; // sudut nomor penanda (potret.js)
 const PD_HASIL_MAKS = 24;
 
@@ -86,7 +86,7 @@ function pdTabelPeran() {
   const halaman = ["overview", "schedule", "docnum", "checker", "banding", "hscode", "master", "masterlist", "accounts"];
   return `<table class="pd-tabel"><thead><tr><th scope="col">${escapeHtml(tt("Peran", "Role"))}</th><th scope="col">${escapeHtml(tt("Halaman yang Terbuka", "Pages They Can Open"))}</th><th scope="col">${escapeHtml(tt("Yang Bisa Dilakukan", "What They Can Do"))}</th></tr></thead><tbody>${PD_PERAN.map((p) => {
     const a = PERAN[p];
-    return `<tr${p === peranSaya() ? ' class="is-saya"' : ""}><th scope="row">${escapeHtml(a.label)}${p === peranSaya() ? ` <span class="pd-saya">${escapeHtml(tt("Peran Anda", "Your Role"))}</span>` : ""}</th>
+    return `<tr><th scope="row">${escapeHtml(a.label)}${p === peranSaya() ? ` <span class="pd-saya">${escapeHtml(tt("Peran Anda", "Your Role"))}</span>` : ""}</th>
       <td>${escapeHtml(a.halaman ? pdSusunKata(halaman.filter((h) => a.halaman.includes(h)).map(nama)) : tt("Semua halaman", "Every page"))}</td>
       <td>${escapeHtml(a.ket.charAt(0).toUpperCase() + a.ket.slice(1))}</td></tr>`;
   }).join("")}</tbody></table>`;
@@ -99,6 +99,7 @@ function pdTabelPintasan() {
     [[["/"]], tt("Ke kotak cari di papan Jadwal dan di manual ini", "Go to the search box on the Schedule board and in this manual")],
     [[["N"]], tt("Tambah jadwal", "Add a schedule")],
     [[["Ctrl", "S"]], tt("Simpan form atau kotak isian yang sedang dibuka", "Save the form or dialog that is open")],
+    [[["Alt", "←"]], tt("Kembali ke halaman sebelumnya, di posisi terakhirnya", "Back to the previous page, where you left it")],
     [[["Alt", "PgDn"], ["Alt", "PgUp"]], tt("Tab berikutnya atau sebelumnya", "Next or previous tab")],
     [[["Ctrl", "H"]], tt("Buka atau tutup riwayat di Nomor Dokumen", "Open or close the history in Document Numbers")],
     [[["Ctrl", "D"]], tt("Salin isi kotak ke baris di bawahnya", "Copy a box to the rows below")],
@@ -167,7 +168,7 @@ const pdCetakHtml = (kelas) =>
 const pdSampulHtml = () => `<div class="container pd-sampul-bungkus"><header class="pd-sampul">
     ${pdPetaHtml()}
     <div class="pd-sampul-isi">
-      <p class="pd-edisi">${escapeHtml(pdT(PD_EDISI))}</p>
+      <div class="judul-halaman">${mundurHtml()}<p class="pd-edisi">${escapeHtml(pdT(PD_EDISI))}</p></div>
       <h1>User Manual</h1>
       <p class="pd-sampul-ket">${escapeHtml(tt("Cara memakai setiap halaman, langkah demi langkah, lengkap dengan gambarnya.", "How to use every page, step by step, with pictures."))}</p>
       ${pdCariHtml()}
@@ -191,7 +192,7 @@ const pdDaftarIsiHtml = () => `<h2 class="pd-daftar-kepala" id="pdDaftarIsi">${e
 /* ---------- membaca satu bab ---------- */
 
 const pdKepalaHtml = () => `<header class="board"><div class="container board-inner"><div class="board-head">
-    <div><h1 class="board-title"><a href="#/panduan">User Manual</a></h1><div class="board-sub">${escapeHtml(pdT(PD_EDISI))}</div></div>
+    <div><div class="judul-halaman">${mundurHtml()}<h1 class="board-title"><a href="#/panduan">User Manual</a></h1></div><div class="board-sub">${escapeHtml(pdT(PD_EDISI))}</div></div>
     <div class="pd-kepala-aksi">${pdCariHtml()}${pdCetakHtml("btn-quiet")}</div>
   </div></div></header>`;
 
@@ -285,6 +286,7 @@ function pdGambarIsi() {
 function renderPanduan() {
   const wadah = $("#viewPanduan");
   wadah.innerHTML = `${pdNomorBabIni() < 0 ? pdSampulHtml() : pdKepalaHtml()}<main class="container page-main" id="pdIsi"></main>`;
+  jejakTombol(); // tombol kembali di kepala yang baru digambar
   pdGambarIsi();
 }
 

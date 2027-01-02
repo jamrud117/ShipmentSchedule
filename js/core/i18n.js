@@ -166,7 +166,7 @@ const I18N = {
     "m.peran.sendiri.tidak.bisa.diubah.dari.halaman.i": "Peran sendiri tidak bisa diubah dari halaman ini.",
     "m.perubahan.tersimpan": "Perubahan tersimpan.",
     "m.pilih.file.excel.dulu": "Pilih berkas Excel dulu.",
-    "m.pintasan.ctrl.k.cari.cepat.pencarian.n.jadwal.": "Pintasan: Ctrl+K cari cepat · / pencarian · N jadwal baru · Ctrl+S simpan · T kembali ke atas · Ctrl/Alt+PgUp/PgDn pindah tab · Ctrl+H riwayat No. Dokumen",
+    "m.pintasan.ctrl.k.cari.cepat.pencarian.n.jadwal.": "Pintasan: Ctrl+K cari cepat · / pencarian · N jadwal baru · Ctrl+S simpan · Alt+← halaman sebelumnya · T kembali ke atas · Ctrl/Alt+PgUp/PgDn pindah tab · Ctrl+H riwayat No. Dokumen",
     "m.sesi.berakhir.karena.tidak.ada.aktivitas": "Anda keluar otomatis karena tidak ada aktivitas.",
     "m.sesi.dilanjutkan": "Anda tetap masuk.",
     "m.tidak.ada.barang.untuk.disalin": "Tidak ada barang untuk disalin.",
@@ -332,7 +332,6 @@ const I18N = {
     "ph.kurs.ndpbm": "Kurs NDPBM",
     "ti.eta.dihitung.mesin.dari.etd.lama.transit": "ETA dihitung otomatis: ETD + lama perjalanan",
     "ti.kembali.ke.atas": "Kembali ke Atas",
-    "ti.kembali.ke.daftar": "Kembali ke Daftar",
     "ti.nomor.urut.barang.mengikuti.urutan.baris": "Nomor urut barang, mengikuti urutan baris",
     "ti.pengiriman.berikutnya": "Pengiriman Berikutnya (→)",
     "ti.pengiriman.sebelumnya": "Pengiriman Sebelumnya (←)",
@@ -700,7 +699,7 @@ const I18N = {
     "m.peran.sendiri.tidak.bisa.diubah.dari.halaman.i": "You cannot change your own role from this page.",
     "m.perubahan.tersimpan": "Changes saved.",
     "m.pilih.file.excel.dulu": "Choose an Excel file first.",
-    "m.pintasan.ctrl.k.cari.cepat.pencarian.n.jadwal.": "Shortcuts: Ctrl+K quick search · / search · N new schedule · Ctrl+S save · T back to top · Ctrl/Alt+PgUp/PgDn switch tabs · Ctrl+H Doc. Number history",
+    "m.pintasan.ctrl.k.cari.cepat.pencarian.n.jadwal.": "Shortcuts: Ctrl+K quick search · / search · N new schedule · Ctrl+S save · Alt+← previous page · T back to top · Ctrl/Alt+PgUp/PgDn switch tabs · Ctrl+H Doc. Number history",
     "m.sesi.berakhir.karena.tidak.ada.aktivitas": "You were signed out because there was no activity.",
     "m.sesi.dilanjutkan": "You are still signed in.",
     "m.tidak.ada.barang.untuk.disalin": "There are no items to copy.",
@@ -868,7 +867,6 @@ const I18N = {
     "ph.kurs.ndpbm": "NDPBM rate",
     "ti.eta.dihitung.mesin.dari.etd.lama.transit": "ETA calculated: ETD + transit time",
     "ti.kembali.ke.atas": "Back to Top",
-    "ti.kembali.ke.daftar": "Back to the List",
     "ti.nomor.urut.barang.mengikuti.urutan.baris": "Item sequence number, following the row order",
     "ti.pengiriman.berikutnya": "Next Shipment (→)",
     "ti.pengiriman.sebelumnya": "Previous Shipment (←)",
@@ -1230,6 +1228,8 @@ function setLang(kode) {
   if (typeof applyModeLabels === "function") applyModeLabels();
   // Tombol Ciutkan / Lebarkan menu di kaki sidebar ditulis dari JS
   if (typeof sbTerapkanLebar === "function") sbTerapkanLebar();
+  // Tombol kembali di depan judul halaman: nama halaman tujuannya
+  if (typeof jejakTombol === "function") jejakTombol();
   /* Label form per buku (No. SPPB/No. PEB, Tanggal In Factory/Tanggal
      Stuffing, ...) ditulis ulang SEBELUM label moda di bawah: yang di
      bawah menyesuaikan sebagian darinya lagi untuk kiriman udara. */
@@ -1300,7 +1300,9 @@ function setLang(kode) {
   if (typeof fundDocNoGambar === "function") fundDocNoGambar();
   // Kotak "Aturan No. Invoice" di sampingnya: jumlah vendor & keterangan tombolnya juga dirakit JS
   if (typeof fundInvoiceGambar === "function") fundInvoiceGambar();
+  // Surat Jalan: barang yang diketik, nama kotak & pembagian barang tiap mobil
   if (typeof renderDoLines === "function") renderDoLines();
+  if (typeof kendaraanRapikan === "function") kendaraanRapikan();
   // Surat bea cukai: daftar invoice, barang & lampiran foto (surat-bc.js)
   if (typeof suratGambarDaftar === "function") suratGambarDaftar();
   /* Label ber-moda & ber-jenis di form Surat (MAWB/MBL, Flight/Sail,

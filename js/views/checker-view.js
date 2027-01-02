@@ -244,7 +244,7 @@ function cekGabungCipl(daftar) {
   const [a] = daftar;
   const jumlah = (k) => (daftar.every((c) => c[k] != null && isFinite(Number(c[k]))) ? roundNum(daftar.reduce((n, c) => n + Number(c[k]), 0), 4) : null);
   let no = 0;
-  const items = [].concat(...daftar.map((c) => (c.items || []).map((it) => Object.assign({}, it, { no: String(++no), _invoice: c.invoice_no }))));
+  const items = [].concat(...daftar.map((c) => (c.items || []).map((it) => Object.assign({}, it, { no: String(++no) }))));
   const satuan = [...new Set(daftar.map((c) => String(c.package_unit || "").trim().toUpperCase()).filter(Boolean))];
   const hasil = Object.assign({}, a, {
     invoice_no: daftar.map((c) => c.invoice_no).filter(Boolean).join(", "),
@@ -3002,7 +3002,6 @@ function cekTerapkanWajib(checks, isPeb, adaJadwal) {
       Object.assign(x, {
         status: "INFO",
         severity: "INFO",
-        bukanWajib: true,
         expected_note: [x.expected_note, tt(`Tidak wajib untuk ${dok}, jadi hanya informasi.`, `Not required for ${dok}, so for information only.`)].filter(Boolean).join(" "),
       });
       return;
@@ -3833,7 +3832,8 @@ function cekMulaiUlang() {
   renderChecker();
 }
 
-function showCheckerView() {
+function showCheckerView(lalu) {
+  if (lalu && lalu.tab !== cdvKeadaan.tab) cdvPilihTab(lalu.tab);
   showPage("checker");
   window.scrollTo(0, 0);
   /* Data pendukung dimuat ulang tiap halaman dibuka: HS Code yang baru
@@ -3968,7 +3968,7 @@ function showCheckerView() {
     if (el.dataset.cekLetak != null) {
       const s = cekJadwal("pabean");
       const letak = cekLetakTerpasang[Number(el.dataset.cekLetak)];
-      if (s && letak && typeof bukaIsianJadwal === "function") bukaIsianJadwal(s.id, letak, { kembali: "#/cek" });
+      if (s && letak && typeof bukaIsianJadwal === "function") bukaIsianJadwal(s.id, letak);
       return;
     }
     if (el.dataset.cekSimpanHs != null) return void cekSimpanHs(Number(el.dataset.cekSimpanHs));

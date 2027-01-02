@@ -369,7 +369,7 @@ function lbrGambar() {
     return;
   }
   badan.innerHTML = `
-    <div class="dr-grid lbr-grid">
+    <div class="dr-grid">
       <section class="dr-pratinjau" aria-label="${escapeAttr(tt("Gambar laporan", "Report image"))}">
         <div class="dr-pratinjau-alat">
           <span class="dr-berkas"><i class="bi bi-file-earmark-image" aria-hidden="true"></i> ${escapeHtml(x.berkas)}${x.dari > 1 ? ` · ${tt("hal.", "p.")} ${x.hal}` : ""}</span>

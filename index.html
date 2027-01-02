@@ -409,6 +409,7 @@
       >
         <svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-menu"></use></svg>
       </button>
+      <button type="button" class="btn-back" data-mundur hidden><i class="bi bi-arrow-left" aria-hidden="true"></i></button>
       <a class="brand" href="#/" aria-label="EXIM DDI, ke halaman awal" data-en-aria="EXIM DDI, go to the home page">
         <svg class="brand-mark" viewBox="0 0 24 24" aria-hidden="true">
           <rect x="11.1" y="2" width="1.8" height="5.4" rx="0.6" fill="#c79a3e" />
@@ -1345,7 +1346,7 @@
         </div>
 
         <section class="panel mst-panel-daftar" id="mstPanelDaftar">
-          <div class="panel-head hs-bar mst-bar">
+          <div class="panel-head hs-bar">
             <div class="hs-bar-judul">
               <h2>
                 <svg class="ic" aria-hidden="true" focusable="false"><use href="#ik-masterlist"></use></svg>
@@ -1512,7 +1513,7 @@
             <!-- FREIGHT + INSURANCE PER BARANG (cekBagiRata, views/checker-view.js): hanya nilai
                  pemeriksaan; bagian tiap barang sebanding nilainya (cara CEISA); PIB ditambah,
                  PEB dikurangi; rumusnya di #cekBagiHitung -->
-            <fieldset class="cek-bl cek-bagi">
+            <fieldset class="cek-bl">
               <legend><span>Freight + Insurance</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="&lt;b&gt;Apply&lt;/b&gt; splits Freight and Insurance over the items by value, the same way CEISA does."><b>Terapkan</b> membagi Freight dan Insurance ke tiap barang menurut nilainya, sama seperti CEISA.</span><span class="ck-daftar"><span class="ck-butir" data-en="Each item’s share = (Freight + Insurance) × item value ÷ total item value.">Bagian tiap barang = (Freight + Insurance) × nilai barang ÷ total nilai barang.</span><span class="ck-butir" data-en="&lt;b&gt;PIB&lt;/b&gt;: the share is added to the item value, then compared with the CIF."><b>PIB</b>: bagiannya ditambahkan ke nilai barang, lalu dibandingkan dengan CIF.</span><span class="ck-butir" data-en="&lt;b&gt;PEB&lt;/b&gt;: the share is taken off the item value, then compared with the FOB."><b>PEB</b>: bagiannya dikurangkan dari nilai barang, lalu dibandingkan dengan FOB.</span><span class="ck-butir" data-en="If the draft already splits them and the shares add up, the draft’s split is used.">Kalau draft sudah membaginya sendiri dan jumlahnya cocok, pembagian di draft yang dipakai.</span><span class="ck-butir" data-en="Freight and Insurance come from the linked schedule, or from the draft when there is none.">Freight dan Insurance diambil dari jadwal terkait. Tanpa jadwal, diambil dari draft.</span></span><span class="ck-catatan" data-en="Only the check changes. Prices in the schedule stay as they are.">Yang berubah hanya hasil pemeriksaannya. Harga barang di jadwal tetap.</span></span></span></legend>
               <div class="cek-bagi-baris">
                 <div class="cek-bl-isian cek-bagi-pilih">
@@ -1876,7 +1877,7 @@
       </main>
     </div>
 
-    <div id="viewDocNum" class="page-docnum d-none">
+    <div id="viewDocNum" class="d-none">
       <header class="board">
         <div class="container board-inner">
           <div class="board-head">
@@ -1918,7 +1919,7 @@
                 <h6 class="visually-hidden" data-i18n="u.permintaan.nomor.invoice">
                   Permintaan Nomor Invoice
                 </h6>
-                <div class="docnum-subtabs inv-jual" role="group" aria-label="Jenis penjualan" data-en-aria="Sales type">
+                <div class="docnum-subtabs" role="group" aria-label="Jenis penjualan" data-en-aria="Sales type">
                   <button type="button" class="docnum-subtab active" data-inv-jual="Export" aria-pressed="true" data-en="Export Invoice">Invoice Export</button>
                   <button type="button" class="docnum-subtab" data-inv-jual="Lokal" aria-pressed="false" data-en="Local Sale Invoice">Invoice Local Sale</button>
                 </div>
@@ -2194,7 +2195,7 @@
                       />
                       <input
                         type="date"
-                        class="form-control po-tgl"
+                        class="form-control"
                         data-dn="poDate"
                         aria-label="Tanggal PO"
                         data-en-aria="PO date"
@@ -2390,7 +2391,7 @@
                       title="Kembali ke warna contoh (#F2DCDB)" data-en-title="Back to the sample colour (#F2DCDB)"><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> <span data-en="Default">Bawaan</span></button>
                   </div>
                 </div>
-                <div class="s12 cipl-saklar" data-enter-lewati>
+                <div class="s12" data-enter-lewati>
                   <div class="cipl-saklar-kepala"><span class="form-label" id="ciplSaklarJudul" data-en="Printed With the CIPL">Ikut Dicetak Bersama CIPL</span><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="All of these are On to start with. Turn off what this invoice doesn’t need.">Semuanya On dari awal. Matikan yang tidak diperlukan invoice ini.</span><span class="ck-daftar"><span class="ck-butir" data-en="&lt;b&gt;Company Stamp&lt;/b&gt;: placed on the CI, PL and SI signatures. The CI and PL only get it when the signing company is PT. DYNAMIC DESIGN INDONESIA."><b>Stempel Perusahaan</b>: dipasang di tanda tangan CI, PL, dan SI. Di CI dan PL hanya kalau nama PT di tanda tangannya PT. DYNAMIC DESIGN INDONESIA.</span><span class="ck-butir" data-en="&lt;b&gt;Name Plate&lt;/b&gt;: printed once its weights are filled in on the Name Plate page."><b>Name Plate</b>: tercetak setelah beratnya diisi di halaman Name Plate.</span><span class="ck-butir" data-en="&lt;b&gt;Name Plate 2&lt;/b&gt;: carton labels from the schedule, printed even when no weights are filled in."><b>Name Plate 2</b>: label karton dari jadwalnya, tetap tercetak walau beratnya belum diisi.</span><span class="ck-butir" data-en="&lt;b&gt;Shipping Instruction&lt;/b&gt;: printed last."><b>Shipping Instruction</b>: tercetak di urutan terakhir.</span><span class="ck-butir" data-en="&lt;b&gt;Other References&lt;/b&gt;: the Banker and Account No. box on the Commercial Invoice, printed when filled in."><b>Other References</b>: kotak Banker dan Account No. di Commercial Invoice, tercetak kalau diisi.</span></span></span></span></div>
                   <div class="cipl-saklar-daftar" role="group" aria-labelledby="ciplSaklarJudul">
                     <!-- Bawaan On semua; penjelasannya di tanda tanya di atas (23 Des 2026). Contoh kecil
@@ -2534,7 +2535,7 @@
                        for="dnShipmentSearch">Jadwal Terkait</label
                     >
                     <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="Choose the schedule so its Invoice No. and item list are printed on the delivery note.">Pilih jadwalnya supaya No. Invoice dan daftar barangnya ikut tercetak di surat jalan.</span><span class="ck-p" data-en="An Export DO uses an Export schedule. A Local or Local Return DO uses a Local Sale schedule.">DO Export memakai jadwal Export. DO Lokal dan Lokal Retur memakai jadwal Local Sale.</span><span class="ck-p" data-en="If only some of the items are returned, pick the schedule first, then press Manual Input. The items are copied, so you only delete the ones not included.">Kalau yang diretur hanya sebagian, pilih jadwalnya dulu, lalu tekan Input Manual. Barangnya tersalin, jadi tinggal hapus yang tidak ikut.</span></span></span>
-                    <button type="button" class="dn-tambah-mini do-ganti" data-do-ganti title="Ketik No. Invoice & daftar barangnya sendiri, tanpa jadwal" data-en-title="Type the Invoice No. &amp; items yourself, without a schedule">
+                    <button type="button" class="dn-tambah-mini" data-do-ganti title="Ketik No. Invoice & daftar barangnya sendiri, tanpa jadwal" data-en-title="Type the Invoice No. &amp; items yourself, without a schedule">
                       <i class="bi bi-pencil" aria-hidden="true"></i>
                       <span data-en="Manual Input">Input Manual</span>
                     </button>
@@ -2586,7 +2587,9 @@
                      PPIC, di bagian tanda tangan). Baris pertama memakai kunci
                      lama (vehicle + receivedBy), supaya pengajuan lama tetap
                      terbaca; baris berikutnya vehicleExtra + driverExtra
-                     (js/features/vehicle-list.js). Surat jalannya dicetak SATU
+                     (js/features/vehicle-list.js). Dua mobil ke atas: kotak
+                     ketiga = nomor barang yang dibawanya, dengan daftarnya di
+                     bawah (#doMuatan, do-muatan.js). Surat jalannya dicetak SATU
                      PER SOPIR -- lembar yang sama (semua barang & semua nopol),
                      hanya "Diterima oleh"-nya sopir itu (pilihan Sopir 1 |
                      Sopir 2 di kotak cetak, tiga ke atas penomoran). Tombol
@@ -2598,6 +2601,7 @@
                     >
                     <div class="fl-head">
                       <label class="form-label" for="dn-do-receivedBy" data-en="Driver">Sopir</label>
+                      <label class="form-label" for="dn-do-muat" data-en="Items">Barang</label>
                       <button
                         type="button"
                         class="dn-tambah-mini"
@@ -2629,8 +2633,34 @@
                         placeholder="Nama sopir"
                         data-en-ph="Driver name"
                       />
+                      <label class="veh-muat">
+                        <span data-en="Items">Barang</span>
+                        <input type="text" class="form-control" id="dn-do-muat" data-veh-muat data-sendiri autocomplete="off" spellcheck="false" placeholder="mis. 1-6" data-en-ph="e.g. 1-6" disabled />
+                      </label>
                     </div>
                   </div>
+                </div>
+                <!-- PEMBAGIAN BARANG PER MOBIL (do-muatan.js): tampil begitu ada dua
+                     mobil; saat Input Manual pindah ke bawah daftar barangnya -->
+                <div class="s12 do-muatan" id="doMuatan" hidden>
+                  <div class="form-subhead dn-subhead-aksi">
+                    <span><span data-en="Items per Vehicle">Pembagian Barang</span>
+                      <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="Type the item numbers each vehicle carries, e.g. &lt;b&gt;1-6&lt;/b&gt; or &lt;b&gt;1, 3, 5&lt;/b&gt;.">Tulis nomor barang yang dibawa tiap mobil, misalnya <b>1-6</b> atau <b>1, 3, 5</b>.</span><span class="ck-p" data-en="Vehicles you have not filled in get the remaining items, split evenly.">Mobil yang belum Anda isi mendapat sisa barangnya, dibagi rata.</span><span class="ck-p" data-en="On the delivery note, each vehicle number is printed right beside the items it carries.">Di surat jalan, nomor mobilnya tercetak tepat di samping barang yang dibawanya.</span></span></span>
+                    </span>
+                    <span id="doMuatanJumlah"></span>
+                  </div>
+                  <table class="do-muatan-tabel" data-tanpa-judul>
+                    <thead class="visually-hidden">
+                      <tr>
+                        <th scope="col">No.</th>
+                        <th scope="col" data-en="Item Name">Nama Barang</th>
+                        <th scope="col">Qty</th>
+                        <th scope="col" data-en="Vehicle">Mobil</th>
+                      </tr>
+                    </thead>
+                    <tbody id="doMuatanIsi"></tbody>
+                  </table>
+                  <div class="do-muatan-pesan" id="doMuatanPesan" role="status" data-tanpa-judul></div>
                 </div>
                 <div class="dn-total" data-dn-when="Lokal|Retur">
                   <label class="form-label" data-en="Total Packages" for="dn-do-totalNote">Total Kemasan</label>
@@ -2665,7 +2695,7 @@
                      sebelumnya (#dnTtdList, sjIsiSaranTtd). "Simpan penanda
                      tangan" menjadikan nama yang terisi bawaan surat jalan
                      baru (ttd-bawaan.js). -->
-                <div class="s12 dn-ttd" data-dn-when="Export" data-ttd-bawaan="do">
+                <div class="s12 dn-ttd" data-dn-when="Export">
                   <div class="form-subhead dn-subhead-aksi">
                     <span data-en="Delivery note signatures">Tanda tangan surat jalan</span>
                     <button type="button" class="dn-tambah-mini ttd-simpan" data-ttd-simpan="do">
@@ -3029,21 +3059,22 @@
                 </div>
                 <!-- UKURAN KIRIMAN: yang membuat harga vendor bisa dibandingkan
                      per kg / per CBM di Banding Quotation (banding-quotation.js).
-                     Terisi dari invoice yang dibaca; kosong = ukuran jadwal
-                     ber-BL/AWB sama (disebut di kotaknya), storage-nya
-                     perkiraan (bqSimpanJadwal). "Lainnya" juga:
-                     debit note co-load + storage. Beberapa BL/AWB: "0.494/2.853", urut
-                     seperti BL/AWB-nya. Trucking ongkosnya per rit: tanpa
-                     isian ini, tipe mobil & ritnya di tiap baris Rincian Biaya
-                     (fund-lines.js fundSelaraskanIsianAwb, selMobilHtml). -->
-                <div class="s12 dn-ukuran" id="fundUkuran" data-dn-when="!Billing|Billing SPTNP|Tax Advance">
+                     Yang tampil dasar ongkosnya (udara CW, laut CBM) dan lama
+                     storage; di export Storage hanya bila ikut ditagih
+                     (fund-lines.js fundUkuranTampil). Yang tersembunyi
+                     nonaktif, jadi tidak tersimpan. Terisi dari invoice yang
+                     dibaca; kosong = ukuran jadwal ber-BL/AWB sama (disebut di
+                     kotaknya), storage-nya perkiraan (bqSimpanJadwal).
+                     Beberapa BL/AWB: "0.494/2.853", urut seperti BL/AWB-nya. -->
+                <div class="dn-ukuran" id="fundUkuran">
                   <div>
-                    <div class="fl-head"><label class="form-label" for="dn-fund-beratKg">Berat Kotor (kg)</label>
-                    <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="The weight and volume are used by Compare Quotations for the price per kg and per CBM. Leave them empty to use the schedule’s figures.">Berat dan volume dipakai Banding Quotation untuk harga per kg dan per CBM. Kosongkan untuk memakai angka di jadwalnya.</span></span></span></div>
+                    <div class="fl-head"><label class="form-label" for="dn-fund-beratKg">CW (kg)</label>
+                    <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="&lt;b&gt;Chargeable Weight&lt;/b&gt;: the weight the forwarder bills, printed on the invoice or AWB. Compare Quotations uses it for the price per kg. Leave it empty to use the schedule’s figure."><b>Chargeable Weight</b>: berat yang ditagih forwarder, tertulis di invoice atau AWB. Dipakai Banding Quotation untuk harga per kg. Kosongkan untuk memakai angka di jadwalnya.</span></span></span></div>
                     <input id="dn-fund-beratKg" type="text" class="form-control" data-dn="beratKg" inputmode="decimal" autocomplete="off" />
                   </div>
                   <div>
-                    <label class="form-label" for="dn-fund-volumeCbm">Volume (CBM)</label>
+                    <div class="fl-head"><label class="form-label" for="dn-fund-volumeCbm">Volume (CBM)</label>
+                    <span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="The volume printed on the invoice or B/L. Compare Quotations uses it for the price per CBM. Leave it empty to use the schedule’s figure.">Volume yang tertulis di invoice atau B/L. Dipakai Banding Quotation untuk harga per CBM. Kosongkan untuk memakai angka di jadwalnya.</span></span></span></div>
                     <input id="dn-fund-volumeCbm" type="text" class="form-control" data-dn="volumeCbm" inputmode="decimal" autocomplete="off" />
                   </div>
                   <div>
@@ -3052,7 +3083,7 @@
                     <input id="dn-fund-storageHari" type="text" class="form-control" data-dn="storageHari" inputmode="numeric" autocomplete="off" />
                   </div>
                 </div>
-                <div class="s12">
+                <div class="dn-rincian">
                   <div class="fl-head">
                     <label class="form-label" data-i18n="f.rincian"
                        for="dn-fund-notes">Rincian</label
@@ -3268,7 +3299,7 @@
                      berganti, dan jabatannya pun bisa berbeda antar surat. -->
                 <!-- "Simpan penanda tangan": nama & jabatan di bawah jadi bawaan
                      setiap pengajuan baru (js/features/ttd-bawaan.js). -->
-                <div class="s12" data-ttd-bawaan="fund">
+                <div class="s12">
                   <div class="form-subhead dn-subhead-aksi">
                     <span data-en="Signatories">Penanda Tangan</span>
                     <button type="button" class="dn-tambah-mini ttd-simpan" data-ttd-simpan="fund">
@@ -3649,7 +3680,7 @@
                    PR-nya tersalin ke PO (po-form.js poPilihPr). Ringkasan PR di
                    bawahnya; PR yang sudah dipakai PO lain ditandai. -->
               <div class="fgrid po-taut-kisi">
-              <div class="s12 po-taut" id="poTautPr">
+              <div class="s12 po-taut">
                 <div class="po-taut-kepala">
                   <label class="form-label" data-en="Linked PR" for="dn-po-prId">Linked PR</label><span class="ck"><button type="button" class="ck-tombol" aria-expanded="false" aria-controls="ckPanel" title="Cara kerja" data-en-title="How it works" aria-label="Cara kerja" data-en-aria="How it works"><i class="bi bi-question-lg" aria-hidden="true"></i></button><span class="ck-isi" hidden><span class="ck-p" data-en="Choose an issued PR. Its items and supplier are copied into this PO.">Pilih PR yang sudah terbit. Barang dan supplier-nya disalin ke PO ini.</span></span></span>
                 </div>
@@ -4038,7 +4069,7 @@ Kode Pos: 45193</textarea>
                       <input id="dn-letter-angkutTgl" type="date" class="form-control" data-dn="angkutTgl" />
                     </div>
                   </div>
-                  <div class="sb-polpod" data-dn-when="Certificate of Function and Use of Goods">
+                  <div data-dn-when="Certificate of Function and Use of Goods">
                     <label class="form-label" for="dn-letter-pol">POL / POD</label>
                     <div class="sb-polpod-baris">
                       <input id="dn-letter-pol" type="text" class="form-control" data-dn="pol" autocomplete="off" placeholder="POL" aria-label="POL (Port of Loading)" />
@@ -4477,10 +4508,6 @@ Kode Pos: 45193</textarea>
       </header>
 
       <main class="container page-main np-main">
-        <a class="np-kembali" href="#/docnum" id="npKembali">
-          <i class="bi bi-arrow-left" aria-hidden="true"></i>
-          <span data-en="Back to Document Numbers">Kembali ke Nomor Dokumen</span>
-        </a>
         <div class="np-kabar-daftar" id="npKabar" role="status"></div>
 
         <div id="npIsi" hidden>
@@ -4614,11 +4641,7 @@ Kode Pos: 45193</textarea>
           <button
             type="button"
             class="btn-back"
-            id="btnFormBack"
-            title="Kembali ke Daftar"
-            data-i18n-title="ti.kembali.ke.daftar"
-            aria-label="Kembali ke Daftar"
-            data-en-aria="Back to the list"
+            data-mundur
           >
             <i class="bi bi-arrow-left"></i>
           </button>
@@ -4825,7 +4848,9 @@ Kode Pos: 45193</textarea>
                   <option>USD</option>
                 </select>
               </div>
-              <div class="s4" data-khusus-ekspor>
+              <!-- Local Sale: No. Aju & No. SPPB BC 4.0 sebaris di bawah invoicenya
+                   (terapkanJenisJualForm, js/features/jenis-jual.js) -->
+              <div class="s4" id="fNoAjuKolom">
                 <label class="form-label" for="fNoAju" data-i18n="f.no.aju">No. Aju</label>
                 <input
                   type="text"
@@ -4839,7 +4864,7 @@ Kode Pos: 45193</textarea>
               </div>
               <!-- Alamat perusahaan di atas: isian yang sama dengan Alamat
                    Pengirim / Pembeli di Data PIB/PEB (data-pabean-form.js) -->
-              <div class="s12">
+              <div class="s12" id="fAlamatPihakKolom">
                 <label class="form-label" for="fAlamatPihak" data-en="Address">Alamat</label>
                 <textarea class="form-control isian-tumbuh" id="fAlamatPihak" rows="1" autocomplete="off" spellcheck="false" placeholder="Terisi dari Master Data" data-en-ph="Filled in from Master Data"></textarea>
               </div>
@@ -4939,7 +4964,7 @@ Kode Pos: 45193</textarea>
                   <input type="date" class="form-control" id="fHouseBLDate" />
                 </div>
               </div>
-              <div class="s6 fl-bertanggal" data-khusus-ekspor>
+              <div class="s6 fl-bertanggal" id="fDocNoKolom">
                 <div>
                   <label class="form-label" id="lblDocNo" for="fDocNo" data-i18n="f.no.sppb"
                     >No. SPPB</label
@@ -5083,6 +5108,7 @@ Kode Pos: 45193</textarea>
                 <label class="form-label" for="fVehicleNo" data-en="Vehicle No.">No. Kendaraan</label>
                 <input type="text" class="form-control" id="fVehicleNo" autocomplete="off"
                   placeholder="Nomor kendaraan / polisi" data-en-ph="Vehicle / plate number" />
+                <div class="form-text-note" id="fVehicleNoKet" role="status" data-en="Taken from the Delivery Note." hidden>Diambil dari Surat Jalan.</div>
               </div>
               <div id="fForwarderWrap">
                 <label class="form-label" for="fForwarder" data-i18n="f.nama.forwarder"
@@ -6060,6 +6086,7 @@ Kode Pos: 45193</textarea>
               <li><span class="footer-tuts"><kbd>/</kbd></span><span data-en="Go to the search box">Ke kotak pencarian</span></li>
               <li class="pintasan-form"><span class="footer-tuts"><kbd>N</kbd></span><span data-en="New schedule">Jadwal baru</span></li>
               <li><span class="footer-tuts"><kbd>Ctrl</kbd><kbd>D</kbd></span><span data-en="Copy a box to the rows below">Salin isian ke baris di bawahnya</span></li>
+              <li><span class="footer-tuts"><kbd>Alt</kbd><kbd>←</kbd></span><span data-en="Back to the previous page">Kembali ke halaman sebelumnya</span></li>
               <li><span class="footer-tuts"><kbd>T</kbd></span><span data-en="Back to top">Kembali ke atas</span></li>
             </ul>
           </div>
@@ -6382,7 +6409,7 @@ Kode Pos: 45193</textarea>
          invoice (Markdown atau teks biasa) dibaca oleh pembaca yang sama dengan PDF;
          beberapa dokumen sekaligus dipecah per nomor invoice. -->
     <div class="modal fade" id="danaTempelModal" tabindex="-1" aria-labelledby="danaTempelJudul">
-      <div class="modal-dialog modal-dialog-centered modal-lg dana-tempel">
+      <div class="modal-dialog modal-dialog-centered modal-lg">
         <div class="modal-content">
           <div class="dialog-head">
             <div class="dialog-icon" aria-hidden="true"><i class="bi bi-clipboard-check"></i></div>
@@ -6961,7 +6988,7 @@ Kode Pos: 45193</textarea>
     <script src="js/core/num-format.js"></script>
     <!-- Kode negara ISO 3166-1 (Referensi Negara CEISA): kotak Kode Negara
          Asal di tabel barang, impor CEISA/PIB/CIPL, Cek PIB/PEB. Sesudah
-         helpers.js (escapeHtml) -- saran #negaraList diisi saat dimuat. -->
+         helpers.js (escapeHtml) -- saran #negaraList diisi begitu kotaknya disentuh. -->
     <script src="js/core/negara.js"></script>
     <!-- Lartas per HS Code (PI / LS / SNI), barang bukan baru, & skema FTA
          per negara asal untuk petunjuk COO -->
@@ -6995,12 +7022,16 @@ Kode Pos: 45193</textarea>
     <!-- Dibutuhkan di pabrik -> ETA & ETD paling lambat (rencana mundur) -->
     <script src="js/core/prediction-mundur.js"></script>
     <script src="js/core/route-inference.js"></script>
+    <!-- Pencarian semua data jadwal: kotak cari papan & Cari Cepat -->
+    <script src="js/core/cari-jadwal.js"></script>
 
     <!-- ========================================= -->
     <!-- DATA -->
     <!-- ========================================= -->
     <script src="js/data/setelan.js"></script>
     <script src="js/data/api.js"></script>
+    <!-- No. Kendaraan jadwal yang kosong: dari surat jalannya -->
+    <script src="js/data/nopol-jadwal.js"></script>
     <script src="js/data/realtime.js"></script>
     <script src="js/data/skema.js"></script>
     <script src="js/data/lampiran.js"></script>
@@ -7020,6 +7051,7 @@ Kode Pos: 45193</textarea>
     <script src="js/ui/tooltip.js"></script>
     <script src="js/ui/cara-kerja.js"></script>
     <script src="js/ui/sidebar.js"></script>
+    <script src="js/ui/jejak.js"></script>
     <script src="js/ui/search-clear.js"></script>
     <script src="js/ui/board.js"></script>
 

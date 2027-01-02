@@ -212,12 +212,13 @@ function cadanganPecah(teks) {
 const cadanganJudulPotong = (nama, ke) => (ke === 1 ? nama : `${nama} #${ke}`);
 
 function cadanganUrutkan(baris, urut) {
+  const bandingTeks = pembandingTeks("en", { numeric: true });
   const banding = (a, b) => {
     if (a == null && b == null) return 0;
     if (a == null) return 1;
     if (b == null) return -1;
     if (typeof a === "number" && typeof b === "number") return a - b;
-    return String(a).localeCompare(String(b), "en", { numeric: true });
+    return bandingTeks(String(a), String(b));
   };
   return baris
     .map((r, i) => ({ r, i }))
@@ -519,7 +520,7 @@ async function cadanganUraiBerkas(buf) {
   barisSkema.slice(1).forEach((b) => {
     if (!b || !b[0]) return;
     const json = b.slice(1).map((x) => (x == null ? "" : String(x))).join("");
-    let isi = null;
+    let isi;
     try {
       isi = JSON.parse(json);
     } catch (e) {
@@ -613,7 +614,6 @@ async function cadanganKirim(tabel, baris, cara, keadaan, opsi) {
   let galat = null;
   for (let coba = 0; coba < 60; coba++) {
     const isi = baris.map((r) => cadanganSiapkan(r, keadaan, o.tanpaKolom));
-    galat = null;
     try {
       ({ error: galat } = await kirim(isi));
     } catch (e) {
@@ -937,7 +937,7 @@ function cadanganGambarHasil(lapor) {
       if (l.akunDikosongkan.size)
         catatan.push(tt(`akunnya sudah tidak ada, jadi dikosongkan: ${[...l.akunDikosongkan].join(", ")}`, `cleared because their account no longer exists: ${[...l.akunDikosongkan].join(", ")}`));
       const contoh = l.gagal.slice(0, 5).map((g) => `<li><code>${escapeHtml(String(g.kunci))}</code> ${escapeHtml(g.pesan)}</li>`).join("");
-      return `<li class="cadangan-lap-baris">
+      return `<li>
           <div><b>${escapeHtml(l.lembar)}</b> <span class="cadangan-lap-angka">${bagian.map((x) => (x.startsWith("<b") ? x : escapeHtml(x))).join(" · ")}</span></div>
           ${catatan.length ? `<div class="cadangan-lap-catatan">${catatan.map(escapeHtml).join("<br>")}</div>` : ""}
           ${contoh ? `<ul class="cadangan-lap-gagal">${contoh}${l.gagal.length > 5 ? `<li>${escapeHtml(tt(`… dan ${l.gagal.length - 5} lagi`, `… and ${l.gagal.length - 5} more`))}</li>` : ""}</ul>` : ""}

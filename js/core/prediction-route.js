@@ -123,12 +123,6 @@ function predictionContext(src) {
     typeof resolvePortCode === "function" ? resolvePortCode(s.destination) : "";
   return {
     etd: s.etd || "",
-    /* ETD yang BERLAKU. Kotak "Tanggal Update Delay" berisi jadwal
-       BARU setelah mundur — begitu terisi, itulah tanggal berangkat
-       yang sebenarnya, dan seluruh hitungan harus bertumpu padanya.
-       Kalau kolom ini diabaikan, kapal yang berangkat lima hari
-       lebih lambat tetap diperkirakan tiba pada tanggal rencana. */
-    etdEffective: s.etdUpdate || s.etd || "",
     transport: s.transport || "laut",
     muatan: s.muatan || "",
     routeType: s.routeType === "transit" ? "transit" : "direct",
@@ -202,7 +196,6 @@ function resolveRouteLayer(src) {
     ...ctx,
     originName: portDisplayName(ctx.fromPort),
     destinationName: portDisplayName(ctx.toPort),
-    shipmentTypeLabel: predictionShipmentTypeLabel(ctx.shipmentType),
     typeAssumed: predictionTypeIsAssumed(src),
     routeResolved: !!(ctx.fromPort && ctx.toPort),
     gaps,

@@ -118,7 +118,7 @@ function lapBarisDana(row, kurs) {
   const tanggal = fsumTanggal(row) || "";
   const mata = String(p.currency || "IDR").toUpperCase();
   const faktor = lapKursUntuk(kurs, mata, tanggal);
-  let dpp = 0;
+  let dpp;
   let kenaPpn = 0;
   let ppn = 0;
   let pph23 = 0;
@@ -900,7 +900,7 @@ function hitungAnalisis(dana, opsi) {
 
   const hasil = {
     Y, M, ini, lalu, adaLalu, ytd, ytdLalu, totalLalu, yoy, bulanIni, bulanSebelum, mom, yoyBulan,
-    rataBulan: ytd / bulanEfektif, medianBulan: statIni.median, statIni, g, runRate, proyeksiIni, mulai, bulanEfektif,
+    rataBulan: ytd / bulanEfektif, statIni, g, runRate, proyeksiIni, mulai, bulanEfektif,
     metode, dasar, rendah: urutM[0], tinggi: urutM[urutM.length - 1], cadangan, rekomendasi, porsiBulan, fasing,
     perJenis, perJenisArah, perModa, perVendor, perCustomer, statistik, perKiriman,
     iniEkspor, laluEkspor, iniImpor, iniLain, pendEkspor, pendEksporLalu, ytdEkspor, ytdEksporLalu, pendEksporYtd, pendEksporYtdLalu,

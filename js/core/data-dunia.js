@@ -15,20 +15,22 @@
    dan TIDAK ikut dimuat saat aplikasi dibuka. Ia diambil hanya bila ada
    jadwal yang pelabuhannya tidak dikenali daftar kurasi (diperiksa saat
    senggang sesudah papan tergambar) atau saat kotak pelabuhan/bandara
-   disentuh, lalu disimpan cache peramban. Kode dicari lewat indeks Map;
+   disentuh, lalu disimpan cache peramban. Indeksnya disusun BERTAHAP
+   (napas()): sekaligus, layar tertahan ±0,35 detik di komputer lambat
+   persis saat pengguna mulai memakai papan. Kode dicari lewat indeks Map;
    saran ketikan lewat satu sapuan larik.
 
    Jadwal PENERBANGAN dunia sengaja tidak dimuat: ±100 ribu penerbangan
    per hari, berubah tiap hari, dan hanya tersedia lewat layanan
    berbayar. Maskapainya dikenali dari kode No. Flight (carrier-master.js).
-   Sumber, lisensi & cara membangun ulang: qa/bangun-data-dunia.py.
+   Sumber & lisensi: js/README.md, "Data dunia".
 ================================================================== */
 const DUNIA_URL = "assets/data/dunia.json";
 const DUNIA = { status: "belum", janji: null, semua: [], perKode: new Map(), perIata: new Map(), perNama: new Map() };
-/* Kunci nama berkas: teksnya sudah ASCII (qa/bangun-data-dunia.py), jadi
-   cukup huruf besar & tanda baca -> spasi -- hasilnya sama dengan
-   kunciNamaNegara() (negara.js) yang dipakai untuk ketikan pengguna,
-   tanpa ongkos normalisasi unicode untuk ±50 ribu nama. */
+/* Kunci nama berkas: teksnya sudah ASCII, jadi cukup huruf besar &
+   tanda baca -> spasi -- hasilnya sama dengan kunciNamaNegara()
+   (negara.js) yang dipakai untuk ketikan pengguna, tanpa ongkos
+   normalisasi unicode untuk ±50 ribu nama. */
 const kunciAscii = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]+/g, " ").trim();
 
 /* Entri berbentuk sama dengan entri unlocode.js (unlocode, code, name,
@@ -42,7 +44,15 @@ const kunciAscii = (v) => String(v || "").toUpperCase().replace(/[^A-Z0-9]+/g, "
                dengan entri kurasi jatuh ke entri kurasi itu
      kota      kota bandara (dokumen ekspor, portKotaNegara)
    Yang sudah ada di daftar kurasi dilewati: tidak ada saran ganda. */
-function siapkanDataDunia(d) {
+const DUNIA_PER_GILIRAN = 2000; // entri per giliran
+const napas = () => new Promise((lanjut) => setTimeout(lanjut, 0)); // klik & ketikan pengguna didahulukan
+async function perGiliran(daftar, kerjakan) {
+  for (let i = 0; i < daftar.length; i += DUNIA_PER_GILIRAN) {
+    daftar.slice(i, i + DUNIA_PER_GILIRAN).forEach(kerjakan);
+    await napas();
+  }
+}
+async function siapkanDataDunia(d) {
   const kurasiUdara = new Set();
   UNLOCODES.forEach((u) => {
     if (u.type === "udara") kurasiUdara.add(u.code).add(u.unlocode);
@@ -61,7 +71,7 @@ function siapkanDataDunia(d) {
     else perNama.set(kunci, [e]);
   };
 
-  d.pelabuhan.forEach(([kode, nama, negara, lat, lon]) => {
+  await perGiliran(d.pelabuhan, ([kode, nama, negara, lat, lon]) => {
     if (PORT_BY_UNLOCODE.has(kode)) return;
     const e = { unlocode: kode, code: kode, name: nama, country: negara, type: "laut", lat, lon, dunia: true, _k: kunciAscii(nama) };
     perKode.set(kode, e);
@@ -76,7 +86,7 @@ function siapkanDataDunia(d) {
     semua.push(e);
   });
 
-  d.bandara.forEach(([iata, nama, kota, negara, lat, lon, peringkat, locode]) => {
+  await perGiliran(d.bandara, ([iata, nama, kota, negara, lat, lon, peringkat, locode]) => {
     if (kurasiUdara.has(iata) || (locode && kurasiUdara.has(locode))) return;
     const kNama = kunciAscii(nama);
     const kKota = kunciAscii(kota);
@@ -107,7 +117,7 @@ function siapkanDataDunia(d) {
     semua.push(e);
   });
 
-  namaLain.forEach(([kunci, e]) => {
+  await perGiliran(namaLain, ([kunci, e]) => {
     const ada = perNama.get(kunci);
     if (!ada || !ada.includes(e)) catatNama(kunci, e);
   });
@@ -127,11 +137,11 @@ function muatDataDunia() {
       if (!r.ok) throw new Error("HTTP " + r.status);
       return r.json();
     })
-    .then((d) => {
+    .then(async (d) => {
       if (!d || !Array.isArray(d.pelabuhan) || !Array.isArray(d.bandara)) throw new Error("isi berkas tidak dikenali");
-      siapkanDataDunia(d);
+      await siapkanDataDunia(d);
       DUNIA.status = "siap";
-      sesudahDataDuniaDimuat();
+      await sesudahDataDuniaDimuat();
       return true;
     })
     .catch((e) => {
@@ -258,12 +268,13 @@ function siapkanDataDuniaLatar() {
   else setTimeout(muatDataDunia, 500);
 }
 
-function sesudahDataDuniaDimuat() {
+async function sesudahDataDuniaDimuat() {
   // "Tidak dikenali" yang teringat sebelum data dunia ada
   PORT_RESOLVE_CACHE.clear();
   if (typeof document !== "undefined" && kotakPelabuhan(document.activeElement)) isiSaranDunia(document.activeElement);
   if (typeof shipmentsLoaded !== "undefined" && shipmentsLoaded && pelabuhanJadwal((e) => e && e.dunia)) {
     selaraskanPrediksi();
+    await napas();
     gambarUlangSesudahLatar();
   }
   // Form yang sedang terbuka: perkiraannya dihitung dengan pelabuhan yang kini dikenali

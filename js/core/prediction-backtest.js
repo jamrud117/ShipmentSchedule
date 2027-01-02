@@ -45,7 +45,6 @@ function ringkasMeleset(selisih) {
     // Positif = prediksi lebih lambat dari kenyataan
     bias: Math.round((jumlah(selisih) / selisih.length) * 10) / 10,
     tepat1: Math.round((mutlak.filter((x) => x <= 1).length / selisih.length) * 100),
-    tepat2: Math.round((mutlak.filter((x) => x <= 2).length / selisih.length) * 100),
   };
 }
 

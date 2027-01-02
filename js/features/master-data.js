@@ -202,7 +202,8 @@ function masterSemua(jenis) {
     e.isian = Object.assign(x, e.isian);
     peta.set(k, e);
   });
-  return [...peta.values()].filter(Boolean).sort((a, b) => a.nama.localeCompare(b.nama, "id", { sensitivity: "base" }));
+  const banding = pembandingTeks("id", { sensitivity: "base" });
+  return [...peta.values()].filter(Boolean).sort((a, b) => banding(a.nama, b.nama));
 }
 
 /* Jenis penjualan seorang customer: ["Export"], ["Lokal"], atau keduanya.

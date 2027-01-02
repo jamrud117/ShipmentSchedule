@@ -410,8 +410,7 @@ cardContainer.addEventListener("hidden.bs.dropdown", (e) => {
 
 $("#btnAdd").addEventListener("click", () => tambahJadwalBaru());
 $("#btnAddEmpty").addEventListener("click", () => tambahJadwalBaru());
-// Dibungkus arrow function (bukan referensi langsung) karena goBackToList() didefinisikan
-$("#btnFormBack").addEventListener("click", () => goBackToList());
+// Lewat fungsi panah: goBackToList() baru didefinisikan form-router.js
 $("#btnFormCancel").addEventListener("click", () => goBackToList());
 
 /* Pintasan ke kotak cari papan Jadwal: "/" saja (command-palette.js).

@@ -41,13 +41,13 @@ function milestoneDateOf(s, stepKey) {
 /* ------------------------------------------------------------------
    JALUR PENGELUARAN BARANG (SPPJ) — MITA / Hijau / Merah
 
-   Dicatat pada konfirmasi PIB, Billing, atau SPPB (doc-steps.js) --
+   Dicatat pada konfirmasi PIB (Local Sale: BC 4.0), Billing, atau SPPB (doc-steps.js) --
    jalur keluar beberapa saat setelah PIB diajukan, jadi pengguna bisa
    mengisinya di tahap mana pun yang sedang ia konfirmasi. Yang dibaca
    yang paling awal di alur. Kunci di luar PREDICTION_CONFIG.customsLanes
    (mis. "kuning" dari data lama) diabaikan.
 ------------------------------------------------------------------ */
-const TAHAP_PENCATAT_JALUR = ["pib", "billing", "sppb"];
+const TAHAP_PENCATAT_JALUR = ["pib", "bc40", "billing", "sppb"];
 
 function jalurOf(s) {
   const p = docProgressOf(s);

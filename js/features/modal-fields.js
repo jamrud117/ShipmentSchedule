@@ -21,7 +21,7 @@ function pilihTabForm(nama) {
 /* LANGSUNG KE SATU ISIAN FORM JADWAL -- dari Cek PIB/PEB ("Isi di
    jadwal: Dokumen & Umum › Dokumen"). Form jadwal itu dibuka, tab-nya
    dipilih, isiannya dibawa ke tengah layar, difokus dan disorot sebentar.
-   Kembali / sesudah Simpan, halaman pulang ke asalnya (opsi.kembali).
+   Kembali / sesudah Simpan, halaman pulang ke Cek Dokumen (ui/jejak.js).
 
    letak = { tab, tuju }, tuju salah satu dari:
      { sel }             isian biasa ("#fInvoice")
@@ -30,8 +30,7 @@ function pilihTabForm(nama) {
      { fasilitas }       baris fasilitas barang ke-n di Daftar Barang
      { dpbBarang, k }    editor Data PIB/PEB barang ke-n, isian k */
 let isianTertunda = null;
-function bukaIsianJadwal(id, letak, opsi) {
-  const o = opsi || {};
+function bukaIsianJadwal(id, letak) {
   const tujuan = `#/edit/${encodeURIComponent(id)}`;
   const formTerbuka = location.hash === tujuan && String($("#fId").value) === String(id) && !$("#viewForm").classList.contains("d-none");
   if (formTerbuka) {
@@ -39,11 +38,8 @@ function bukaIsianJadwal(id, letak, opsi) {
     return;
   }
   isianTertunda = letak;
-  // Router hanya melupakannya bila halaman yang dibuka bukan form
-  kembaliSesudahForm = o.kembali || "";
   location.hash = tujuan;
-  if (o.kembali)
-    showToast(tt("Isi data yang kurang, lalu tekan Simpan Jadwal. Anda kembali ke Cek Dokumen dan hasilnya diperiksa ulang.", "Fill in the missing data, then press Save Schedule. You return to Docs Check and it runs again."), "info");
+  showToast(tt("Isi data yang kurang, lalu tekan Simpan Jadwal. Anda kembali ke Cek Dokumen dan hasilnya diperiksa ulang.", "Fill in the missing data, then press Save Schedule. You return to Docs Check and it runs again."), "info");
 }
 
 function tujuIsianForm(letak) {
@@ -435,13 +431,13 @@ function gambarKetAjuKurir() {
    KOSONG diisi dari situ dan ditandai otomatis (data-auto="aju"),
    jadi ikut berubah saat nomor ajunya diubah. Yang diketik sendiri --
    atau terisi dari PEB / draft CEISA yang diimpor -- tidak ditimpa.
-   Buku Import tidak: kotak itu Tanggal SPPB, tanggal yang lain (tanggal
-   PIB-nya di tahap PIB progres dokumen, doc-steps.js). */
+   Import & Local Sale tidak: kotak itu Tanggal SPPB, tanggal yang lain
+   (tanggal PIB / BC 4.0-nya di progres dokumen, doc-steps.js). */
+const kotakTanggalPeb = () => activeMode === "export" && !formLokal();
 function aturTanggalPebDariAju() {
   const el = $("#fDocDate");
-  if (!el || activeMode !== "export") return;
-  if (el.value && el.dataset.auto !== "aju") return;
-  const tgl = tanggalDariAju($("#fNoAju").value);
+  if (!el || (el.value && el.dataset.auto !== "aju")) return;
+  const tgl = kotakTanggalPeb() ? tanggalDariAju($("#fNoAju").value) : "";
   el.value = tgl;
   if (tgl) el.dataset.auto = "aju";
   else delete el.dataset.auto;
@@ -451,7 +447,7 @@ function aturTanggalPebDariAju() {
 function tandaiTanggalPebDariAju() {
   const el = $("#fDocDate");
   if (!el) return;
-  if (activeMode === "export" && el.value && el.value === tanggalDariAju($("#fNoAju").value)) el.dataset.auto = "aju";
+  if (kotakTanggalPeb() && el.value && el.value === tanggalDariAju($("#fNoAju").value)) el.dataset.auto = "aju";
   else delete el.dataset.auto;
   aturTanggalPebDariAju();
 }

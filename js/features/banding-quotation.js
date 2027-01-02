@@ -367,13 +367,13 @@ function bqSimpanJadwal(s, cara) {
 }
 
 /* Angka jadwal ber-BL/AWB itu, yang dipakai selama isian ukuran pengajuannya
-   kosong -> petunjuk di dalam kotaknya ("Jadwal: 297", "Perkiraan: 5"). Udara:
-   berat tagihnya. Beberapa kiriman sekaligus: tanpa petunjuk. */
+   kosong -> petunjuk di dalam kotaknya ("Jadwal: 297", "Perkiraan: 5"). Berat
+   hanya untuk udara: berat tagihnya. Beberapa kiriman sekaligus: tanpa petunjuk. */
 function bqPetunjukUkuran(blAwb) {
   const cocok = fundJadwalDariAwb(blAwb);
   const u = cocok.length === 1 ? bqUkuranJadwal(cocok[0]) : { transaksi: "" };
   const teks = (v, cbm) => (v ? tt(`Jadwal: ${bqUkuranTulis("", 0, 1, v, cbm)}`, `Schedule: ${bqUkuranTulis("", 0, 1, v, cbm)}`) : "");
-  return { beratKg: teks(bqUdara(u) ? bqSatuan(u, "kg") : u.kg), volumeCbm: teks(u.cbm, true), storageHari: u.simpan ? tt(`Perkiraan: ${u.simpan.hari}`, `Estimate: ${u.simpan.hari}`) : "" };
+  return { beratKg: teks(bqUdara(u) && bqSatuan(u, "kg")), volumeCbm: teks(u.cbm, true), storageHari: u.simpan ? tt(`Perkiraan: ${u.simpan.hari}`, `Estimate: ${u.simpan.hari}`) : "" };
 }
 
 /* Ukuran yang tersimpan di Pengajuan Dana (isian Berat, Volume & Lama

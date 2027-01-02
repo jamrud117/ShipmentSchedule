@@ -38,15 +38,6 @@ let smBanyak = SM_SEKALI;
 
 /* ---------------- kiriman satu mobil ---------------- */
 
-/* Nomor mobil di isian No. Kendaraan, boleh beberapa ("B 9123 KXT / E 8812
-   AB"): [{ kunci, teks }]. Spasi, titik & tanda hubung tidak membedakan. */
-function smNopol(isian) {
-  const teks = String(isian == null ? "" : isian).toUpperCase().replace(/\([^)]*\)/g, " ");
-  const plat = [...teks.matchAll(/\b([A-Z]{1,2})[\s.-]*(\d{1,4})[\s.-]*([A-Z]{1,3})\b/g)].map((m) => m.slice(1, 4).join(" "));
-  // Bukan bentuk plat biasa: dipisah tanda bacanya
-  const daftar = plat.length ? plat : teks.split(/[/,;|&+\r\n]+/).map((x) => x.replace(/\s+/g, " ").trim()).filter((x) => /\d/.test(x) && kunciAlnum(x).length >= 4);
-  return [...new Map(daftar.map((x) => [kunciAlnum(x), { kunci: kunciAlnum(x), teks: x }])).values()];
-}
 const smTanggal = (s) => (s.mode === "export" ? s.actual : s.factoryDate || s.actual) || "";
 
 // [{ kunci, buku, tanggal, teks, jadwal }]: dua kiriman atau lebih, satu mobil, satu tanggal
@@ -55,7 +46,7 @@ function smPerjalanan() {
   semuaKiriman().forEach((s) => {
     const tanggal = smTanggal(s);
     if (!tanggal || !bkKunciKiriman(s).length) return;
-    smNopol(s.vehicleNo).forEach((n) => {
+    nopolDari(nopolJadwal(s)).forEach((n) => {
       const kunci = `${s.mode}|${tanggal}|${n.kunci}`;
       if (!semua.has(kunci)) semua.set(kunci, { kunci, buku: s.mode, tanggal, teks: n.teks, jadwal: [] });
       semua.get(kunci).jadwal.push(s);

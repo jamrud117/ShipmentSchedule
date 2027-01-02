@@ -399,14 +399,6 @@ table.item-table tbody tr,
   color: var(--text-subtle);
 }
 
-/* PENYESUAIAN KONTRAS SETELAH AKSEN JADI NAVY */
-
-/* Ikon judul header form dulu pakai override kaca transparan di sini */
-
-/* Bilah navigasi sekarang navy pekat (lihat shell.css), jadi penanda */
-
-/* Tombol utama & aksi: navy pekat, teks putih. */
-
 /* Sorotan baris tabel & menu: tint navy paling muda, bukan teal. */
 table.item-table tbody tr:hover,
 .docnum-table tbody tr:hover,
@@ -430,8 +422,6 @@ input[data-kotak-tanggal]:disabled,
 input[data-kotak-tanggal][readonly] {
   cursor: not-allowed;
 }
-
-/* Blok tindakan merusak */
 
 /* Bilah paginasi ringkas untuk riwayat nomor dokumen */
 /* Tanpa garis atas: tabel riwayat di atasnya sudah berbingkai, dan

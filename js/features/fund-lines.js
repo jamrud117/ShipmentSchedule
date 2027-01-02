@@ -1564,7 +1564,7 @@ function kakiPerDokumenHtml(r) {
       const x = perDok.get(d.id);
       const nomor = String(d.nomor || "").trim();
       return `
-        <div class="fl-dok-blok" data-fl-dok-total="${escapeAttr(d.id)}">
+        <div class="fl-dok-blok">
           <div class="fl-dok-judul">${escapeHtml(fundDokNama(d.jenis))}${nomor ? ` <b>${escapeHtml(nomor)}</b>` : ""}</div>
           ${barisTotalHtml(x, "totalNilai")}
           ${x.totalDiskon || (x.manualBagian || {}).totalDiskon ? barisTotalHtml(x, "totalDiskon", "fl-sum--minus") : ""}
@@ -1778,6 +1778,7 @@ if (fundLinesBodyEl) {
       if (fundUraianOtomatis(baris) && fundMobilDariUraian(baris.desc)) delete baris.mobil;
       mobil.value = fundMobilBaris(baris);
     }
+    if (f === "desc") fundSelaraskanUkuran(); // baris "Storage" menampilkan lama storage-nya
     perbaruiHitunganRincian();
   });
   /* Pilihan (tarif PPN, jenis diskon) DISIMPAN di sini juga sebelum
@@ -1911,8 +1912,8 @@ function fundSalinTawarkan(idx, f) {
     `Copy ${FUND_SALIN_LABEL[f]()} <b>${escapeHtml(fundSalinTeks(b, f))}</b> down to line${sasaran.length > 1 ? "s" : ""} ${fundSalinRentang(sasaran)}${dok ? ` (${escapeHtml(dok)})` : ""}?`,
   );
   fundSalinBarisInfo(idx, `<span class="fl-salin-teks">${kalimat}</span>
-    <button type="button" class="btn-quiet fl-salin-ya" data-fl-salin="${idx}" data-fl-salin-f="${f}">${escapeHtml(tt("Samakan", "Copy down"))} <kbd>Ctrl+D</kbd></button>
-    <button type="button" class="rm-row fl-salin-tutup" data-fl-salin-tutup title="${escapeAttr(tt("Tutup", "Dismiss"))}" aria-label="${escapeAttr(tt("Tutup tawaran", "Dismiss"))}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>`);
+    <button type="button" class="btn-quiet" data-fl-salin="${idx}" data-fl-salin-f="${f}">${escapeHtml(tt("Samakan", "Copy down"))} <kbd>Ctrl+D</kbd></button>
+    <button type="button" class="rm-row" data-fl-salin-tutup title="${escapeAttr(tt("Tutup", "Dismiss"))}" aria-label="${escapeAttr(tt("Tutup tawaran", "Dismiss"))}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>`);
 }
 
 /* Menyalin isian `f` baris `idx` ke baris di bawahnya dalam kelompok yang
@@ -1947,7 +1948,7 @@ function fundSalinKeBawah(idx, f) {
       `${FUND_SALIN_LABEL[f]()} disalin ke ${perubahan.length} baris${dok ? ` ${dok}` : ""}.`,
       `${FUND_SALIN_LABEL[f]()} copied to ${perubahan.length} line${perubahan.length === 1 ? "" : "s"}${dok ? ` of ${dok}` : ""}.`,
     ))}</span>
-    <button type="button" class="btn-quiet fl-salin-urung" data-fl-salin-urung><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> ${escapeHtml(tt("Urungkan", "Undo"))}</button>`);
+    <button type="button" class="btn-quiet" data-fl-salin-urung><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> ${escapeHtml(tt("Urungkan", "Undo"))}</button>`);
   return perubahan.length;
 }
 
@@ -2199,23 +2200,50 @@ function fundSelaraskanIsianAwb() {
   el.dataset.enPh = darat ? "DO / delivery note number" : "BL / AWB number";
   const teks = activeLang === "en" ? el.dataset.enPh : el.dataset.idEnPh;
   if (el.placeholder !== teks) el.placeholder = teks;
-  // Ukuran kiriman; Trucking dihitung per rit (tipe mobil & rit di tiap baris rincian)
+  fundSelaraskanUkuran();
+}
+
+/* UKURAN KIRIMAN YANG DITAMPILKAN menurut Jenis Transaksi: dasar ongkosnya
+   (udara berat tagih / CW, laut volume / CBM), dan lama storage -- di import
+   selalu (2 Jan 2027), di export hanya bila storage-nya ikut ditagih. Tanpa
+   ukuran: billing & pajak, dan Trucking (ongkosnya per rit; tipe mobil & rit
+   di tiap baris rincian). Dipakai form ini & review Split Invoice (drUkuranHtml). */
+function fundUkuranTampil(p) {
+  if (danaJenisBilling(p.expenseType) || p.expenseType === "Tax Advance" || fundTanpaPecahAwb(p)) return [];
+  const storage = /Import$/.test(p.transactionType) || p.expenseType === "Storage" || (p.lines || []).some((l) => l.desc && bqKelompok(l.desc) === "storage");
+  return [/^Air/.test(p.transactionType) && "beratKg", /^Sea/.test(p.transactionType) && "volumeCbm", storage && "storageHari"].filter(Boolean);
+}
+/* Mengubah isian lain: ukuran tersimpan yang tidak tampil di form (berat kotor
+   kiriman laut, volume kiriman udara -- pengajuan lama & isian Banding
+   Quotation) ikut dibawa selama kirimannya masih yang sama. */
+function fundBawaUkuran(baru, lama) {
+  if (baru.transactionType !== lama.transactionType || baru.blAwb !== lama.blAwb) return;
+  const tampil = fundUkuranTampil(baru);
+  ["beratKg", "volumeCbm", "storageHari"].filter((k) => lama[k] && !tampil.includes(k)).forEach((k) => (baru[k] = lama[k]));
+}
+function fundSelaraskanUkuran() {
   const ukuran = document.getElementById("fundUkuran");
   if (!ukuran) return;
-  ukuran.hidden = darat;
-  ukuran.querySelector('[for="dn-fund-beratKg"]').textContent = fundLabelBerat(fundTransaksiForm());
+  const isian = (k) => ukuran.closest("[data-docnum-panel]").querySelector(`[data-dn="${k}"]`);
+  const tampil = fundUkuranTampil({ transactionType: isian("transactionType").value, expenseType: isian("expenseType").value, lines: fundLines });
+  const kotak = [...ukuran.querySelectorAll("[data-dn]")];
+  // Yang tersembunyi dinonaktifkan: tidak ikut tersimpan (readDocNumForm)
+  kotak.forEach((el, i) => {
+    ukuran.children[i].hidden = el.disabled = !tampil.includes(el.dataset.dn);
+  });
+  ukuran.hidden = !tampil.length;
+  ukuran.dataset.kotak = tampil.length;
   // Volume tiga desimal seperti di B/L, juga pengajuan lama yang tersimpan "0.26"
-  const volume = ukuran.querySelector('[data-dn="volumeCbm"]');
+  const volume = isian("volumeCbm");
   if (volume.value && document.activeElement !== volume) volume.value = bqVolumeRapi(volume.value);
   // Kotak yang kosong menyebut angka jadwalnya; dicari ulang hanya bila BL/AWB / bahasanya berganti
-  const kunci = [activeLang, typeof data === "undefined" || !data ? 0 : (data.import || []).length + (data.export || []).length, el.value.trim()].join("|");
+  const awb = isian("blAwb").value.trim();
+  const kunci = [activeLang, typeof data === "undefined" || !data ? 0 : (data.import || []).length + (data.export || []).length, awb].join("|");
   if (ukuran.dataset.awb === kunci) return;
   ukuran.dataset.awb = kunci;
-  const petunjuk = el.value.trim() ? bqPetunjukUkuran(el.value) : {};
-  ukuran.querySelectorAll("[data-dn]").forEach((x) => (x.placeholder = petunjuk[x.dataset.dn] || ""));
+  const petunjuk = awb ? bqPetunjukUkuran(awb) : {};
+  kotak.forEach((x) => (x.placeholder = petunjuk[x.dataset.dn] || ""));
 }
-// Berat di invoice udara = berat tagih (chargeable weight); selainnya berat kotor
-const fundLabelBerat = (transaksi) => (/^Air/.test(transaksi) ? tt("Berat Tagih (kg)", "Chargeable Weight (kg)") : tt("Berat Kotor (kg)", "Gross Weight (kg)"));
 document.addEventListener("change", (e) => {
   if (!e.target.closest('[data-docnum-panel="fund"] :is([data-dn="transactionType"], [data-dn="expenseType"])')) return;
   fundSelaraskanIsianAwb();

@@ -264,7 +264,7 @@ function bqIsianUkuran(k, cara, unggahan) {
   const hari = k.tagihan.has("storage") && ["storageHari", tt("Lama storage (hari)", "Storage (days)"), k.kira ? 0 : k.hari, k.kira ? tt(`Perkiraan: ${k.hari}`, `Estimate: ${k.hari}`) : ""];
   if (cara === "truk") return [];
   if (cara === "fcl") return [unggahan && ["kontainer", tt("Kontainer", "Containers"), k.kontainer], hari].filter(Boolean);
-  const berat = cara === "udara" ? [tt("Berat tagih (kg)", "Chargeable (kg)"), k.tagih || k.kg] : [tt("Berat kotor (kg)", "Gross (kg)"), k.kg];
+  const berat = cara === "udara" ? ["CW (kg)", k.tagih || k.kg] : [tt("Berat kotor (kg)", "Gross (kg)"), k.kg];
   return [["beratKg", ...berat], ["volumeCbm", "Volume (CBM)", k.cbm], hari].filter(Boolean);
 }
 // Yang ditagihkan dari ukurannya, atau ukuran apa yang masih perlu diisi
@@ -351,7 +351,7 @@ function bqRincianHtml(aktif) {
         ${isian(d, "invoiceNo", tt("No. Invoice / Quotation", "Invoice / Quotation No."))}
         ${isian(d, "invoiceDate", tt("Tanggal", "Date"), 'type="date"')}
         ${truk ? isian(d, "customer", tt("Tujuan", "Destination"), 'type="text" list="bqTujuanList" autocomplete="off"') : isian(d, "blAwb", "BL/AWB")}
-        <div class="bq-isian bq-isian--currency"><label class="form-label" for="bq-currency-${d.id}">${escapeHtml(tt("Mata Uang", "Currency"))}</label><select class="form-select" id="bq-currency-${d.id}" data-bq-dok="currency">${["IDR", "USD"].concat(["IDR", "USD"].includes(d.currency) ? [] : d.currency).map((m) => `<option${m === d.currency ? " selected" : ""}>${escapeHtml(m)}</option>`).join("")}</select></div>
+        <div class="bq-isian"><label class="form-label" for="bq-currency-${d.id}">${escapeHtml(tt("Mata Uang", "Currency"))}</label><select class="form-select" id="bq-currency-${d.id}" data-bq-dok="currency">${["IDR", "USD"].concat(["IDR", "USD"].includes(d.currency) ? [] : d.currency).map((m) => `<option${m === d.currency ? " selected" : ""}>${escapeHtml(m)}</option>`).join("")}</select></div>
         <button type="button" class="rm-row" data-bq-dok-hapus title="${escapeAttr(tt("Lepas invoice ini", "Remove this invoice"))}" aria-label="${escapeAttr(tt("Lepas invoice ini", "Remove this invoice"))}"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
       </div>` : `<p class="bq-dok-nama" data-tanpa-judul>${escapeHtml(d.invoiceNo)}</p>`}
       <table class="sb-tabel bq-baris-tabel">
@@ -529,7 +529,7 @@ function bqTabelHtml(h) {
 /* ---------------- ukuran & tipe mobil yang belum tercatat ---------------- */
 
 const BQ_LABEL_ISIAN = {
-  beratKg: () => tt("Berat tagih (kg)", "Chargeable (kg)"),
+  beratKg: () => "CW (kg)",
   volumeCbm: () => "Volume (CBM)",
   storageHari: () => tt("Lama storage (hari)", "Storage (days)"),
   mobil: () => tt("Tipe mobil", "Truck type"),
@@ -822,7 +822,7 @@ async function bqUnduhExcel() {
     h.setara.forEach((k) => catat(k, false));
     lapLembarData(wb, tt("Sumber", "Sources"), [
       [tt("Jenis", "Type"), 14], ["Vendor", 26, null, "kiri"], [tt("Ditagih oleh", "Billed by"), 20], [tt("No. Invoice", "Invoice No."), 24], [tt("No. Surat", "Letter No."), 24], [tt("Tanggal", "Date"), 13], ["BL/AWB", 26], [tt("Jenis Transaksi", "Transaction"), 15], ["Terms", 9], [tt("Muatan", "Load"), 9], [tt("Tujuan", "Destination"), 20],
-      [tt("Berat kotor (kg)", "Gross (kg)"), 14, "#,##0.##"], [tt("Berat tagih (kg)", "Chargeable (kg)"), 14, "#,##0.##"], ["CBM", 10, "#,##0.000"], ["W/M", 10, "#,##0.###"], [tt("Kontainer", "Containers"), 11], [tt("Storage (hari)", "Storage (days)"), 12], [tt("Rit", "Trips"), 8], [tt("Kurs USD", "USD rate"), 11, "#,##0"],
+      [tt("Berat kotor (kg)", "Gross (kg)"), 14, "#,##0.##"], ["CW (kg)", 14, "#,##0.##"], ["CBM", 10, "#,##0.000"], ["W/M", 10, "#,##0.###"], [tt("Kontainer", "Containers"), 11], [tt("Storage (hari)", "Storage (days)"), 12], [tt("Rit", "Trips"), 8], [tt("Kurs USD", "USD rate"), 11, "#,##0"],
       [tt("Kelompok", "Group"), 24], [tt("Uraian di invoice", "Description"), 34, null, "kiri"], [tt("Nilai sebelum PPN (Rp)", "Amount before VAT (IDR)"), 20, LAP_FMT_IDR],
     ], sumber);
     const buf = await wb.xlsx.writeBuffer();

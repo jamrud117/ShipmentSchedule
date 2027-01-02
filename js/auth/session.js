@@ -18,9 +18,9 @@ const authState = { user: null, profile: null, siap: false };
                   Tidak ada satu pun yang bisa ia ubah di sana:
                   mengajukan, memperbaiki isian, menandai status bayar,
                   menghapus, dan mengatur nomor urut -- khusus EXIM.
-     finance   -- hanya MELIHAT, dan hanya TIGA halaman: Jadwal, Nomor
-                  Dokumen, dan Masterlist -- kecuali SATU aksi: menandai
-                  Pengajuan Dana sudah / belum dibayar (Paid / Unpaid,
+     finance   -- hanya MELIHAT Jadwal, Nomor Dokumen, HS Code, Master Data
+                  & Masterlist -- kecuali SATU aksi: menandai Pengajuan
+                  Dana sudah / belum dibayar (Paid / Unpaid,
                   `tandaiBayar`). Selebihnya di Nomor Dokumen ia sama
                   dengan marketing.
      purchasing / engineering
@@ -39,6 +39,10 @@ const authState = { user: null, profile: null, siap: false };
                   kecuali SATU isian jadwal: Tanggal Dibutuhkan di Pabrik
                   (Import, `aturTanggalPabrik`), dari panel Detail. Orang
                   produksi yang tahu timeline produksinya.
+
+   SEMUA PERAN menambah foto barang di halaman HS Code (1 Jan 2027,
+   hs-foto.js; kebijakan Storage di migration-foto-hs-semua-peran.sql) --
+   karena itu "hscode" ada di daftar halaman setiap peran.
 
    `docnum` = tab Nomor Dokumen yang terbuka bagi peran itu (tanpa isian
    = semua tab): Finance hanya Invoice & Pengajuan Dana, Purchasing,
@@ -79,11 +83,11 @@ const PERAN = {
     label: "Finance",
     ubah: false,
     tandaiBayar: true,
-    halaman: ["schedule", "docnum", "master", "masterlist"],
+    halaman: ["schedule", "docnum", "hscode", "master", "masterlist"],
     sj: true,
     docnum: ["invoice", "fund", "do"],
     get ket() {
-      return tt("hanya melihat Jadwal, No. Dokumen, Master Data, dan Masterlist; bisa menandai Paid/Unpaid dan membuat Surat Jalan", "view only for Schedule, Doc. Number, Master Data and Masterlist; can mark Paid/Unpaid and create Delivery Notes");
+      return tt("hanya melihat Jadwal, No. Dokumen, HS Code, Master Data, dan Masterlist; bisa menandai Paid/Unpaid dan membuat Surat Jalan", "view only for Schedule, Doc. Number, HS Code, Master Data and Masterlist; can mark Paid/Unpaid and create Delivery Notes");
     },
   },
   purchasing: {
@@ -369,8 +373,9 @@ async function signOut() {
   } catch (e) {
     /* penyimpanan ditolak: tidak ada yang tersimpan untuk dibuang */
   }
-  // Halaman dimuat ulang sesudah keluar: form yang terbuka tidak ditanyakan lagi
+  // Halaman dimuat ulang sesudah keluar: form yang terbuka tidak ditanyakan lagi, jejak halamannya dibuang
   if (typeof lepasPenjagaForm === "function") lepasPenjagaForm();
+  jejakLupakan();
   location.hash = "#/";
   location.reload();
 }

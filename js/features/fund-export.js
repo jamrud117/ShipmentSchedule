@@ -253,10 +253,11 @@ function fexSaring(baris, f) {
 // Urut menurut tanggal saringan (terlama dulu; tanpa tanggal di akhir), lalu nomor surat
 function fexUrut(baris, dasar) {
   const tgl = (b) => fexTglDasar(b, dasar);
+  const banding = pembandingTeks(undefined, { numeric: true });
   return baris.slice().sort((a, b) => {
     const x = tgl(a), y = tgl(b);
     if (x !== y) return !x ? 1 : !y ? -1 : x < y ? -1 : 1;
-    return a.nomorSurat.localeCompare(b.nomorSurat, undefined, { numeric: true });
+    return banding(a.nomorSurat, b.nomorSurat);
   });
 }
 
@@ -1057,7 +1058,7 @@ function fexIsiDialogHtml() {
           </div>
           <div class="prompt-field fex-bidang-tahun${denganTahun ? "" : " d-none"}">
             <label class="prompt-label" for="fexTahun">${escapeHtml(tt("Tahun rekap", "Recap year"))}</label>
-            <select class="login-input fex-tahun" id="fexTahun" data-fex="tahun"></select>
+            <select class="login-input" id="fexTahun" data-fex="tahun"></select>
           </div>
           <button type="button" class="btn-quiet fex-reset" data-fex-reset><i class="bi bi-arrow-counterclockwise" aria-hidden="true"></i> Reset</button>
           <div class="prompt-hint fex-petunjuk-gw${denganGw ? "" : " d-none"}" id="fexPetunjukGw"></div>
@@ -1082,9 +1083,9 @@ function fexIsiDialogHtml() {
     </div>
     <div class="modal-footer dialog-foot">
       <!-- Format Groupware: menyalin kode laporannya (fund-export-groupware.js) -->
-      <button type="button" class="btn-quiet fex-salin-gw${denganGw ? "" : " d-none"}" data-fex-salin-gw disabled
+      <button type="button" class="btn-quiet${denganGw ? "" : " d-none"}" data-fex-salin-gw disabled
         title="${escapeAttr(tt("Salin kode laporan pembayaran untuk ditempel di Groupware", "Copy the payment report code to paste into Groupware"))}"><i class="bi bi-code-slash" aria-hidden="true"></i> Groupware</button>
-      <button type="button" class="btn-primary-navy fex-unduh" id="danaEksporUnduh" data-fex-unduh disabled><i class="bi bi-download"></i> ${escapeHtml(tt("Unduh Excel", "Download Excel"))} <span class="fex-unduh-n"></span></button>
+      <button type="button" class="btn-primary-navy" id="danaEksporUnduh" data-fex-unduh disabled><i class="bi bi-download"></i> ${escapeHtml(tt("Unduh Excel", "Download Excel"))} <span class="fex-unduh-n"></span></button>
     </div>`;
 }
 
@@ -1129,7 +1130,7 @@ function fexGambarPratinjau() {
   const hasil = fexHasil();
   if (fexGalat) {
     box.innerHTML = `<div class="fex-pesan fex-pesan--galat"><i class="bi bi-exclamation-triangle"></i> ${escapeHtml(tt("Data Pengajuan Dana gagal dimuat. Coba lagi.", "The fund requests could not be loaded. Try again."))}
-      <button type="button" class="btn-quiet fex-ulang" data-fex-ulang>${escapeHtml(tt("Coba lagi", "Try again"))}</button></div>`;
+      <button type="button" class="btn-quiet" data-fex-ulang>${escapeHtml(tt("Coba lagi", "Try again"))}</button></div>`;
   } else if (!fexSemua) {
     box.innerHTML = `<div class="fex-pesan"><span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> ${escapeHtml(tt("Memuat Pengajuan Dana…", "Loading fund requests…"))}</div>`;
   } else if (!hasil.length) {
@@ -1181,7 +1182,7 @@ function fexGambarDaftar() {
           return `
     <tr class="fex-baris${pilih ? "" : " is-lepas"}" data-fex-baris="${escapeAttr(id)}">
       <td class="fex-cek"><input type="checkbox" class="form-check-input" data-fex-pilih="${escapeAttr(id)}"${pilih ? " checked" : ""} aria-label="${escapeAttr(tt(`Ekspor ${nama}`, `Export ${nama}`))}"></td>
-      <td class="fex-vendor">${escapeHtml(b.vendor || "—")}${b.nomor ? `<span class="fex-nomor">${escapeHtml(b.nomor)}</span>` : ""}<span class="fex-tgl-ponsel" aria-hidden="true">${tgl}</span></td>
+      <td>${escapeHtml(b.vendor || "—")}${b.nomor ? `<span class="fex-nomor">${escapeHtml(b.nomor)}</span>` : ""}<span class="fex-tgl-ponsel" aria-hidden="true">${tgl}</span></td>
       <td class="fex-nowrap fex-tgl">${tgl}</td>
       <td class="fex-angka">${escapeHtml(typeof frNilai === "function" ? frNilai(b.nominal, b.mataUang) : String(b.nominal))}</td>
     </tr>`;

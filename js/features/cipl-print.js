@@ -727,6 +727,8 @@ function ciplDdRincianData(row, shipment) {
    ukuran semula -- teks yang turun masih terbaca, yang terpotong tidak.
    Isian lain boleh turun baris. */
 const CIPL_RINCI_SATU_BARIS = ["Port of Loading", "Place of Loading", "Final Destination"];
+// 4 kotak rincian menurut kolom kisi tabelnya [awal, akhir]
+const CIPL_RINCI_KELOMPOK = [[0, 1], [2, 2], [3, 5], [6, 7]];
 const CIPL_UKURAN_MIN_PT = 7;
 
 /* ---------------- POTONGAN MODEL ---------------- */
@@ -851,14 +853,13 @@ function ddSelAngka(T, r, c1, c2, a, h, gaya) {
      rinci        8 x [label, nilai] dalam 2 pita x 4 kotak
      rinciPersen  (opsional) lebar 4 kotak rincian (%, jumlah 100) -- batasnya
                   membelah kolom kisi sendiri; tanpanya kotak mengikuti kisi
-                  tabel (rinciKelompok, bawaan 22 | 24 | 26 | 28%)
+                  tabel (CIPL_RINCI_KELOMPOK: 22 | 24 | 26 | 28%)
      tabel        { kolom: [[k1, k2] ...] (indeks kisi 0..7), kepala: [[judul, sub?]],
-                    baris: [[sel ...]], total: [sel ...], rataKiri: [k ...] }
+                    baris: [[sel ...]], total: [sel ...] }
                   sel = { teks: [baris...] } | { angka: { v, fmt, teks, uang? } } | null,
-                  sel total boleh { rentang: [k1, k2], teks, kiri }; rataKiri =
-                  kolom yang rata kiri di baris barang, kiri = sel total rata
-                  kiri -- keduanya berlaku untuk teks maupun angka; angka
-                  ber-uang ({ kode, angka }) dirapikan sekolom (ciplRapikanUang,
+                  sel total boleh { rentang: [k1, k2], teks, kiri }; kiri = sel
+                  total rata kiri, teks maupun angka; angka ber-uang
+                  ({ kode, angka }) dirapikan sekolom (ciplRapikanUang,
                   ddSelAngka)
      kiriBawah    [{ judul, baris: [[teks, tebal]], sejajar?, lanjutan? }] kotak
                   bertumpuk, SAMA LEBAR (selebar isi yang terlebar).
@@ -1030,7 +1031,7 @@ function ciplTataFormalRapat(spek, R) {
   // RINCIAN PENGIRIMAN: 2 pita x 4 kotak -- selebar rinciPersen (kolom dibelah), atau mengikuti kisi (22% | 24% | 26% | 28% kisi DD)
   const kelompok = xRinci
     ? xRinci.slice(0, 4).map((x, k) => [kolDi(x), kolDi(xRinci[k + 1]) - 1])
-    : (spek.rinciKelompok || [[0, 1], [2, 2], [3, 5], [6, 7]]).map(([k1, k2]) => [awal(k1), akhir(k2)]);
+    : CIPL_RINCI_KELOMPOK.map(([k1, k2]) => [awal(k1), akhir(k2)]);
   const rRinci = [];
   [0, 1].forEach((pitaKe) => {
     const isi = kelompok.map(([c1, c2], k) => {
@@ -1069,28 +1070,18 @@ function ciplTataFormalRapat(spek, R) {
      banyak baris. Satu nama barang yang turun baris tidak lagi membuat
      barisnya sendiri lebih tinggi daripada yang lain (tabel tampak tidak
      rata); teks yang lebih pendek berada di tengah barisnya (va: middle).
-     Kolom di tb.rataKiri (GOODS DESCRIPTION) RATA KIRI, berjarak 9 px
-     seperti TOTAL: nama barang yang panjang-pendek / turun baris berbaris
-     lurus di tepi kiri. Uang CI: blok rapi di tengah kolom
-     (ciplRapikanUang, ddSelAngka). Kepala tabel & kolom lain tetap rata
-     tengah.
+     Uang CI: blok rapi di tengah kolom (ciplRapikanUang, ddSelAngka).
+     Kepala tabel & kolom lain rata tengah.
      Sel nama barang juga `pilih` (ttHtml): di PDF hasil cetak, KLIK TIGA
      KALI pada nama barang memilih nama itu saja, dari TYRE sampai ujungnya
      -- siap disalin untuk dicari (Ctrl+F); dulu ikut No, Qty & harga
      sebarisnya. */
-  const rataKiri = new Set(tb.rataKiri || []);
-  const padKiri = ttPx(9);
   /* tb.lega { k: pt }: kolom RATA TENGAH berjarak lega di kiri & kanan
      (GOODS DESCRIPTION, Des 2026) -- nama yang hampir menyentuh kolom di
      kanannya turun baris lebih dulu, bukan menempel garisnya. */
   const lega = tb.lega || {};
   const padLega = (k) => (lega[k] != null ? lega[k] : null);
-  const lebarBarang = (k) =>
-    rataKiri.has(k)
-      ? ttLebarIsi(T, kol[k][0], kol[k][1], padKiri, ttPx(5))
-      : padLega(k) != null
-        ? ttLebarIsi(T, kol[k][0], kol[k][1], padLega(k), padLega(k))
-        : lebarKol(k);
+  const lebarBarang = (k) => (padLega(k) != null ? ttLebarIsi(T, kol[k][0], kol[k][1], padLega(k), padLega(k)) : lebarKol(k));
   const teksBarang = tb.baris.map((sel) => sel.map((x, k) => (x && x.teks ? x.teks.flatMap((tx) => ttBungkus(tx, hIsi, lebarBarang(k))) : null)));
   const nBarisBarang = Math.max(1, ...teksBarang.map((teks) => Math.max(1, ...teks.map((x) => (x ? x.length : 1)))));
   tb.baris.forEach((sel, i) => {
@@ -1099,11 +1090,7 @@ function ciplTataFormalRapat(spek, R) {
     const g = { ha: "center", va: "middle", fill: i % 2 === 1 ? W.zebra : null };
     sel.forEach((x, k) => {
       const [c1, c2] = kol[k];
-      const gaya = rataKiri.has(k)
-        ? Object.assign({}, g, { ha: "left", padL: padKiri, padR: ttPx(5), pilih: true })
-        : padLega(k) != null
-          ? Object.assign({}, g, { padL: padLega(k), padR: padLega(k), pilih: true })
-          : g;
+      const gaya = padLega(k) != null ? Object.assign({}, g, { padL: padLega(k), padR: padLega(k), pilih: true }) : g;
       if (x && x.angka) ddSelAngka(T, r, c1, c2, x.angka, hIsi, gaya);
       else {
         const s = ttSel(T, r, c1, r, c2, (teks[k] || [""]).map((tx) => ttBaris(tx, hIsi, pitchIsi)), gaya);

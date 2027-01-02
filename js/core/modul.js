@@ -56,6 +56,7 @@ const MODUL_TUNDA = [
   "js/import/excel-bc.js",
   // Nomor PO & nomor mobil tambahan (Nomor Dokumen)
   "js/features/po-list.js",
+  "js/features/do-muatan.js",
   "js/features/vehicle-list.js",
   "js/features/kurs-sync.js",
   "js/features/hscode-lookup.js",
@@ -91,6 +92,8 @@ const MODUL_TUNDA = [
   "js/features/jenis-hs.js",
   "js/features/surat-jalan-lokal-print.js",
   "js/features/surat-jalan-print.js",
+  // Surat jalan lebih dari selembar: dibagi per lembar, sel mobil tetap digabung
+  "js/features/surat-jalan-lembar.js",
   "js/features/fund-docno.js",
   "js/features/fund-vendor-aturan.js",
   "js/features/fund-lines.js",

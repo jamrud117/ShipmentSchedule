@@ -629,8 +629,10 @@ function poPilihPr(id) {
    langsung tertaut (daftar PR dibaca ulang dulu supaya PR terbaru ada). */
 async function poBuatDariPr(id) {
   if (typeof bolehUbahDocNum === "function" && !bolehUbahDocNum("po")) return;
-  if (typeof showDocNumTab === "function") showDocNumTab("po");
-  if (typeof dnAturTampilan === "function") dnAturTampilan("ajukan");
+  jejakLangkah(() => {
+    showDocNumTab("po");
+    dnAturTampilan("ajukan");
+  });
   await poMuatDaftarPr({ segar: true });
   const sel = poIsian("prId");
   if (!sel) return;

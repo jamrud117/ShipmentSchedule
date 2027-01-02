@@ -270,11 +270,13 @@ function chipLartasHtml(lartas) {
     `<span class="lartas-chip lartas-chip--${kode.toLowerCase()}" title="${escapeAttr(`${LARTAS_INFO[kode].nama}: ${kapan(kode, selalu)}`)}">${kode}</span>`).join("") || "\u2014";
 }
 
-async function loadHsCodes() {
+/* ulang: tombol Muat Ulang -- daftarnya dikosongkan dulu. Selain itu yang
+   pernah dimuat langsung tampil dan disegarkan di tempat, jadi pulang ke
+   halaman ini (ui/jejak.js) mendarat di posisi gulirnya. */
+async function loadHsCodes({ ulang = false } = {}) {
   const box = $("#hsCodeList");
-  if (box) {
-    box.innerHTML = `<div class="panel-empty"><i class="bi bi-hourglass"></i> ${t("hscode.loading")}</div>`;
-  }
+  if (versiHsCode && !ulang) renderHsCodes();
+  else if (box) box.innerHTML = `<div class="panel-empty"><i class="bi bi-hourglass"></i> ${t("hscode.loading")}</div>`;
 
   try {
     await ambilHsCodes();
@@ -394,28 +396,37 @@ const HS_KOSONG = "-"; // kategori / COO belum diisi, tanpa lartas
 const hsSaring = { kategori: "", lartas: "", coo: "" };
 const hsAdaSaring = () => !!(hsSaring.kategori || hsSaring.lartas || hsSaring.coo);
 const kodeLartasHs = (r) => bacaLartas(r.lartas).map((k) => k.kode);
-// Baris r cocok dengan pilihan k sebuah dropdown?
-const HS_SARING_COCOK = {
-  kategori: (r, k) => (kategoriHs(r.goods_category) || HS_KOSONG) === k,
-  lartas: (r, k) => (k === HS_KOSONG ? !kodeLartasHs(r).length : k.split("+").every((x) => kodeLartasHs(r).includes(x))),
-  coo: (r, k) => (k === "kurang" ? tarifPrefKurang(r.hs_code) : (cooHs(r.coo) || HS_KOSONG) === k),
+// Semua pilihan sebuah dropdown yang cocok dengan baris r
+const HS_SARING_NILAI = {
+  kategori: (r) => [kategoriHs(r.goods_category) || HS_KOSONG],
+  // PI + LS: "PI", "PI+LS" & "LS"
+  lartas: (r) => {
+    const semua = kodeLartasHs(r).reduce((ada, k) => [...ada, ...ada.map((x) => `${x}+${k}`), k], []);
+    return semua.length ? semua : [HS_KOSONG];
+  },
+  coo: (r) => [cooHs(r.coo) || HS_KOSONG, ...(tarifPrefKurang(r.hs_code) ? ["kurang"] : [])],
 };
 // `lewati` = dropdown yang sedang dihitung jumlahnya, jadi tidak ikut menyaring dirinya sendiri
-const lolosSaringHs = (r, lewati) => Object.keys(hsSaring).every((s) => s === lewati || !hsSaring[s] || HS_SARING_COCOK[s](r, hsSaring[s]));
+const lolosSaringHs = (r, lewati) => Object.keys(hsSaring).every((s) => s === lewati || !hsSaring[s] || HS_SARING_NILAI[s](r).includes(hsSaring[s]));
 
 function renderHsSaring() {
   const el = $("#hsSaring");
   if (!el) return;
   el.hidden = !hsCodeRows.length;
   if (el.hidden) return;
-  const cari = hsCodeRows.filter((r) => nilaiCariHs(r, ($("#hsCodeSearch") || {}).value) > 0);
+  const q = ($("#hsCodeSearch") || {}).value;
+  const cari = hsCodeRows.filter((r) => nilaiCariHs(r, q) > 0);
   const gabungan = [...new Set(hsCodeRows.map((r) => kodeLartasHs(r).join("+")).filter((k) => k.includes("+")))].sort();
   // [nilai, teks, selalu tampil] -- sisanya hanya bila ada datanya
   const dropdown = (saring, id, judul, semua, pilihan) => {
+    const nilai = HS_SARING_NILAI[saring];
+    const ada = new Set(hsCodeRows.flatMap((r) => nilai(r)));
+    const jumlah = new Map();
+    cari.forEach((r) => lolosSaringHs(r, saring) && nilai(r).forEach((k) => jumlah.set(k, (jumlah.get(k) || 0) + 1)));
     const isi = pilihan
-      .filter(([k, , selalu]) => selalu || k === hsSaring[saring] || hsCodeRows.some((r) => HS_SARING_COCOK[saring](r, k)))
+      .filter(([k, , selalu]) => selalu || k === hsSaring[saring] || ada.has(k))
       .map(([k, teks]) => {
-        const n = cari.filter((r) => lolosSaringHs(r, saring) && HS_SARING_COCOK[saring](r, k)).length;
+        const n = jumlah.get(k) || 0;
         const aktif = k === hsSaring[saring];
         return `<option value="${escapeAttr(k)}"${aktif ? " selected" : ""}${n || aktif ? "" : " disabled"}>${escapeHtml(teks)} (${n})</option>`;
       });
@@ -458,9 +469,10 @@ if (hsSaringEl) {
    yang sama. */
 function hsCodeTampil() {
   const q = ($("#hsCodeSearch") || {}).value || "";
+  const banding = pembandingTeks("id", { sensitivity: "base" });
   return hsCodeRows
     .filter((r) => nilaiCariHs(r, q) > 0 && lolosSaringHs(r))
-    .sort((a, b) => String(a.item_name || "").localeCompare(String(b.item_name || ""), "id", { sensitivity: "base" }));
+    .sort((a, b) => banding(String(a.item_name || ""), String(b.item_name || "")));
 }
 
 function renderHsCodes() {
@@ -888,7 +900,7 @@ function showHsCodeView() {
 const btnHsCodeAdd = $("#btnHsCodeAdd");
 if (btnHsCodeAdd) btnHsCodeAdd.addEventListener("click", tambahHsCodeBaru);
 const btnHsCodeRefresh = $("#btnHsCodeRefresh");
-if (btnHsCodeRefresh) btnHsCodeRefresh.addEventListener("click", loadHsCodes);
+if (btnHsCodeRefresh) btnHsCodeRefresh.addEventListener("click", () => loadHsCodes({ ulang: true }));
 /* Cetak, Unduh Excel (hscode-print.js) & Unduh Foto (hs-foto.js) ada di
    modul tunda -- ditunggu dulu; biasanya sudah termuat di latar sejak
    aplikasi dibuka. */

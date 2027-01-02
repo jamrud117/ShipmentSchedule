@@ -171,7 +171,7 @@ function drSelaraskanTotal(butir) {
 /* Tagihan yang sudah pernah diajukan: dari daftar Pengajuan Dana yang termuat
    (dnTagihanGandaLokal) + yang baru saja disimpan di sesi ini */
 async function drPeriksaGandaSemua() {
-  let rows = null;
+  let rows;
   try {
     rows = typeof bkAmbilDana === "function" ? await bkAmbilDana() : null;
   } catch (e) {
@@ -371,26 +371,32 @@ function drRincianBawaan(h) {
     barang: typeof fundBarangDariAwb === "function" ? fundBarangDariAwb(h.blAwb) : "",
   });
 }
-/* Berat, volume, lama storage & incoterms -- isian yang sama dengan form Pengajuan
-   Dana, terisi dari invoicenya. Kosong = memakai angka jadwalnya (petunjuk di kotaknya).
-   Tidak ada untuk billing, pajak & Trucking (ongkosnya per rit), seperti di form. */
+/* CW (udara) / CBM (laut), lama storage (fundUkuranTampil), & incoterms --
+   isian yang sama dengan form Pengajuan Dana, terisi dari invoicenya. Kosong = memakai
+   angka jadwalnya (petunjuk di kotaknya). Tidak ada untuk billing, pajak & Trucking. */
+const DR_UKURAN = { beratKg: () => "CW (kg)", volumeCbm: () => "Volume (CBM)", storageHari: () => tt("Storage (hari)", "Storage (days)") };
 function drUkuranHtml(butir) {
   const h = butir.h;
   if (fundTanpaPecahAwb(h) || danaJenisBilling(h.expenseType) || h.expenseType === "Tax Advance") return "";
   const kunci = butir.status !== "tunggu" ? " disabled" : "";
   const nilai = danaUkuranIsian(h);
   const petunjuk = bqPetunjukUkuran(h.blAwb);
-  const kotak = (k, label) => `
+  const kotak = (k) => `
       <div class="dr-bidang">
-        <label class="dr-label" for="drF-${k}">${escapeHtml(label)}</label>
+        <label class="dr-label" for="drF-${k}">${escapeHtml(DR_UKURAN[k]())}</label>
         <input type="text" inputmode="decimal" autocomplete="off" class="form-control form-control-sm" id="drF-${k}" data-dr-u="${k}" value="${escapeAttr(typeof nilai[k] === "string" ? nilai[k] : bqUkuranTulis("", 0, 1, nilai[k], k === "volumeCbm"))}" placeholder="${escapeAttr(petunjuk[k])}"${kunci}>
       </div>`;
   const syarat = h.incoterm != null ? h.incoterm : fundSatuNilai(fundJadwalDariAwb(h.blAwb), ({ s }) => String(s.incoterm || "").toUpperCase()) || (h.ukuran || {}).terms || "";
-  return kotak("beratKg", fundLabelBerat(h.transactionType)) + kotak("volumeCbm", "Volume (CBM)") + kotak("storageHari", tt("Storage (hari)", "Storage (days)")) + `
+  return fundUkuranTampil(h).map(kotak).join("") + `
       <div class="dr-bidang">
         <label class="dr-label" for="drF-incoterm">Incoterms</label>
         <select class="form-select form-select-sm" id="drF-incoterm" data-dr-f="incoterm"${kunci}>${drPilihanForm("incoterm", syarat)}</select>
       </div>`;
+}
+// Export: baris storage muncul / hilang dari rinciannya -> isian lama storage-nya ikut
+function drSelaraskanUkuran(butir) {
+  const el = drEl("drUkuran");
+  if (el.querySelectorAll("[data-dr-u]").length !== fundUkuranTampil(butir.h).length) el.innerHTML = drUkuranHtml(butir);
 }
 // Label BL/AWB: "DO" untuk Trucking (nomor DO / Surat Jalan), seperti form
 const drLabelAwb = (h) => (typeof fundTanpaPecahAwb === "function" && fundTanpaPecahAwb({ transactionType: h.transactionType }) ? "DO" : "BL/AWB");
@@ -722,7 +728,7 @@ async function drSimpan() {
   butir.galat = "";
   drGambarKaki();
   const foto = typeof dnFotoDraf === "function" ? dnFotoDraf(panel, "fund") : null;
-  let hasil = null;
+  let hasil;
   try {
     const h = butir.h;
     danaIsiForm(Object.assign({}, h, { lines: h.lines.map((l) => Object.assign({}, l)) }));
@@ -913,6 +919,7 @@ function drSetelahUbahIsian(k) {
         l.desc = el.value;
         const mobil = tr.querySelector('[data-dr-l="mobil"]');
         if (mobil) mobil.value = fundMobilBaris(l);
+        drSelaraskanUkuran(butir);
         return;
       } else {
         if (f === "rit") l.rit = el.value;
@@ -1032,6 +1039,7 @@ function drSetelahUbahIsian(k) {
     if (hapus) {
       butir.h.lines.splice(Number(hapus.dataset.drHapus), 1);
       drEl("drRincian").innerHTML = drRincianHtml(butir);
+      drSelaraskanUkuran(butir);
     } else if (t0.closest("[data-dr-tambah]")) {
       butir.h.lines.push({ desc: "", amount: 0, ppnRate: (butir.h.lines[butir.h.lines.length - 1] || {}).ppnRate || 0 });
       drEl("drRincian").innerHTML = drRincianHtml(butir);

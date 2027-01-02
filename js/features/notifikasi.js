@@ -269,7 +269,7 @@ function notifMasaItemHtml(n) {
       : typeof canEdit !== "function" || canEdit()
         ? tt("Perbarui SKB PPh bawaan", "Update the default SKB PPh")
         : "";
-  return `<button type="button" class="notif-item notif-item--masa${n.dibaca ? "" : " is-baru"}${n.lewat ? " is-lewat" : ""}" data-notif-kunci="${escapeAttr(n.kunci)}" data-notif-masa="${escapeAttr(n.buka)}" data-notif-jenis="masa">
+  return `<button type="button" class="notif-item${n.dibaca ? "" : " is-baru"}${n.lewat ? " is-lewat" : ""}" data-notif-kunci="${escapeAttr(n.kunci)}" data-notif-masa="${escapeAttr(n.buka)}">
     <span class="notif-ikon notif-ikon--masa${n.lewat ? " notif-ikon--merah" : ""}" aria-hidden="true"><i class="bi bi-shield-exclamation"></i></span>
     <span class="notif-teks">
       <span class="notif-aksi notif-masa-status">${escapeHtml(notifMasaStatus(n))}</span>
@@ -356,17 +356,17 @@ function notifAksi(n) {
 }
 
 /* Baris keterangan: arah lawannya (dari / menuju), angkutan & nomor
-   dokumen angkutnya -- Delivery: dari pelabuhan, forwarder, kendaraan,
-   kontainer. */
+   dokumen angkutnya -- Local Sale: nomor mobilnya; Delivery: dari
+   pelabuhan, forwarder, kendaraan, kontainer. */
 function notifMeta(n) {
   const s = n.s;
   if (n.jenis === "delivery") {
     const dari = notifPelabuhan(s.destination, s);
-    return [dari ? tt(`Dari ${dari}`, `From ${dari}`) : "", s.forwarder, s.vehicleNo, kontainerKiriman(s)].filter(hasMeaningfulValue).join(" · ");
+    return [dari ? tt(`Dari ${dari}`, `From ${dari}`) : "", s.forwarder, nopolJadwal(s), kontainerKiriman(s)].filter(hasMeaningfulValue).join(" · ");
   }
   const lawan = n.jenis === "etd" ? notifPelabuhan(s.destination, s) : notifPelabuhan(s.origin, s);
   const arah = lawan ? (n.jenis === "etd" ? tt(`Menuju ${lawan}`, `To ${lawan}`) : tt(`Dari ${lawan}`, `From ${lawan}`)) : "";
-  const angkut = carrierNameFromShipment(s);
+  const angkut = jadwalLokal(s) ? nopolJadwal(s) : carrierNameFromShipment(s);
   const bl = [s.houseBL, s.masterBL].find(hasMeaningfulValue) || "";
   return [arah, angkut, bl ? `${s.transport === "udara" ? "AWB" : "B/L"} ${bl}` : ""].filter(hasMeaningfulValue).join(" · ");
 }
@@ -414,7 +414,7 @@ function notifItemHtml(n) {
       ? tt(`Dokumen lengkap ${dok.selesai}/${dok.total}`, `Documents complete ${dok.selesai}/${dok.total}`)
       : tt(`Dokumen ${dok.selesai}/${dok.total}`, `Documents ${dok.selesai}/${dok.total}`) + (dok.berikut ? " · " + tt(`Berikutnya: ${dok.berikut}`, `Next: ${dok.berikut}`) : "")
     : "";
-  return `<button type="button" class="notif-item notif-item--${n.jenis}${n.dibaca ? "" : " is-baru"}${delay ? " is-telat" : ""}" data-notif-kunci="${escapeAttr(n.kunci)}" data-notif-jadwal="${escapeAttr(s.id)}" data-notif-jenis="${n.jenis}">
+  return `<button type="button" class="notif-item notif-item--${n.jenis}${n.dibaca ? "" : " is-baru"}${delay ? " is-telat" : ""}" data-notif-kunci="${escapeAttr(n.kunci)}" data-notif-jadwal="${escapeAttr(s.id)}">
     <span class="notif-ikon notif-ikon--${n.jenis}${delay ? " notif-ikon--merah" : ""}" aria-hidden="true"><i class="bi ${j.ikon}"></i></span>
     <span class="notif-teks">
       <span class="visually-hidden">${escapeHtml(notifJudul(n))}: </span>

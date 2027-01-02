@@ -33,6 +33,14 @@
 
    RETUR (24 Des 2026, payload.doKind "Retur"): lembar yang sama, pita
    judulnya bertanda "(RETURN)".
+
+   DUA MOBIL ATAU LEBIH yang barangnya sudah dibagi (30 Des 2026,
+   do-muatan.js): kolom VEHICLE NO di ujung tabel, tiap mobil di samping
+   barang yang dibawanya. Satu mobil / belum dibagi: tanpa kolom itu.
+
+   2 Jan 2027 (permintaan pengguna): Qty & Unit satu kolom QTY ("1 SET"), dan
+   sel mobilnya tetap digabung walau daftarnya lebih dari selembar
+   (surat-jalan-lembar.js).
 ------------------------------------------------------------------ */
 
 /* Kop surat jalan lokal, disalin dari berkas aslinya. Dipotong tepat di ujung
@@ -61,37 +69,26 @@ const SJL_MARGIN = { atas: 18, sisi: 18, bawah: 25 };
 const SJL_STEMPEL_MM = 24;
 const SJL_RUANG_TTD_MM = SJL_STEMPEL_MM + 4;
 
-function sjlBarisBarang(items) {
-  const isi = (items || [])
-    .filter((it) => String(it.nama || "").trim())
-    .map(
-      (it, i) => `
+// `items`: yang bernama saja; `muatan`: pembagiannya per mobil (sjMuatan), null = tanpa kolom mobil
+function sjlBarisBarang(items, muatan) {
+  const sel = new Map(); // baris -> sel VEHICLE NO yang mulai di situ
+  if (muatan) {
+    muatan.kelompok.forEach((k) => sel.set(k.dari, sjSelMuatan("l-mobil", k.mobil.map((j) => muatan.mobil[j]), k.n)));
+    muatan.kosong.forEach((m, k) => sel.set(items.length + k, sjSelMuatan("l-mobil", [m], 1)));
+  }
+  // Mobil tanpa barang menyusul di baris sendiri; belum ada barang = satu baris kosong, supaya Total tidak menempel ke kepala tabel
+  const jumlah = items.length + (muatan ? muatan.kosong.length : 0) || 1;
+  return Array.from({ length: jumlah }, (_, i) => {
+    const it = items[i];
+    return `
       <tr>
-        <td class="l-no">${i + 1}</td>
-        <td class="l-desc">${escapeHtml(it.nama)}</td>
-        <td class="l-qty">${escapeHtml(String(it.qty || ""))}</td>
-        <td class="l-unit">${escapeHtml(String(it.satuan || ""))}</td>
-        <td class="l-pkg">${escapeHtml(String(it.ket || ""))}</td>
-      </tr>`,
-    )
-    .join("");
-  // Belum ada barang: satu baris kosong, supaya Total tidak menempel ke kepala tabel
-  return isi || `<tr><td class="l-no">&nbsp;</td><td class="l-desc"></td><td class="l-qty"></td><td class="l-unit"></td><td class="l-pkg"></td></tr>`;
-}
-
-/* Total qty dijumlahkan HANYA dari baris yang punya satuan.
-
-   Daftar barang lembar ini campuran: ada baris barang sungguhan
-   ("1 SET"), ada baris rincian isi ("8 PCS ALUMINUM SEGMENT") yang
-   ditulis sebagai uraian saja. Menjumlahkan semuanya membuat totalnya
-   membengkak dan tidak cocok dengan jumlah yang benar-benar diserahkan. */
-function sjlTotal(items) {
-  const berqty = (items || []).filter(
-    (it) => String(it.nama || "").trim() && String(it.satuan || "").trim(),
-  );
-  const jumlah = berqty.reduce((a, it) => a + parseLooseNumber(it.qty), 0);
-  const satuan = berqty.length ? String(berqty[0].satuan || "").trim() : "";
-  return { jumlah, satuan };
+        <td class="l-no">${it ? i + 1 : "&nbsp;"}</td>
+        <td class="l-desc">${escapeHtml(it ? it.nama : "")}</td>
+        <td class="l-qty">${escapeHtml(it ? sjQty(it) : "")}</td>
+        <td class="l-pkg">${escapeHtml(String((it && it.ket) || ""))}</td>
+        ${sel.get(i) || ""}
+      </tr>`;
+  }).join("");
 }
 
 /* Stempel perusahaan di kotak "Delivered by," -- hanya bila sakelarnya On
@@ -112,13 +109,16 @@ function sjlBagian(row) {
 // shipment: jadwal Local Sale yang ditautkan -- barangnya dari sana, kecuali diketik sendiri
 function buildSuratJalanLokalHtml(row, shipment) {
   const p = row.payload || {};
-  const items = p.items || (shipment ? sjBarisKetik(shipment) : []);
-  const total = sjlTotal(items);
+  const items = (p.items || (shipment ? sjBarisKetik(shipment) : [])).filter((it) => String(it.nama || "").trim());
+  /* Total per satuan, HANYA dari baris yang bersatuan: baris rincian isi
+     ("8 PCS ALUMINUM SEGMENT") ditulis sebagai uraian saja. */
+  const total = sjTotalPerSatuan(items.filter((it) => String(it.satuan || "").trim()).map(sjQty));
+  const muatan = sjMuatan(p, items.length);
 
   const ket = (label, nilaiHtml) => `
     <div class="l-ket-baris">
       <span class="l-ket-label">${escapeHtml(label)}</span>
-      <span class="l-ket-titik">:</span>
+      <span>:</span>
       <span class="l-ket-nilai">${nilaiHtml}</span>
     </div>`;
   // Nomor DO tidak dipenggal di tanda hubungnya (EXIM-LOG); format sendiri yang sangat panjang tetap boleh
@@ -166,25 +166,25 @@ function buildSuratJalanLokalHtml(row, shipment) {
       </div>
     </div>
 
-    <table class="l-items">
+    <table class="l-items${muatan ? " l-bermobil" : ""}">
       <thead>
         <tr>
           <th class="l-no">NO</th>
           <th class="l-desc">DESCRIPTION</th>
           <th class="l-qty">QTY</th>
-          <th class="l-unit">UNIT</th>
-          <th class="l-pkg">PACKAGES</th>
+          <th class="l-pkg">PACKAGES</th>${muatan ? `
+          <th class="l-mobil">VEHICLE NO</th>` : ""}
         </tr>
       </thead>
       <tbody>
-        ${sjlBarisBarang(items)}
+        ${sjlBarisBarang(items, muatan)}
       </tbody>
       <tfoot>
         <tr class="l-total">
           <td class="l-total-label" colspan="2">Total :</td>
-          <td class="l-qty">${total.jumlah ? escapeHtml(fmtNum(total.jumlah)) : ""}</td>
-          <td class="l-unit">${escapeHtml(total.satuan)}</td>
-          <td class="l-pkg">${escapeHtml(String(p.totalNote || ""))}</td>
+          <td class="l-qty">${escapeHtml(total)}</td>
+          <td class="l-pkg">${escapeHtml(String(p.totalNote || ""))}</td>${muatan ? `
+          <td class="l-mobil"></td>` : ""}
         </tr>
       </tfoot>
     </table>
@@ -209,6 +209,32 @@ function buildSuratJalanLokalHtml(row, shipment) {
     </div>
   </div>
   </td></tr></tbody></table>`;
+}
+
+/* SATU SURAT JALAN = SATU LEMBAR, sebisanya (30 Des 2026) -- seperti
+   Export (sjPasKertas). Di atas ±10 barang tanda tangannya turun sendirian
+   ke halaman kedua; baris tabelnya dirapatkan setingkat demi setingkat
+   sampai semuanya kembali selembar. Yang tetap tidak muat dibagi per lembar
+   dengan jarak biasa (surat-jalan-lembar.js). */
+const SJL_TINGKAT_RAPAT = ["l-rapat-1", "l-rapat-2", "l-rapat-3"];
+function sjlPasKertas(d) {
+  const lembar = d.querySelector(".sheet");
+  const tabel = d.querySelector(".l-items");
+  if (!lembar || !tabel) return;
+  for (const kelas of SJL_TINGKAT_RAPAT) {
+    if (!sjLebihSelembar(lembar)) return;
+    tabel.classList.add(kelas);
+  }
+  if (!sjLebihSelembar(lembar)) return;
+  tabel.classList.remove(...SJL_TINGKAT_RAPAT);
+  sjBagiLembar(d.querySelector(".halaman"), {
+    kotak: ".sheet",
+    tabel: ".l-items",
+    judul: d.querySelector(".l-judul").textContent,
+    nomor: d.querySelector(".l-ket-nilai").textContent,
+    sebut: (ke, dari) => `Page ${ke} of ${dari}`,
+    sambung: (ke) => `Continued on page ${ke}`,
+  });
 }
 
 /* Warna diambil dari cetakan aslinya: jingga untuk garis & judul, biru
@@ -295,9 +321,9 @@ function suratJalanLokalCss() {
 
   /* TABEL BARANG -- sebanyak barangnya, Total langsung di bawahnya.
 
-     table-layout: fixed supaya uraian panjang tidak melebarkan kolom
-     QTY/UNIT; kolom selain DESCRIPTION berlebar tetap, DESCRIPTION
-     mengambil sisanya. Uraian rata tengah (konsep pengguna). */
+     table-layout: fixed supaya uraian panjang tidak melebarkan kolom lain:
+     selain DESCRIPTION berlebar tetap, DESCRIPTION mengambil sisanya.
+     Uraian rata tengah (konsep pengguna). */
   .l-items {
     width: 100%;
     border-collapse: collapse;
@@ -318,17 +344,22 @@ function suratJalanLokalCss() {
     padding: 2mm;
   }
   .l-no { width: 10mm; }
-  .l-qty { width: 15mm; }
-  .l-unit { width: 16mm; }
+  .l-qty { width: 24mm; }
   .l-pkg { width: 34mm; }
+  .l-mobil { width: 30mm; }
+  .l-bermobil .l-pkg { width: 28mm; }
   .l-desc { line-height: 1.35; }
   /* Baris Total: berlatar jingga seperti kepala tabel, tebal. SEKALI saja
      di ujung daftar -- kaki tabel bawaan diulang peramban di dasar tiap
-     halaman bila barangnya sampai halaman 2 (kepala tabel tetap diulang). */
+     halaman bila isinya sampai halaman 2. */
   .l-items tfoot { display: table-row-group; }
   .l-items tfoot td { background: #fbd5b5; font-weight: 700; font-size: 9.5pt; }
   .l-items tr { break-inside: avoid; page-break-inside: avoid; }
   .l-items tfoot .l-total-label { text-align: left; padding-left: 3mm; }
+  /* Tingkat rapat (sjlPasKertas), bertumpuk: yang belakangan menang */
+  .l-rapat-1 td { padding-top: 1.4mm; padding-bottom: 1.4mm; }
+  .l-rapat-2 td { padding-top: 0.9mm; padding-bottom: 0.9mm; }
+  .l-rapat-3 td { padding-top: 0.5mm; padding-bottom: 0.5mm; font-size: 8pt; }
 
   .l-tanggal { margin: 0 0 2.5mm; font-size: 9pt; color: #000; }
 
@@ -363,5 +394,5 @@ function suratJalanLokalCss() {
     font-weight: 700;
     padding-bottom: 2mm;
   }
-  `;
+  ${sjLembarCss()}`;
 }

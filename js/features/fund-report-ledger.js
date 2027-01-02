@@ -466,7 +466,7 @@ const lapNilaiKasus = (k) => (k.buku === "export" && k.pendapatan > 0 ? k.pendap
 
 function lapEkonomi(buku, Y, M) {
   const kohort = lapKohort(buku, Y, M);
-  const baru = (nama) => ({ nama, kasus: 0, berbiaya: 0, nilai: 0, jasa: 0, bm: 0, lainPajak: 0, kas: 0, pulih: 0, gw: 0, jasaGw: 0, bermitra: 0 });
+  const baru = (nama) => ({ nama, kasus: 0, berbiaya: 0, nilai: 0, jasa: 0, bm: 0, lainPajak: 0, kas: 0, pulih: 0, gw: 0, jasaGw: 0 });
   const tambah = (g, k) => {
     g.kasus += 1;
     if (!lapAdaBiaya(k)) return;
@@ -581,10 +581,6 @@ function lapRekonBea(buku, Y, M, toleransi) {
     baris,
     ringkas,
     toleransi: tol,
-    pibTotal: dgPib.reduce((x, b) => x + b.pib, 0),
-    bmPib: dgPib.reduce((x, b) => x + b.k.pib.bm, 0),
-    ppnPib: dgPib.reduce((x, b) => x + b.k.pib.ppn, 0),
-    pphPib: dgPib.reduce((x, b) => x + b.k.pib.pph, 0),
     nilaiPabean: nilai,
     beban: nilai ? dgPib.reduce((x, b) => x + b.pib, 0) / nilai : null,
     bebanBm: nilai ? dgPib.reduce((x, b) => x + b.k.pib.bm, 0) / nilai : null,

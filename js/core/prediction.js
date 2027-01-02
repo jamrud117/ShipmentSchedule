@@ -134,7 +134,7 @@ async function refreshShipmentPrediction(s, opsi) {
 
   if (o.render !== false && typeof render === "function") render();
 
-  if (o.persist !== false && typeof persistFields === "function") {
+  if (typeof persistFields === "function") {
     const patch = {};
     berubah.forEach((k) => (patch[k] = s[k]));
     await persistFields(s.id, patch);

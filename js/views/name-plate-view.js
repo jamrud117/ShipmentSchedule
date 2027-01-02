@@ -109,6 +109,18 @@ async function bukaHalamanNamePlate(id) {
   npGambar();
 }
 
+// Meninggalkan halaman dengan isian yang belum disimpan: ditanya dulu (ui/jejak.js)
+function npPenjaga() {
+  if (!npHal || !npHal.kotor || !npBolehUbah()) return null;
+  return {
+    teks: {
+      teks: tt("Berat dan name plate di halaman ini belum disimpan.", "The weights and name plates on this page are not saved yet."),
+      catatan: tt("Isiannya tetap ada kalau halaman ini dibuka lagi, selama aplikasi belum ditutup.", "Your entries are still here when you reopen this page, as long as the app stays open."),
+    },
+    opsi: { title: tt("Tinggalkan Tanpa Menyimpan?", "Leave Without Saving?"), confirmText: tt("Tinggalkan", "Leave"), cancelText: tt("Tetap di Sini", "Stay Here"), tone: "warning", icon: "bi-exclamation-circle" },
+  };
+}
+
 // Isian halaman dari baris nomor invoice (payload.namePlate)
 function npMulai(row) {
   npHal.row = row;
@@ -182,7 +194,7 @@ function npGambarKepala(model) {
     ["bi-water", tt("Kapal", "Vessel"), kapal],
     ["bi-box-arrow-up-right", "ETD", s && s.etd ? `ETD ${fmtDate(s.etd)}` : ""],
   ].filter((x) => x[2]);
-  // Tujuan halaman di depan: eyebrow di atas judul (.board-label) sengaja disembunyikan sistem tampilan
+  // Tujuan halaman ini di depan keterangannya: judulnya nomor invoice
   sub.innerHTML = `<b class="np-sub-judul">${escapeHtml(tt("Berat per box & name plate", "Weight per box & name plate"))}</b>` +
     bagian.map(([ikon, label, isi]) => `<span class="np-meta" title="${escapeAttr(label)}"><i class="bi ${ikon}" aria-hidden="true"></i><span>${escapeHtml(isi)}</span></span>`).join("");
 }
@@ -253,7 +265,7 @@ function npKotakHtml(b, i, k, ubah) {
   const nilai = b.isian[k];
   const aria = `${label} ${b.marks}`;
   if (k === "tanggal") {
-    return `<input type="date" class="np-in np-in-tgl" data-np-i="${i}" data-np-k="tanggal" value="${escapeAttr(nilai)}" aria-label="${escapeAttr(aria)}"${ubah ? "" : " readonly"}>`;
+    return `<input type="date" class="np-in" data-np-i="${i}" data-np-k="tanggal" value="${escapeAttr(nilai)}" aria-label="${escapeAttr(aria)}"${ubah ? "" : " readonly"}>`;
   }
   const salah = b.hitung.salah.includes(k);
   const hasil = !salah && npAdaRumus(nilai) && b.hitung[k] != null ? `= ${npAngkaTeks(b.hitung[k])}` : salah ? tt("tidak terbaca", "unreadable") : "";
@@ -299,7 +311,7 @@ function npKakiHtml(model, pl) {
   const n = pl.reduce((x, b) => x + b.netto, 0);
   const g = pl.reduce((x, b) => x + b.bruto, 0);
   return `<tr>
-    <th colspan="5" scope="row" class="np-kaki-judul">TOTAL <span class="np-kaki-ket">${escapeHtml(tt(`${tot.box} box · ${tot.plat} name plate`, `${tot.box} boxes · ${tot.plat} name plates`))}</span></th>
+    <th colspan="5" scope="row">TOTAL <span class="np-kaki-ket">${escapeHtml(tt(`${tot.box} box · ${tot.plat} name plate`, `${tot.box} boxes · ${tot.plat} name plates`))}</span></th>
     <td colspan="4" class="np-kaki-kosong"></td>
     <td class="np-c-hit np-a-nw" data-label="N/W">${tot.berat ? escapeHtml(npAngkaTeks(tot.nw)) : npStrip}</td>
     <td class="np-c-hit np-a-gw" data-label="GW">${tot.berat ? escapeHtml(npAngkaTeks(tot.gw)) : npStrip}</td>
@@ -1001,7 +1013,7 @@ async function npSimpan() {
   }
   npHal.sibuk = true;
   npGambarAksi(model);
-  let pesan = "";
+  let pesan;
   let jenis = "success";
   try {
     await npSimpanPayload(npSimpanSekarang());
@@ -1160,24 +1172,6 @@ function npJadwalBerubah(berubah, penuh) {
       if (!(e.target.closest && e.target.closest("[data-np-muat-terbaru]")) || !npHal) return;
       if (npHal.barisTerbaru) npMulai(npHal.barisTerbaru);
       npGambar();
-    });
-  }
-  // Kembali dengan isian yang belum disimpan: ditanya dulu
-  const kembali = npEl("npKembali");
-  if (kembali) {
-    kembali.addEventListener("click", (e) => {
-      if (!npHal || !npHal.kotor || !npBolehUbah()) return;
-      e.preventDefault();
-      showConfirm(
-        {
-          teks: tt("Berat dan name plate di halaman ini belum disimpan.", "The weights and name plates on this page are not saved yet."),
-          catatan: tt("Isiannya tetap ada kalau halaman ini dibuka lagi, selama aplikasi belum ditutup.", "Your entries are still here when you reopen this page, as long as the app stays open."),
-        },
-        () => {
-          location.hash = "#/docnum";
-        },
-        { title: tt("Kembali Tanpa Menyimpan?", "Go Back Without Saving?"), confirmText: tt("Kembali", "Go Back"), cancelText: tt("Tetap di Sini", "Stay Here"), tone: "warning", icon: "bi-exclamation-circle" },
-      );
     });
   }
   // Cari baris: diketik -> disaring; Esc -> kosong

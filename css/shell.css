@@ -729,7 +729,8 @@ button.site-nav-link {
 @media print {
   .app-topbar,
   .app-sidebar,
-  .sb-latar {
+  .sb-latar,
+  .btn-back {
     display: none !important;
   }
   body.punya-kerangka {
@@ -816,7 +817,30 @@ button.site-nav-link {
 .board-head > :first-child {
   display: contents;
 }
-.board-head .board-title {
+/* Judul halaman dengan tombol kembali di depannya (ui/jejak.js); .btn-back:
+   form.css & desain.css */
+.judul-halaman {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.judul-halaman > h1 {
+  min-width: 0;
+}
+/* Ponsel & tablet: di bilah atas yang menempel, selalu terjangkau */
+@media (max-width: 991.98px) {
+  .judul-halaman > .btn-back {
+    display: none;
+  }
+}
+.app-topbar .btn-back {
+  width: 40px;
+  height: 40px;
+  margin-left: -10px;
+  font-size: 1.25rem;
+}
+.board-head .judul-halaman {
   grid-area: judul;
 }
 .board-head .board-sub {
@@ -860,15 +884,6 @@ button.site-nav-link {
   }
   .board-head--jumlah .board-sub {
     display: none;
-  }
-}
-
-@media (max-width: 767px) {
-  .board {
-    padding: var(--sp-5) 0 var(--sp-4);
-  }
-  .board-title {
-    font-size: var(--t-xl);
   }
 }
 

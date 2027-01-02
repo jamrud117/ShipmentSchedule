@@ -2138,7 +2138,7 @@ function suratBlokHtml(b, peta) {
     }
     case "ttd": {
       const kolom = (k, tanggal) => `<div class="ttd-kol">
-          <div class="ttd-tgl">${tanggal ? escapeHtml(tanggal) : "&nbsp;"}</div>
+          <div>${tanggal ? escapeHtml(tanggal) : "&nbsp;"}</div>
           <div class="ttd-judul">${escapeHtml(k.judul)}</div>
           ${k.pt ? `<div class="ttd-pt">${escapeHtml(k.pt)}</div>` : ""}
           <div class="ttd-ruang"></div>

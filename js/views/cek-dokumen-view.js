@@ -790,7 +790,7 @@ function cdvHasilHtml(tab, res) {
           <button type="button" class="btn btn-form-cancel mst-tombol" data-cdv-buka="0" title="${escapeAttr(tt("Tutup semua bagian", "Collapse all sections"))}" aria-label="${escapeAttr(tt("Tutup semua bagian", "Collapse all sections"))}"><i class="bi bi-arrows-collapse"></i></button>
         </div>
       </div>
-      <div class="cek-daftar cdv-daftar">${daftar}</div>
+      <div class="cek-daftar">${daftar}</div>
     </section>`;
 }
 

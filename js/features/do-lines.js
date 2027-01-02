@@ -49,7 +49,16 @@ function doSelaraskan(panel) {
   const pilih = panel.querySelector("#dnShipmentPick");
   if (pilih) pilih.disabled = ketik;
   const kotak = panel.querySelector("#doLinesKotak");
-  if (kotak) kotak.classList.toggle("d-none", !ketik);
+  if (kotak) {
+    kotak.classList.toggle("d-none", !ketik);
+    // Pembagian per mobil: di bawah nomor mobilnya, atau -- barangnya diketik -- di bawah daftar barangnya
+    const muatan = panel.querySelector("#doMuatan");
+    if (ketik !== kotak.contains(muatan)) {
+      if (ketik) kotak.append(muatan);
+      else panel.querySelector(".dn-do-kendaraan").after(muatan);
+    }
+  }
+  muatSegarkan();
 }
 document.addEventListener("click", (e) => {
   const tombol = e.target.closest && e.target.closest("[data-do-ganti]");
@@ -67,8 +76,7 @@ const doJadwal = () => sjCariShipment((document.getElementById("dnShipmentPick")
    isian yang datang darinya; Lokal <-> Retur memakai jadwal yang sama. */
 function doGantiJenis() {
   dnLepasJadwalLain("#dnShipmentPick", ["receiver", "address", "vehicle", "totalNote", "poNo"]);
-  const s = !doEkspor() && doJadwal();
-  if (s) doIsiMobil(s);
+  doIsiMobil((!doEkspor() && doJadwal()) || {});
 }
 // Ke Input Manual: isian yang masih kosong dimulai dari jadwal yang tadi dipilih
 function doSalinDariJadwal() {
@@ -83,8 +91,19 @@ function doSalinDariJadwal() {
    hanya yang kosong atau masih isian mesin -- lalu PO No. & alamat dari
    CIPL jadwal itu bila nomornya sudah terbit. DO Export: penerimanya kerap
    gudang / forwarder, jadi tetap diketik. */
-// Retur: tanpa nomor mobil jadwalnya -- itu mobil pengiriman pertamanya
-const doIsiMobil = (s) => dnIsiOtomatis(doPanel(), "vehicle", doIsian("doKind").value === "Retur" ? "" : teksIsi(s.vehicleNo));
+/* No. Kendaraan jadwalnya, satu mobil satu baris. Baris yang sudah diubah
+   pengguna dibiarkan. Retur: kosong -- itu mobil pengiriman pertamanya. */
+function doIsiMobil(s) {
+  const isi = doIsian("doKind").value === "Retur" ? "" : teksIsi(s.vehicleNo);
+  const nomor = nopolDari(isi).map((x) => x.teks);
+  const [utama, ...lain] = nomor.length > 1 ? nomor : [isi];
+  dnIsiOtomatis(doPanel(), "vehicle", utama);
+  const kini = kendaraanKotakTambahan().map((el) => el.value.trim());
+  if (kini.some(Boolean) && kini.join() !== dnIsianOtomatis.vehicleExtra) return;
+  const baru = doIsian("vehicle").value === utama ? lain : [];
+  dnIsianOtomatis.vehicleExtra = baru.join();
+  if (baru.join() !== kini.join()) setKendaraanExtra(baru);
+}
 async function doIsiDariCipl(s) {
   const { data: baris, error } = await supabaseClient
     .from("document_numbers")
@@ -99,15 +118,18 @@ async function doIsiDariCipl(s) {
   const isi = { poNo: ciplPoPasangan(p).map((x) => x.no).join(", "), address: p.consigneeAddress };
   Object.keys(isi).forEach((k) => isi[k] && dnIsiOtomatis(doPanel(), k, isi[k]));
 }
-document.addEventListener("change", (e) => {
-  if (!e.target || e.target.id !== "dnShipmentPick" || doEkspor()) return;
-  const s = doJadwal();
-  if (!s) return;
+function doIsiDariJadwal(s) {
   const pihak = invPihakDikenal(s.party) || {};
   const isi = { receiver: teksIsi(s.party), address: pihak.alamat, totalNote: teksIsi(s.package) };
   Object.keys(isi).forEach((k) => dnIsiOtomatis(doPanel(), k, isi[k]));
   doIsiMobil(s);
   doIsiDariCipl(s).catch((err) => console.warn("CIPL jadwal ini tidak terbaca:", err));
+}
+document.addEventListener("change", (e) => {
+  if (!e.target || e.target.id !== "dnShipmentPick") return;
+  const s = !doEkspor() && doJadwal();
+  if (s) doIsiDariJadwal(s);
+  muatSegarkan(); // barang yang dibagi ke mobilnya = barang jadwal ini
 });
 
 /* PENERIMA: dropdown customer Master Data -- DO Lokal & Lokal Retur customer
@@ -200,6 +222,7 @@ function renderDoLines() {
       </tr>`,
     )
     .join("");
+  muatSegarkan(); // pembagian per mobil ikut daftar barangnya (do-muatan.js)
 }
 
 function setDoLines(lines) {
@@ -228,6 +251,7 @@ if (doLinesBodyEl) {
     /* Nilainya dicatat TANPA menggambar ulang: menggambar ulang pada
        tiap ketukan merebut fokus dari kotak yang sedang diketik. */
     doLines[Number(tr.dataset.dl)][f] = e.target.value;
+    if (f !== "ket") muatSegarkan();
   });
 
   /* Enter = turun satu baris di kolom yang sama, dan menambah baris

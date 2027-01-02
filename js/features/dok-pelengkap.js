@@ -264,19 +264,19 @@ if (wadahDokPelengkap) {
     const letak = tombol && dpLetak(tombol);
     if (!letak) return;
     const daftar = draftDokPelengkap[letak.jenis];
-    let fokus = null;
+    let fokus;
     if (tombol.hasAttribute("data-dp-tambah")) {
       daftar.push(letak.jenis === "lain" ? { kode: "", nomor: "", tanggal: "" } : { nomor: "", tanggal: "" });
-      fokus = { jenis: letak.jenis, i: daftar.length - 1 };
+      fokus = daftar.length - 1;
     } else {
       const [dibuang] = daftar.splice(letak.i, 1);
       if (letak.jenis === "pi" && dibuang && ikutkanPiBarang(dibuang.nomor, "")) renderItemTable();
       // Dokumen dihapus: lampiran tersimpannya ikut dihapus -- sesudah Simpan
       if (dibuang) rapikanBerkas(dibuang.berkas).forEach((b) => berkasDilepasForm.push(b.path));
-      fokus = { jenis: letak.jenis, i: Math.min(letak.i, daftar.length - 1) };
+      fokus = Math.min(letak.i, daftar.length - 1);
     }
     renderDokPelengkapForm();
-    const baris = fokus && wadahDokPelengkap.querySelector(`[data-dp="${fokus.jenis}"] .dp-baris[data-i="${Math.max(0, fokus.i)}"]`);
+    const baris = wadahDokPelengkap.querySelector(`[data-dp="${letak.jenis}"] .dp-baris[data-i="${Math.max(0, fokus)}"]`);
     fokuskan((baris && baris.querySelector("select, input")) || wadahDokPelengkap.querySelector(`[data-dp="${letak.jenis}"] [data-dp-tambah]`));
   });
 }

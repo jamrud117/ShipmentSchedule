@@ -371,8 +371,13 @@ function negaraDatalistHtml() {
   return DAFTAR_NEGARA.map((n) => `<option value="${n[0]}">${escapeHtml([`${n[0]} — ${n[1]}`].concat(n.slice(2)).join(" · "))}</option>`).join("");
 }
 
+// Diisi begitu kotaknya disentuh (seperti saran pelabuhan, unlocode.js) -- 249 pilihan tidak perlu dirakit tiap aplikasi dibuka
 function pasangDatalistNegara() {
   const dl = document.getElementById("negaraList");
   if (dl && !dl.options.length) dl.innerHTML = negaraDatalistHtml();
 }
-if (typeof document !== "undefined") pasangDatalistNegara();
+if (typeof document !== "undefined") {
+  document.addEventListener("focusin", (e) => {
+    if (e.target.list && e.target.list.id === "negaraList") pasangDatalistNegara();
+  });
+}

@@ -189,7 +189,7 @@ function realtimeGambarUlang(wadah, gambar, coba) {
     wadah.scrollTop = gulir;
     const hilang = !document.activeElement || document.activeElement === document.body;
     if (kunci && hilang) {
-      let el = null;
+      let el;
       try {
         el = wadah.querySelector(kunci);
       } catch (e) {

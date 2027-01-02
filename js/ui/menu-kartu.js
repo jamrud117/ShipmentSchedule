@@ -18,7 +18,9 @@
      data         nama atribut kartunya: "cek-menu" -> data-cek-menu="<kunci>"
      label        [id, en] sebutan daftarnya untuk pembaca layar
      aktif()      kunci jenis yang sedang dibuka
-     pilih(k)     membuka jenis itu (menggambar ulang menunya lewat gambar())
+     pilih(k)     membuka jenis itu (menggambar ulang menunya lewat gambar());
+                  jenis lain yang DIKLIK = satu langkah: Kembali pulang ke
+                  jenis sebelumnya (jejakLangkah, ui/jejak.js)
      boleh(k)     (pilihan) false = kartunya tidak ditampilkan (hak akses)
      tanda(k)     (pilihan) { kelas, teks } pengganti keterangannya, atau null
      panel(k)     (pilihan) id panel yang dibukanya
@@ -64,7 +66,8 @@ function menuKartu(wadah, opsi) {
     // Di ponsel daftarnya tertutup lagi sesudah memilih: fokusnya ke tombol pembukanya
     const tujuan = terbuka() ? "Buka" : `-${k}`;
     buka(false);
-    opsi.pilih(k);
+    if (diklik && k !== opsi.aktif()) jejakLangkah(() => opsi.pilih(k));
+    else opsi.pilih(k);
     if (diklik && opsi.sesudahKlik) opsi.sesudahKlik();
     else el(tujuan).focus();
   };

@@ -8,8 +8,11 @@
    PIB/PEB (jenisJual, core/data-pabean.js); jadwal lama = Export.
 
    Form Local Sale hanya memuat yang dipakai penjualan dalam negeri:
-     - isian khusus export ([data-khusus-ekspor]: No. Aju, B/L-AWB, PEB,
-       kapal, kontainer, ...) dan tab Kepabeanan & Data PEB disembunyikan.
+     - No. Aju, No. SPPB & tanggalnya: dokumen BC 4.0, karena customernya
+       di Kawasan Berikat (1 Jan 2027). Isian & kolom yang sama dengan No.
+       PEB Export, berlabel lain, sebaris di bawah invoicenya;
+     - isian khusus export ([data-khusus-ekspor]: B/L-AWB, kapal,
+       kontainer, ...) dan tab Kepabeanan & Data PEB disembunyikan.
        Isian yang MASIH BERISI (jadwal Export yang diganti jadi Local Sale)
        tetap tampil supaya bisa dibaca & dikosongkan; ="selalu" untuk yang
        tidak pernah kosong (moda, tipe rute) & tombol;
@@ -81,7 +84,17 @@ function terapkanJenisJualForm() {
   if (lokal && incoterm.parentElement !== kartu.parentElement) kartu.before(incoterm);
   else if (!lokal && incoterm.parentElement === kartu.parentElement) $('.tab-pane[data-tabpane="pabean"] .fgrid').prepend(incoterm);
 
-  if (lokal) $("#lblParty").textContent = tt("Nama Customer", "Customer Name");
+  const lbl = lokal ? MODE_LABELS.lokal : ML();
+  $("#lblParty").textContent = lbl.party;
+  $("#lblDocNo").textContent = lbl.docNo;
+  $("#lblDocDate").textContent = lbl.docDate;
+  $("#fDocNo").placeholder = lokal ? tt("Nomor SPPB BC 4.0", "BC 4.0 SPPB number") : ekspor ? tt("Nomor PEB", "PEB number") : t("ph.nomor.sppb");
+  $("#fNoAju").placeholder = lokal ? tt("Nomor aju BC 4.0", "BC 4.0 AJU number") : t("ph.nomor.aju");
+  const aju = $("#fNoAjuKolom");
+  aju.className = lokal ? "s6" : "s4";
+  const sesudahAju = $(lokal ? "#fDocNoKolom" : "#fAlamatPihakKolom");
+  if (aju.nextElementSibling !== sesudahAju) sesudahAju.before(aju);
+
   $$("#viewForm [data-harga-mata]").forEach((el) => (el.textContent = judulHargaBarang(el.dataset.hargaMata)));
   applyTransportLabels();
   tulisJudulForm();
@@ -101,6 +114,7 @@ function gantiJenisJualForm() {
   segarkanBawaanDataPabean(false);
   if (formLokal()) pilihMataJual(draftDataPabean.valuta || LOKAL_VALUTA);
   terapkanJenisJualForm();
+  aturTanggalPebDariAju();
   isiPihakForm();
   renderItemTable();
   if (typeof hitungUlangEtaForm === "function") hitungUlangEtaForm();

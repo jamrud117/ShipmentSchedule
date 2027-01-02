@@ -27,7 +27,7 @@ function pilihanSatukan(...daftar) {
     const k = pilihanKunci(nama);
     if (k && !per.has(k)) per.set(k, nama);
   });
-  return [...per.values()].sort((a, b) => a.localeCompare(b, "id", { sensitivity: "base" }));
+  return [...per.values()].sort(pembandingTeks("id", { sensitivity: "base" }));
 }
 
 /* Pilihan digambar ulang dari daftar. Yang sedang terpilih tetap

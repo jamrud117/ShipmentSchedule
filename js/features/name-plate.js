@@ -407,7 +407,6 @@ function npBeratPl(row, shipment, simpan) {
   return model.baris.map((b) => ({
     netto: bulat(b.pl ? b.pl.netto : b.jadwal.netto),
     bruto: bulat(b.pl ? b.pl.bruto : b.jadwal.bruto),
-    dariTabel: !!b.pl,
   }));
 }
 
@@ -835,7 +834,7 @@ function np2CetakBagian(row, shipment) {
   const item = (x) => x.bagian.map((bg) => `${bg.sela}<span>${escapeHtml(bg.teks)}</span>`).join("");
   const baris = (x) =>
     np2Baris(m)
-      .map(([l, v]) => `<tr><td class="np2-l">${escapeHtml(l)}</td><td class="np2-t">:</td><td class="np2-v">${v == null ? item(x) : escapeHtml(v)}</td></tr>`)
+      .map(([l, v]) => `<tr><td>${escapeHtml(l)}</td><td>:</td><td class="np2-v">${v == null ? item(x) : escapeHtml(v)}</td></tr>`)
       .join("");
   const label = (x) => `<div class="np2-label"><div class="np2-isi">
       <div class="np2-carton">CARTON NO : ${escapeHtml(x.carton)}</div>

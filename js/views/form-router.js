@@ -38,7 +38,7 @@ function showPage(page) {
     const el = $(sel);
     if (el) el.classList.toggle("d-none", key !== page);
   });
-  // Dibaca CSS (scroll-padding per halaman, base.css)
+  // Dibaca CSS (letak tombol ke atas per halaman) & JS. Bukan html:has(...): memeriksa ulang seluruh dokumen tiap .d-none berubah
   document.documentElement.dataset.halaman = page;
   // Sidebar, bilah atas & footer disembunyikan HANYA di halaman form: saat mengisi data
   if (typeof aturKerangka === "function") aturKerangka(page !== "form");
@@ -59,20 +59,20 @@ function showListView() {
   showPage("schedule");
 }
 
-function showOverviewView() {
+function showOverviewView(lalu) {
+  if (lalu && lalu.mode !== activeMode) switchMode(lalu.mode);
   showPage("overview");
   window.scrollTo(0, 0);
   // Isi halaman disiapkan DI SINI, bukan saat aplikasi dibuka
   renderOverview();
 }
 
-function showDocNumView() {
+function showDocNumView(lalu) {
   showPage("docnum");
   window.scrollTo(0, 0);
   // Isi halaman baru disiapkan DI SINI — bukan saat aplikasi dibuka
-  if (typeof showDocNumTab === "function") {
-    showDocNumTab(docNumActiveTab || DOCNUM_DEFAULT_TAB);
-  }
+  showDocNumTab((lalu && lalu.tab) || docNumActiveTab || DOCNUM_DEFAULT_TAB);
+  if (lalu) dnPulihkan(lalu);
   // Aturan Doc No (vendor yang Doc No-nya tidak dicetak) & daftar vendor dimuat ulang tiap halaman dibuka
   if (typeof fundDocNoMuat === "function") fundDocNoMuat();
   // Aturan No. Invoice (vendor yang No. Invoice-nya boleh sama) dimuat bersamanya
@@ -102,9 +102,6 @@ function showFormView() {
   window.scrollTo(0, 0);
 }
 
-/* Form dibuka dari halaman lain untuk mengisi satu isian (Cek PIB/PEB ->
-   bukaIsianJadwal, modal-fields.js): Kembali / sesudah Simpan pulang ke
-   halaman itu, bukan ke daftar jadwal. */
 /* TAMBAH JADWAL -- tombol, pintasan N, Cari Cepat & Ringkasan. Di buku
    Export ditanyakan dulu: Export atau Local Sale (24 Des 2026), karena
    form & daftar jadwal tertautnya (CIPL, surat jalan) berbeda. */
@@ -134,11 +131,9 @@ function tambahJadwalBaru() {
   });
 }
 
-let kembaliSesudahForm = "";
+// Form ditutup (Batal, sesudah Simpan): pulang ke halaman tempat ia dibuka (ui/jejak.js)
 function goBackToList() {
-  const tujuan = kembaliSesudahForm || "#/";
-  kembaliSesudahForm = "";
-  location.hash = tujuan;
+  kembaliHalaman();
 }
 
 /* Alamat -> kunci halaman (kunci yang sama dengan PAGE_VIEWS dan dengan
@@ -164,29 +159,23 @@ function halamanDariHash(hash) {
   return HALAMAN_HASH[hash] || "schedule";
 }
 
+/* Menggambar halaman menurut alamatnya. Dipanggil jejakPindah() (ui/jejak.js)
+   tiap alamatnya berganti -- isian yang belum disimpan sudah ditanyakan di
+   sana --, dan sesudah data atau peran berubah. */
 function router() {
-  // Form jadwal berisi perubahan yang belum disimpan: ditanyakan dulu
-  if (penjagaFormMenahan()) return;
   const hash = location.hash || "#/";
-  const editMatch = hash.match(/^#\/edit\/(.+)$/);
 
   /* SATU PENJAGA untuk semua halaman. Tautan ke halaman yang tertutup
      memang sudah disembunyikan, tapi alamatnya bisa diketik langsung.
 
-     Siapa boleh membuka apa ada di tabel PERAN (session.js): viewer &
-     marketing boleh membuka HS Code dan Ringkasan untuk
-     MEMBACA (yang mengubah data di sana disembunyikan lewat
-     body.is-viewer dan ditolak requireEdit() serta RLS); finance hanya
-     Jadwal, Nomor Dokumen & Masterlist; form jadwal dan Akun khusus
-     EXIM.
+     Siapa boleh membuka apa ada di tabel PERAN (session.js); yang mengubah
+     data di halaman yang hanya boleh dibaca disembunyikan lewat
+     body.is-viewer dan ditolak requireEdit() serta RLS.
 
      Dilempar balik ke Jadwal -- satu-satunya halaman yang terbuka untuk
-     semua peran, jadi lemparannya tidak mungkin berputar. */
+     semua peran, jadi lemparannya tidak mungkin berputar. Alamat yang
+     tertutup itu tidak tertinggal di jejaknya (gantiHalaman). */
   const halaman = halamanDariHash(hash);
-  // Membuka form dari daftar: posisi gulirnya diingat; halaman lain melupakannya
-  if (halaman === "form") catatPosisiDaftar();
-  else if (halaman !== "schedule") posisiDaftarSebelumForm = null;
-  if (halaman !== "form") kembaliSesudahForm = "";
   if (!bolehBuka(halaman)) {
     showToast(
       halaman === "form"
@@ -196,7 +185,7 @@ function router() {
           : tt("Halaman ini tidak tersedia untuk peran Anda.", "This page is not available for your role."),
       "danger",
     );
-    location.hash = "#/";
+    gantiHalaman("#/");
     return;
   }
 
@@ -220,9 +209,17 @@ function router() {
     return;
   }
 
+  if (bukaHalaman(halaman, hash, jejakPulih && jejakPulih.keadaan) !== false) jejakTampil();
+}
+
+/* `lalu` = keadaan halaman itu saat ditinggalkan, bila dikunjungi lagi lewat
+   Kembali (JEJAK_KEADAAN). Hasil false = belum / tidak jadi tampil. */
+function bukaHalaman(halaman, hash, lalu) {
+  const editMatch = hash.match(/^#\/edit\/(.+)$/);
+
   // Ringkasan harian
   if (hash === "#/ringkasan") {
-    showOverviewView();
+    showOverviewView(lalu);
     return;
   }
 
@@ -267,7 +264,7 @@ function router() {
 
   // Cek PIB/PEB: CIPL vs draft CEISA, dibantu data jadwal (khusus EXIM)
   if (hash === "#/cek") {
-    showCheckerView();
+    showCheckerView(lalu);
     return;
   }
 
@@ -280,7 +277,7 @@ function router() {
 
   // Permintaan Nomor Dokumen
   if (hash === "#/docnum") {
-    showDocNumView();
+    showDocNumView(lalu);
     // Pilihan jadwal Export (Surat Jalan, CIPL) & Import (Surat bea cukai)
     if (typeof isiPilihanJadwal === "function") isiPilihanJadwal();
     return;
@@ -320,26 +317,22 @@ function router() {
          sekali lagi begitu datanya sampai, dan saat itu formnya
          terbuka. Kalau ternyata id-nya memang tidak ada, panggilan
          kedua itulah yang melempar balik. */
-      if (typeof shipmentsLoaded !== "undefined" && !shipmentsLoaded) {
-        showListView();
-        return;
-      }
-      location.hash = "#/";
-      return;
+      if (typeof shipmentsLoaded !== "undefined" && !shipmentsLoaded) showListView();
+      else gantiHalaman("#/");
+      return false;
     }
 
     renderFormPage(id);
     return;
   }
 
-  // Dashboard -- kembali dari form: ke posisi gulir sebelum form dibuka
+  // Jadwal -- dari halaman lain yang tergulir: mulai dari atas
+  const baruTampil = $("#viewList").classList.contains("d-none");
   showListView();
+  if (lalu) papanPulihkan(lalu);
   render();
-  pulihkanPosisiDaftar();
+  if (baruTampil) window.scrollTo(0, 0);
 }
-
-// Jalankan router ketika URL berubah
-window.addEventListener("hashchange", router);
 
 /* Panggilan router KEDUA, sesudah data dimuat (initApp, masuk). Daftar
    jadwal sudah digambar loadShipments() -- digambar ulang hanya membuang
@@ -388,17 +381,13 @@ function joinPackageFields() {
    Export tiba-tiba berlabel "No. SPPB" dan "Tanggal In Factory". */
 function terapkanLabelForm() {
   const lbl = ML();
-  $("#lblDocNo").textContent = lbl.docNo;
-  $("#fDocNo").placeholder = activeMode === "export" ? tt("Nomor PEB", "PEB number") : t("ph.nomor.sppb");
-  $("#lblDocDate").textContent = lbl.docDate;
-  $("#lblParty").textContent = lbl.party;
   $("#lblFactoryDate").textContent = lbl.factoryDate;
   $("#lblFactoryTime").textContent = lbl.factoryTime;
   $("#lblOrigin").textContent = lbl.origin;
   $("#lblDestination").textContent = lbl.destination;
   $("#lblActual").textContent = lbl.actual;
   $("#dutySection").classList.toggle("d-none", !lbl.showDuty);
-  // Label & isian menurut Export / Local Sale (jenis-jual.js), berikut judul formnya
+  // No. SPPB / PEB, nama perusahaan & isian menurut Import / Export / Local Sale (jenis-jual.js), berikut judul formnya
   terapkanJenisJualForm();
 }
 function tulisJudulForm() {
@@ -450,8 +439,7 @@ const simpanAtomikAktif = () =>
 ------------------------------------------------------------------ */
 let asalForm = null; // { id, versi, baris, sidik, jumlah, barisDb, sidikDb }
 let formDisentuh = false; // pengguna sudah mengetik / mengklik di form ini (bukan isian otomatis)
-let alamatFormTerbuka = ""; // #/new atau #/edit/<id> form yang sedang dibuka
-let lewatiPenjagaForm = false;
+let formDijaga = false; // sejak form dibuka sampai tersimpan / ditinggalkan
 
 function potretForm() {
   const routeType = $("#fRouteType").value;
@@ -469,7 +457,7 @@ function potretForm() {
 
 function catatAsalForm(id) {
   formDisentuh = false;
-  alamatFormTerbuka = location.hash || "";
+  formDijaga = true;
   try {
     const s = id ? currentList().find((x) => x.id === id) : null;
     asalForm = Object.assign(potretForm(), {
@@ -488,7 +476,7 @@ function catatAsalForm(id) {
    mengklik sesuatu di form -- isian yang terisi otomatis sesudah form
    terbuka (data latar) saja tidak dihitung. */
 function formBelumDisimpan() {
-  if (!asalForm || !formDisentuh || !alamatFormTerbuka) return false;
+  if (!asalForm || !formDisentuh || !formDijaga) return false;
   if ((document.documentElement.dataset.halaman || "") !== "form") return false;
   if (typeof canEdit === "function" && !canEdit()) return false;
   try {
@@ -501,7 +489,7 @@ function formBelumDisimpan() {
 }
 // Sesudah tersimpan / keluar akun: tidak ada lagi yang perlu dijaga
 function lepasPenjagaForm() {
-  alamatFormTerbuka = "";
+  formDijaga = false;
   formDisentuh = false;
 }
 
@@ -514,40 +502,23 @@ $("#viewForm").addEventListener("click", (e) => {
   if (e.isTrusted && e.target.closest && e.target.closest("button, [role='button'], input[type='checkbox'], input[type='radio']")) formDisentuh = true;
 }, true);
 
-/* PENJAGA MENINGGALKAN FORM. Dipanggil router() paling awal: alamat
-   sudah berganti (menu, tombol Kembali peramban, Batal) padahal form
-   berisi perubahan yang belum disimpan -> alamatnya dikembalikan TANPA
-   menggambar ulang form (history.replaceState tidak memicu hashchange),
-   lalu ditanyakan. Tinggalkan -> pindah ke alamat tujuan. */
-function penjagaFormMenahan() {
-  const hash = location.hash || "#/";
-  if (!alamatFormTerbuka || hash === alamatFormTerbuka) return false;
-  if (lewatiPenjagaForm || !formBelumDisimpan()) {
-    lewatiPenjagaForm = false;
-    lepasPenjagaForm();
-    return false;
-  }
-  try {
-    history.replaceState(history.state, "", alamatFormTerbuka);
-  } catch (e) {
-    /* tanpa riwayat (berkas lokal): halaman tetap form */
-  }
-  showConfirm(
-    tt("Isian di form jadwal ini belum disimpan. Kalau ditinggalkan, perubahannya hilang.",
+/* PENJAGA MENINGGALKAN FORM: pertanyaannya bila isiannya belum disimpan,
+   null bila boleh ditinggalkan. Ditanyakan ui/jejak.js untuk semua cara
+   berpindah: menu, tombol ←, Batal, tombol Kembali peramban. */
+function penjagaForm() {
+  if (!formBelumDisimpan()) return null;
+  return {
+    teks: tt("Isian di form jadwal ini belum disimpan. Kalau ditinggalkan, perubahannya hilang.",
       "This schedule form has unsaved changes. If you leave, they are lost."),
-    () => {
-      lewatiPenjagaForm = true;
-      location.hash = hash;
-    },
-    {
+    lepas: lepasPenjagaForm,
+    opsi: {
       title: tt("Tinggalkan Tanpa Menyimpan?", "Leave Without Saving?"),
       confirmText: tt("Tinggalkan", "Leave"),
       cancelText: tt("Tetap di Sini", "Stay Here"),
       tone: "warning",
       icon: "bi-exclamation-triangle-fill",
     },
-  );
-  return true;
+  };
 }
 // Menutup / memuat ulang tab peramban: pertanyaan bawaan peramban
 window.addEventListener("beforeunload", (e) => {
@@ -564,7 +535,7 @@ window.addEventListener("beforeunload", (e) => {
    orang lain di isian lain tetap. Ada: ditanyakan dulu -- "Simpan Isian
    Saya" menimpa HANYA isian yang bentrok itu.
 ------------------------------------------------------------------ */
-function pesanBentrok(bentrok, nama, pada, mode) {
+function pesanBentrok(bentrok, nama, pada, buku) {
   const nilai = (b, sisi) =>
     b.kolom === "items" || b.kolom === "routeStops"
       ? b.kolom === "items"
@@ -577,7 +548,7 @@ function pesanBentrok(bentrok, nama, pada, mode) {
       `${nama} saved this schedule${waktu} after you opened the form. You both changed these fields:`),
     tabel: {
       kepala: [tt("Isian", "Field"), tt("Isian Anda", "Your Entry"), nama],
-      baris: bentrok.map((b) => [labelKolomJadwal(b.kolom, mode), nilai(b, "saya"), nilai(b, "mereka")]),
+      baris: bentrok.map((b) => [labelKolomJadwal(b.kolom, buku), nilai(b, "saya"), nilai(b, "mereka")]),
     },
     catatan: tt(`Perubahan ${nama} di isian lain tetap dipertahankan.`, `${nama}'s changes to other fields are kept.`),
   };
@@ -624,7 +595,7 @@ function saatSimpanBentrok(hasil, ctx, laporan) {
   const nama = hasil.jadwal.updated_by_nama || tt("Pengguna lain", "Another user");
   laporan.nama = nama;
   laporan.ikutMereka = g.ikutMereka;
-  laporan.mode = sKini.mode;
+  laporan.buku = bukuJadwal(sKini);
   if (!g.bentrok.length) return Promise.resolve(g);
   return new Promise((selesai) => {
     let beres = false;
@@ -635,7 +606,7 @@ function saatSimpanBentrok(hasil, ctx, laporan) {
     };
     // Ditutup lewat X / Esc / klik di luar = batal
     if (typeof confirmModalEl !== "undefined" && confirmModalEl) confirmModalEl.addEventListener("hidden.bs.modal", () => putus(null), { once: true });
-    showConfirm(pesanBentrok(g.bentrok, nama, hasil.jadwal.updated_at, sKini.mode), () => putus(g), {
+    showConfirm(pesanBentrok(g.bentrok, nama, hasil.jadwal.updated_at, laporan.buku), () => putus(g), {
       title: tt("Jadwal Ini Baru Diubah", "This Schedule Was Just Changed"),
       confirmText: tt("Simpan Isian Saya", "Save My Entries"),
       cancelText: tt("Tinjau Dulu", "Review First"),
@@ -724,6 +695,8 @@ function renderFormPage(id, lokal) {
     $("#fSeal").value = s.seal || "";
     $("#fContainerType").value = kodeTipeKontainer(s.containerType);
     $("#fVehicleNo").value = s.vehicleNo || "";
+    $("#fVehicleNo").dataset.dariSj = "";
+    nopolIsiForm(s);
     $("#fMuatan").value = s.muatan || "";
     $("#fOrigin").value = s.origin || "";
     $("#fDestination").value = s.destination || "";
@@ -814,6 +787,7 @@ function renderFormPage(id, lokal) {
       "fPPH",
       "fPackage",
     ].forEach((fid) => ($("#" + fid).value = ""));
+    nopolIsiForm(null);
     $("#fMuatan").value = "";
     $("#fTransport").value = "laut";
     if (typeof modaOtomatisMulai === "function") modaOtomatisMulai();
@@ -1406,8 +1380,9 @@ function susunPayloadForm(cleanItems, routeType) {
     container: kontainerKiriman({ transport: $("#fTransport").value, container: $("#fContainer").value.trim() }),
     seal: segelKiriman({ transport: $("#fTransport").value, seal: $("#fSeal").value.trim() }),
     containerType: tipeKontainerKiriman({ transport: $("#fTransport").value, containerType: $("#fContainerType").value }),
-    // No. Kendaraan bebas format: disimpan persis seperti diketik (tepi spasi saja yang dibuang)
-    vehicleNo: $("#fVehicleNo").value.trim(),
+    /* No. Kendaraan bebas format: disimpan persis seperti diketik (tepi spasi saja
+       yang dibuang); yang masih dari surat jalannya tidak disimpan (nopol-jadwal.js) */
+    vehicleNo: nopolForm(),
     muatan: muatanKiriman({ transport: $("#fTransport").value, muatan: $("#fMuatan").value }),
     routeType: routeType,
     origin: $("#fOrigin").value.trim(),
@@ -1627,7 +1602,7 @@ async function simpanJadwalForm(id, payload, cleanItems, cleanStops) {
     goBackToList();
     // "Jadwal tersimpan, tetapi ... migration-....sql" tidak ditimpa (toastMigrasiKe, feedback.js)
     if (toastMigrasiKe === migrasiAwal) {
-      const ikut = laporan.ikutMereka.map((k) => labelKolomJadwal(k, laporan.mode));
+      const ikut = laporan.ikutMereka.map((k) => labelKolomJadwal(k, laporan.buku));
       showToast(
         ikut.length
           ? tt(`Jadwal tersimpan. Perubahan ${laporan.nama} di ${ikut.join(", ")} tetap dipertahankan.`,

@@ -894,18 +894,21 @@ function readDocNumForm(typeKey) {
     /* Tiap mobil berpasangan dengan SOPIRNYA (receivedBy = sopir mobil
        pertama = "Diterima oleh", driverExtra sejajar vehicleExtra) --
        sjDaftarMobil membuang pasangan kosong & nomor kembar tanpa
-       memisahkan pasangannya. */
+       memisahkan pasangannya. Barang yang dibawanya (vehicleItems, mulai
+       mobil pertama) ikut bila ada dua mobil atau lebih (do-muatan.js). */
     const semua = sjDaftarMobil({
       vehicle: out.vehicle,
       receivedBy: out.receivedBy,
       vehicleExtra: kendaraanKotakTambahan().map((el) => el.value),
       driverExtra: typeof kendaraanSopirTambahan === "function" ? kendaraanSopirTambahan().map((el) => el.value) : [],
+      vehicleItems: typeof muatNilai === "function" ? muatNilai() : [],
     });
     out.vehicle = semua[0] ? semua[0].nopol : "";
     out.receivedBy = semua[0] ? semua[0].sopir : "";
     if (semua.length > 1) {
       out.vehicleExtra = semua.slice(1).map((m) => m.nopol);
       if (semua.slice(1).some((m) => m.sopir)) out.driverExtra = semua.slice(1).map((m) => m.sopir);
+      if (semua.some((m) => m.muat)) out.vehicleItems = semua.map((m) => m.muat);
     }
   }
   if (typeKey === "do" && out.itemManual !== "ya") delete out.itemManual;
@@ -958,6 +961,8 @@ function validateDocNumForm(typeKey) {
   // Surat Jalan Export berbarang manual: sedikitnya satu barang
   if (typeKey === "do" && typeof doManual === "function" && doEkspor() && doManual() && !doLinesBersih(doLines).length)
     errors.push(tt("Isi sedikitnya satu barang di Daftar Barang.", "Fill in at least one item in the Item List."));
+  // Surat Jalan: nomor barang tiap mobil terbaca & memang ada (do-muatan.js)
+  if (typeKey === "do" && typeof muatValidasi === "function") errors.push(...muatValidasi());
   // Surat Fungsi Barang: lampiran berketerangan yang belum ada fotonya (surat-bc.js)
   if (typeKey === "letter" && typeof suratValidasi === "function") errors.push(...suratValidasi(panel));
   /* Baris yang ditautkan ke BL/AWB yang sudah dihapus dari isian BL/AWB:
@@ -1683,9 +1688,7 @@ function dnFotoDraf(panel, tab) {
     po: dalam("#poNoList") && typeof poNoKotakTambahan === "function"
       ? { no: poNoKotakTambahan().map((el) => el.value), tgl: poTglKotakTambahan().map((el) => el.value) }
       : null,
-    kendaraan: dalam("#vehicleList") && typeof kendaraanKotakTambahan === "function"
-      ? kendaraanKotakTambahan().map((el) => el.value)
-      : null,
+    kendaraan: dalam("#vehicleList") && typeof kendaraanFoto === "function" ? kendaraanFoto() : null,
     fundLines: tab === "fund" && typeof fundLines !== "undefined" ? salin(fundLines) : null,
     fundDokumen: tab === "fund" && typeof fundDokumen !== "undefined" ? salin(fundDokumen) : null,
     fundTotalManual: tab === "fund" && typeof fundTotalManual !== "undefined" ? salin(fundTotalManual) : null,
@@ -1711,7 +1714,7 @@ function dnPulihkanDraf(panel, tab, draf) {
     x.el.classList.toggle("is-invalid", !!String(x.nilai || "").trim() && !idTertautJadwal(x.el));
   });
   if (draf.po) setPoNoExtra(draf.po.no, draf.po.tgl);
-  if (draf.kendaraan) setKendaraanExtra(draf.kendaraan);
+  if (draf.kendaraan) kendaraanPulihkan(draf.kendaraan);
   if (draf.fundLines) {
     // Dokumen dulu: pengelompokan baris rincian bergantung padanya
     setFundDokumen(draf.fundDokumen || []);
@@ -1833,8 +1836,9 @@ function mulaiUbahDocNum(id) {
     );
   }
   if (typeof setKendaraanExtra === "function" && String(r.doc_type || "").startsWith("do")) {
-    // Mobil kedua dst. + sopirnya; yang pertama sudah terisi lewat isi("vehicle") & isi("receivedBy") di atas
-    setKendaraanExtra((r.payload && r.payload.vehicleExtra) || [], (r.payload && r.payload.driverExtra) || []);
+    // Mobil kedua dst. + sopirnya, dan barang tiap mobil; mobil pertama sudah terisi lewat isi("vehicle") & isi("receivedBy") di atas
+    const mobil = r.payload || {};
+    setKendaraanExtra(mobil.vehicleExtra || [], mobil.driverExtra || [], mobil.vehicleItems || []);
   }
   // Penanda tangan nomor lama vs bawaan: ikon tombol "Simpan penanda tangan" mengikuti
   if (typeof ttdBawaanSegarkan === "function" && typeof TTD_BAWAAN_ISIAN !== "undefined") {
@@ -2227,7 +2231,7 @@ function dnPeriksaTagihanGandaLangsung(panel, muat) {
       dnTandaiTagihanGanda(panel, null);
       return;
     }
-    let rows = null;
+    let rows;
     try {
       rows = muat ? await bkAmbilDana() : bkDanaTermuat();
     } catch (e) {
@@ -2361,6 +2365,7 @@ async function simpanUbahDocNum() {
     DN_FIELD_LUAR_FORM.forEach((k) => {
       if (terbaru[k] != null && terbaru[k] !== "") payload[k] = terbaru[k];
     });
+    if (typeKey === "fund") fundBawaUkuran(payload, terbaru);
     /* SURAT: foto baru (dan foto base64 surat lama) diunggah ke Storage
        sebelum disimpan; payload hanya membawa path-nya (surat-bc-foto.js) */
     if (typeKey === "letter" && typeof suratUnggahFotoPayload === "function") {
@@ -2416,6 +2421,7 @@ async function simpanUbahDocNum() {
   // Data pengisian customer invoice diperbarui -- tidak ditunggu (invoice-pihak.js)
   if (typeKey === "invoice" && typeof invCustomerIngat === "function") invCustomerIngat(payload);
   masterDariDokumen(typeKey);
+  if (typeKey === "do") nopolMuat(); // No. Kendaraan jadwal yang ditautkan
   if (typeKey === "letter") {
     // Foto yang dilepas / diganti di surat ini dihapus dari Storage; PPJK Surat Kuasa diingat
     if (payloadLama && typeof suratHapusFotoLepas === "function") suratHapusFotoLepas(payloadLama, payload);
@@ -2631,6 +2637,7 @@ async function submitDocNumRequest(opsi) {
       docNumHistorySub = null; // riwayat menampilkan jenis yang baru terbit
     }
     masterDariDokumen(typeKey);
+    if (typeKey === "do") nopolMuat(); // No. Kendaraan jadwal yang ditautkan
     fotoSuratBaru = []; // sudah tertaut ke nomor ini
     // Surat Kuasa: data PPJK-nya diingat di daftar PPJK -- tidak ditunggu (surat-bc.js)
     if (typeKey === "letter" && typeof suratPpjkIngat === "function") suratPpjkIngat(payload);
@@ -3015,7 +3022,7 @@ function isiOtomatisDariJadwal() {
   const kota = lokal ? invKotaLokal : portKotaNegara; // "BUSAN, KOREA", bukan KRPUS
   set("portLoading", kota(s.origin));
   set("finalDestination", kota(s.destination));
-  set("carrier", lokal ? s.vehicleNo : carrierVesselFlight(s)); // udara: No Flight saja
+  set("carrier", lokal ? nopolJadwal(s) : carrierVesselFlight(s)); // udara: No Flight saja
   set("termsDelivery", s.incoterm);
   /* Sailing on or About SENGAJA tidak diisi dari ETD. Tanggal berlayar
      di invoice adalah keterangan pengangkut, bukan rencana kita — dan
@@ -3099,6 +3106,7 @@ function syncDocNumConditional(panel) {
   fundNoInvoiceKeterangan(panel);
   // Isian nomor tagihan yang tampil bisa berganti (Billing / invoice), dan form bisa baru dikosongkan / dibuka
   if (panel.matches && panel.matches('[data-docnum-panel="fund"]')) {
+    fundSelaraskanUkuran();
     dnPeriksaTagihanGandaLangsung(panel);
     // Total PDRI Billing: kotak pungutannya bisa baru diisi tanpa peristiwa input (draf, buka untuk diubah, kosongkan)
     if (typeof gambarTotalPdri === "function") gambarTotalPdri();
@@ -4124,6 +4132,7 @@ $("#docNumHistory")?.addEventListener("click", (e) => {
         if (barisHapus && barisHapus.doc_type === "letter" && typeof suratHapusFotoRow === "function") suratHapusFotoRow(barisHapus);
         if (typeof suratPilihan !== "undefined") suratPilihan.delete(String(id));
         dnSimpananBersih();
+        if (docNumActiveTab === "do") nopolMuat();
         showToast(t("w.nomor.dihapus", { label }), "success");
         refreshDocNumPreview(docNumActiveTab);
         renderDocNumHistory();
@@ -4421,7 +4430,7 @@ async function dnRtProses() {
   if (sambung && typeof bkLupakan === "function") bkLupakan();
   const terkena = []; // { id, docType, baris, kabar }
   for (const k of kabar) {
-    let baris = null;
+    let baris;
     try {
       baris = await dnRtBaris(k);
     } catch (e) {
@@ -4439,6 +4448,8 @@ async function dnRtProses() {
   if (!sambung && !terkena.length) return;
   // Daftar Linked PR form PO (po-form.js): PR / PO berubah -> dibaca ulang saat dipakai berikutnya
   if (typeof poPrBasi === "function" && (sambung || terkena.some((x) => !x.docType || x.docType === "pr" || dnJenisPo(x.docType)))) poPrBasi();
+  // Surat jalan berubah: No. Kendaraan jadwal yang ditautkan (nopol-jadwal.js)
+  if (sambung || terkena.some((x) => !x.docType || x.docType.startsWith("do"))) nopolMuat();
   /* Ada nomor yang berubah (atau kabar selama terputus hilang): halaman
      riwayat di simpanan tidak lagi bisa dipercaya -- ditandai basi, hanya
      jenis yang terkena (kabar hapus tak berjenis / sambung ulang: semua).
@@ -4522,6 +4533,19 @@ function dnAturTampilan(tampilan) {
     b.classList.toggle("active", nyala);
     b.setAttribute("aria-pressed", String(nyala));
   });
+}
+/* Jenis dokumen, tampilan & halaman riwayatnya -- diingat ui/jejak.js dan
+   dipasang lagi saat pengguna kembali ke halaman ini (showDocNumView sudah
+   membuka jenisnya). Mis. sesudah Name Plate: riwayat invoice halaman 3 lagi. */
+function dnKeadaan() {
+  return { tab: docNumActiveTab, riwayat: $("#viewDocNum").classList.contains("dn-lihat-riwayat"), sub: docNumHistorySub, hal: docNumPage };
+}
+function dnPulihkan(k) {
+  if (bolehUbahDocNum(docNumActiveTab)) dnAturTampilan(k.riwayat ? "riwayat" : "ajukan");
+  if (k.sub === docNumHistorySub && k.hal === docNumPage) return;
+  docNumHistorySub = k.sub;
+  docNumPage = k.hal;
+  renderDocNumHistory();
 }
 /* TAMPILAN MENURUT HAK PERAN. Tab yang tidak boleh diajukan peran ini
    (bolehUbahDocNum: Finance & Marketing di tab mana pun) langsung tampil

@@ -55,6 +55,19 @@ const PANDUAN_ISI = [
         tips: ["Tombol <b>?</b> di samping sebuah judul menjelaskan bagian itu langsung di tempatnya.", "The <b>?</b> button next to a title explains that part right where it is."],
       },
       {
+        id: "kembali", judul: ["Kembali ke Halaman Sebelumnya", "Going Back to the Previous Page"], foto: "kembali",
+        teks: ["Anda pulang ke halaman yang tadi dibuka, di posisi gulir, pencarian, dan saringan yang sama seperti saat ditinggalkan.", "You return to the page you had open before, with the same scroll position, search and filters you left."],
+        langkah: [
+          ["Tekan panah <b>←</b> di depan judul halaman. Di ponsel dan tablet, panahnya ada di kiri atas layar.", "Press the <b>←</b> arrow in front of the page title. On phones and tablets it is at the top left of the screen."],
+          ["Arahkan kursor ke panahnya untuk melihat halaman yang dituju. <kbd>Alt</kbd> <kbd>←</kbd> melakukan hal yang sama.", "Hover over the arrow to see where it goes. <kbd>Alt</kbd> <kbd>←</kbd> does the same thing."],
+        ],
+        butir: [
+          ["Tombol Kembali di browser dan ponsel bekerja sama persis. Kalau masih ada kotak yang terbuka, kotak itu ditutup dulu.", "The Back button of your browser or phone works exactly the same. If a dialog is still open, it closes that first."],
+          ["Form jadwal yang disimpan atau dibatalkan mengembalikan Anda ke halaman tempat membukanya.", "Saving or cancelling the schedule form takes you back to the page you opened it from."],
+          ["Isian yang belum disimpan selalu ditanyakan dulu sebelum ditinggalkan.", "You are always asked before leaving changes you have not saved."],
+        ],
+      },
+      {
         id: "bahasa", judul: ["Bahasa dan Tampilan", "Language and Appearance"], foto: "menu-akun",
         teks: ["Pengaturan pribadi Anda ada di balik nama akun. Pilihannya diingat di perangkat itu.", "Your personal settings are behind your account name. They are remembered on that device."],
         langkah: [
@@ -69,7 +82,7 @@ const PANDUAN_ISI = [
         id: "cari-cepat", judul: ["Cari Cepat", "Quick Search"], foto: "cari-cepat",
         teks: ["Cara tercepat membuka sebuah jadwal, dari halaman mana pun.", "The fastest way to open a schedule, from any page."],
         langkah: [
-          ["Tekan <kbd>Ctrl</kbd> <kbd>K</kbd>, lalu ketik nama perusahaan, No. Aju, invoice, B/L, AWB, kontainer, atau nomor mobil.", "Press <kbd>Ctrl</kbd> <kbd>K</kbd>, then type a company name, Aju No., invoice, B/L, AWB, container or truck number."],
+          ["Tekan <kbd>Ctrl</kbd> <kbd>K</kbd>, lalu ketik apa saja yang tercatat di jadwalnya: nama perusahaan, No. Aju, invoice, AWB, LS, atau nomor mobil.", "Press <kbd>Ctrl</kbd> <kbd>K</kbd>, then type anything recorded in the schedule: a company name, Aju No., invoice, AWB, LS or truck number."],
           ["Pilih hasilnya dengan panah atas dan bawah. Buku Export dan Import dicari sekaligus.", "Choose a result with the up and down arrows. The Export and Import books are searched together."],
           ["<kbd>Enter</kbd> membuka detailnya. <kbd>Ctrl</kbd> <kbd>Enter</kbd> langsung membuka form ubahnya, untuk peran EXIM.", "<kbd>Enter</kbd> opens the details. <kbd>Ctrl</kbd> <kbd>Enter</kbd> goes straight to the edit form, for the EXIM role."],
         ],
@@ -93,6 +106,7 @@ const PANDUAN_ISI = [
         id: "ponsel", judul: ["Memakai di Ponsel", "Using It on a Phone"], foto: "ponsel",
         teks: ["Semua halaman bisa dibuka di ponsel. Tabelnya berubah menjadi kartu supaya tidak perlu digeser ke samping.", "Every page works on a phone. Tables turn into cards, so there is no scrolling sideways."],
         langkah: [
+          ["Panah <b>←</b> di kiri atas kembali ke halaman sebelumnya. Tetap di sana walau halamannya digulir.", "The <b>←</b> arrow at the top left goes back to the previous page. It stays there while you scroll."],
           ["Notifikasi dan Cari Cepat ada di kanan atas.", "Notifications and Quick Search are at the top right."],
           ["Halaman yang paling sering dipakai ada di menu bawah.", "The pages used most are in the bottom menu."],
           ["<b>Lainnya</b> membuka menu lengkap: halaman lain, bahasa, dan tombol Keluar.", "<b>More</b> opens the full menu: other pages, the language and signing out."],
@@ -150,12 +164,14 @@ const PANDUAN_ISI = [
       },
       {
         id: "cari", judul: ["Mencari Jadwal", "Finding a Schedule"], foto: "cari",
-        teks: ["Kotak Cari membaca perusahaan, nama barang, No. Aju, invoice, B/L, AWB, kontainer, sampai nomor mobil.", "The search box reads the company, item names, Aju No., invoice, B/L, AWB, container and truck number."],
+        teks: ["Kotak Cari membaca semua data di jadwalnya: perusahaan, barang, No. Aju, invoice, B/L, AWB, PI, LS, COO, polis asuransi, kontainer, sampai nomor mobil.", "The search box reads everything in a schedule: company, items, Aju No., invoice, B/L, AWB, PI, LS, COO, insurance policy, container and truck number."],
         langkah: [
           ["Tekan <kbd>/</kbd> lalu ketik. Spasi dan tanda baca boleh dilewati: <b>b9123kxt</b> menemukan B 9123 KXT.", "Press <kbd>/</kbd> and type. Spaces and punctuation can be skipped: <b>b9123kxt</b> finds B 9123 KXT."],
           ["Hasilnya tersaring di tab status yang sedang dibuka.", "Results are limited to the status tab you have open."],
+          ["Data yang cocok tetapi tidak tampil di barisnya disebut di sini, misalnya nomor polis.", "A match that is not visible on the row itself is named here, such as a policy number."],
           ["Kalau ada yang cocok di status lain, tekan tautan ini untuk ikut menampilkannya.", "If other statuses match too, press this link to show them as well."],
         ],
+        tips: ["Ketik beberapa kata untuk mempersempit hasilnya, misalnya nama supplier dan nama kapalnya.", "Type several words to narrow the results, such as the supplier and the vessel."],
       },
       {
         id: "tanggal", judul: ["Menyaring Menurut Tanggal", "Filtering by Date"], foto: "tanggal",
@@ -206,6 +222,18 @@ const PANDUAN_ISI = [
         penting: ["Est. Delivery dihitung dari tanggal Manifest, PIB, Billing, SPPB, dan sandarnya kapal. Tanggal yang salah membuat perkiraannya ikut salah.", "Est. Delivery is worked out from the Manifest, PIB, Billing, SPPB and berthing dates. A wrong date makes the estimate wrong too."],
       },
       {
+        id: "tahap-lokal", judul: ["Langkah Dokumen Local Sale", "Local Sale Document Steps"], foto: "tahap-lokal", ubah: true,
+        teks: ["Local Sale ke Kawasan Berikat punya urutan sendiri: CI/PL, DO, BC&nbsp;4.0, lalu Diterima. Kalau jalurnya merah: CI/PL, DO, BC&nbsp;4.0, SPJM, lalu SPPB.", "A Local Sale to a bonded zone has its own order: CI/PL, DO, BC&nbsp;4.0, then Received. On the red lane: CI/PL, DO, BC&nbsp;4.0, SPJM, then SPPB."],
+        langkah: [
+          ["Tekan <b>BC 4.0</b>. Setelah terdaftar, isi juga <b>Jalur BC 4.0</b>.", "Press <b>BC 4.0</b>. Once it is registered, fill in the <b>BC 4.0 lane</b> too."],
+          ["Jalurnya Merah? <b>SPJM</b> dan <b>SPPB</b> langsung muncul. Catat masing-masing begitu terbit.", "Is the lane Red? <b>SPJM</b> and <b>SPPB</b> appear at once. Record each one when it is issued."],
+        ],
+        butir: [
+          ["Tanggal SPPB terisi dari jadwalnya, bila sudah dicatat di sana.", "The SPPB date comes from the schedule, if it is recorded there."],
+          ["Customernya bukan Kawasan Berikat? Pilih <b>Tidak dipakai</b> di langkah BC 4.0.", "Customer not in a bonded zone? Choose <b>Not used</b> at the BC 4.0 step."],
+        ],
+      },
+      {
         id: "status", judul: ["Menandai Delay dan Arrived", "Marking Delay and Arrived"], foto: "delay-jadwal", ubah: true,
         teks: ["Status diganti langsung di papan, tanpa membuka form.", "Change the status right on the board, without opening the form."],
         langkah: [
@@ -225,7 +253,7 @@ const PANDUAN_ISI = [
           ["Tekan titik tiga di samping status.", "Press the three dots next to the status."],
           ["<b>Lihat Detail</b> membuka seluruh isiannya, hanya untuk dibaca.", "<b>View Details</b> opens every field, read-only."],
           ["<b>Ubah Jadwal</b> membuka formnya.", "<b>Edit Schedule</b> opens the form."],
-                    ["<b>Salin ke Excel</b>. All dan Daily menyalin barisnya untuk ditempel di Excel. Info Barang Baru, Permintaan Inspeksi, dan Report berupa teks untuk pesan atau email.", "<b>Copy to Excel</b>. All and Daily copy rows to paste into Excel. New Goods Notice, Inspection Request and Report are text for a message or email."],
+          ["<b>Salin ke Excel</b>. All dan Daily menyalin barisnya untuk ditempel di Excel. Info Barang Baru, Permintaan Inspeksi, dan Report berupa teks untuk pesan atau email.", "<b>Copy to Excel</b>. All and Daily copy rows to paste into Excel. New Goods Notice, Inspection Request and Report are text for a message or email."],
           ["<b>Hapus Jadwal</b> selalu meminta konfirmasi dulu.", "<b>Delete Schedule</b> always asks you to confirm first."],
         ],
       },
@@ -262,6 +290,18 @@ const PANDUAN_ISI = [
         langkah: [
           ["<b>Export</b>: ke luar negeri, dengan PEB serta B/L atau AWB.", "<b>Export</b>: abroad, with a PEB and a B/L or AWB."],
           ["<b>Local Sale</b>: di dalam negeri, dikirim dengan surat jalan tanpa PEB.", "<b>Local Sale</b>: within Indonesia, sent with a delivery note and no PEB."],
+        ],
+      },
+      {
+        id: "lokal", judul: ["Local Sale dengan BC 4.0", "Local Sale With BC 4.0"], foto: "form-lokal",
+        teks: ["Barang untuk customer di Kawasan Berikat masuk dengan dokumen BC 4.0. Nomornya dicatat di jadwal Local Sale.", "Goods for a customer in a bonded zone enter with a BC 4.0 document. Record its numbers in the Local Sale schedule."],
+        langkah: [
+          ["Isi <b>No. Aju</b> BC 4.0.", "Enter the BC 4.0 <b>AJU No.</b>"],
+          ["Isi <b>No. SPPB</b> dan tanggalnya setelah terbit.", "Enter the <b>SPPB No.</b> and its date once it is issued."],
+        ],
+        butir: [
+          ["Berkas dan jalurnya dicatat di <b>Progres Dokumen</b>, di rincian jadwalnya.", "Record the file and its lane in <b>Document Progress</b>, in the schedule's details."],
+          ["Customernya bukan Kawasan Berikat? Kosongkan saja.", "Customer not in a bonded zone? Leave these empty."],
         ],
       },
       {
@@ -415,14 +455,31 @@ const PANDUAN_ISI = [
           ["Pilih jadwalnya. Nomor invoice dan daftar barangnya ikut tercetak.", "Pick the schedule. Its invoice number and items are printed too."],
           ["Lengkapi penerima, nomor mobil, dan sopirnya, lalu terbitkan nomornya.", "Fill in the recipient, truck number and driver, then issue the number."],
         ],
+        butir: [
+          ["<b>No. Kendaraan</b> di jadwalnya masih kosong? Nomor mobil dari surat jalan ini langsung tampil di sana, semuanya bila lebih dari satu.", "Is the schedule's <b>Vehicle No.</b> still empty? It shows the plate numbers from this delivery note, all of them if there are several."],
+        ],
         tips: ["Barangnya tidak ada di jadwal? Tekan <b>Input Manual</b>, lalu ketik sendiri.", "Goods not in a schedule? Press <b>Manual Input</b> and type them in."],
       },
       {
-        id: "cetak-sj", judul: ["Mencetak Surat Jalan", "Printing a Delivery Note"], foto: "surat-jalan", tab: "do",
-        teks: ["Dua mobil berarti dua lembar, satu untuk tiap sopir.", "Two trucks mean two sheets, one for each driver."],
+        id: "bagi-mobil", judul: ["Membagi Barang ke Beberapa Mobil", "Dividing Items Between Vehicles"], foto: "form-sj-mobil", tab: "do",
+        teks: ["Dikirim dengan dua mobil atau lebih? Tentukan barang yang dibawa tiap mobil, supaya jelas mold mana naik mobil mana.", "Sending two or more vehicles? Say which items each one carries, so it is clear which mold goes on which vehicle."],
         langkah: [
-          ["Pilih sopirnya. Lembarnya menyesuaikan kolom Diterima Oleh.", "Choose the driver. The Received By box follows."],
+          ["Tekan tombol <b>Nomor Mobil</b>, lalu isi nomor mobil dan sopirnya.", "Press the <b>Vehicle No.</b> button, then enter the plate number and the driver."],
+          ["Barangnya langsung dibagi rata. Ganti nomornya bila berbeda, misalnya <b>1-6</b> atau <b>1, 3, 5</b>.", "Items are divided evenly at first. Change the numbers if needed, such as <b>1-6</b> or <b>1, 3, 5</b>."],
+          ["Cocokkan daftarnya. Barang yang belum punya mobil, atau ada di dua mobil, disebut di bawahnya.", "Check the list. Items with no vehicle, or on two vehicles, are named below it."],
+        ],
+        tips: ["Tidak perlu dibagi? Kosongkan semua kotak <b>Barang</b>. Surat jalannya tercetak tanpa pembagian.", "No need to divide? Clear every <b>Items</b> box. The delivery note prints without the division."],
+      },
+      {
+        id: "cetak-sj", judul: ["Mencetak Surat Jalan", "Printing a Delivery Note"], foto: "surat-jalan", tab: "do",
+        teks: ["Barang yang naik mobil yang sama berbagi satu kotak nomor mobil. Dua mobil berarti dicetak dua kali, satu untuk tiap sopir.", "Items on the same vehicle share one plate number cell. Two vehicles mean it is printed twice, once for each driver."],
+        langkah: [
+          ["Pilih sopirnya. Kolom Diterima Oleh menyesuaikan.", "Choose the driver. The Received By box follows."],
           ["Tekan <b>Cetak</b>.", "Press <b>Print</b>."],
+        ],
+        butir: [
+          ["Di surat jalan Export, baris Total juga menyebut jumlah mobilnya.", "On an Export delivery note, the Total row also gives the number of vehicles."],
+          ["Daftar yang tidak muat satu lembar berlanjut ke lembar berikutnya, lengkap dengan nomor surat jalannya.", "A list too long for one sheet continues on the next, with the delivery note number on each sheet."],
         ],
       },
       {
@@ -431,6 +488,7 @@ const PANDUAN_ISI = [
         langkah: [
           ["Ketik sebagian nomor B/L atau AWB, lalu pilih. Vendor, jenis transaksi, dan Incoterms ikut terisi.", "Type part of the B/L or AWB number and pick it. The vendor, transaction type and Incoterms are filled in too."],
           ["<b>Upload</b> membaca invoice dari PDF, foto, atau hasil scan. Hasilnya Anda periksa dulu sebelum disimpan.", "<b>Upload</b> reads an invoice from a PDF, photo or scan. You check the result before it is saved."],
+          ["Kiriman udara memakai <b>CW</b>, kiriman laut memakai <b>CBM</b>, menurut <b>Jenis Transaksi</b>. Lama <b>Storage</b> diisi di keduanya.", "Air shipments use <b>CW</b>, sea shipments use <b>CBM</b>, following the <b>Transaction Type</b>. The <b>Storage</b> days are filled in for both."],
           ["Periksa rincian biayanya, lalu terbitkan nomornya.", "Check the cost lines, then issue the number."],
         ],
         tips: ["Satu berkas berisi beberapa invoice? <b>Split Invoice</b> menjadikannya pengajuan sendiri-sendiri, <b>Merge Invoice</b> menggabungkannya jadi satu.", "Several invoices in one file? <b>Split Invoice</b> makes each one its own request, <b>Merge Invoice</b> joins them into one."],
@@ -537,6 +595,7 @@ const PANDUAN_ISI = [
           ["<b>BL/AWB</b> dan <b>Asuransi</b> dibandingkan dengan CIPL.", "<b>BL/AWB</b> and <b>Insurance</b> are compared with the CIPL."],
           ["<b>Manifes</b> dan <b>COO</b> dibandingkan dengan B/L atau AWB, dibantu CIPL.", "<b>Manifest</b> and <b>COO</b> are compared with the B/L or AWB, with help from the CIPL."],
           ["Jadwalnya terpilih sendiri, juga dari nomor COO, polis, atau kontainer, dan mengisi data yang tidak ada di acuannya.", "The schedule is found by itself, also from the COO, policy or container number, and fills in what the reference lacks."],
+          ["Jumlah dan satuan tiap barang ikut dicocokkan. 1 SET di jadwal tetapi 2 SET di dokumennya ditandai berbeda.", "The quantity and unit of every item are compared too. 1 SET in the schedule but 2 SETS in the document is marked as different."],
           ["Ada nilai yang salah terbaca? Betulkan dengan ikon pensil di barisnya.", "Was a value read wrongly? Correct it with the pencil icon on its row."],
         ],
       },
@@ -616,12 +675,11 @@ const PANDUAN_ISI = [
         ],
       },
       {
-        id: "foto", judul: ["Menambah Foto Barang", "Adding Item Photos"], foto: "hscode-foto", ubah: true,
-        teks: ["Foto membantu mengenali barang yang namanya mirip. Barang yang belum berfoto punya ikon kamera di tabel: tekan untuk langsung ke sini.", "Photos help tell items with similar names apart. Items without one have a camera icon in the table: press it to come straight here."],
+        id: "foto", judul: ["Menambah Foto Barang", "Adding Item Photos"], foto: "hscode-foto",
+        teks: ["Semua peran bisa menambahkan foto: tekan ikon kamera di tabel. Barangnya sudah berfoto? Buka fotonya, lalu tekan <b>Ubah Foto</b>.", "Every role can add photos: press the camera icon in the table. Item already has photos? Open one, then press <b>Edit Photos</b>."],
         langkah: [
-          ["Tekan ikon pensil pada barangnya, lalu buka <b>Foto</b>.", "Press the item's pencil icon, then open <b>Photos</b>."],
           ["Tekan <b>Tambah Foto</b>, seret fotonya ke sini, atau tempel dengan <kbd>Ctrl</kbd> <kbd>V</kbd>. Di ponsel, <b>Ambil Foto</b> membuka kamera.", "Press <b>Add Photos</b>, drag photos here, or paste them with <kbd>Ctrl</kbd> <kbd>V</kbd>. On a phone, <b>Take Photo</b> opens the camera."],
-          ["Hapus foto yang tidak dipakai lagi.", "Remove photos you no longer need."],
+          ["Hapus foto yang salah. Selain EXIM, yang bisa dihapus hanya foto unggahan sendiri.", "Remove a wrong photo. Roles other than EXIM can only remove photos they uploaded themselves."],
           ["Tekan <b>Simpan</b>. Fotonya baru diunggah saat itu.", "Press <b>Save</b>. The photos are uploaded at that point."],
         ],
         tips: ["Satu barang bisa punya sampai 10 foto. Foto pertama yang tampil di tabel.", "An item can have up to 10 photos. The first one shows in the table."],
@@ -723,7 +781,7 @@ const PANDUAN_ISI = [
     bagian: [
       {
         id: "pintasan", judul: ["Pintasan Papan Ketik", "Keyboard Shortcuts"], tabel: "pintasan",
-        teks: ["Di Mac, pakai <kbd>⌘</kbd> sebagai pengganti <kbd>Ctrl</kbd>, kecuali untuk riwayat nomor.", "On a Mac, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>, except for the number history."],
+        teks: ["Di Mac, pakai <kbd>⌘</kbd> sebagai pengganti <kbd>Ctrl</kbd>, kecuali untuk riwayat nomor. Kembali ke halaman sebelumnya memakai <kbd>⌘</kbd> <kbd>[</kbd>.", "On a Mac, use <kbd>⌘</kbd> instead of <kbd>Ctrl</kbd>, except for the number history. Going back to the previous page is <kbd>⌘</kbd> <kbd>[</kbd>."],
       },
       {
         id: "masalah", judul: ["Masalah yang Sering Ditemui", "Common Problems"],

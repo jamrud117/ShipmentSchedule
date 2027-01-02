@@ -93,7 +93,7 @@ function belajarSusun(rows) {
 
 /* Pengetahuan semua vendor, disusun ulang hanya bila daftarnya berubah */
 async function belajarPengetahuan() {
-  let rows = null;
+  let rows;
   try {
     rows = typeof bkAmbilDana === "function" ? await bkAmbilDana() : null;
   } catch (e) {

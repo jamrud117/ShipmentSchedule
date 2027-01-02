@@ -4,8 +4,7 @@
    DAFTAR NOMOR MOBIL PADA PENGAJUAN DELIVERY ORDER
 
    Satu kiriman export kerap diangkut lebih dari satu mobil, dan surat
-   jalannya harus menyebut semuanya (kolom Nopol, satu kotak per mobil
-   dengan tinggi dibagi rata).
+   jalannya harus menyebut semuanya (kolom Nopol).
 
    Pola yang sama dengan nomor PO (po-list.js): kotak PERTAMA tetap
    memakai data-dn="vehicle" -- jalur penyimpanan yang sudah ada.
@@ -14,7 +13,8 @@
    tetap terbaca apa adanya tanpa migrasi data.
 
    Tiap mobil membawa SOPIRNYA (kotak kedua di barisnya, lihat
-   kendaraanSopirTambahan di bawah).
+   kendaraanSopirTambahan di bawah) dan, begitu ada dua mobil, nomor
+   barang yang dibawanya (kotak ketiga, do-muatan.js).
 
    Enter TIDAK diambil alih (wadahnya tidak ber-data-enter-sendiri):
    kiriman dengan satu mobil -- yang paling sering -- tetap berpindah ke
@@ -41,19 +41,27 @@ function kendaraanSopirTambahan() {
   return [...document.querySelectorAll("#vehicleList [data-veh-sopir]")];
 }
 
-/* Nama yang dibacakan tiap kotak ("Nomor mobil ke-2", "Sopir mobil ke-2")
-   & penanda .ada-extra (lajur tombol hapus di semua baris + kepala). */
+/* Nama yang dibacakan tiap kotak ("Nomor mobil ke-2", "Sopir mobil ke-2"),
+   contoh isinya -- ikut bahasa (setLang) -- & penanda .ada-extra (kotak
+   Barang & lajur tombol hapus di semua baris). */
 function kendaraanRapikan() {
   const wadah = document.querySelector(".dn-kendaraan");
-  const extra = [...document.querySelectorAll("#vehicleList .veh-baris-extra")];
-  if (wadah) wadah.classList.toggle("ada-extra", extra.length > 0);
-  extra.forEach((baris, i) => {
-    const ke = i + 2;
-    const nopol = baris.querySelector("[data-veh-extra]");
-    const sopir = baris.querySelector("[data-veh-sopir]");
-    if (nopol) nopol.setAttribute("aria-label", tt(`Nomor mobil ke-${ke}`, `Vehicle ${ke} number`));
-    if (sopir) sopir.setAttribute("aria-label", tt(`Sopir mobil ke-${ke}`, `Vehicle ${ke} driver`));
+  const semua = [...document.querySelectorAll("#vehicleList .veh-baris")];
+  if (wadah) wadah.classList.toggle("ada-extra", semua.length > 1);
+  semua.forEach((baris, i) => {
+    const ke = i + 1;
+    const tulis = (sel, nama, contoh) => {
+      const kotak = baris.querySelector(sel);
+      if (!kotak) return;
+      kotak.setAttribute("aria-label", nama);
+      kotak.placeholder = contoh;
+    };
+    tulis("[data-veh-extra]", tt(`Nomor mobil ke-${ke}`, `Vehicle ${ke} number`), t("ph.nomor.polisi"));
+    tulis("[data-veh-sopir]", tt(`Sopir mobil ke-${ke}`, `Vehicle ${ke} driver`), tt("Nama sopir", "Driver name"));
+    tulis("[data-veh-muat]", tt(`Nomor barang di mobil ke-${ke}`, `Item numbers on vehicle ${ke}`), tt("mis. 1-6", "e.g. 1-6"));
+    baris.querySelector(".veh-muat > span").textContent = tt("Barang", "Items");
   });
+  muatSegarkan();
 }
 
 function kendaraanTambahKotak(nilai, sopir) {
@@ -64,12 +72,14 @@ function kendaraanTambahKotak(nilai, sopir) {
   el.innerHTML = `
     <input type="text" class="form-control" data-veh-extra
            autocomplete="off"
-           value="${escapeAttr(nilai || "")}"
-           placeholder="${escapeAttr(t("ph.nomor.polisi"))}">
+           value="${escapeAttr(nilai || "")}">
     <input type="text" class="form-control" data-veh-sopir
            autocomplete="off" list="dnTtdList"
-           value="${escapeAttr(sopir || "")}"
-           placeholder="${escapeAttr(tt("Nama sopir", "Driver name"))}">
+           value="${escapeAttr(sopir || "")}">
+    <label class="veh-muat">
+      <span></span>
+      <input type="text" class="form-control" data-veh-muat data-sendiri autocomplete="off" spellcheck="false">
+    </label>
     <button type="button" class="rm-row" data-veh-del
             title="${escapeAttr(t("f.hapus.baris"))}" aria-label="${escapeAttr(t("f.hapus.baris"))}">
       <i class="bi bi-x-lg" aria-hidden="true"></i>
@@ -80,19 +90,34 @@ function kendaraanTambahKotak(nilai, sopir) {
 }
 
 /* Mengisi ulang baris tambahan dari data tersimpan (atau mengosongkannya
-   dengan daftar kosong). Baris pertama bukan urusan di sini: isiannya
-   ber-data-dn biasa (vehicle & receivedBy). */
-function setKendaraanExtra(daftar, sopir) {
+   dengan daftar kosong). Baris pertama ber-data-dn biasa (vehicle &
+   receivedBy); kotak Barang-nya ikut di sini: `muat` = vehicleItems,
+   mulai mobil pertama (tanpa `muat` = form baru, muatSetel). */
+function setKendaraanExtra(daftar, sopir, muat) {
   const box = document.getElementById("vehicleList");
   if (!box) return;
   box.querySelectorAll(".veh-baris-extra").forEach((baris) => baris.remove());
   (daftar || []).forEach((v, i) => kendaraanTambahKotak(v, (sopir || [])[i]));
+  muatSetel(muat);
   kendaraanRapikan();
+}
+
+/* Isi baris-baris mobil untuk draf form (dnFotoDraf) & mengembalikannya.
+   Kotak pertama & sopirnya ber-data-dn: difoto bersama isian lain. */
+const kendaraanFoto = () => ({
+  nopol: kendaraanKotakTambahan().map((el) => el.value),
+  sopir: kendaraanSopirTambahan().map((el) => el.value),
+  muat: muatFoto(),
+});
+function kendaraanPulihkan(foto) {
+  setKendaraanExtra(foto.nopol, foto.sopir);
+  muatPulihkan(foto.muat);
 }
 
 const btnVehicleAddEl = document.getElementById("btnVehicleAdd");
 if (btnVehicleAddEl) {
   btnVehicleAddEl.addEventListener("click", () => {
+    muatIsiSendiri = true;
     const kotak = kendaraanTambahKotak("");
     if (kotak) kotak.focus();
   });

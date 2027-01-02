@@ -37,7 +37,7 @@ function confidenceChipHtml(conf, prefix, judulTambahan) {
   /* Persen & label dua bagian: di panel tanggal yang sempit (kartu di
      ponsel) labelnya disembunyikan -- meteran sudah menunjukkan
      tingkatnya, dan label lengkapnya tetap di title. */
-  return `<span class="pred-conf pred-conf--${conf.tone}" title="${escapeHtml(judul)}"><span class="pred-conf-meter" aria-hidden="true">${ruas}</span><span class="pred-conf-persen">${escapeHtml((prefix || "") + (conf.percent != null ? `${conf.percent}%` : ""))}</span><span class="pred-conf-label">${escapeHtml((conf.percent != null ? " · " : "") + conf.label)}</span></span>`;
+  return `<span class="pred-conf pred-conf--${conf.tone}" title="${escapeHtml(judul)}"><span class="pred-conf-meter" aria-hidden="true">${ruas}</span><span>${escapeHtml((prefix || "") + (conf.percent != null ? `${conf.percent}%` : ""))}</span><span class="pred-conf-label">${escapeHtml((conf.percent != null ? " · " : "") + conf.label)}</span></span>`;
 }
 /* MEKANIKA MESIN PREDIKSI HANYA UNTUK YANG BISA MENGUBAHNYA.
 
@@ -324,7 +324,7 @@ function deliveryKartuHtml(s, dSiap) {
   if (!d.ok) {
     return {
       lencana: lencanaMode(deliveryModeOf(s)),
-      keterangan: `<span class="pred-strip pred-strip--empty">${butirKeteranganHtml(escapeHtml(d.reason), "pred-strip-note")}</span>`,
+      keterangan: `<span class="pred-strip">${butirKeteranganHtml(escapeHtml(d.reason), "pred-strip-note")}</span>`,
     };
   }
 

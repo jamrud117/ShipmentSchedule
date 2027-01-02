@@ -232,7 +232,7 @@ function dpbbRender() {
 
   const nilai = parseLooseNumber(it.qty) * parseLooseNumber(it.harga);
   const negara = String(it.negaraAsal || "").trim().toUpperCase();
-  const ubah = `<button type="button" class="dpb-ke dpbb-ke-barang" data-dpbb-ke-barang>${tt("Ubah di Daftar Barang", "Edit on the Item List")}</button>`;
+  const ubah = `<button type="button" class="dpb-ke" data-dpbb-ke-barang>${tt("Ubah di Daftar Barang", "Edit on the Item List")}</button>`;
   const dataBarang = dpbbBaca("dpbbr-hs", tt("Pos Tarif / HS", "HS Code"), it.hsCode) + dpbbBaca("dpbbr-uraian", tt("Uraian Barang", "Description"), itemDisplayName(it), "s9")
     + dpbbBaca("dpbbr-merek", tt("Merek", "Brand"), it.merek) + dpbbBaca("dpbbr-tipe", tt("Tipe", "Type"), it.tipe)
     + dpbbBaca("dpbbr-ukuran", tt("Ukuran", "Size"), it.ukuran) + dpbbBaca("dpbbr-spek", tt("Spesifikasi Lain", "Other Specification"), it.spesifikasiLain)

@@ -329,8 +329,7 @@ function bacaInvoiceDhlExpress(teks) {
     const akhir = l.match(/([\d,]+)\s+A\s+([\d,]+)\s*$/); // PPN "A" & total baris DHL
     if (!akhir) return;
     const diskon = l.match(/(-[\d,]+)\s*d\b/);
-    let nama = "";
-    let nilai = 0;
+    let nama, nilai;
     // Baris pertama tiap AWB: berat, kode, koli, Standard Charge
     m = l.match(/\d+\.\d+\s+[A-Z]\s+\d+\s+([\d,]+)\s/);
     if (m && n === 0) {
@@ -410,8 +409,8 @@ function bacaInvoiceDhlCharges(teks) {
    bayar hasil penetapan tarif / nilai pabean) -> Jenis Pengeluaran
    "Billing SPTNP"; akun Denda (412113 Denda Administrasi Pabean) & Bunga
    -> feePenalty. Akun PPh yang tidak disebut billing = 0 -> isian PPH
-   Import dikosongkan (danaIsiForm). Nomor & tanggal surat SPTNP-nya
-   (`sptnpNo`, `sptnpTanggal`) ikut disebut di pemberitahuan. */
+   Import dikosongkan (danaIsiForm). Nomor surat SPTNP-nya (`sptnpNo`) ikut
+   disebut di pemberitahuan. */
 function bacaBillingDjbc(teks) {
   const isi = String(teks);
   const ambil = (re) => (isi.match(re) || [])[1] || "";
@@ -429,7 +428,7 @@ function bacaBillingDjbc(teks) {
     else if (sptnp && /Denda|Bunga|Sanksi/i.test(nama)) fee.feePenalty += nilai;
     else akunLain.push({ nama: `${m[1]} - ${nama}`, nilai });
   });
-  // Nomor & tanggal surat SPTNP: baris "Nomor :" / "Tanggal :" sesudah "Dokumen : 22-SPTNP"
+  // Nomor surat SPTNP: baris "Nomor :" sesudah "Dokumen : 22-SPTNP"
   const blokSptnp = sptnp ? (isi.match(/Dokumen\s*:[^\n]*SPTNP[^\n]*\n([\s\S]{0,200})/i) || [])[1] || "" : "";
   const kantor = (ambil(/Kantor\s*:\s*([^\n]+(?:\n(?![A-Z][a-z]+\s*:)[^\n]+)?)/) || "").replace(/\s+/g, " ");
   // Kantor pelabuhan laut / bandara -> jenis transaksi impor
@@ -447,7 +446,6 @@ function bacaBillingDjbc(teks) {
     blAwb: "",
     expenseType: sptnp ? DANA_JENIS_SPTNP : "Billing",
     sptnpNo: ((blokSptnp.match(/Nomor\s*:\s*([^\n]+)/i) || [])[1] || "").trim(),
-    sptnpTanggal: danaTanggalIso(((blokSptnp.match(/Tanggal\s*:\s*([^\n]+)/i) || [])[1] || "").trim()),
     transactionType: transaksi,
     currency: "IDR",
     fee,
@@ -1532,12 +1530,15 @@ function danaTambahSebagaiDokumen(h) {
   return true;
 }
 
-/* Berat, volume & lama storage yang tercetak di invoicenya (h.ukuran, udara: berat
-   tagihnya) -> { isian Pengajuan Dana: nilai }. `h.ukuranKetik` = yang diketik sendiri
-   di review Split Invoice, apa adanya. */
+/* CW, volume & lama storage yang tercetak di invoicenya (h.ukuran) -> { isian
+   Pengajuan Dana: nilai }. Semuanya ditulis ke form -- yang tampil & tersimpan hanya
+   yang dipakai jenis transaksinya (fundUkuranTampil), dan berganti jenis langsung
+   menampilkan angkanya. CW yang tidak tercetak dihitung dari berat kotor & volumenya.
+   `h.ukuranKetik` = yang diketik sendiri di review Split Invoice, apa adanya. */
 const danaUkuranIsian = (h) => {
   const u = h.ukuran || {};
-  return Object.assign({ beratKg: (/^Air/.test(h.transactionType) && u.tagih) || u.kg, volumeCbm: u.cbm, storageHari: u.hari }, h.ukuranKetik);
+  const cw = bqSatuan({ transaksi: "Air", vendor: h.payee, tagih: u.tagih, kg: u.kg || 0, cbm: u.cbm || 0 }, "kg");
+  return Object.assign({ beratKg: cw, volumeCbm: u.cbm, storageHari: u.hari }, h.ukuranKetik);
 };
 /* -> isian Ukuran Kiriman, di bagian BL/AWB ke-`ke` dari `dari`. `lengkapi` = hanya
    yang masih kosong: invoice berikutnya untuk BL/AWB yang sama (storage-nya ditagih
